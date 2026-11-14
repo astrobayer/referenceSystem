@@ -20,6 +20,14 @@ on:
   # run after the merge would test the same tree again and occupy A8.
   # Re-run main by hand with workflow_dispatch when needed (2026-11-14).
   workflow_dispatch:
+    inputs:
+      extended:
+        description: >-
+          Run the extended suite (the speed tests and their BENCHMARKS table)
+          instead of the unit suite. Pull requests run the unit suite since
+          rev. 1.255 (owner, 2026-11-14).
+        type: boolean
+        default: false
   pull_request:        # ONE run per dev push, on the merge-preview commit.
                        # push-on-all-branches PLUS pull_request runs
                        # everything twice once a PR exists; lsqvce paid for
@@ -210,7 +218,7 @@ jobs:
         with:
           # Renamed from ciGate at rev. 1.229: a sibling project's ciGate.m
           # won on the development machine's path and kept the local gate red.
-          command: referenceSystemCiGate
+          command: referenceSystemCiGate(Suite="${{ inputs.extended && 'extended' || 'unit' }}")
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()           # the report is wanted MOST when the run is red
