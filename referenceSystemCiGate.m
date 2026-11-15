@@ -1,4 +1,4 @@
-function referenceSystemCiGate()
+function referenceSystemCiGate(options)
 %REFERENCESYSTEMCIGATE The ONE CI entry point: install, run the suite, judge, or error.
 %
 %   RENAMED FROM ciGate AT REV. 1.229. Two projects on the development machine
@@ -8,6 +8,7 @@ function referenceSystemCiGate()
 %   green there. A name that carries the toolbox's cannot collide that way.
 %
 %   referenceSystemCiGate()
+%   referenceSystemCiGate(Suite="extended")
 %
 %   Called by the CI (`matlab-actions/run-command`: `referenceSystemCiGate`) and usable as a
 %   local postflight (`matlab -batch referenceSystemCiGate`). It is the gate that protects
@@ -20,6 +21,17 @@ function referenceSystemCiGate()
 %   (none)      CI policy is decided HERE and nowhere else. Mechanism lives in
 %               setupReferenceSystem and referenceSystem.runTestSuite; the
 %               choice of what CI installs and what it tolerates is local.
+%
+% NAME-VALUE ARGUMENTS
+%   Suite   1x1   string   -   "unit" (default): every test WITHOUT the tag
+%                              speed - what a pull request runs since rev.
+%                              1.255 (owner, 2026-11-14: benchmarks apart from
+%                              the unit tests). "extended": the speed tests
+%                              only, with the BENCHMARKS table - the CI
+%                              workflow's manual 'extended' run. A class whose
+%                              every test is a speed test (TestPerformance)
+%                              is expected to contribute nothing to a unit
+%                              run and is not reported missing.
 %
 % OUTPUT ARGUMENTS
 %   (none)      Side effects: console summary, the test report written by
@@ -74,8 +86,12 @@ function referenceSystemCiGate()
 % referenceSystem v3.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-08-21 15:20 (CEST, UTC+02:00)
-% Revised: 2026-11-08 23:10 (CET, UTC+01:00)
+% Revised: 2026-11-14 22:30 (CET, UTC+01:00) - rev. 1.255, Suite
 % -------------------------------------------------------------------------
+
+    arguments
+        options.Suite (1,1) string {mustBeMember(options.Suite, ["unit", "extended"])} = "unit"
+    end
 
     toolboxRoot = string(fileparts(mfilename('fullpath')));
 
@@ -122,8 +138,16 @@ function referenceSystemCiGate()
         'Verbose', true);
 
     % --- run -------------------------------------------------------------
+    % Rev. 1.255: the unit suite is every tag but speed; the extended suite
+    % is speed alone. runTestSuite selects by tag, so the list is spelled out.
+    if options.Suite == "extended"
+        selected = "speed";
+    else
+        selected = ["contract", "reference", "precision", "vectorization", ...
+            "layering", "provenance", "diagnostics", "concurrency", "convergence"];
+    end
     [results, reportFile, summary] = referenceSystem.runTestSuite( ...
-        'Verbose', true);
+        'Verbose', true, 'Tags', selected);
 
     % --- gather the evidence ---------------------------------------------
     reason = strings(0, 1);
@@ -146,7 +170,15 @@ function referenceSystemCiGate()
     onDisk = extractBefore(onDisk, strlength(onDisk) - 1);
     ranClass = unique(extractBefore(string({results.Name}) + "/", "/"));
     ranClass = regexprep(ranClass, '[\[\(][^\]\)]*[\]\)]', '');
-    missingClass = setdiff(onDisk, ranClass);
+    % A class with no test in the chosen tags is expected to be absent: in a
+    % unit run that is a class of speed tests only, in an extended run every
+    % class without one. The parse check (a class contributing NO test at
+    % all) is runTestSuite's and runs before the selection, so it holds.
+    full = matlab.unittest.TestSuite.fromFolder(char(fullfile(toolboxRoot, 'test')));
+    inScope = arrayfun(@(t) any(ismember(string(t.Tags), selected)), full);
+    expected = unique(regexprep(extractBefore(string({full(inScope).Name}) + "/", "/"), ...
+        '[\[\(][^\]\)]*[\]\)]', ''));
+    missingClass = setdiff(intersect(onDisk, expected), ranClass);
     if ~isempty(missingClass)
         reason(end + 1, 1) = sprintf( ...
             '%d test class(es) on disk contributed nothing to the run: %s', ...
@@ -158,6 +190,7 @@ function referenceSystemCiGate()
     end
 
     % --- verdict ---------------------------------------------------------
+    fprintf('\nreferenceSystemCiGate: suite %s (tags %s)\n', options.Suite, join(selected, ", "));
     fprintf(['\nreferenceSystemCiGate: %d tests, %d passed, %d failed, %d skipped by ', ...
         'design, %d unexpected filters\n'], numel(results), ...
         sum([results.Passed]), failedCount, summary.intendedSkip, ...
