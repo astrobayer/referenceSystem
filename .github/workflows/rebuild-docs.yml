@@ -20,7 +20,10 @@
 #   An artifact has to be downloaded, unpacked and committed by hand, and
 #   the hand is what this exists to remove. It pushes ONE commit onto the
 #   branch it was dispatched against, and only when a file actually
-#   changed - a no-op rebuild pushes nothing and says so.
+#   changed - a no-op rebuild pushes nothing and says so. Since 2026-11-22
+#   the MATLAB step is a manual call of the organisation's shared local
+#   workflow, which holds no writing token: the two documents travel as
+#   artefacts to the hosted job "commit", which pushes.
 #
 # THE MANUAL IS BUILT ON UBUNTU, NOT ON THE MATLAB RUNNER
 #   doc/buildReferenceManual.py is pure Python and reportlab. Building it
@@ -39,7 +42,8 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+  pull-requests: read
 
 concurrency:
   group: rebuild-docs-${{ github.ref }}
@@ -67,57 +71,59 @@ jobs:
           path: doc/referenceSystem_manual.pdf
           if-no-files-found: error
 
+  # The page on the local machine through the organisation's shared workflow
+  # (ci-admin CI_GUIDE B.3), a manual run; its job holds no writing token,
+  # so it hands the page on as an artefact and the hosted job below commits.
   reference:
     name: reference page (MATLAB)
     needs: manual
-    runs-on: [self-hosted, Windows]
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-
-      # The probe and the reasoning behind it live in astrobayer/ci-actions,
-      # pinned to an immutable tag for the reason ci.yml states at length.
-      - uses: astrobayer/ci-actions/matlab-probe@v1.0.0
-        timeout-minutes: 2
-
+    uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v1.5.0
+    with:
+      dispatch-only: true
+      timeout-minutes: 30
+      artifact-name: referencePage
+      artifacts: doc/referenceSystem_functionReference.html
       # Steps="reference" only: the search database lands in doc/helpsearch*,
       # which .gitignore excludes, so building it here would produce nothing
       # to commit and one more way to fail.
-      - uses: matlab-actions/run-command@bfa857648f4895aa98a446fe41c85e0788421ed5 # v3
-        with:
-          command: |
-            addpath(pwd);
-            r = referenceSystem.buildDocumentation('Force', true, ...
-                'Steps', "reference");
-            fprintf('%s: %s\n', r.referenceAction, r.referenceFile);
+      command: |
+        addpath(pwd);
+        r = referenceSystem.buildDocumentation('Force', true, ...
+            'Steps', "reference");
+        fprintf('%s: %s\n', r.referenceAction, r.referenceFile);
+
+  commit:
+    name: commit the regenerated documents
+    needs: [manual, reference]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
 
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: referenceManual
           path: doc
 
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: referencePage
+          path: doc
+
       - name: Commit the regenerated documents, if they moved
-        # WINDOWS POWERSHELL, NOT BASH. Run 1 of this workflow died here with
-        # "bash: command not found": the runner service has Git's cmd folder
-        # on PATH, which is where git.exe lives, but not its bin folder,
-        # which is where bash.exe lives. Every step before this one had
-        # already succeeded, so the rebuild was done and thrown away.
-        # PowerShell 5.1 ships with the operating system and assumes nothing.
-        shell: powershell
         env:
           BRANCH: ${{ github.ref_name }}
         run: |
           git config user.name  'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add doc/referenceSystem_functionReference.html doc/referenceSystem_manual.pdf
-          git diff --cached --quiet
-          if ($LASTEXITCODE -eq 0) {
-            Write-Host 'Both documents already match the sources. Nothing to commit.'
+          if git diff --cached --quiet; then
+            echo 'Both documents already match the sources. Nothing to commit.'
             exit 0
-          }
+          fi
           git diff --cached --stat
-          git commit -m "docs: regenerate the function reference and the manual" -m "Written by referenceSystem.buildDocumentation and doc/buildReferenceManual.py on the runner, from .github/workflows/rebuild-docs.yml. Generated files are never edited by hand."
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-          git push origin "HEAD:$env:BRANCH"
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-          Write-Host "Pushed the regenerated documents to $env:BRANCH."
+          git commit -m "docs: regenerate the function reference and the manual" -m "Written by referenceSystem.buildDocumentation and doc/buildReferenceManual.py, from .github/workflows/rebuild-docs.yml. Generated files are never edited by hand."
+          git push origin "HEAD:$BRANCH"
+          echo "Pushed the regenerated documents to $BRANCH."
