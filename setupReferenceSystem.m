@@ -565,7 +565,16 @@ function [needed, reason] = mexRebuildNeeded(toolboxRoot, mode)
         return
     end
 
-    if ~referenceSystem.mexInfo().built
+    % THE FILE IS ASKED, NEVER THE GATEWAY. This read mexInfo().built, and
+    % mexInfo answers by CALLING the gateway, which maps the DLL into this
+    % process. MEASURED on R2026a with MinGW64: after one mexGateway('info')
+    % call, "clear mex" empties inmem but the file stays unwritable, so the
+    % build this very function was about to request could not link - in a
+    % fresh MATLAB too, because setup did the loading itself. Deciding whether
+    % to rebuild must therefore not touch the binary it may have to replace.
+    binaryFile = fullfile(toolboxRoot, '+referenceSystem', 'private', ...
+        ['mexGateway.' mexext]);
+    if ~isfile(binaryFile)
         needed = true;
         reason = "the gateway is not compiled on this machine";
         return
