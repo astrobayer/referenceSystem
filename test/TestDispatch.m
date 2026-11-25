@@ -867,6 +867,31 @@ classdef TestDispatch < matlab.unittest.TestCase
                 'records an OpenMP fallback reason.']);
         end
 
+        function setupReferenceSystem_contract_rebuildDecisionDoesNotLoadTheGateway(testCase)
+            % Setup decided whether to rebuild by reading mexInfo().built, and
+            % mexInfo answers by calling the gateway. MEASURED on R2026a with
+            % MinGW64: one mexGateway('info') call maps the DLL, "clear mex"
+            % then empties inmem but the file stays unwritable, and the build
+            % setup requested next failed with outputFileLocked - in a fresh
+            % MATLAB as well, since setup did the loading itself.
+            %
+            % A static check, for the reason given in the buildMex test above:
+            % the behaviour needs a relink, which this session cannot do while
+            % the suite itself holds the gateway. What can be checked exactly
+            % is that the decision function never names anything that loads it.
+            source = string(fileread(which('setupReferenceSystem')));
+            decision = extractBetween(source, ...
+                "function [needed, reason] = mexRebuildNeeded", ...
+                "function state = documentationState");
+            testCase.verifyNotEmpty(decision, ...
+                'mexRebuildNeeded was not found; this test is stale.');
+            code = regexprep(decision(1), '(?m)^\s*%.*$', '');
+            testCase.verifyFalse(contains(code, "mexInfo") || ...
+                contains(code, "mexGateway("), ...
+                ['mexRebuildNeeded must not call mexInfo or the gateway: ', ...
+                'loading the binary locks the file the build must overwrite.']);
+        end
+
         function teardownReferenceSystem_contract_reportsWhatStillHoldsTheFolder(testCase)
             % The point of the function is step 5, not steps 1 to 4: it must
             % MEASURE whether the folder is still held rather than infer it
