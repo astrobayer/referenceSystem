@@ -18,50 +18,44 @@ installer and no `.mltbx`.
 >> setupReferenceSystem
 ```
 
-That is the whole procedure. `setupReferenceSystem` installs the **toolbox**: it
-sets **and saves** the path, compiles the MEX gateway, builds the function
-reference and the help search database, and prints a summary — **each step only
-when it is out of date or absent**. It needs no network and takes seconds, so it
-is safe in `startup.m`.
-
-It does **not** install the **data**, which is a second and much larger act. One
-call does that, and setup names it when nothing is installed yet:
-
-```matlab
->> setupReferenceSystem(Fetch="all")       % EOP + kernels, ~700 MB once
-```
+That is the whole procedure. `setupReferenceSystem` installs the **toolbox and
+its data** (the organisation's convention, [`docs/DATA_POOL.md`](docs/DATA_POOL.md)
+section 5): it sets **and saves** the path, compiles the MEX gateway, builds the
+function reference and the help search database, downloads both Earth
+orientation series, the full kernel set (both issues of DE440) and the test data
+into the data pool, and prints a summary — **each step only when it is out of
+date or absent**. It prints the planned size (about 840 MB on a first run)
+before the first transfer; later runs find everything present and take seconds.
 
 **Downloaded data goes to the data pool, never into the toolbox.** The pool is
 the one folder all astrobayer toolboxes share, laid out by product: kernels in
-`<pool>/SPICE`, Earth orientation series in `<pool>/EOP` (the organisation's
-`DATA_POOL.md`, in toolboxInstaller). `referenceSystem.dataFolder` is the one
-authority for the pool root and resolves it in this order:
+`<pool>/SPICE`, Earth orientation series in `<pool>/EOP`. `referenceSystem.dataFolder`
+is the one authority for the pool root and resolves it in this order:
 
-1. an explicit argument - `setupReferenceSystem(DataFolder=...)`,
+1. an explicit argument - `setupReferenceSystem(DataPool=...)`,
    `referenceSystem.dataFolder(DataPool=...)`, or `CacheDir` of the downloaders;
-2. the stored preference, `referenceSystem.dataFolder("E:\DATAPOOL")`, which
-   persists across sessions;
-3. the environment variable `DATAPOOL`, which toolboxInstaller writes into
-   `startup.m`;
-4. the older `READING_DATA_POOL`;
+2. the environment variable `DATAPOOL` (Windows: `setx DATAPOOL E:\DATAPOOL`);
+3. the shared preference `astrobayer/dataPool`, which
+   `referenceSystem.dataFolder("E:\DATAPOOL")` and any astrobayer setup given
+   `DataPool` write, and which persists across sessions;
+4. for one release only, with the warning `referenceSystem:dataFolder:legacySource`:
+   the retired preference `referenceSystem/dataFolder`, then `READING_DATA_POOL`;
 5. otherwise a refusal, `referenceSystem:dataFolder:noDataPool`. There is no
    default inside the toolbox folder.
 
-`referenceSystem.dataFolder("reset")` discards the stored preference so that
-`DATAPOOL` answers. The two EOP tables committed to `data/` are part of the
-repository and stay there; nothing downloads into `data/`.
-
-**Upgrading from 2.x.** The stored preference now names the pool ROOT, not a
-folder holding the files flat. Move the kernels into `<pool>/SPICE` and the EOP
-series into `<pool>/EOP` once, by hand, then point the preference at the root
-(or reset it and let `DATAPOOL` answer). For example, files in
-`E:\DATAPOOL\referencesSystem` move to `E:\DATAPOOL\SPICE` and
-`E:\DATAPOOL\EOP`, followed by `referenceSystem.dataFolder("reset")`. No code
-looks in the old place.
+**Without a pool, setup still installs the toolbox**: it skips every download
+with the warning `referenceSystem:setupReferenceSystem:noDataPool` and says how
+to name one. `referenceSystem.dataFolder("reset")` discards both preferences. The
+two EOP tables committed to `data/` are part of the repository and stay there;
+nothing downloads into `data/`. Kernels left in the old `<pool>/Ephemeris/spice`
+are reported, and moved into `<pool>/SPICE` only by `MovePool=true`.
 
 ```matlab
->> setupReferenceSystem(Fetch="eop")       % Earth orientation only
->> setupReferenceSystem(KernelSet="minimal")  % de440s.bsp alone, ~31 MB
+>> setupReferenceSystem(DataPool="E:\DATAPOOL")  % name and store the pool once
+>> setupReferenceSystem(Fetch="eop")       % Earth orientation only (+ test data)
+>> setupReferenceSystem(KernelSet="minimal", KernelSpan="short")  % ~33 MB
+>> setupReferenceSystem(Fetch="none", TestData=false)  % offline, no downloads
+>> setupReferenceSystem(MovePool=true)     % move kernels out of Ephemeris/spice
 >> setupReferenceSystem(Save=false)        % this session only
 >> setupReferenceSystem(Verbose=false)     % no summary
 >> setupReferenceSystem(Build="always")    % rebuild everything
@@ -69,14 +63,9 @@ looks in the old place.
 >> referenceSystem.runTestSuite            % writes referenceSystem_testReport.txt
 ```
 
-The default installs the toolbox and leaves the data alone, because those are
-two different acts with two different costs: the first is offline and takes
-seconds, the second is ~700 MB. The call with no arguments is what somebody
-makes once on a fresh clone, and what they want out of it is a toolbox that
-still works in the next session. When no data is installed, setup prints the
-call that installs it, so an empty pool is reported rather than merely left.
 A failed download never stops setup; it is recorded in `status.fetch.failures`
-and reported.
+and reported. The NAIF MICE toolkit, which the kernel-backed tests use, is
+detected and never installed; see `docs/DATA_POOL.md` section 6.4.
 
 **Add the parent folder to the path, never `+referenceSystem` itself.** A folder
 whose name begins with `+` is a namespace folder and is never on the path — that

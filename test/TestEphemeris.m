@@ -18,7 +18,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
 %   explicitly, as required by handover section C.5 rule 4.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v3.0
+% referenceSystem v3.1
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-28 11:45 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -143,6 +143,27 @@ classdef TestEphemeris < matlab.unittest.TestCase
 
     methods (Static, Access = private)
 
+        function writeUrl(url, target, ~)
+            %WRITEURL An injected Downloader: writes the URL as the file.
+            fileId = fopen(target, 'w');
+            fwrite(fileId, char(url));
+            fclose(fileId);
+        end
+
+        function writeAbc(~, target, ~)
+            %WRITEABC An injected Downloader writing the FIPS 180-2 message "abc".
+            fileId = fopen(target, 'w');
+            fwrite(fileId, 'abc');
+            fclose(fileId);
+        end
+
+        function removeFolder(folder)
+            %REMOVEFOLDER Delete a scratch folder without failing the test.
+            if isfolder(folder)
+                [~, ~] = rmdir(folder, 's');
+            end
+        end
+
         function catalogue = unresolvableCatalogue()
             %UNRESOLVABLECATALOGUE One kernel row whose host can never resolve.
             %   .invalid is reserved by RFC 6761 for exactly this, so a transfer
@@ -251,6 +272,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
             keep = false(size(kernel));
             planetary = false(size(kernel));
             isDe441 = false(size(kernel));
+            verified = false(size(kernel));
             for k = 1:numel(kernel)
                 single = referenceSystem.readEphemeris(kernel(k), ...
                     'Digest', false);
@@ -262,6 +284,19 @@ classdef TestEphemeris < matlab.unittest.TestCase
                 planetary(k) = any(single.meta.bodies.NaifId == 399);
                 isDe441(k) = single.meta.generationVerified && ...
                     isequal(single.meta.generations, "DE441");
+                verified(k) = single.meta.generationVerified;
+            end
+
+            % AN UNLABELLED PLANETARY SPK IS LEFT OUT BESIDE A LABELLED ONE
+            % (D134). de421.bsp names no generation in its comment area, so the
+            % rule above kept it, and it was furnished beside de440s.bsp; the
+            % answers stayed DE440 only because de440s sorts after de421 and
+            % SPICE takes the kernel loaded last. A planetary kernel that cannot
+            % be shown to belong to the family is not furnished when one that
+            % can is present.
+            unlabelled = keep & planetary & ~verified;
+            if any(keep & planetary & verified)
+                keep(unlabelled) = false;
             end
 
             % DE441 IS PREFERRED OVER DE440 WHEN BOTH ARE PRESENT (rev. 1.232).
@@ -292,7 +327,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
                 excluded = setdiff(string({found(~keep).name}), passedOver);
                 note = strings(0, 1);
                 if ~isempty(excluded)
-                    note(end + 1) = "excluded, outside the declared family " + ...
+                    note(end + 1) = "excluded, outside the declared family or unlabelled, " + ...
                         join(family, "+") + ": " + join(excluded, " ");
                 end
                 if ~isempty(passedOver)
@@ -355,6 +390,21 @@ classdef TestEphemeris < matlab.unittest.TestCase
             testCase.assumeTrue(isfile(planetary) && ~isempty(other), ...
                 "de440s.bsp and a second SPK are needed in " + folder + ".");
             consumeWarning = onCleanup(@() lastwarn('', ''));
+            % THE SECOND SPK IS CHOSEN FOR NAMING A GENERATION, NOT BY ITS PLACE
+            % IN THE ALPHABET. The first other SPK used to be sb441-n16.bsp; with
+            % de421.bsp in the pool (D134) it is de421, whose comment area holds
+            % no DE token, so the refusal at the end could not be exercised and
+            % the test filtered (local gate, 2026-11-28). One that names its
+            % generation is put first when the pool holds one.
+            probeState = warning('off', ...
+                'referenceSystem:readEphemeris:generationNotVerified');
+            named = false(size(other));
+            for k = 1:numel(other)
+                probe = referenceSystem.readEphemeris(other(k), 'Digest', false);
+                named(k) = probe.meta.generationVerified;
+            end
+            warning(probeState);
+            other = [other(named), other(~named)];
             epoch = referenceSystem.daySecondToEpoch([60000 0], "TDB");
             moon = @(ephemeris) referenceSystem.geocentricBodyState("moon", ...
                 epoch, Source = "mice", Ephemeris = ephemeris);
@@ -904,6 +954,75 @@ classdef TestEphemeris < matlab.unittest.TestCase
                 testCase.verifyError( ...
                     @() referenceSystem.downloadKernels(Mode = "fetch"), ...
                     'referenceSystem:downloadKernels:unknownMode');
+            end
+
+            function downloadKernels_contract_orbitintegrationKernelsAreCatalogued(testCase)
+                % D134 (docs/DATA_POOL.md section 3): SPICE/ holds
+                % gm_de440.tpc and de421.bsp for orbitintegration. gm_de440
+                % pairs with the planetary ephemeris and is in every set;
+                % de421 is ANOTHER GENERATION and only "all" may select it.
+                for setName = ["minimal", "orientation", "all"]
+                    manifest = referenceSystem.downloadKernels(Set = setName);
+                    testCase.verifyTrue(any(manifest.File == "gm_de440.tpc"), ...
+                        "gm_de440.tpc must be in Set " + setName);
+                    testCase.verifyEqual(any(manifest.File == "de421.bsp"), ...
+                        setName == "all", ...
+                        "de421.bsp must be in Set ""all"" and only there, not " + setName);
+                end
+                both = referenceSystem.downloadKernels(Set = "all", Span = "both");
+                testCase.verifyEqual(sum(both.File == "de421.bsp"), 1, ...
+                    'Span must not duplicate de421.bsp.');
+                row = both(both.File == "de421.bsp", :);
+                testCase.verifySubstring(char(row.Url), ...
+                    'naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/a_old_versions/');
+                testCase.verifySubstring(char(row.Note), 'DIFFERENT GENERATION');
+            end
+
+            function downloadKernels_contract_anInjectedDownloaderIsTheOnlyTransfer(testCase)
+                % D134: THE SEAM A TEST INJECTS SO IT NEVER DOWNLOADS. Every
+                % transfer goes through Downloader(url, target, timeout); a
+                % downloader that writes nothing is a FAILED row, not a
+                % "fetched" one; anything but a function handle is refused.
+                scratch = string(tempname);
+                cleanupScratch = onCleanup(@() TestEphemeris.removeFolder(scratch));
+                manifest = referenceSystem.downloadKernels(Set = "minimal", ...
+                    Span = "short", Mode = "download", CacheDir = scratch, ...
+                    Downloader = @TestEphemeris.writeUrl);
+                testCase.verifyEqual(manifest.Status, ...
+                    repmat("fetched", height(manifest), 1));
+                for k = 1:height(manifest)
+                    testCase.verifyEqual(string(fileread(fullfile(scratch, ...
+                        manifest.File(k)))), manifest.Url(k), ...
+                        'The file must be what the injected downloader wrote.');
+                    testCase.verifyEqual(strlength(manifest.Digest(k)), 64);
+                end
+
+                % THE DIGEST AGAINST AN AUTHORITY NOT BUILT HERE: FIPS 180-2,
+                % Appendix B.1, SHA-256("abc"). Until 2026-11-28 the digest was
+                % that of as many ZERO bytes as the file held, and nothing
+                % compared it with a known answer.
+                abc = referenceSystem.downloadKernels(Mode = "download", ...
+                    CacheDir = scratch, Catalogue = table("abc.bin", ...
+                    "https://fixture.invalid/abc.bin", "minimal", "short", 3, ...
+                    "A test row.", "FIPS 180-2 B.1.", 'VariableNames', ["File", ...
+                    "Url", "Set", "Span", "ApproximateBytes", "Purpose", "Note"]), ...
+                    Downloader = @TestEphemeris.writeAbc);
+                testCase.verifyEqual(abc.Digest, ...
+                    "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+
+                warningId = 'referenceSystem:downloadKernels:incompleteFetch';
+                previousState = warning('off', warningId);
+                restoreWarning = onCleanup(@() warning(previousState));
+                consumeWarning = onCleanup(@() lastwarn('', ''));
+                empty = referenceSystem.downloadKernels(Set = "minimal", ...
+                    Span = "short", Mode = "download", Overwrite = true, ...
+                    CacheDir = scratch, Downloader = @(varargin) []);
+                testCase.verifyTrue(all(startsWith(empty.Status, "FAILED")), ...
+                    'A downloader that wrote nothing must leave FAILED rows.');
+
+                testCase.verifyError(@() referenceSystem.downloadKernels( ...
+                    Downloader = "websave"), ...
+                    'referenceSystem:downloadKernels:badDownloader');
             end
 
             function downloadKernels_contract_smallBodiesUrlIsNotOnTheNaifTree(testCase)

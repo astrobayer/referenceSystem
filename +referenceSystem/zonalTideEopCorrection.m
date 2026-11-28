@@ -113,7 +113,7 @@ function correction = zonalTideEopCorrection(epoch)
 % See also INTERPOLATEEOP, SUBDAILYEOPCORRECTION, READEOP.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v3.0
+% referenceSystem v3.1
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-25 12:30 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------

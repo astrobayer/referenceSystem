@@ -52,6 +52,14 @@ function manifest = downloadKernels(options)
 %                                                    one. Set and Span select
 %                                                    from it as from the
 %                                                    built-in one. See METHOD.
+%   Downloader   1x1    function_handle   []         Called as Downloader(url,
+%                                                    target, timeout) for each
+%                                                    transfer in Mode
+%                                                    "download"; it must write
+%                                                    target or raise. [] means
+%                                                    websave. The seam a test
+%                                                    injects so it never
+%                                                    downloads (D134).
 %
 % OUTPUT ARGUMENTS
 %   Name                 Size   Type      Units  Description
@@ -78,12 +86,16 @@ function manifest = downloadKernels(options)
 %
 %   Set says HOW MUCH CONTENT, and its values accumulate:
 %
-%     "minimal"      the planetary ephemeris alone. All P22b needs.
+%     "minimal"      the planetary ephemeris and gm_de440.tpc, the GM
+%                    values it was integrated with (12 kB). All P22b needs.
 %     "orientation"  adds the text PCK, the binary lunar orientation and the
 %                    lunar frame kernel. What P23 needs.
 %     "all"          adds sb441-n16.bsp, about 650 MB, for work where the
-%                    sixteen D15 perturbing asteroids matter. "smallBodies"
-%                    is accepted as a synonym.
+%                    sixteen D15 perturbing asteroids matter, and
+%                    de421.bsp (17 MB), the older generation
+%                    orbitintegration reproduces results with; no other
+%                    value of Set selects it (D134). "smallBodies" is
+%                    accepted as a synonym.
 %
 %   "all" MEANS ALL (decision D99). The size is a real concern, and the
 %   protection is that Mode defaults to "list", which shows the bill before
@@ -174,6 +186,11 @@ function manifest = downloadKernels(options)
 %       Raised by dataFolder before any transfer; see there.
 %   referenceSystem:downloadKernels:badCatalogue
 %   referenceSystem:downloadKernels:leapSecondKernelInCatalogue
+%   referenceSystem:downloadKernels:badDownloader
+%       Downloader is neither [] nor a scalar function handle.
+%   referenceSystem:downloadKernels:nothingWritten
+%       Raised for one entry when the Downloader returned without writing
+%       the file, and caught: that row reads "FAILED | " and the message.
 %   referenceSystem:downloadKernels:notReachable
 %       Raised for one catalogue entry in Mode "verify" when the server does
 %       not answer OK, and caught: that row's Status reads "FAILED | " and the
@@ -206,9 +223,10 @@ function manifest = downloadKernels(options)
 % See also READEPHEMERIS, DOWNLOADEOP, SETUPREFERENCESYSTEM, EPHEMERISBODIES.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v3.0
+% referenceSystem v3.1
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-29 09:15 (CEST, UTC+02:00)
+% Revised: 2026-11-28 21:30 (CET, UTC+01:00)
 % -------------------------------------------------------------------------
 
     arguments
@@ -220,7 +238,13 @@ function manifest = downloadKernels(options)
         options.Overwrite (1,1) logical = false
         options.Announce (1,1) function_handle = @(varargin) []
         options.Catalogue table = table()
+        options.Downloader = []
     end
+
+    if isempty(options.Downloader)
+        options.Downloader = @localWebsave;
+    end
+    localRequireDownloader(options.Downloader);
 
     if ~ismember(options.Mode, ["list", "verify", "download"])
         error('referenceSystem:downloadKernels:unknownMode', ...
@@ -266,7 +290,8 @@ function manifest = downloadKernels(options)
                 localHead(manifest.Url(k), options.Timeout);
                 manifest.Status(k) = "reachable";
             else
-                localFetch(manifest.Url(k), target, options.Timeout);
+                localFetch(manifest.Url(k), target, options.Timeout, ...
+                    options.Downloader);
                 manifest.Status(k) = "fetched";
                 [manifest.Bytes(k), manifest.Digest(k)] = localDescribe(target);
             end
@@ -319,7 +344,9 @@ function catalogue = localCatalogue()
         "moon_pa_de440_200625.bpc"; ...
         "moon_de440_250416.tf"; ...
         "sb441-n16.bsp"; ...
-        "de440.bsp"];
+        "de440.bsp"; ...
+        "gm_de440.tpc"; ...
+        "de421.bsp"];
 
     url = [ ...
         naif + "spk/planets/de440s.bsp"; ...
@@ -328,7 +355,9 @@ function catalogue = localCatalogue()
         naif + "pck/moon_pa_de440_200625.bpc"; ...
         naif + "fk/satellites/moon_de440_250416.tf"; ...
         ssd + "small_bodies/asteroids_de441/sb441-n16.bsp"; ...
-        naif + "spk/planets/de440.bsp"];
+        naif + "spk/planets/de440.bsp"; ...
+        naif + "pck/gm_de440.tpc"; ...
+        naif + "spk/planets/a_old_versions/de421.bsp"];
 
     % TWO AXES, BECAUSE THERE ARE TWO INDEPENDENT CHOICES. Set is how much
     % CONTENT is wanted and its values accumulate. Span is which issue of the
@@ -342,10 +371,10 @@ function catalogue = localCatalogue()
     % at rev. 1.134 (decision D99).
     set = [ ...
         "minimal"; "orientation"; "orientation"; "orientation"; ...
-        "orientation"; "smallBodies"; "minimal"];
+        "orientation"; "smallBodies"; "minimal"; "minimal"; "legacy"];
 
     span = [ ...
-        "short"; "any"; "any"; "any"; "any"; "any"; "full"];
+        "short"; "any"; "any"; "any"; "any"; "any"; "full"; "any"; "any"];
 
     approximateBytes = [ ...
         % MEASURED where a real fetch has reported one, estimated otherwise.
@@ -361,7 +390,11 @@ function catalogue = localCatalogue()
         % errs high. STILL AN ESTIMATE: only a verify or a fetch makes it a
         % measurement, and this catalogue's estimates have been wrong by 3x
         % before and by 23x here.
-        32.7e6; 130e3; 130e3; 12.9e6; 5e3; 650e6; 120e6];
+        %
+        % gm_de440.tpc (12406 B) and de421.bsp (16790528 B) MEASURED
+        % 2026-11-28 on the copies orbitintegration had fetched into the
+        % pool's old Ephemeris/spice folder.
+        32.7e6; 130e3; 130e3; 12.9e6; 5e3; 650e6; 120e6; 12.4e3; 16.8e6];
 
     purpose = [ ...
         "Planetary and lunar ephemeris DE440, 1849-12-26 to 2150-01-22."; ...
@@ -370,7 +403,9 @@ function catalogue = localCatalogue()
         "Binary lunar orientation, the DE440 libration (D14)."; ...
         "Frame kernel defining the lunar PA and ME frames (D14)."; ...
         "The sixteen perturbing asteroids DE440/441 was integrated with."; ...
-        "Full DE440, 1550 to 2650. Only for epochs outside the short file."];
+        "Full DE440, 1550 to 2650. Only for epochs outside the short file."; ...
+        "GM of the Sun, planets and DE440's asteroids, consistent with DE440."; ...
+        "DE421, the older planetary ephemeris some reference results use."];
 
     % URL STATUS AS OF THE 2026-07-29 VERIFY RUN ON A REAL NETWORK: the four
     % entries in the "orientation" set returned 200 and are CONFIRMED, and
@@ -399,7 +434,16 @@ function catalogue = localCatalogue()
             "2.6 GB this row carried until rev. 1.191 was DE441's scale. " + ...
             "The same integration as de440s.bsp over a longer span; take " + ...
             "either, or both on request (D114). Mirrored at " + ...
-            ssd + "planets/bsp/de440.bsp."];
+            ssd + "planets/bsp/de440.bsp."; ...
+        "orbitintegration's need (docs/DATA_POOL.md section 3). The GM " + ...
+            "values DE440 was integrated with; a text PCK, so readable by " + ...
+            "cspice_bodvrd. Pairs with de440s.bsp or de440.bsp (D15)."; ...
+        "orbitintegration's need, in Set ""all"" only. A DIFFERENT " + ...
+            "GENERATION from DE440: never furnish it beside de440s.bsp or " + ...
+            "de440.bsp, which is the D15/D110 mixture readEphemeris reports. " + ...
+            "Kept for reproducing results computed with DE421. NAIF keeps it " + ...
+            "under spk/planets/a_old_versions/ (the planets/ path is 404, " + ...
+            "seen 2026-11-28)."];
 
     count = numel(file);
     catalogue = table(file, url, set, span, approximateBytes, purpose, note, ...
@@ -463,7 +507,10 @@ function selected = localSelect(catalogue, setName, spanName)
         case "orientation"
             wanted = ["minimal", "orientation"];
         case {"smallBodies", "all"}
-            wanted = ["minimal", "orientation", "smallBodies"];
+            % "legacy" (de421.bsp, D134) is reached through "all" alone and
+            % is no value of Set of its own: it is another generation, held
+            % for orbitintegration, not a step of this toolbox's content.
+            wanted = ["minimal", "orientation", "smallBodies", "legacy"];
         otherwise
             error('referenceSystem:downloadKernels:unknownSet', ...
                 ['Set is "%s"; it must be "minimal", "orientation", ', ...
@@ -550,7 +597,7 @@ function localHead(url, timeout)
     end
 end
 
-function localFetch(url, target, timeout)
+function localFetch(url, target, timeout, downloader)
 %LOCALFETCH Transfer to a temporary name, then move.
 %
 %   A part-written kernel with the right name is worse than no kernel: it is
@@ -561,9 +608,28 @@ function localFetch(url, target, timeout)
 
     temporary = target + ".partial";
     cleanup = onCleanup(@() localDiscard(temporary));
-    websave(temporary, url, weboptions('Timeout', timeout, ...
-        'ContentType', 'binary'));
+    downloader(url, temporary, timeout);
+    if ~isfile(temporary)
+        error('referenceSystem:downloadKernels:nothingWritten', ...
+            'The downloader returned without writing %s.', temporary);
+    end
     movefile(temporary, target);
+end
+
+function localWebsave(url, target, timeout)
+%LOCALWEBSAVE The default Downloader: one binary HTTP transfer.
+    websave(target, url, weboptions('Timeout', timeout, ...
+        'ContentType', 'binary'));
+end
+
+function localRequireDownloader(downloader)
+%LOCALREQUIREDOWNLOADER Refuse a Downloader that is not a function handle.
+    if ~isa(downloader, 'function_handle') || ~isscalar(downloader)
+        error('referenceSystem:downloadKernels:badDownloader', ...
+            ['Downloader must be a function handle called as ', ...
+            'Downloader(url, target, timeout), or [] for the built-in ', ...
+            'websave transfer; it is a %s.'], class(downloader));
+    end
 end
 
 function localDiscard(temporary)
@@ -580,14 +646,20 @@ function [bytes, digest] = localDescribe(target)
     info = dir(target);
     bytes = info.bytes;
 
+    % READ BY MATLAB, HASHED BY JAVA. This passed a MATLAB buffer to
+    % FileInputStream.read, which fills a COPY: the buffer stayed zero and
+    % every digest was the SHA-256 of that many zero bytes (found and
+    % MEASURED 2026-11-28: a 50-byte file gave cc2786e1..., the digest of
+    % 50 zeros). fread hands the bytes over; update takes them by value.
     digester = java.security.MessageDigest.getInstance('SHA-256');
-    stream = java.io.FileInputStream(java.io.File(char(target)));
-    cleanup = onCleanup(@() stream.close());
-    buffer = zeros(1, 1048576, 'int8');
-    count = stream.read(buffer);
-    while count > 0
-        digester.update(buffer, 0, count);
-        count = stream.read(buffer);
+    fileId = fopen(target, 'r');
+    cleanup = onCleanup(@() fclose(fileId));
+    while true
+        block = fread(fileId, 1048576, '*uint8');
+        if isempty(block)
+            break
+        end
+        digester.update(typecast(block, 'int8'));
     end
     digest = string(lower(reshape(dec2hex(typecast( ...
         digester.digest(), 'uint8')).', 1, [])));

@@ -29,6 +29,12 @@ function [file, info] = downloadEop(series, options)
 %                                             younger than this instead of
 %                                             fetching. Set to days(0) to force.
 %   Timeout    1x1   double    60             Seconds before the request fails.
+%   Downloader 1x1   function_handle  []      Called as Downloader(url,
+%                                             target, timeout); it must write
+%                                             target or raise. [] means
+%                                             websave. The seam a test
+%                                             injects so it never downloads
+%                                             (D134).
 %
 % OUTPUT ARGUMENTS
 %   Name          Size   Type       Units  Description
@@ -84,6 +90,8 @@ function [file, info] = downloadEop(series, options)
 % ERRORS
 %   referenceSystem:downloadEop:downloadFailed
 %   referenceSystem:downloadEop:cacheNotWritable
+%   referenceSystem:downloadEop:badDownloader
+%       Downloader is neither [] nor a scalar function handle.
 %   referenceSystem:dataFolder:noDataPool
 %       No CacheDir and no data pool configured. Raised by dataFolder before
 %       any transfer; see there.
@@ -102,9 +110,10 @@ function [file, info] = downloadEop(series, options)
 % See also READEOP, INTERPOLATEEOP.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v3.0
+% referenceSystem v3.1
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-25 12:45 (CEST, UTC+02:00)
+% Revised: 2026-11-28 21:30 (CET, UTC+01:00)
 % -------------------------------------------------------------------------
 
     arguments
@@ -113,6 +122,17 @@ function [file, info] = downloadEop(series, options)
         options.CacheDir (1,1) string = ""
         options.MaxAge (1,1) duration = days(7)
         options.Timeout (1,1) double {mustBePositive} = 60
+        options.Downloader = []
+    end
+
+    if isempty(options.Downloader)
+        options.Downloader = @localWebsave;
+    end
+    if ~isa(options.Downloader, 'function_handle') || ~isscalar(options.Downloader)
+        error('referenceSystem:downloadEop:badDownloader', ...
+            ['Downloader must be a function handle called as ', ...
+            'Downloader(url, target, timeout), or [] for the built-in ', ...
+            'websave transfer; it is a %s.'], class(options.Downloader));
     end
 
     startTime = tic;
@@ -142,9 +162,7 @@ function [file, info] = downloadEop(series, options)
 
     temporaryFile = file + ".part";
     try
-        requestOptions = weboptions('Timeout', options.Timeout, ...
-            'ContentType', 'text');
-        websave(temporaryFile, entry.url, requestOptions);
+        options.Downloader(entry.url, temporaryFile, options.Timeout);
         movefile(temporaryFile, file, 'f');
     catch cause
         if isfile(temporaryFile)
@@ -162,6 +180,11 @@ function [file, info] = downloadEop(series, options)
 end
 
 % =========================== local functions ===========================
+
+function localWebsave(url, target, timeout)
+%LOCALWEBSAVE The default Downloader: one text HTTP transfer.
+    websave(target, url, weboptions('Timeout', timeout, 'ContentType', 'text'));
+end
 
 function source = localSourceRegistry()
 %LOCALSOURCEREGISTRY Where each series comes from and what it is called locally.
