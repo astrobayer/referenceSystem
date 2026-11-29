@@ -118,7 +118,7 @@ function [cartesian, velocity] = convertItrf(cartesian, fromFrame, toFrame, ...
 % See also ITRFPARAMETERS, APPLYHELMERT7, CARTESIANTOGEODETIC.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v3.0
+% referenceSystem v3.1
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 06:00 (CEST, UTC+02:00) - session S4, prompt P10
 % -------------------------------------------------------------------------

@@ -27,7 +27,7 @@ classdef TestEop < matlab.unittest.TestCase
 %   explicitly; it must never import the package (handover section C.5 rule 4).
 %
 % -------------------------------------------------------------------------
-% referenceSystem v3.0
+% referenceSystem v3.1
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-25 13:10 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -1028,6 +1028,24 @@ classdef TestEop < matlab.unittest.TestCase
 
             testCase.verifyError(@() referenceSystem.subdailyEopCorrection(tt), ...
                 'referenceSystem:subdailyEopCorrection:wrongScale');
+        end
+
+        function downloadEop_contract_anInjectedDownloaderIsTheOnlyTransfer(testCase)
+            % D134: the seam a test injects so it never downloads. The
+            % series is written through Downloader(url, target, timeout) into
+            % CacheDir under its local name; anything but a function handle
+            % is refused before a transfer.
+            scratch = string(tempname);
+            cleanupScratch = onCleanup(@() rmdir(scratch, 's'));
+            [file, info] = referenceSystem.downloadEop("finals2000A", ...
+                CacheDir = scratch, Downloader = @(url, target, ~) ...
+                writelines(string(url), target));
+            testCase.verifyEqual(file, string(fullfile(scratch, "finals2000A.all")));
+            testCase.verifyFalse(info.fromCache);
+            testCase.verifyEqual(strtrim(string(fileread(file))), info.url);
+            testCase.verifyError(@() referenceSystem.downloadEop("finals2000A", ...
+                CacheDir = scratch, MaxAge = days(0), Downloader = 42), ...
+                'referenceSystem:downloadEop:badDownloader');
         end
 
         function downloadEop_contract_offersExactlyTheSeriesReadEopCanRead(testCase)

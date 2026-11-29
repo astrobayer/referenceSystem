@@ -1,12 +1,16 @@
 # `data/` — the committed tables only; downloads go to the data pool
 
+**Where every product lives, who fetches it, its host, size and licence, and
+the test data: [`docs/DATA_POOL.md`](../docs/DATA_POOL.md).** That file is the
+organisation's data-pool convention (sections 1-5, the same in every
+astrobayer repository) followed by this toolbox's products (section 6).
+
 **Nothing is downloaded into this folder.** Every file the toolbox fetches goes
 to the shared data pool, by product: SPICE kernels to `<pool>/SPICE`, Earth
-orientation series to `<pool>/EOP` (decision D133, after the organisation's
-`DATA_POOL.md`: *all data go always to the data pool; only model code or
-libraries go to the toolbox*). `referenceSystem.dataFolder` resolves the pool
-root - an explicit argument, the stored preference, `DATAPOOL`, then
-`READING_DATA_POOL` - and refuses when none is set; it never falls back to here.
+orientation series to `<pool>/EOP` (decisions D133 and D134). `referenceSystem.dataFolder`
+resolves the pool root - an explicit argument, `DATAPOOL`, the shared preference
+`astrobayer/dataPool`, and for one release the retired `referenceSystem/dataFolder`
+and `READING_DATA_POOL` - and refuses when none is set; it never falls back to here.
 
 **What this folder holds is committed and stays:** `eopc04_20.1962-now` and
 `finals2000A.all`, pinned copies tracked by git so that the CI gate needs to
@@ -37,28 +41,31 @@ referenceSystem.downloadKernels()                    % what it would fetch
 referenceSystem.downloadKernels(Mode = "verify")     % do the URLs resolve?
 referenceSystem.downloadKernels(Set = "minimal", Mode = "download")
 
-setupReferenceSystem(Fetch = "all", KernelSet = "orientation", Verbose = true)
+setupReferenceSystem()                                % everything, size printed first
 ```
 
-Nothing is fetched by default, by any of these — `Mode` defaults to `"list"`.
+`downloadKernels` fetches nothing by default — `Mode` defaults to `"list"`.
+`setupReferenceSystem` fetches everything by default (docs/DATA_POOL.md section 5).
 
 There are **two axes**, because there are two independent questions.
 
 | `Set` — how much content, **accumulating** | |
 |---|---|
-| `minimal` | the planetary ephemeris alone (~31 MB) |
+| `minimal` | the planetary ephemeris and `gm_de440.tpc` (~33 MB) |
 | `orientation` | adds the PCK, the lunar orientation and the lunar frame kernel |
-| `all` | adds `sb441-n16.bsp` (~650 MB). It means all. |
+| `all` | adds `sb441-n16.bsp` (~646 MB) and `de421.bsp` (~17 MB). It means all. |
 
-| `Span` — which issue of the ephemeris, **exclusive** | |
+| `Span` — which issue of the ephemeris | |
 |---|---|
-| `short` | `de440s.bsp`, 1849–2150, ~31 MB. Ample for anything GRACE-era. |
-| `full` | `de440.bsp`, 1550–2650, ~2.6 GB |
+| `short` | `de440s.bsp`, 1849–2150, ~33 MB. Ample for anything GRACE-era. |
+| `full` | `de440.bsp`, 1550–2650, ~120 MB (an estimate until a fetch measures it) |
+| `both` | both files; setup's default |
 
 `de440s.bsp` and `de440.bsp` are the **same integration** over different
-intervals, so no selection returns both: holding two issues of one ephemeris
-gains nothing and leaves it ambiguous which segment answers a query. That is why
-the span is a separate option and not another step in the set.
+intervals, so they agree where they overlap; holding both is a deliberate choice
+`downloadKernels` offers (D114). That is why the span is a separate option and
+not another step in the set. `de421.bsp` is a different generation and is never
+furnished beside them.
 
 Handover section H.7.1 keeps the narrative — the toolkit-version trap in
 `pck00011.tpc`, and why `codes_300ast_20100725.bsp` is the wrong file even though

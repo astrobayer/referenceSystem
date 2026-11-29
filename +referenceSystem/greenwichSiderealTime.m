@@ -93,7 +93,7 @@ function gst = greenwichSiderealTime(epochUt1, epochTt, options)
 % See also EARTHROTATIONANGLE, ROTATIONITRSTOGCRS, CONVERTTIMESCALE.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v3.0
+% referenceSystem v3.1
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-25 22:05 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------

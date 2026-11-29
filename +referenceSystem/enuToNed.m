@@ -52,7 +52,7 @@ function ned = enuToNed(enu)
 % See also NEDTOENU, ROTATIONECEFTONED, CARTESIANTOENU.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v3.0
+% referenceSystem v3.1
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 05:15 (CEST, UTC+02:00) - session S4, prompt P12
 % -------------------------------------------------------------------------

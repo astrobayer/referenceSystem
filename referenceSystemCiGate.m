@@ -83,7 +83,7 @@ function referenceSystemCiGate(options)
 % See also SETUPREFERENCESYSTEM, REFERENCESYSTEM.RUNTESTSUITE
 %
 % -------------------------------------------------------------------------
-% referenceSystem v3.0
+% referenceSystem v3.1
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-08-21 15:20 (CEST, UTC+02:00)
 % Revised: 2026-11-14 22:30 (CET, UTC+01:00) - rev. 1.255, Suite
@@ -108,9 +108,12 @@ function referenceSystemCiGate(options)
     % Fetch="kernels": the EOP tables are under revision control in data/, so
     %   only the SPICE kernels have to come off the network. They go to
     %   <pool>/SPICE of the data pool referenceSystem.dataFolder resolves
-    %   (D133); without a configured pool setup refuses with
-    %   referenceSystem:dataFolder:noDataPool, so the gate needs DATAPOOL
-    %   (CI sets it, and so does toolboxInstaller's startup.m). KernelSpan
+    %   (D133, D134); without a configured pool setup skips every download
+    %   with the warning setupReferenceSystem:noDataPool and the
+    %   kernel-backed tests skip, so the gate needs DATAPOOL (CI sets it).
+    %   TestData is left at its default, true: de440s.bsp and pck00011.tpc
+    %   are kernels of this fetch anyway and are then checked by SHA-256.
+    %   KernelSpan
     %   "short" selects de440s.bsp and excludes the full-span de440.bsp,
     %   which no test needs and which is about 115 MB.
     % Build="always" ON CI ONLY: a fresh checkout carries no compiled gateway,
