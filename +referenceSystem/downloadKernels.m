@@ -646,23 +646,9 @@ function [bytes, digest] = localDescribe(target)
     info = dir(target);
     bytes = info.bytes;
 
-    % READ BY MATLAB, HASHED BY JAVA. This passed a MATLAB buffer to
-    % FileInputStream.read, which fills a COPY: the buffer stayed zero and
-    % every digest was the SHA-256 of that many zero bytes (found and
-    % MEASURED 2026-11-28: a 50-byte file gave cc2786e1..., the digest of
-    % 50 zeros). fread hands the bytes over; update takes them by value.
-    digester = java.security.MessageDigest.getInstance('SHA-256');
-    fileId = fopen(target, 'r');
-    cleanup = onCleanup(@() fclose(fileId));
-    while true
-        block = fread(fileId, 1048576, '*uint8');
-        if isempty(block)
-            break
-        end
-        digester.update(typecast(block, 'int8'));
-    end
-    digest = string(lower(reshape(dec2hex(typecast( ...
-        digester.digest(), 'uint8')).', 1, [])));
+    % private/fileSha256 is the one hashing authority (rev. 1.261); the
+    % FIPS 180-2 test in TestEphemeris pins it for readEphemeris as well.
+    digest = fileSha256(target);
 end
 
 function cacheDir = localDefaultCache()

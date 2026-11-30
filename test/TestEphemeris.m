@@ -1134,6 +1134,33 @@ classdef TestEphemeris < matlab.unittest.TestCase
 
     methods (Test, TestTags = {'reference'})
 
+        function readEphemeris_reference_digestIsTheSha256OfTheFile(testCase)
+            % THE DIGEST AGAINST AN AUTHORITY NOT BUILT HERE: Python's hashlib,
+            % hashlib.sha256(b'KPL/PCK\nreferenceSystem digest fixture,
+            % rev. 1.261.\n').hexdigest(), 52 bytes. Until rev. 1.261
+            % meta.digest was the SHA-256 of 52 ZERO bytes (7955cb2d...): its
+            % private copy read the file through a Java call that filled a copy
+            % of the buffer. downloadKernels had the same copy and is pinned
+            % to FIPS 180-2 B.1; this pins the readEphemeris call site of the
+            % one helper both now use. A text kernel, because the bytes must be
+            % one SPICE accepts: "abc" itself is refused by furnsh.
+            testCase.assumeTrue(exist('cspice_spkezr', 'file') == 2 || ...
+                exist('cspice_spkezr', 'file') == 3, ...
+                'MICE is not on the path; the kernel-backed tier is skipped.');
+            folder = string(tempname);
+            cleanupFolder = onCleanup(@() TestEphemeris.removeFolder(folder));
+            mkdir(folder);
+            kernel = fullfile(folder, "digestFixture.tpc");
+            fileId = fopen(kernel, 'w');
+            fwrite(fileId, sprintf('KPL/PCK\nreferenceSystem digest fixture, rev. 1.261.\n'));
+            fclose(fileId);
+
+            ephemeris = referenceSystem.readEphemeris(kernel);
+            unloadKernel = onCleanup(@() cspice_unload(char(ephemeris.meta.file)));
+            testCase.verifyEqual(ephemeris.meta.digest, ...
+                "b695b7f6c65675623b0037efd5adf798d2a25616de6b296f43b9146b77ba239a");
+        end
+
         function gcrsToBcrs_reference_velocityIsTheDerivativeOfThePosition(testCase)
             % THE SPATIAL DERIVATIVE, CHECKED BY CONVERGENCE. The velocity is
             % differentiated from the spatial part of IAU 2000 Resolution B1.3
