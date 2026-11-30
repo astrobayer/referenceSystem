@@ -183,7 +183,7 @@ function ephemeris = readEphemeris(kernelFile, options)
     digest = strings(numel(kernelFile), 1);
     if options.Digest
         for k = 1:numel(kernelFile)
-            digest(k) = localDigest(absolutePath(k));
+            digest(k) = fileSha256(absolutePath(k));
         end
     end
 
@@ -273,22 +273,6 @@ function localRequireToolkitVersion(kernelFile, toolkit)
             'not warned about. NAIF ships pck00011_n0066.tpc for older ', ...
             'toolkits.'], toolkit);
     end
-end
-
-function digest = localDigest(fileName)
-%LOCALDIGEST SHA-256 of a file, streamed so a 2.6 GB kernel does not load.
-
-    digester = java.security.MessageDigest.getInstance('SHA-256');
-    stream = java.io.FileInputStream(java.io.File(char(fileName)));
-    cleanup = onCleanup(@() stream.close());
-    buffer = zeros(1, 1048576, 'int8');
-    count = stream.read(buffer);
-    while count > 0
-        digester.update(buffer, 0, count);
-        count = stream.read(buffer);
-    end
-    digest = string(lower(reshape(dec2hex(typecast( ...
-        digester.digest(), 'uint8')).', 1, [])));
 end
 
 function [namedEphemeris, generationVerified, generations] = localCheckPairing( ...

@@ -564,6 +564,9 @@ classdef TestDispatch < matlab.unittest.TestCase
             % once per session and folder - and only for the preference, because
             % an argument or a variable is visible where it is set.
             isolation = TestDispatch.isolatedFromThePool();  %#ok<NASGU>
+            % THIS TEST ASSERTS A WARNING, SO IT CONSUMES IT (WarningRecordingPlugin):
+            % until rev. 1.261 the report listed oldLayout as a warning nobody claimed.
+            consumeWarning = onCleanup(@() lastwarn('', ''));
             old = string(tempname());
             cleanupFolder = onCleanup(@() TestDispatch.removeIfPresent(old));
             mkdir(old);
