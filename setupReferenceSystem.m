@@ -21,8 +21,6 @@ function status = setupReferenceSystem(options)
 %
 %   status = setupReferenceSystem(DataPool="E:\DATAPOOL") names and stores the pool.
 %   status = setupReferenceSystem(Save=false) sets the path for this session only.
-%   status = setupReferenceSystem(MovePool=true) moves kernels out of the old
-%            <pool>/Ephemeris/spice into <pool>/SPICE.
 %   status = setupReferenceSystem(Verbose=false) prints nothing.
 %   status = setupReferenceSystem(Build="always") rebuilds everything.
 %   status = setupReferenceSystem(Build="never") only reports, building nothing.
@@ -46,14 +44,6 @@ function status = setupReferenceSystem(options)
 %   ----              ----   ----      -----  -----------
 %   options.Save      1x1    logical   -      Call savepath so the entry
 %                                             survives a restart. Default true.
-%   options.MovePool  1x1    logical   -      Move kernels found in the old
-%                                            folder <pool>/Ephemeris/spice
-%                                            into <pool>/SPICE. Default
-%                                            false: they are only reported.
-%                                            A name already in SPICE/ is
-%                                            never overwritten. It moves the
-%                                            user's own files and downloads
-%                                            nothing.
 %   options.Verbose   1x1    logical   -      Print a summary to the command
 %                                             window, with the data block of
 %                                             docs/DATA_POOL.md section 5.
@@ -65,6 +55,9 @@ function status = setupReferenceSystem(options)
 %   Downloader and TestDataSources. Setup no longer downloads; passing any
 %   of them raises setupReferenceSystem:optionRemoved, which names
 %   referenceSystem.downloadData and its equivalent option.
+%   REMOVED IN 5.0 (D136): MovePool. The old folder <pool>/Ephemeris/spice
+%   is no longer read or reported; passing MovePool raises optionRemoved,
+%   which says to move the kernels into <pool>/SPICE by hand.
 %   options.Build     1x1    string    -      Whether to build the MEX gateway
 %                                             and the documentation: "auto"
 %                                             (default, build when the sources
@@ -136,9 +129,6 @@ function status = setupReferenceSystem(options)
 %                                                 digest is downloadData's).
 %                                                 Folder and Path start with
 %                                                 "<pool>" without a pool.
-%   .movePool             1x1    struct    -      .oldFolder, .found, .moved,
-%                                                 .kept: kernels in the old
-%                                                 <pool>/Ephemeris/spice.
 %   .toolkit              1x1    string    -      Whether NAIF MICE is on the
 %                                                 path (never installed).
 %   .leapSecondTable      1x1    string    -      The leap-second source and
@@ -215,7 +205,9 @@ function status = setupReferenceSystem(options)
 %   organisation's plan of 2026-11-29 and its D11 of 2026-11-30, here D135):
 %   Fetch, KernelSet, KernelSpan, TestData, Downloader and TestDataSources
 %   are refused with optionRemoved, whose message names the downloadData
-%   call that replaces them. The test suite passes Save=false and
+%   call that replaces them; MovePool, removed in 5.0 with the old folder
+%   it moved from (D136), is refused the same way. The test suite passes
+%   Save=false and
 %   Verbose=false, since a suite that saved the path would be changing the
 %   machine it is measuring.
 %
@@ -243,8 +235,10 @@ function status = setupReferenceSystem(options)
 %       DataPool and DataFolder name two different folders.
 %   referenceSystem:setupReferenceSystem:optionRemoved
 %       A download option removed in 4.0 was passed (Fetch, KernelSet,
-%       KernelSpan, TestData, Downloader, TestDataSources). The message names
-%       referenceSystem.downloadData and its equivalent.
+%       KernelSpan, TestData, Downloader, TestDataSources), or MovePool,
+%       removed in 5.0. The message names the replacement:
+%       referenceSystem.downloadData and its equivalent, or for MovePool a
+%       move by hand into <pool>/SPICE.
 %
 %   Warnings, all suppressible by identifier:
 %   referenceSystem:setupReferenceSystem:packageFolderRemoved
@@ -271,10 +265,10 @@ function status = setupReferenceSystem(options)
 % See also RUNTESTSUITE, MEXINFO, TOOLBOXVERSION, DOWNLOADDATA, DATACATALOGUE.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v4.0
+% referenceSystem v5.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 13:45 (CEST, UTC+02:00)
-% Revised: 2026-11-30 21:30 (CET, UTC+01:00)
+% Revised: 2026-11-30 23:00 (CET, UTC+01:00)
 % -------------------------------------------------------------------------
 
     arguments
@@ -284,16 +278,17 @@ function status = setupReferenceSystem(options)
             ["auto", "always", "never"])} = "auto"
         options.DataPool (1,1) string = ""
         options.DataFolder (1,1) string = ""
-        options.MovePool (1,1) logical = false
-        % REMOVED IN 4.0 (D135). Declared only so that passing one raises
-        % optionRemoved with its replacement, instead of MATLAB's generic
-        % "invalid name", which says nothing about where the option went.
+        % REMOVED IN 4.0 (D135), MovePool IN 5.0 (D136). Declared only so
+        % that passing one raises optionRemoved with its replacement, instead
+        % of MATLAB's generic "invalid name", which says nothing about where
+        % the option went.
         options.Fetch = []
         options.KernelSet = []
         options.KernelSpan = []
         options.TestData = []
         options.Downloader = []
         options.TestDataSources = []
+        options.MovePool = []
     end
 
     refuseRemovedOptions(options);
@@ -407,10 +402,6 @@ function status = setupReferenceSystem(options)
             'Online at all.'], documentation.reason);
     end
 
-    % D134: OLD FOLDERS ARE REPORTED, AND MOVED ONLY ON REQUEST. Run before
-    % the data check, so a kernel moved into SPICE/ is reported [ok].
-    movePool = performMovePool(dataPool, options.MovePool);
-
     % D135: THE DATA ARE CHECKED, NEVER FETCHED. After the path is set,
     % because the catalogue is a package function.
     data = dataState(dataPool);
@@ -429,7 +420,6 @@ function status = setupReferenceSystem(options)
         'kernels', kernelState(dataPool.SPICE), ...
         'toolkit', toolkitState(), ...
         'data', data, ...
-        'movePool', movePool, ...
         'mex', mexState, ...
         'leapSecondTable', mexState.leapSecondsSummary, ...
         'documentation', documentation, ...
@@ -776,13 +766,14 @@ function [dataFolder, dataPool] = resolveDataFolder(dataPoolOption, dataFolderOp
 end
 
 function refuseRemovedOptions(options)
-%REFUSEREMOVEDOPTIONS Name the replacement of a download option removed in 4.0.
-%   D135: setup downloads nothing. Each removed option is answered with the
-%   downloadData call that does what it did, so a script written for 3.x
-%   fails with its fix in the message rather than with "invalid name".
+%REFUSEREMOVEDOPTIONS Name the replacement of an option removed in 4.0 or 5.0.
+%   D135: setup downloads nothing. Each removed download option is answered
+%   with the downloadData call that does what it did, so a script written
+%   for 3.x fails with its fix in the message rather than with "invalid
+%   name". D136: MovePool went in 5.0 with the old folder it moved from.
 
     removed = ["Fetch", "KernelSet", "KernelSpan", "TestData", "Downloader", ...
-        "TestDataSources"];
+        "TestDataSources", "MovePool"];
     replacement = [ ...
         "referenceSystem.downloadData(products), products ""EOP"", ""SPICE"" or both"; ...
         "referenceSystem.downloadData(""SPICE"", Set = ...)"; ...
@@ -790,14 +781,18 @@ function refuseRemovedOptions(options)
         "referenceSystem.downloadData() to fill the pool the realdata " + ...
             "tests read; the other tests read committed files only"; ...
         "referenceSystem.downloadData(..., Downloader = ...)"; ...
-        "referenceSystem.dataCatalogue(); test/data/SOURCES.json is gone"];
+        "referenceSystem.dataCatalogue(); test/data/SOURCES.json is gone"; ...
+        "a move by hand of the kernels from <pool>/Ephemeris/spice into " + ...
+            "<pool>/SPICE (docs/DATA_POOL.md section 3)"];
+    release = ["4.0", "4.0", "4.0", "4.0", "4.0", "4.0", "5.0"];
+    reason = [repmat("setup no longer downloads (docs/DATA_POOL.md section 5, D135)", 1, 6), ...
+        "the old folder <pool>/Ephemeris/spice is no longer read (D136)"];
     given = arrayfun(@(name) ~isempty(options.(name)), removed);
     if any(given)
         k = find(given, 1);
         error('referenceSystem:setupReferenceSystem:optionRemoved', ...
-            ['setupReferenceSystem option %s was removed in referenceSystem 4.0: ', ...
-            'setup no longer downloads (docs/DATA_POOL.md section 5, D135). ', ...
-            'Use %s instead.'], removed(k), replacement(k));
+            ['setupReferenceSystem option %s was removed in referenceSystem %s: ', ...
+            '%s. Use %s instead.'], removed(k), release(k), reason(k), replacement(k));
     end
 end
 
@@ -867,45 +862,6 @@ function printData(status)
         fprintf(['  fetch the %d missing file(s), ~%.0f MB, with ', ...
             'referenceSystem.downloadData(["%s"])\n'], sum(missing), ...
             sum(data.Bytes(missing), 'omitnan')/1e6, strjoin(products, '", "'));
-    end
-end
-
-function report = performMovePool(dataPool, move)
-%PERFORMMOVEPOOL Report, and on request move, kernels left in an old folder.
-%   docs/DATA_POOL.md section 3: <pool>/Ephemeris/spice/ becomes <pool>/SPICE/,
-%   and the old folder is read for one release. Files move only when
-%   MovePool is true, never by default; a file whose name is already in
-%   SPICE/ is left where it is and reported, because two copies may differ.
-%   The old folder name is a migration fact, spelled here and nowhere else.
-
-    report = struct('oldFolder', "", 'found', strings(0, 1), ...
-        'moved', strings(0, 1), 'kept', strings(0, 1));
-    if strlength(dataPool.root) == 0
-        return
-    end
-    oldFolder = string(fullfile(dataPool.root, 'Ephemeris', 'spice'));
-    report.oldFolder = oldFolder;
-    if ~isfolder(oldFolder)
-        return
-    end
-    entry = [dir(fullfile(oldFolder, '*.bsp')); dir(fullfile(oldFolder, '*.bpc')); ...
-        dir(fullfile(oldFolder, '*.tpc')); dir(fullfile(oldFolder, '*.tf'))];
-    entry = entry(~[entry.isdir]);
-    report.found = string({entry.name}).';
-    if ~move || isempty(report.found)
-        return
-    end
-    if ~isfolder(dataPool.SPICE)
-        mkdir(dataPool.SPICE);
-    end
-    for k = 1:numel(report.found)
-        target = fullfile(dataPool.SPICE, report.found(k));
-        if isfile(target)
-            report.kept(end+1, 1) = report.found(k);
-        else
-            movefile(fullfile(oldFolder, report.found(k)), target);
-            report.moved(end+1, 1) = report.found(k);
-        end
     end
 end
 
@@ -1063,16 +1019,6 @@ function printSummary(status)
         fprintf('  doc     : NOT registered - %s\n', status.documentation.reason);
     end
     fprintf('  toolkit : %s\n', status.toolkit);
-    if ~isempty(status.movePool.found)
-        if isempty(status.movePool.moved) && isempty(status.movePool.kept)
-            fprintf(['  old     : %s holds %d kernel(s), read for one release; ', ...
-                'setupReferenceSystem(MovePool = true) moves them to SPICE/\n'], ...
-                status.movePool.oldFolder, numel(status.movePool.found));
-        else
-            fprintf('  old     : moved %d kernel(s) to SPICE/, kept %d already there\n', ...
-                numel(status.movePool.moved), numel(status.movePool.kept));
-        end
-    end
     if isempty(status.eopSources)
         fprintf('  EOP     : none found; supply a series to readEop\n');
     else

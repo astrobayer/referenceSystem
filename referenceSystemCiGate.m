@@ -87,7 +87,7 @@ function referenceSystemCiGate(options)
 % See also SETUPREFERENCESYSTEM, REFERENCESYSTEM.RUNTESTSUITE
 %
 % -------------------------------------------------------------------------
-% referenceSystem v4.0
+% referenceSystem v5.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-08-21 15:20 (CEST, UTC+02:00)
 % Revised: 2026-11-30 21:45 (CET, UTC+01:00) - rev. 1.262, Suite tiers, no fetch

@@ -46,20 +46,19 @@ is the one authority for the pool root and resolves it in this order:
 3. the shared preference `astrobayer/dataPool`, which
    `referenceSystem.dataFolder("E:\DATAPOOL")` and any astrobayer setup given
    `DataPool` write, and which persists across sessions;
-4. for one release only, with the warning `referenceSystem:dataFolder:legacySource`:
-   the retired preference `referenceSystem/dataFolder`, then `READING_DATA_POOL`;
-5. otherwise a refusal, `referenceSystem:dataFolder:noDataPool`. There is no
+4. otherwise a refusal, `referenceSystem:dataFolder:noDataPool`. There is no
    default inside the toolbox folder.
 
 **Without a pool, setup still installs the toolbox** and prints how to set
-`DATAPOOL`; missing data never make it fail. `referenceSystem.dataFolder("reset")` discards both preferences. The
+`DATAPOOL`; missing data never make it fail. `referenceSystem.dataFolder("reset")` discards the preference. The
 two EOP tables committed to `data/` are part of the repository and stay there;
-nothing downloads into `data/`. Kernels left in the old `<pool>/Ephemeris/spice`
-are reported, and moved into `<pool>/SPICE` only by `MovePool=true`.
+nothing downloads into `data/`. Since 5.0 the retired preference
+`referenceSystem/dataFolder`, `READING_DATA_POOL` and the old folder
+`<pool>/Ephemeris/spice` are no longer read; move kernels still there into
+`<pool>/SPICE` by hand.
 
 ```matlab
 >> setupReferenceSystem(DataPool="E:\DATAPOOL")  % name and store the pool once
->> setupReferenceSystem(MovePool=true)     % move kernels out of Ephemeris/spice
 >> setupReferenceSystem(Save=false)        % this session only
 >> setupReferenceSystem(Verbose=false)     % no summary
 >> setupReferenceSystem(Build="always")    % rebuild everything
@@ -68,9 +67,9 @@ are reported, and moved into `<pool>/SPICE` only by `MovePool=true`.
 ```
 
 The 3.x download options of setup (`Fetch`, `KernelSet`, `KernelSpan`,
-`TestData`, `Downloader`, `TestDataSources`) are refused with
-`referenceSystem:setupReferenceSystem:optionRemoved`, which names the
-`downloadData` call that replaces each. The NAIF MICE toolkit, which the
+`TestData`, `Downloader`, `TestDataSources`) and 4.x's `MovePool` are refused with
+`referenceSystem:setupReferenceSystem:optionRemoved`, which names what replaces
+each. The NAIF MICE toolkit, which the
 `realdata` tests use, is detected and never installed; see `docs/DATA_POOL.md`
 section 6.4.
 
