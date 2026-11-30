@@ -520,6 +520,12 @@ classdef TestDispatch < matlab.unittest.TestCase
             % and retires referenceSystem/dataFolder in the same call; a
             % reset discards both.
             isolation = TestDispatch.isolatedFromThePool();  %#ok<NASGU>
+            % The reset deliberately falls through to READING_DATA_POOL, whose
+            % legacySource warning is asserted by
+            % dataFolder_contract_legacySourcesWarnOnceAndNameTheReplacement;
+            % here it is a by-product, so it is silenced as well as consumed.
+            warningState = warning('off', 'referenceSystem:dataFolder:legacySource');
+            restoreWarning = onCleanup(@() warning(warningState));
             consumeWarning = onCleanup(@() lastwarn('', ''));
             fallback = fullfile(tempname(), "rsReadingPool");
             cleanupFallback = onCleanup(@() TestDispatch.removeIfPresent(fallback));
