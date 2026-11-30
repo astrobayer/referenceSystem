@@ -559,6 +559,14 @@ classdef TestEop < matlab.unittest.TestCase
             % headroom over the difference it is looking for. Under "linear"
             % the same rows are worth exactly zero away from the boundary,
             % which is why the spline leg is the one that carries this test.
+            %
+            % preUtcRowsIgnored is asserted by its own tests; here every
+            % untrimmed call raises it as a by-product, so it is silenced as
+            % well as consumed. Silencing does not hide it from lastwarn, so
+            % the warning-free check below still sees a regression.
+            warningState = warning('off', ...
+                'referenceSystem:interpolateEop:preUtcRowsIgnored');
+            restoreWarning = onCleanup(@() warning(warningState));
             consumeWarning = onCleanup(@() lastwarn('', ''));
             eop = referenceSystem.readEop(testCase.fixture('eop20c04PreUtc.txt'));
             firstUtcDay = TestEop.firstUtcDay();

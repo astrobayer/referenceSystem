@@ -1211,6 +1211,12 @@ classdef TestRotation < matlab.unittest.TestCase
             % Registered as a cleanup so it fires on pass, on failure and on a
             % filtered assumption alike. See WarningRecordingPlugin.
             consumeWarning = onCleanup(@() lastwarn('', ''));
+            % Building the fixture beyond the table converts its epochs to TT,
+            % which raises leapSecondTable:dubiousYear (asserted in TestTime).
+            % That is fixture noise, not the warning under test, so it is
+            % silenced; the asserted rotationItrsToGcrs identifier is not.
+            warningState = warning('off', 'referenceSystem:leapSecondTable:dubiousYear');
+            restoreWarning = onCleanup(@() warning(warningState));
             % Decision D62: one warning per call, naming this function rather
             % than leapSecondTable, which is not the function the user called.
             beyond = referenceSystem.leapSecondTable("validThroughDay") + 400;
