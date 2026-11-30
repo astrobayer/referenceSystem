@@ -19,7 +19,7 @@ classdef TestBodyFrames < matlab.unittest.TestCase
 %   fourteen unbalanced ends (rev. 1.139).
 %
 % -------------------------------------------------------------------------
-% referenceSystem v3.1
+% referenceSystem v4.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-30 22:10 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -78,13 +78,13 @@ classdef TestBodyFrames < matlab.unittest.TestCase
                 end
                 testCase.assumeFail(['No data pool is configured (DATAPOOL ', ...
                     'unset), so no kernels can be found; set DATAPOOL and run ', ...
-                    'setupReferenceSystem(Fetch = "kernels").']);
+                    'referenceSystem.downloadData("SPICE").']);
             end
             folder = location.SPICE;
             kernel = fullfile(folder, 'pck00011.tpc');
             testCase.assumeTrue(isfile(kernel), ...
                 "pck00011.tpc is not in " + folder + ...
-                "; run setupReferenceSystem(Fetch = ""kernels"").");
+                "; run referenceSystem.downloadData(""SPICE"").");
             ephemeris = referenceSystem.readEphemeris(string(kernel));
         end
 
@@ -255,57 +255,6 @@ classdef TestBodyFrames < matlab.unittest.TestCase
     end
 
     methods (Test, TestTags = {'reference'})
-
-        function bodyRotationElements_reference_pckAgreesWithTheBundledTable(testCase)
-            % THE CHECK D90 ORIGINALLY ASKED FOR, NOW POSSIBLE. pck00011.tpc is
-            % the machine-readable encoding of the same WGCCRE tables, produced
-            % by NAIF from the report independently of this toolbox's
-            % transcription. For the Table 1 bodies BOTH providers exist, so
-            % they can be compared - and they travel in opposite directions:
-            % "iau" assembles a rotation from transcribed angles, "pck" derives
-            % angles from a rotation SPICE built. A mistyped digit anywhere in
-            % Table 1 fails here.
-            %
-            % This is what makes the transcription safe rather than merely
-            % plausible: the orbital-pole test bounds it to 0.011 deg, this one
-            % bounds it to the tabulated digits.
-            ephemeris = testCase.requireOrientationKernels();
-            epoch = referenceSystem.daySecondToEpoch([51544 43200], "TT");
-
-            for name = ["sun", testCase.orbitingBody]
-                bundled = referenceSystem.rotationIcrfToBodyFixed(name, epoch);
-                fromKernel = referenceSystem.rotationIcrfToBodyFixed(name, ...
-                    epoch, Source = "pck", Ephemeris = ephemeris);
-
-                % AbsTol 2e-6 on matrix elements is about 0.4 arcsec, which
-                % bounds the LAST TABULATED DIGIT of the report rather than any
-                % arithmetic: W is given to 1e-6 deg for several bodies and the
-                % PCK carries the same rounding. A transcription error moves an
-                % element by orders more.
-                testCase.verifyEqual(fromKernel, bundled, 'AbsTol', 2e-6, ...
-                    sprintf('%s: bundled table and PCK disagree.', name));
-            end
-        end
-
-        function rotationIcrfToBodyFixed_reference_pckReachesTablesTwoAndThree(testCase)
-            % D100: Tables 2 and 3 are READ, not transcribed. This asserts the
-            % route actually works for a satellite and for a minor planet -
-            % bodies for which no independent orbital-pole oracle exists,
-            % which is precisely why they are not transcribed.
-            ephemeris = testCase.requireOrientationKernels();
-            epoch = referenceSystem.daySecondToEpoch([51544 43200], "TT");
-
-            for name = ["phobos", "io", "titan", "ceres", "vesta"]
-                rotation = referenceSystem.rotationIcrfToBodyFixed(name, ...
-                    epoch, Source = "pck", Ephemeris = ephemeris);
-                % AbsTol 1e-12: SPICE returns an orthonormal matrix and this
-                % bounds its roundoff, not any model.
-                testCase.verifyEqual(rotation*rotation.', eye(3), ...
-                    'AbsTol', 1e-12, ...
-                    sprintf('%s frame is not orthonormal.', name));
-                testCase.verifyEqual(det(rotation), 1, 'AbsTol', 1e-12);
-            end
-        end
 
         function rotationIcrfToBodyFixed_reference_matchesTheProseConstruction(testCase)
             % rotationIcrfToBodyFixed HAD NO reference COVERAGE AND THE SUITE
@@ -588,6 +537,61 @@ classdef TestBodyFrames < matlab.unittest.TestCase
                     'AbsTol', 0, sprintf('delta0 differs at epoch %d.', k));
                 testCase.verifyEqual(arcPrimeMeridian(k), primeMeridian, ...
                     'AbsTol', 0, sprintf('W differs at epoch %d.', k));
+            end
+        end
+
+    end
+
+    methods (Test, TestTags = {'reference', 'realdata'})
+
+        function bodyRotationElements_reference_pckAgreesWithTheBundledTable(testCase)
+            % THE CHECK D90 ORIGINALLY ASKED FOR, NOW POSSIBLE. pck00011.tpc is
+            % the machine-readable encoding of the same WGCCRE tables, produced
+            % by NAIF from the report independently of this toolbox's
+            % transcription. For the Table 1 bodies BOTH providers exist, so
+            % they can be compared - and they travel in opposite directions:
+            % "iau" assembles a rotation from transcribed angles, "pck" derives
+            % angles from a rotation SPICE built. A mistyped digit anywhere in
+            % Table 1 fails here.
+            %
+            % This is what makes the transcription safe rather than merely
+            % plausible: the orbital-pole test bounds it to 0.011 deg, this one
+            % bounds it to the tabulated digits.
+            ephemeris = testCase.requireOrientationKernels();
+            epoch = referenceSystem.daySecondToEpoch([51544 43200], "TT");
+
+            for name = ["sun", testCase.orbitingBody]
+                bundled = referenceSystem.rotationIcrfToBodyFixed(name, epoch);
+                fromKernel = referenceSystem.rotationIcrfToBodyFixed(name, ...
+                    epoch, Source = "pck", Ephemeris = ephemeris);
+
+                % AbsTol 2e-6 on matrix elements is about 0.4 arcsec, which
+                % bounds the LAST TABULATED DIGIT of the report rather than any
+                % arithmetic: W is given to 1e-6 deg for several bodies and the
+                % PCK carries the same rounding. A transcription error moves an
+                % element by orders more.
+                testCase.verifyEqual(fromKernel, bundled, 'AbsTol', 2e-6, ...
+                    sprintf('%s: bundled table and PCK disagree.', name));
+            end
+        end
+
+        function rotationIcrfToBodyFixed_reference_pckReachesTablesTwoAndThree(testCase)
+            % D100: Tables 2 and 3 are READ, not transcribed. This asserts the
+            % route actually works for a satellite and for a minor planet -
+            % bodies for which no independent orbital-pole oracle exists,
+            % which is precisely why they are not transcribed.
+            ephemeris = testCase.requireOrientationKernels();
+            epoch = referenceSystem.daySecondToEpoch([51544 43200], "TT");
+
+            for name = ["phobos", "io", "titan", "ceres", "vesta"]
+                rotation = referenceSystem.rotationIcrfToBodyFixed(name, ...
+                    epoch, Source = "pck", Ephemeris = ephemeris);
+                % AbsTol 1e-12: SPICE returns an orthonormal matrix and this
+                % bounds its roundoff, not any model.
+                testCase.verifyEqual(rotation*rotation.', eye(3), ...
+                    'AbsTol', 1e-12, ...
+                    sprintf('%s frame is not orthonormal.', name));
+                testCase.verifyEqual(det(rotation), 1, 'AbsTol', 1e-12);
             end
         end
 

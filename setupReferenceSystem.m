@@ -3,46 +3,34 @@ function status = setupReferenceSystem(options)
 %
 %   status = setupReferenceSystem() adds the folder containing this file to the
 %   MATLAB path, SAVES that path, removes any misconfigured or stale entry
-%   belonging to this toolbox, verifies that the package is reachable, FETCHES
-%   ALL ITS DATA INTO THE DATA POOL - both Earth orientation series, the full
-%   kernel set and the test data, stating the size first - prints a summary,
-%   and returns what it did.
+%   belonging to this toolbox, verifies that the package is reachable, CHECKS
+%   THE DATA POOL - for every file of referenceSystem.dataCatalogue it prints
+%   [ok] or [missing], and for a missing one where to get it and the folder it
+%   goes in - prints a summary, and returns what it did.
 %
 %   It is also the INSTALLER: it compiles the MEX gateway and builds the
 %   documentation whenever either is missing or out of date, so a fresh zip or
 %   git clone takes one command and not three. Every step is idempotent, so
 %   calling setup from startup.m costs milliseconds once all is in place.
 %
-%   THE DEFAULTS INSTALL EVERYTHING (docs/DATA_POOL.md section 5, D134).
-%   Calling this function with no arguments saves the path, builds what is
-%   missing, registers the documentation, and downloads every product this
-%   toolbox owns at its full extent - both EOP series and the full kernel set
-%   with both issues of DE440, about 850 MB on a first fetch, dominated by the
-%   650 MB small-body kernel - and the test data of test/data/SOURCES.json.
-%   The planned size is printed BEFORE the first transfer, and every file
-%   already in the pool is skipped, so later runs cost seconds. Everything
-%   goes to the DATA POOL, <pool>/EOP and <pool>/SPICE, never into the
-%   toolbox folder; see referenceSystem.dataFolder for how the pool is found.
-%   WITHOUT A POOL the downloads are skipped with the warning noDataPool and
-%   the installation still completes. A failed download does not stop setup;
-%   it is recorded and reported.
+%   SETUP DOWNLOADS NOTHING (referenceSystem 4.0, D135; docs/DATA_POOL.md
+%   section 5). The data are the user's to fetch: the summary names
+%   referenceSystem.downloadData as the one command that fetches what is
+%   missing, with its size. Missing data never make setup fail, and without a
+%   pool the summary says how to set DATAPOOL.
 %
 %   status = setupReferenceSystem(DataPool="E:\DATAPOOL") names and stores the pool.
 %   status = setupReferenceSystem(Save=false) sets the path for this session only.
-%   status = setupReferenceSystem(Fetch="none", TestData=false) downloads nothing.
-%   status = setupReferenceSystem(KernelSet="minimal", KernelSpan="short")
-%            takes de440s.bsp and gm_de440.tpc alone.
 %   status = setupReferenceSystem(MovePool=true) moves kernels out of the old
 %            <pool>/Ephemeris/spice into <pool>/SPICE.
 %   status = setupReferenceSystem(Verbose=false) prints nothing.
 %   status = setupReferenceSystem(Build="always") rebuilds everything.
 %   status = setupReferenceSystem(Build="never") only reports, building nothing.
 %
-%   The quiet, offline, session-only call - what a test or a read-only
-%   installation wants - is therefore:
+%   The quiet, session-only call - what a test or a read-only installation
+%   wants - is therefore:
 %
-%       status = setupReferenceSystem(Save=false, Fetch="none", ...
-%           TestData=false, Verbose=false);
+%       status = setupReferenceSystem(Save=false, Verbose=false);
 %
 %   Run it once, from anywhere:
 %
@@ -58,70 +46,34 @@ function status = setupReferenceSystem(options)
 %   ----              ----   ----      -----  -----------
 %   options.Save      1x1    logical   -      Call savepath so the entry
 %                                             survives a restart. Default true.
-%   options.Fetch     1x1    string    -      Bulk data to download before
-%                                            the summary: "all" (default),
-%                                            "eop", "kernels" or "none".
-%                                            The planned size is printed
-%                                            first. Without a data pool it
-%                                            is skipped with the warning
-%                                            setupReferenceSystem:noDataPool.
-%   options.KernelSet 1x1    string    -      How much kernel content, when
-%                                            Fetch asks for them: "minimal"
-%                                            (~33 MB), "orientation" or "all"
-%                                            (default, ~830 MB with both
-%                                            spans; it adds the 646 MB
-%                                            small-body kernel and the 17 MB
-%                                            de421.bsp). These accumulate.
-%                                            downloadKernels holds the
-%                                            catalogue and is the authority
-%                                            for every size here.
-%   options.KernelSpan 1x1   string    -      Which issue of the planetary
-%                                            ephemeris: "both" (default,
-%                                            the full set), "short"
-%                                            (de440s.bsp) or "full"
-%                                            (de440.bsp, ~120 MB planning
-%                                            figure, still an estimate).
-%                                            See downloadKernels.
-%                                            NOTE: setup DETECTS the NAIF MICE
-%                                            toolkit and reports it, but never
-%                                            installs it. See toolkitState.
-%   options.TestData  1x1    logical   -      Download the test data listed
-%                                            in test/data/SOURCES.json into
-%                                            their product folders, each
-%                                            checked against its SHA-256; a
-%                                            file already there with that
-%                                            digest is skipped. Default true.
 %   options.MovePool  1x1    logical   -      Move kernels found in the old
 %                                            folder <pool>/Ephemeris/spice
 %                                            into <pool>/SPICE. Default
 %                                            false: they are only reported.
 %                                            A name already in SPICE/ is
-%                                            never overwritten.
-%   options.Downloader 1x1   function  -      Called as Downloader(url,
-%                                  handle     target, timeout) for every
-%                                            transfer of this call; it must
-%                                            write target or raise. Default
-%                                            [] means websave. The seam a
-%                                            test injects so it never
-%                                            downloads.
-%   options.TestDataSources 1x1 string -      The test-data list. Default ""
-%                                            means test/data/SOURCES.json.
+%                                            never overwritten. It moves the
+%                                            user's own files and downloads
+%                                            nothing.
 %   options.Verbose   1x1    logical   -      Print a summary to the command
-%                                             window. Default true. It also
-%                                             announces each transfer, which a
-%                                             615 MB download needs: websave
-%                                             shows nothing, and silence is
-%                                             indistinguishable from a hang.
+%                                             window, with the data block of
+%                                             docs/DATA_POOL.md section 5.
+%                                             Default true. NOTE: setup
+%                                             DETECTS the NAIF MICE toolkit
+%                                             and reports it, but never
+%                                             installs it. See toolkitState.
+%   REMOVED IN 4.0 (D135): Fetch, KernelSet, KernelSpan, TestData,
+%   Downloader and TestDataSources. Setup no longer downloads; passing any
+%   of them raises setupReferenceSystem:optionRemoved, which names
+%   referenceSystem.downloadData and its equivalent option.
 %   options.Build     1x1    string    -      Whether to build the MEX gateway
 %                                             and the documentation: "auto"
 %                                             (default, build when the sources
 %                                             are newer than the product),
 %                                             "always" or "never".
-%   options.DataPool  1x1    string    -      ROOT OF THE DATA POOL,
-%                                             RESOLVED BEFORE ANYTHING IS
-%                                             FETCHED: EOP series go to
-%                                             <DataPool>/EOP, kernels to
-%                                             <DataPool>/SPICE. Default ""
+%   options.DataPool  1x1    string    -      ROOT OF THE DATA POOL whose
+%                                             <DataPool>/EOP and
+%                                             <DataPool>/SPICE the data
+%                                             check reads. Default ""
 %                                             means the pool dataFolder
 %                                             resolves (DATAPOOL, then the
 %                                             shared preference
@@ -165,8 +117,7 @@ function status = setupReferenceSystem(options)
 %                                                 pool root: the DataFolder
 %                                                 option resolved, or the pool
 %                                                 dataFolder resolves. "" when
-%                                                 no pool is configured, which
-%                                                 only Fetch="none" accepts.
+%                                                 no pool is configured.
 %   .dataPool             1x1    struct    -      The location struct of
 %                                                 referenceSystem.dataFolder:
 %                                                 .root, .source, .SPICE and
@@ -175,16 +126,16 @@ function status = setupReferenceSystem(options)
 %                                                 the tables committed to the
 %                                                 toolbox's data/, labelled.
 %   .kernels              Nx1    string    -      Kernels in <pool>/SPICE.
-%   .fetch                1x1    struct    -      .requested, .plannedBytes
-%                                                 (B, stated before the first
-%                                                 transfer), .skipped ("" or
-%                                                 the reason), .eop,
-%                                                 .kernelManifest, .failures,
-%                                                 .testData.
-%   .testData             Mx4    table     -      One row per test-data file:
-%                                                 Product, File, Path and
-%                                                 Status ("present",
-%                                                 "fetched", "FAILED | ...").
+%   .data                 Mx8    table     -      One row per default file
+%                                                 of dataCatalogue: Product,
+%                                                 Series, File, Url, Bytes,
+%                                                 Folder, Path and State -
+%                                                 "ok", "missing" or "size
+%                                                 differs" (a size check, so
+%                                                 setup stays cheap; the
+%                                                 digest is downloadData's).
+%                                                 Folder and Path start with
+%                                                 "<pool>" without a pool.
 %   .movePool             1x1    struct    -      .oldFolder, .found, .moved,
 %                                                 .kept: kernels in the old
 %                                                 <pool>/Ephemeris/spice.
@@ -195,20 +146,25 @@ function status = setupReferenceSystem(options)
 %   .ready                1x1    logical   -      True when the package resolves.
 %
 % METHOD
-%   DOWNLOADED DATA GOES TO THE DATA POOL AND NEVER INTO THE TOOLBOX (D133,
-%   D134, docs/DATA_POOL.md). The pool root is resolved by
+%   SETUP READS THE DATA POOL AND NEVER WRITES IT (D133, D135,
+%   docs/DATA_POOL.md). The pool root is resolved by
 %   referenceSystem.dataFolder - DataPool here, else DATAPOOL, else the
 %   shared preference astrobayer/dataPool, else for one release the retired
 %   fallbacks - and the products sit under it as SPICE/ and EOP/, spelled by
-%   dataFolder alone. Without a pool the toolbox is still installed and every
-%   download is skipped with a warning; nothing is raised. The two EOP tables
+%   dataFolder alone. For every default file of referenceSystem.dataCatalogue
+%   the summary prints [ok] or [missing], and for a missing file where it is
+%   published, its name and the folder it goes in; it ends with the
+%   downloadData call that fetches what is missing, and its size. Without a
+%   pool the toolbox is still installed, the same list is printed against
+%   <pool>, and its heading says how to set DATAPOOL; nothing is raised and
+%   nothing warns, because nothing was assumed. The two EOP tables
 %   committed to the repository's data/ folder are part of the toolbox, not
 %   downloads: they stay, nothing writes there, and the summary lists them
 %   beside the pool's.
 %
 %   DataPool IS STORED (D134). A named pool is written to the shared
 %   preference astrobayer/dataPool, as every astrobayer setup does, so a later
-%   bare downloadKernels(Mode="download") - or another toolbox - finds the
+%   bare downloadData() - or another toolbox - finds the
 %   same pool. DATAPOOL still outranks it, by the convention's order.
 %
 %   Three things are checked, in the order in which they break a session.
@@ -248,20 +204,20 @@ function status = setupReferenceSystem(options)
 %   version that was unpacked over this one. Both are reported. The layering test
 %   reads the same manifest for the same reason (D41); one authority, two readers.
 %
-%   Printing is confined to this function and to the Verbose flag. It is the one
-%   place in the toolbox where printing is permitted, because it runs before
-%   there is a toolbox to return anything through (section C.10).
+%   Printing is confined to this function, to downloadData and to their
+%   Verbose flags. Setup prints because it runs before there is a toolbox to
+%   return anything through (section C.10); downloadData because the size
+%   has to be stated before anything moves (D135).
 %
 %   THE DEFAULTS FOLLOW WHO CALLS THIS. The caller is almost always a person
 %   running the one documented command on a fresh clone, so the path is
-%   saved, the data are fetched, and the summary is printed. The owner's
-%   convention of 2026-11-28 (docs/DATA_POOL.md section 5) turned the fetch
-%   on by default, reversing D119: a step that downloads asks nothing, but it
-%   states the size before it starts and refuses when the pool is not set.
-%   The test suite passes Save=false, Fetch="none", TestData=false and
-%   Verbose=false, and injects a Downloader where it tests a fetch, since a
-%   suite that saved the path or pulled 850 MB would be changing the machine
-%   it is measuring.
+%   saved and the summary is printed. SINCE 4.0 NOTHING IS DOWNLOADED (the
+%   organisation's plan of 2026-11-29 and its D11 of 2026-11-30, here D135):
+%   Fetch, KernelSet, KernelSpan, TestData, Downloader and TestDataSources
+%   are refused with optionRemoved, whose message names the downloadData
+%   call that replaces them. The test suite passes Save=false and
+%   Verbose=false, since a suite that saved the path would be changing the
+%   machine it is measuring.
 %
 % ACCURACY
 %   Not applicable; the function configures the session and computes no
@@ -285,17 +241,12 @@ function status = setupReferenceSystem(options)
 %       DataFolder does not exist and could not be created.
 %   referenceSystem:setupReferenceSystem:twoPools
 %       DataPool and DataFolder name two different folders.
-%   referenceSystem:setupReferenceSystem:testDataSourcesMissing
-%       The test-data list does not exist. Caught: recorded in
-%       status.fetch.failures, never raised out of setup.
-%   referenceSystem:setupReferenceSystem:testDataDigest
-%       A transferred test-data file has another SHA-256 than its record.
-%       Caught: the file is discarded and its row reads "FAILED | ".
+%   referenceSystem:setupReferenceSystem:optionRemoved
+%       A download option removed in 4.0 was passed (Fetch, KernelSet,
+%       KernelSpan, TestData, Downloader, TestDataSources). The message names
+%       referenceSystem.downloadData and its equivalent.
 %
 %   Warnings, all suppressible by identifier:
-%   referenceSystem:setupReferenceSystem:noDataPool
-%       No data pool is configured, so every download is skipped and the
-%       toolbox is installed without its data. Set DATAPOOL or pass DataPool.
 %   referenceSystem:setupReferenceSystem:packageFolderRemoved
 %   referenceSystem:setupReferenceSystem:otherInstallationRemoved
 %   referenceSystem:setupReferenceSystem:pathNotSaved
@@ -306,44 +257,46 @@ function status = setupReferenceSystem(options)
 %   C.10 (installation and this entry point).
 %
 % EXAMPLE
-%   status = setupReferenceSystem();                  % install, fetch, save
+%   status = setupReferenceSystem();                  % install, check, save
 %   status = setupReferenceSystem( ...                % name the pool once
 %       DataPool="E:\DATAPOOL");
-%   status = setupReferenceSystem(Fetch="none", ...   % quiet and offline
-%       TestData=false, Save=false, Verbose=false);
+%   status = setupReferenceSystem(Save=false, ...     % quiet, this session
+%       Verbose=false);
+%   status.data(status.data.State ~= "ok", ["Product", "File"])
 %   t = referenceSystem.iersConstants();
 %
 % KEYWORDS
 %   setup, install, path, namespace, package, getting started
 %
-% See also RUNTESTSUITE, MEXINFO, TOOLBOXVERSION, DOWNLOADEOP, DOWNLOADKERNELS.
+% See also RUNTESTSUITE, MEXINFO, TOOLBOXVERSION, DOWNLOADDATA, DATACATALOGUE.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v3.1
+% referenceSystem v4.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 13:45 (CEST, UTC+02:00)
-% Revised: 2026-11-28 21:30 (CET, UTC+01:00)
+% Revised: 2026-11-30 21:30 (CET, UTC+01:00)
 % -------------------------------------------------------------------------
 
     arguments
         options.Save (1,1) logical = true
-        % D134 (docs/DATA_POOL.md section 5): EVERYTHING ON BY DEFAULT. The
-        % data are fetched, the size is stated before the first transfer, and
-        % without a pool the fetch is skipped with a warning, never an error.
-        options.Fetch (1,1) string {mustBeMember(options.Fetch, ...
-            ["none", "eop", "kernels", "all"])} = "all"
-        options.KernelSet (1,1) string = "all"
-        options.KernelSpan (1,1) string = "both"
         options.Verbose (1,1) logical = true
         options.Build (1,1) string {mustBeMember(options.Build, ...
             ["auto", "always", "never"])} = "auto"
         options.DataPool (1,1) string = ""
         options.DataFolder (1,1) string = ""
-        options.TestData (1,1) logical = true
         options.MovePool (1,1) logical = false
+        % REMOVED IN 4.0 (D135). Declared only so that passing one raises
+        % optionRemoved with its replacement, instead of MATLAB's generic
+        % "invalid name", which says nothing about where the option went.
+        options.Fetch = []
+        options.KernelSet = []
+        options.KernelSpan = []
+        options.TestData = []
         options.Downloader = []
-        options.TestDataSources (1,1) string = ""
+        options.TestDataSources = []
     end
+
+    refuseRemovedOptions(options);
 
     toolboxRoot = string(fileparts(mfilename('fullpath')));
     packageFolder = fullfile(toolboxRoot, '+referenceSystem');
@@ -409,10 +362,9 @@ function status = setupReferenceSystem(options)
             unlistedFile(1));
     end
 
-    % RESOLVED HERE, WHICH IS BEFORE performFetch AND BEFORE ANY REPORT READS
-    % IT. Both downloads and both of the state readers below take the folder as
-    % an argument, so this line is the single place the location is decided and
-    % nothing downstream can pick a different one.
+    % RESOLVED HERE, BEFORE ANY REPORT READS IT. The data check and the state
+    % readers below take the folder as an argument, so this line is the single
+    % place the location is decided and nothing downstream can pick another.
     [dataFolder, dataPool] = resolveDataFolder(options.DataPool, ...
         options.DataFolder);
 
@@ -455,16 +407,13 @@ function status = setupReferenceSystem(options)
             'Online at all.'], documentation.reason);
     end
 
-    % SECTION C.10 AGAIN: P22b adds a prerequisite, so setup learns to satisfy
-    % it in the same session. The fetch runs AFTER the path is set - it calls
-    % package functions - and BEFORE eopSource is read, so a series downloaded
-    % in this call is reported by this call rather than by the next one.
     % D134: OLD FOLDERS ARE REPORTED, AND MOVED ONLY ON REQUEST. Run before
-    % the fetch, so a kernel moved into SPICE/ is found there and not fetched
-    % a second time.
+    % the data check, so a kernel moved into SPICE/ is reported [ok].
     movePool = performMovePool(dataPool, options.MovePool);
 
-    fetch = performFetch(dataPool, options, toolboxRoot);
+    % D135: THE DATA ARE CHECKED, NEVER FETCHED. After the path is set,
+    % because the catalogue is a package function.
+    data = dataState(dataPool);
 
     report = struct( ...
         'toolboxRoot', toolboxRoot, ...
@@ -479,8 +428,7 @@ function status = setupReferenceSystem(options)
         'eopSources', eopSource(dataPool.EOP, fullfile(toolboxRoot, 'data')), ...
         'kernels', kernelState(dataPool.SPICE), ...
         'toolkit', toolkitState(), ...
-        'fetch', fetch, ...
-        'testData', fetch.testData, ...
+        'data', data, ...
         'movePool', movePool, ...
         'mex', mexState, ...
         'leapSecondTable', mexState.leapSecondsSummary, ...
@@ -751,7 +699,7 @@ function state = documentationState(toolboxRoot)
 end
 
 function [dataFolder, dataPool] = resolveDataFolder(dataPoolOption, dataFolderOption)
-%RESOLVEDATAFOLDER Decide which data pool this call uses, before any fetch.
+%RESOLVEDATAFOLDER Decide which data pool this call reads, before any report.
 %
 %   AN OMISSION AND A CHOICE ARE DISTINGUISHABLE, WHICH IS THE D113 IDIOM.
 %   The default is the empty string rather than a path, so this function can
@@ -760,12 +708,11 @@ function [dataFolder, dataPool] = resolveDataFolder(dataPoolOption, dataFolderOp
 %   because naming it is a deliberate act; an OMITTED one is whatever
 %   referenceSystem.dataFolder resolves, and no folder of setup's own.
 %
-%   D134: WITHOUT A POOL, SETUP STILL INSTALLS. An omitted pool that no rule
-%   resolves gives an empty location, whatever Fetch says; performFetch then
-%   skips every download with the warning noDataPool (docs/DATA_POOL.md
-%   section 5: a step that downloads refuses when the pool is not set), and
-%   the path, the build and the documentation are done regardless. There is
-%   no toolbox-folder fallback.
+%   WITHOUT A POOL, SETUP STILL INSTALLS. An omitted pool that no rule
+%   resolves gives an empty location; dataState then lists every file as
+%   missing below "<pool>" and the summary says how to set DATAPOOL
+%   (docs/DATA_POOL.md section 5), and the path, the build and the
+%   documentation are done regardless. There is no toolbox-folder fallback.
 %
 %   D134: A NAMED POOL IS STORED. DataPool (and its older name DataFolder)
 %   is written to the shared preference astrobayer/dataPool through
@@ -773,9 +720,9 @@ function [dataFolder, dataPool] = resolveDataFolder(dataPoolOption, dataFolderOp
 %   is set once for all of them. This call itself uses it as an argument.
 %
 %   A PATH THAT IS ALREADY A FILE IS REFUSED RATHER THAN WORKED AROUND. mkdir
-%   would fail later, inside a download, with the message of whichever transfer
-%   happened to go first; the caller would then be reading about a kernel when
-%   the defect is in their argument.
+%   would fail later, inside downloadData, with the message of whichever
+%   transfer happened to go first; the caller would then be reading about a
+%   kernel when the defect is in their argument.
 
     dataPoolOption = strtrim(dataPoolOption);
     dataFolderOption = strtrim(dataFolderOption);
@@ -828,316 +775,99 @@ function [dataFolder, dataPool] = resolveDataFolder(dataPoolOption, dataFolderOp
     referenceSystem.dataFolder(dataFolder);
 end
 
-function fetch = performFetch(dataPool, options, toolboxRoot)
-%PERFORMFETCH Download the external data the caller asked for, and only that.
-%   The bulk data (Fetch) and the test data (TestData) are the two download
-%   steps of docs/DATA_POOL.md section 5, each with its own off switch. The
-%   bulk sources are handled by the package functions that own them -
-%   downloadEop and downloadKernels - rather than by HTTP written here, so
-%   there is one place that knows where an EOP series lives and one that
-%   knows where a kernel does. The test data are read from
-%   test/data/SOURCES.json, each file checked against its SHA-256.
-%
-%   THE SIZE IS STATED BEFORE THE FIRST TRANSFER (D134). fetch.plannedBytes
-%   is the planning figure of everything not yet in the pool, from the
-%   kernel catalogue, the EOP figure below and the test-data list; Verbose
-%   prints it before anything moves.
-%
-%   WITHOUT A POOL NOTHING IS DOWNLOADED AND NOTHING IS RAISED. The warning
-%   referenceSystem:setupReferenceSystem:noDataPool says how to set one, and
-%   fetch.skipped carries the reason; the installation itself completes.
-%
-%   EVERY REQUESTED ITEM IS ATTEMPTED AND EVERY FAILURE IS RECORDED. Setup must
-%   not abort on a network error: a machine behind a proxy still wants its path
-%   set, its MEX built and its summary printed. The failures come back in the
-%   struct and, when Verbose, in the summary.
+function refuseRemovedOptions(options)
+%REFUSEREMOVEDOPTIONS Name the replacement of a download option removed in 4.0.
+%   D135: setup downloads nothing. Each removed option is answered with the
+%   downloadData call that does what it did, so a script written for 3.x
+%   fails with its fix in the message rather than with "invalid name".
 
-    fetch = struct('requested', options.Fetch, 'eop', strings(0, 1), ...
-        'kernelManifest', table(), 'failures', strings(0, 1), ...
-        'plannedBytes', 0, 'skipped', "", ...
-        'testData', emptyTestData());
-
-    if options.Fetch == "none" && ~options.TestData
-        return
-    end
-
-    if strlength(dataPool.root) == 0
-        fetch.skipped = "no data pool is configured";
-        warning('referenceSystem:setupReferenceSystem:noDataPool', ...
-            ['No data pool is configured, so setup downloads nothing (Fetch ', ...
-            '"%s", TestData %d) and installs the toolbox without its data. ', ...
-            'Set DATAPOOL (Windows: setx DATAPOOL E:\\DATAPOOL) or run ', ...
-            'setupReferenceSystem(DataPool = path) once.'], ...
-            options.Fetch, options.TestData);
-        return
-    end
-
-    testSources = strings(0, 1);
-    sourcesFile = options.TestDataSources;
-    if strlength(sourcesFile) == 0
-        sourcesFile = fullfile(toolboxRoot, "test", "data", "SOURCES.json");
-    end
-    if options.TestData
-        try
-            testSources = readTestDataSources(sourcesFile);
-        catch failure
-            fetch.failures(end+1, 1) = "test data: " + string(failure.message);
-            testSources = [];
-        end
-    end
-
-    [fetch.plannedBytes, planText] = plannedDownload(dataPool, options, ...
-        testSources);
-    if options.Verbose
-        fprintf(['referenceSystem: fetching up to ~%.0f MB into %s (%s); ', ...
-            'files already there are skipped.\n'], ...
-            fetch.plannedBytes/1e6, dataPool.root, planText);
-    end
-
-    if ismember(options.Fetch, ["eop", "all"])
-        % BOTH SERIES, BECAUSE THEY ANSWER DIFFERENT QUESTIONS. EOP 20 C04 is
-        % the final smoothed solution and stops well short of today;
-        % finals2000A carries the rapid values and the predictions that cover
-        % the gap. A session given only one of them discovers the other was
-        % needed when an arc falls off the end of a table.
-        for series = ["EOP 20 C04", "finals2000A"]
-            try
-                file = referenceSystem.downloadEop(series, ...
-                    CacheDir = dataPool.EOP, Downloader = options.Downloader);
-                fetch.eop(end+1, 1) = string(file);
-            catch failure
-                fetch.failures(end+1, 1) = series + ": " + ...
-                    string(failure.message);
-            end
-        end
-    end
-
-    if ismember(options.Fetch, ["kernels", "all"])
-        announce = @(varargin) [];
-        if options.Verbose
-            announce = @announceTransfer;
-        end
-        % downloadKernels WARNS on a partial fetch and returns the manifest;
-        % it does not throw. Rev. 1.134 had it throwing, and the first real run
-        % showed why that was wrong: the four kernels that arrived were on
-        % disk but the manifest describing them was destroyed by the
-        % exception, so this function reported "0 kernels" (decision D98). The
-        % warning is suppressed here only because the FAILED rows are reported
-        % individually below, which is strictly more information.
-        previousWarning = warning('off', ...
-            'referenceSystem:downloadKernels:incompleteFetch');
-        restoreWarning = onCleanup(@() warning(previousWarning));
-        try
-            fetch.kernelManifest = referenceSystem.downloadKernels( ...
-                Set = options.KernelSet, Span = options.KernelSpan, ...
-                Mode = "download", ...
-                CacheDir = dataPool.SPICE, Announce = announce, ...
-                Downloader = options.Downloader);
-            failedRow = startsWith(fetch.kernelManifest.Status, "FAILED");
-            for k = find(failedRow).'
-                fetch.failures(end+1, 1) = fetch.kernelManifest.File(k) + ...
-                    ": " + extractAfter(fetch.kernelManifest.Status(k), ...
-                    "FAILED | ");
-            end
-        catch failure
-            % Only reached if downloadKernels fails before it has a manifest,
-            % e.g. an unwritable cache folder.
-            fetch.failures(end+1, 1) = "kernels: " + string(failure.message);
-        end
-    end
-
-    % LAST, SO A FILE THE KERNEL FETCH HAS JUST WRITTEN IS FOUND AND CHECKED
-    % RATHER THAN FETCHED TWICE: de440s.bsp is both a kernel and test data.
-    if ~isempty(testSources)
-        fetch.testData = performTestData(testSources, dataPool, options);
-        failedRow = startsWith(fetch.testData.Status, "FAILED");
-        for k = find(failedRow).'
-            fetch.failures(end+1, 1) = "test data " + fetch.testData.File(k) + ...
-                ": " + extractAfter(fetch.testData.Status(k), "FAILED | ");
-        end
-    end
-
-    if ~isempty(fetch.failures)
-        warning('referenceSystem:setupReferenceSystem:fetchIncomplete', ...
-            ['%d of the requested downloads did not complete. Setup itself ', ...
-            'succeeded; status.fetch.failures carries the reasons. The ', ...
-            'bundled SOFA ephemeris provider needs no downloads at all.'], ...
-            numel(fetch.failures));
+    removed = ["Fetch", "KernelSet", "KernelSpan", "TestData", "Downloader", ...
+        "TestDataSources"];
+    replacement = [ ...
+        "referenceSystem.downloadData(products), products ""EOP"", ""SPICE"" or both"; ...
+        "referenceSystem.downloadData(""SPICE"", Set = ...)"; ...
+        "referenceSystem.downloadData(""SPICE"", Span = ...)"; ...
+        "referenceSystem.downloadData() to fill the pool the realdata " + ...
+            "tests read; the other tests read committed files only"; ...
+        "referenceSystem.downloadData(..., Downloader = ...)"; ...
+        "referenceSystem.dataCatalogue(); test/data/SOURCES.json is gone"];
+    given = arrayfun(@(name) ~isempty(options.(name)), removed);
+    if any(given)
+        k = find(given, 1);
+        error('referenceSystem:setupReferenceSystem:optionRemoved', ...
+            ['setupReferenceSystem option %s was removed in referenceSystem 4.0: ', ...
+            'setup no longer downloads (docs/DATA_POOL.md section 5, D135). ', ...
+            'Use %s instead.'], removed(k), replacement(k));
     end
 end
 
-function [planned, text] = plannedDownload(dataPool, options, testSources)
-%PLANNEDDOWNLOAD The planning size of everything this call may download.
-%   Only files not yet in the pool count. The kernel figures are the
-%   catalogue's (downloadKernels is their authority); the EOP figure is the
-%   one below; the test data carry their measured size in SOURCES.json. A
-%   test-data file that the kernel fetch will bring anyway is not counted
-%   twice.
+function data = dataState(dataPool)
+%DATASTATE Each default catalogue file: where it belongs and whether it is there.
+%   Presence and SIZE only. Hashing the 646 MB small-body kernel on every
+%   setup would make a startup.m call cost seconds; the digest check belongs
+%   to downloadData, which skips a kernel only on a matching SHA-256. A file
+%   whose size differs from the catalogue's is reported, never touched. The
+%   EOP series grow daily, so for them presence is the whole check.
 
-    % MEASURED 2026-11-28 in E:\DATAPOOL\EOP: eopc04_20.1962-now 5184459 B,
-    % finals2000A.all 3776544 B. A planning figure: both series grow daily.
-    eopFile = ["eopc04_20.1962-now", "finals2000A.all"];
-    eopBytes = [5.2e6, 3.8e6];
-
-    kernelBytes = 0;
-    kernelFile = strings(0, 1);
-    if ismember(options.Fetch, ["kernels", "all"])
-        try
-            plan = referenceSystem.downloadKernels(Set = options.KernelSet, ...
-                Span = options.KernelSpan);
-            missing = ~isfile(fullfile(dataPool.SPICE, plan.File));
-            kernelBytes = sum(plan.ApproximateBytes(missing));
-            kernelFile = plan.File;
-        catch
-            % An unknown Set or Span is reported by the fetch itself.
-        end
-    end
-
-    eopTotal = 0;
-    if ismember(options.Fetch, ["eop", "all"])
-        % COUNTED WHEN ABSENT OR OLDER THAN downloadEop's DEFAULT MaxAge OF
-        % 7 DAYS, because downloadEop refreshes such a copy.
-        for k = 1:numel(eopFile)
-            entry = dir(fullfile(dataPool.EOP, eopFile(k)));
-            if isempty(entry) || datetime('now') - ...
-                    datetime(entry(1).datenum, 'ConvertFrom', 'datenum') > days(7)
-                eopTotal = eopTotal + eopBytes(k);
-            end
-        end
-    end
-
-    testBytes = 0;
-    for k = 1:height(testSources)
-        alsoKernel = testSources.Product(k) == "SPICE" && ...
-            any(kernelFile == testSources.File(k));
-        if ~alsoKernel && isfield(dataPool, testSources.Product(k)) && ...
-                ~isfile(fullfile(dataPool.(testSources.Product(k)), ...
-                testSources.File(k)))
-            testBytes = testBytes + testSources.Bytes(k);
-        end
-    end
-
-    planned = kernelBytes + eopTotal + testBytes;
-    text = sprintf('kernels %.0f MB, EOP %.0f MB, test data %.0f MB', ...
-        kernelBytes/1e6, eopTotal/1e6, testBytes/1e6);
-end
-
-function sources = readTestDataSources(file)
-%READTESTDATASOURCES The test-data list of docs/DATA_POOL.md section 5.
-%   test/data/SOURCES.json: one entry per file with its product folder, URL,
-%   size, SHA-256 and licence. The product is the name of a field of
-%   dataFolder's location (SPICE, EOP), so no folder is spelled here.
-
-    if ~isfile(file)
-        error('referenceSystem:setupReferenceSystem:testDataSourcesMissing', ...
-            'The test-data list %s does not exist.', file);
-    end
-    decoded = jsondecode(fileread(file));
-    entry = decoded.files;
-    if iscell(entry)
-        entry = [entry{:}];
-    end
-    count = numel(entry);
-    sources = table(strings(count, 1), strings(count, 1), strings(count, 1), ...
-        zeros(count, 1), strings(count, 1), ...
-        'VariableNames', ["Product", "File", "Url", "Bytes", "Sha256"]);
+    catalogue = referenceSystem.dataCatalogue();
+    catalogue = catalogue(catalogue.Default, :);
+    count = height(catalogue);
+    folder = strings(count, 1);
+    target = strings(count, 1);
+    state = repmat("missing", count, 1);
     for k = 1:count
-        sources.Product(k) = string(entry(k).product);
-        sources.File(k) = string(entry(k).file);
-        sources.Url(k) = string(entry(k).url);
-        sources.Bytes(k) = double(entry(k).bytes);
-        sources.Sha256(k) = lower(string(entry(k).sha256));
-    end
-end
-
-function result = emptyTestData()
-%EMPTYTESTDATA The test-data report with no rows.
-    result = table(strings(0, 1), strings(0, 1), strings(0, 1), strings(0, 1), ...
-        'VariableNames', ["Product", "File", "Path", "Status"]);
-end
-
-function result = performTestData(sources, dataPool, options)
-%PERFORMTESTDATA Fetch the test data into their product folders, checked.
-%   A file already there with the recorded SHA-256 is skipped ("present").
-%   A file already there with ANOTHER digest is left alone and reported as
-%   FAILED, because overwriting data a person put in the pool is not this
-%   function's call; a fresh transfer whose digest disagrees is discarded.
-
-    count = height(sources);
-    product = sources.Product;
-    targetPath = strings(count, 1);
-    status = strings(count, 1);
-    downloader = options.Downloader;
-    if isempty(downloader)
-        downloader = @(url, target, timeout) websave(target, url, ...
-            weboptions('Timeout', timeout, 'ContentType', 'binary'));
-    end
-
-    for k = 1:count
-        if ~isfield(dataPool, product(k)) || ismember(product(k), ["root", "source"])
-            status(k) = "FAILED | unknown product folder " + product(k);
+        product = catalogue.Product(k);
+        if strlength(dataPool.root) == 0
+            folder(k) = "<pool>" + filesep + product;
+            target(k) = folder(k) + filesep + catalogue.File(k);
             continue
         end
-        folder = dataPool.(product(k));
-        target = string(fullfile(folder, sources.File(k)));
-        targetPath(k) = target;
-
-        if isfile(target)
-            if sha256OfFile(target) == sources.Sha256(k)
-                status(k) = "present";
-            else
-                status(k) = "FAILED | " + target + " is present " + ...
-                    "with a SHA-256 other than the recorded one; left as it is";
+        folder(k) = dataPool.(product);
+        target(k) = string(fullfile(folder(k), catalogue.File(k)));
+        if isfile(target(k))
+            state(k) = "ok";
+            if product == "SPICE" && dir(target(k)).bytes ~= catalogue.Bytes(k)
+                state(k) = "size differs";
             end
-            continue
-        end
-
-        temporary = target + ".partial";
-        try
-            if ~isfolder(folder)
-                mkdir(folder);
-            end
-            if options.Verbose
-                fprintf('  fetching test data %-18s ~%.0f MB\n', ...
-                    sources.File(k), sources.Bytes(k)/1e6);
-            end
-            downloader(sources.Url(k), temporary, 900);
-            digest = sha256OfFile(temporary);
-            if digest ~= sources.Sha256(k)
-                error('referenceSystem:setupReferenceSystem:testDataDigest', ...
-                    'the transfer has SHA-256 %s, the record %s', digest, ...
-                    sources.Sha256(k));
-            end
-            movefile(temporary, target);
-            status(k) = "fetched";
-        catch failure
-            if isfile(temporary)
-                delete(temporary);
-            end
-            status(k) = "FAILED | " + string(failure.message);
         end
     end
-    result = table(product, sources.File, targetPath, status, ...
-        'VariableNames', ["Product", "File", "Path", "Status"]);
+    data = table(catalogue.Product, catalogue.Series, catalogue.File, ...
+        catalogue.Url, catalogue.Bytes, folder, target, state, 'VariableNames', ...
+        ["Product", "Series", "File", "Url", "Bytes", "Folder", "Path", "State"]);
 end
 
-function digest = sha256OfFile(file)
-%SHA256OFFILE Lower-case hexadecimal SHA-256 of a file, read in 1 MB blocks.
-%   The second copy of downloadKernels' localDescribe digest, because setup
-%   cannot reach a private package function; both read with fread, since a
-%   Java read into a MATLAB buffer fills a copy and hashes zeros.
-    digester = java.security.MessageDigest.getInstance('SHA-256');
-    fileId = fopen(file, 'r');
-    cleanup = onCleanup(@() fclose(fileId));
-    while true
-        block = fread(fileId, 1048576, '*uint8');
-        if isempty(block)
-            break
-        end
-        digester.update(typecast(block, 'int8'));
+function printData(status)
+%PRINTDATA The data block of docs/DATA_POOL.md section 5, and the next command.
+%   One line per file present; for a missing one also where it is published
+%   and the folder it goes in, so the user can fetch it by hand or with the
+%   downloadData call printed last.
+
+    data = status.data;
+    if strlength(status.dataFolder) == 0
+        fprintf('Data (no pool set: setx DATAPOOL <folder>, then restart MATLAB)\n');
+    else
+        fprintf('Data (pool %s, from %s)\n', status.dataFolder, status.dataPool.source);
     end
-    digest = string(lower(reshape(dec2hex(typecast( ...
-        digester.digest(), 'uint8')).', 1, [])));
+    for k = 1:height(data)
+        label = data.File(k);
+        if strlength(data.Series(k)) > 0
+            label = data.Series(k) + "   " + data.File(k);
+        end
+        if data.State(k) == "ok"
+            fprintf('  [ok]      %-6s %s\n', data.Product(k), label);
+            continue
+        end
+        fprintf('  [%s] %-6s %s\n', data.State(k), data.Product(k), label);
+        fprintf('            from  %s\n', data.Url(k));
+        fprintf('            to    %s%s\n', data.Folder(k), filesep);
+    end
+    missing = data.State ~= "ok";
+    if any(missing)
+        products = unique(data.Product(missing), 'stable');
+        fprintf(['  fetch the %d missing file(s), ~%.0f MB, with ', ...
+            'referenceSystem.downloadData(["%s"])\n'], sum(missing), ...
+            sum(data.Bytes(missing), 'omitnan')/1e6, strjoin(products, '", "'));
+    end
 end
 
 function report = performMovePool(dataPool, move)
@@ -1177,29 +907,6 @@ function report = performMovePool(dataPool, move)
             report.moved(end+1, 1) = report.found(k);
         end
     end
-end
-
-function count = kernelsOnDisk(fetch)
-%KERNELSONDISK Rows of the manifest whose kernel is now present.
-%   The manifest is an EMPTY table when only EOP was requested, and indexing a
-%   variable of an empty table is an error rather than an empty answer - so the
-%   height is checked first instead of being assumed non-zero.
-
-    count = 0;
-    if height(fetch.kernelManifest) == 0
-        return
-    end
-    count = sum(ismember(fetch.kernelManifest.Status, ["fetched", "present"]));
-end
-
-function announceTransfer(name, approximateBytes, index, total)
-%ANNOUNCETRANSFER Say what is about to move, since websave shows nothing.
-%   A 650 MB transfer with no output is indistinguishable from a hang. This
-%   printer is passed INTO the package function rather than living in it,
-%   because library code in this toolbox does not print (section C.1).
-
-    fprintf('  fetching %d/%d  %-26s ~%.0f MB\n', index, total, name, ...
-        approximateBytes/1048576);
 end
 
 function state = toolkitState()
@@ -1322,7 +1029,7 @@ function pathEntry = splitPath()
 end
 
 function printSummary(status)
-%PRINTSUMMARY The Verbose report; the only printing in this toolbox.
+%PRINTSUMMARY The Verbose report; with downloadData's, the only printing here.
 
     fprintf('referenceSystem %s is ready.\n', status.version);
     fprintf('  root    : %s\n', status.toolboxRoot);
@@ -1334,13 +1041,6 @@ function printSummary(status)
     for k = 1:numel(status.unlistedFiles)
         fprintf('  unlisted: %s.m is in the package but not in Contents.m\n', ...
             status.unlistedFiles(k));
-    end
-    if strlength(status.dataFolder) == 0
-        fprintf(['  data    : NO DATA POOL CONFIGURED. Set DATAPOOL, or call ', ...
-            'referenceSystem.dataFolder(path) once\n']);
-    else
-        fprintf('  data    : %s (from %s)\n', status.dataFolder, ...
-            status.dataPool.source);
     end
     fprintf('  MEX     : %s\n', status.mex.summary);
     fprintf('  leapsec : %s\n', status.leapSecondTable);
@@ -1363,30 +1063,6 @@ function printSummary(status)
         fprintf('  doc     : NOT registered - %s\n', status.documentation.reason);
     end
     fprintf('  toolkit : %s\n', status.toolkit);
-    if ~isempty(status.kernels)
-        for k = 1:numel(status.kernels)
-            fprintf('  kernel  : %s\n', status.kernels(k));
-        end
-    end
-    if strlength(status.fetch.skipped) > 0
-        fprintf('  fetch   : SKIPPED, %s\n', status.fetch.skipped);
-    elseif status.fetch.requested ~= "none" || height(status.testData) > 0
-        fprintf(['  fetched : %d EOP file(s), %d kernel(s), %d test file(s) ', ...
-            'checked, %d failure(s); planned ~%.0f MB\n'], ...
-            numel(status.fetch.eop), kernelsOnDisk(status.fetch), ...
-            sum(ismember(status.testData.Status, ["present", "fetched"])), ...
-            numel(status.fetch.failures), status.fetch.plannedBytes/1e6);
-        for k = 1:numel(status.fetch.failures)
-            fprintf('  FAILED  : %s\n', status.fetch.failures(k));
-        end
-    elseif isempty(status.kernels) || isempty(status.eopSources)
-        % D119 OWES D115 THIS LINE, and D134 keeps it for the caller who
-        % turned the fetch off: the silence about an empty pool is what was
-        % wrong, so the next command is printed.
-        fprintf(['  data    : nothing in the pool yet. To fetch it:\n', ...
-            '            setupReferenceSystem()               %% the size is printed first\n', ...
-            '            setupReferenceSystem(DataPool = path) %% to name the pool first\n']);
-    end
     if ~isempty(status.movePool.found)
         if isempty(status.movePool.moved) && isempty(status.movePool.kept)
             fprintf(['  old     : %s holds %d kernel(s), read for one release; ', ...
@@ -1405,6 +1081,9 @@ function printSummary(status)
         end
     end
     fprintf('  tests   : referenceSystem.runTestSuite()\n');
+    % D115/D119: SILENCE ABOUT AN EMPTY POOL WAS THE DEFECT, so the data block
+    % always ends with the command that fills it (D135: downloadData).
+    printData(status);
 end
 
 function text = addedText(pathAdded)

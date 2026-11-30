@@ -466,34 +466,32 @@ def chapterInstall(story, st, info):
     story.append(tableOf([
         ['What', 'Needed for', 'How'],
         ['EOP series', 'Everything. There is no built-in default and no zero '
-                       'fallback', 'Fetched by setup. Alone: <font '
-                       'face="Courier">setupReferenceSystem(\'Fetch\', "eop")'
-                       '</font>'],
+                       'fallback', 'Yours to place in the pool, or <font '
+                       'face="Courier">downloadData("EOP")</font>'],
         ['SPICE kernels', 'The <font face="Courier">"mice"</font> ephemeris '
                           'tier and PCK body frames',
-         'Fetched by setup. To see the bill first, <font face="Courier">'
-         'downloadKernels(\'Mode\', "list")</font>'],
+         'Yours to place, or <font face="Courier">downloadData("SPICE")'
+         '</font>; list and sizes: <font face="Courier">dataCatalogue()'
+         '</font>'],
         ['MICE toolkit', 'The same', 'Detected, never installed. It ships as '
                                      'platform-specific compiled MEX'],
         ['Geoid grid', 'Orthometric heights', 'Not bundled, for licensing and '
                                               'size reasons'],
     ], [32 * mm, 58 * mm, 60 * mm], st))
     story.append(Paragraph(
-        '<b>Nothing is fetched by default</b>: setup installs the toolbox and '
-        'leaves the data alone. Pass <font face="Courier">\'Fetch\', "all"'
-        '</font> to install it, roughly 700 MB on a first run and nothing at '
-        'all afterwards, because a file already on disk is skipped; '
-        '<font face="Courier">\'KernelSet\', "minimal"</font> leaves out the '
-        '650 MB small-body kernel. It goes to the shared data pool, never '
-        'into the toolbox: kernels to <font face="Courier">&lt;pool&gt;/SPICE'
-        '</font>, EOP series to <font face="Courier">&lt;pool&gt;/EOP</font>, '
-        'with the root found by <font face="Courier">'
-        'referenceSystem.dataFolder</font> - a stored choice, else the '
-        '<font face="Courier">DATAPOOL</font> variable - which refuses when '
-        'neither is set. The '
-        'exploratory call '
-        'remains the harmless one: <font face="Courier">downloadKernels()'
-        '</font> returns the plan and touches neither network nor disk.',
+        '<b>Setup never downloads</b> (D135): it lists every file of '
+        '<font face="Courier">referenceSystem.dataCatalogue</font> as [ok] or '
+        '[missing], with the source and the pool folder of a missing one, '
+        'and names the one function that downloads: <font face="Courier">'
+        'referenceSystem.downloadData()</font>, all of it, about 840 MB on a '
+        'first run, or <font face="Courier">downloadData(["EOP", "SPICE"])'
+        '</font> with <font face="Courier">Set</font> and <font '
+        'face="Courier">Span</font>. It states the size first, skips what is '
+        'already there, and writes to the shared data pool, never into the '
+        'toolbox: kernels to <font face="Courier">&lt;pool&gt;/SPICE</font>, '
+        'EOP series to <font face="Courier">&lt;pool&gt;/EOP</font>, with the '
+        'root found by <font face="Courier">referenceSystem.dataFolder</font>, '
+        'which refuses when none is set.',
         st['note']))
 
     story.append(Paragraph('3.2 &nbsp; Checking the installation',

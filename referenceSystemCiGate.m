@@ -8,7 +8,8 @@ function referenceSystemCiGate(options)
 %   green there. A name that carries the toolbox's cannot collide that way.
 %
 %   referenceSystemCiGate()
-%   referenceSystemCiGate(Suite="extended")
+%   referenceSystemCiGate(Suite="realdata")
+%   referenceSystemCiGate(Suite="speed")
 %
 %   Called by the CI (`matlab-actions/run-command`: `referenceSystemCiGate`) and usable as a
 %   local postflight (`matlab -batch referenceSystemCiGate`). It is the gate that protects
@@ -23,15 +24,18 @@ function referenceSystemCiGate(options)
 %               choice of what CI installs and what it tolerates is local.
 %
 % NAME-VALUE ARGUMENTS
-%   Suite   1x1   string   -   "unit" (default): every test WITHOUT the tag
-%                              speed - what a pull request runs since rev.
-%                              1.255 (owner, 2026-11-14: benchmarks apart from
-%                              the unit tests). "extended": the speed tests
-%                              only, with the BENCHMARKS table - the CI
-%                              workflow's manual 'extended' run. A class whose
-%                              every test is a speed test (TestPerformance)
-%                              is expected to contribute nothing to a unit
-%                              run and is not reported missing.
+%   Suite   1x1   string   -   The tier (D135, the organisation's D5):
+%                              "fast" (default): every test WITHOUT the tags
+%                              speed and realdata - what a pull request runs;
+%                              committed data only, 5 min or less on A8.
+%                              "realdata": the tests that read the user's
+%                              data pool (tag realdata); a skip for absent
+%                              data is intended (runTestSuite's allow-list).
+%                              "speed": the speed tests, with the BENCHMARKS
+%                              table. Both are started by hand
+%                              (workflow_dispatch, input tier). A class with
+%                              no test in the chosen tier is expected to
+%                              contribute nothing and is not reported missing.
 %
 % OUTPUT ARGUMENTS
 %   (none)      Side effects: console summary, the test report written by
@@ -83,14 +87,15 @@ function referenceSystemCiGate(options)
 % See also SETUPREFERENCESYSTEM, REFERENCESYSTEM.RUNTESTSUITE
 %
 % -------------------------------------------------------------------------
-% referenceSystem v3.1
+% referenceSystem v4.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-08-21 15:20 (CEST, UTC+02:00)
-% Revised: 2026-11-14 22:30 (CET, UTC+01:00) - rev. 1.255, Suite
+% Revised: 2026-11-30 21:45 (CET, UTC+01:00) - rev. 1.262, Suite tiers, no fetch
 % -------------------------------------------------------------------------
 
     arguments
-        options.Suite (1,1) string {mustBeMember(options.Suite, ["unit", "extended"])} = "unit"
+        options.Suite (1,1) string {mustBeMember(options.Suite, ...
+            ["fast", "realdata", "speed"])} = "fast"
     end
 
     toolboxRoot = string(fileparts(mfilename('fullpath')));
@@ -103,19 +108,11 @@ function referenceSystemCiGate(options)
     end
 
     % --- install ---------------------------------------------------------
-    % Save=false: the runner is ephemeral and savepath would either fail or
-    %   write a pathdef nothing reads.
-    % Fetch="kernels": the EOP tables are under revision control in data/, so
-    %   only the SPICE kernels have to come off the network. They go to
-    %   <pool>/SPICE of the data pool referenceSystem.dataFolder resolves
-    %   (D133, D134); without a configured pool setup skips every download
-    %   with the warning setupReferenceSystem:noDataPool and the
-    %   kernel-backed tests skip, so the gate needs DATAPOOL (CI sets it).
-    %   TestData is left at its default, true: de440s.bsp and pck00011.tpc
-    %   are kernels of this fetch anyway and are then checked by SHA-256.
-    %   KernelSpan
-    %   "short" selects de440s.bsp and excludes the full-span de440.bsp,
-    %   which no test needs and which is about 115 MB.
+    % Save=false: the runner is ephemeral, and CI never saves the MATLAB path
+    %   on the shared runner A8.
+    % NOTHING IS DOWNLOADED (D135). Setup reads the pool and prints what is
+    %   there; the fast tier reads committed files only, and the realdata
+    %   tier reads whatever the runner's pool holds.
     % Build="always" ON CI ONLY: a fresh checkout carries no compiled gateway,
     %   and forcing the build makes the MEX compile itself part of the gate
     %   rather than a side effect of "auto" that a cache could skip.
@@ -136,21 +133,21 @@ function referenceSystemCiGate(options)
     else
         buildMode = "auto";
     end
-    setupReferenceSystem('Save', false, 'Fetch', "kernels", ...
-        'KernelSet', "all", 'KernelSpan', "short", 'Build', buildMode, ...
-        'Verbose', true);
+    setupReferenceSystem('Save', false, 'Build', buildMode, 'Verbose', true);
 
     % --- run -------------------------------------------------------------
-    % Rev. 1.255: the unit suite is every tag but speed; the extended suite
-    % is speed alone. runTestSuite selects by tag, so the list is spelled out.
-    if options.Suite == "extended"
-        selected = "speed";
-    else
-        selected = ["contract", "reference", "precision", "vectorization", ...
-            "layering", "provenance", "diagnostics", "concurrency", "convergence"];
+    % D135: the fast tier is every test but the two optional tiers; each
+    % optional tier is its own tag.
+    excluded = strings(1, 0);
+    switch options.Suite
+        case "fast"
+            selected = "all";
+            excluded = ["speed", "realdata"];
+        otherwise
+            selected = options.Suite;
     end
     [results, reportFile, summary] = referenceSystem.runTestSuite( ...
-        'Verbose', true, 'Tags', selected);
+        'Verbose', true, 'Tags', selected, 'ExcludeTags', excluded);
 
     % --- gather the evidence ---------------------------------------------
     reason = strings(0, 1);
@@ -174,11 +171,13 @@ function referenceSystemCiGate(options)
     ranClass = unique(extractBefore(string({results.Name}) + "/", "/"));
     ranClass = regexprep(ranClass, '[\[\(][^\]\)]*[\]\)]', '');
     % A class with no test in the chosen tags is expected to be absent: in a
-    % unit run that is a class of speed tests only, in an extended run every
-    % class without one. The parse check (a class contributing NO test at
+    % fast run that is a class of speed or realdata tests only, in an optional
+    % tier every class without one of its tag. The parse check (a class contributing NO test at
     % all) is runTestSuite's and runs before the selection, so it holds.
     full = matlab.unittest.TestSuite.fromFolder(char(fullfile(toolboxRoot, 'test')));
-    inScope = arrayfun(@(t) any(ismember(string(t.Tags), selected)), full);
+    inScope = arrayfun(@(t) (selected == "all" || ...
+        any(ismember(string(t.Tags), selected))) && ...
+        ~any(ismember(string(t.Tags), excluded)), full);
     expected = unique(regexprep(extractBefore(string({full(inScope).Name}) + "/", "/"), ...
         '[\[\(][^\]\)]*[\]\)]', ''));
     missingClass = setdiff(intersect(onDisk, expected), ranClass);
@@ -193,7 +192,8 @@ function referenceSystemCiGate(options)
     end
 
     % --- verdict ---------------------------------------------------------
-    fprintf('\nreferenceSystemCiGate: suite %s (tags %s)\n', options.Suite, join(selected, ", "));
+    fprintf('\nreferenceSystemCiGate: suite %s (tags %s; excluded: %s)\n', ...
+        options.Suite, join(selected, ", "), strjoin([excluded, ""], " "));
     fprintf(['\nreferenceSystemCiGate: %d tests, %d passed, %d failed, %d skipped by ', ...
         'design, %d unexpected filters\n'], numel(results), ...
         sum([results.Passed]), failedCount, summary.intendedSkip, ...

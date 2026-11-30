@@ -12,7 +12,7 @@ classdef TestDispatch < matlab.unittest.TestCase
 %   anyway, which is precisely the defect being tested for.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v3.1
+% referenceSystem v4.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 12:20 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -402,8 +402,8 @@ classdef TestDispatch < matlab.unittest.TestCase
             testCase.verifyEqual(sort(string(fieldnames(status))), ...
                 sort(["toolboxRoot"; "version"; "matlabRelease"; "pathAdded"; ...
                 "pathSaved"; "removedFromPath"; "unlistedFiles"; "dataFolder"; ...
-                "dataPool"; "eopSources"; "kernels"; "toolkit"; "fetch"; ...
-                "testData"; "movePool"; "mex"; ...
+                "dataPool"; "eopSources"; "kernels"; "toolkit"; "data"; ...
+                "movePool"; "mex"; ...
                 "leapSecondTable"; "documentation"; "build"; "ready"]));
             testCase.verifyEmpty(status.unlistedFiles, ...
                 "Files left in the package by an older version: " + ...
@@ -631,43 +631,34 @@ classdef TestDispatch < matlab.unittest.TestCase
             testCase.verifyTrue(contains(message, "DATAPOOL"), message);
         end
 
-        function dataFolder_contract_isTheOneAuthorityBothDownloadersResolve(testCase)
-            % D119's WHOLE POINT. downloadEop and downloadKernels each carried
-            % a private localDefaultCache composing data/ from their own
-            % mfilename, so the toolbox held two answers to one question and a
-            % caller who moved one was surprised by the other.
-            %
-            % CHECKED STATICALLY, AND THE REASON IS WORTH WRITING DOWN. No
-            % public surface reveals the resolved default without a network
-            % call: "list" returns before CacheDir is read, "verify" issues a
-            % HEAD per row, and "download" is 660 MB. A test that provoked a
-            % transfer to observe a path would be network-dependent and would
-            % pass vacuously on any machine that could not reach NAIF - the
-            % defect D116's second allow-list row exists to record. What is
-            % asserted here is a spelling, so it is read as one.
-            %
-            % D133 ADDS THE PRODUCT FOLDER. Each downloader must read its own
-            % field of dataFolder's location - SPICE for the kernels, EOP for
-            % the series - and neither may append a folder name of its own.
-            product = ["SPICE", "EOP"];
-            name = ["downloadKernels", "downloadEop"];
-            for k = 1:numel(name)
-                source = string(fileread(which("referenceSystem." + name(k))));
-                testCase.verifyTrue(contains(source, ...
-                    "referenceSystem.dataFolder()"), ...
-                    name(k) + " no longer resolves through referenceSystem." + ...
-                    "dataFolder; the second copy of the location is back.");
-                testCase.verifyTrue(contains(source, "location." + product(k)), ...
-                    name(k) + " does not read location." + product(k) + ...
-                    " from dataFolder; the product folder has a second spelling.");
-                testCase.verifyFalse(contains(source, ...
-                    "fileparts(mfilename('fullpath'))), 'data')"), ...
-                    name(k) + " composes data/ from its own mfilename again. " + ...
-                    "D119 deleted that copy; it must not return.");
-                testCase.verifyFalse(contains(source, ...
-                    ["'" + product + "')", '"' + product + '")']), ...
-                    name(k) + " composes a product folder of its own (D133).");
-            end
+        function dataFolder_contract_isTheOneAuthorityDownloadDataResolves(testCase)
+            % D119's WHOLE POINT, CARRIED TO D135. The two downloaders each
+            % once composed data/ from their own mfilename, so the toolbox held
+            % two answers to one question. Their successor must write where
+            % dataFolder says: each file lands in location.<Product>, proved
+            % here BEHAVIOURALLY through an injected Downloader into a scratch
+            % pool, which D135 makes possible without the network. The static
+            % half refuses a folder name composed in the source.
+            isolation = TestDispatch.isolatedFromThePool();  %#ok<NASGU>
+            pool = string(tempname());
+            cleanupPool = onCleanup(@() TestDispatch.removeIfPresent(pool));
+
+            manifest = referenceSystem.downloadData("EOP", DataPool = pool, ...
+                Verbose = false, Downloader = @TestDispatch.writeFake);
+            [~, location] = referenceSystem.dataFolder(DataPool = pool);
+            testCase.verifyEqual(manifest.Path, ...
+                string(fullfile(location.EOP, manifest.File)), ...
+                'downloadData wrote somewhere dataFolder did not name.');
+            testCase.verifyTrue(all(isfile(manifest.Path)));
+
+            source = string(fileread(which("referenceSystem.downloadData")));
+            testCase.verifyTrue(contains(source, "referenceSystem.dataFolder("), ...
+                'downloadData no longer resolves the pool through dataFolder.');
+            testCase.verifyEmpty(regexp(source, ...
+                'fullfile\([^)\n]*["''](SPICE|EOP|data)["'']', 'match'), ...
+                'downloadData composes a product folder of its own (D133).');
+            testCase.verifyFalse(contains(source, "mfilename"), ...
+                'downloadData composes a path from its own location (D119).');
         end
 
         function dataFolder_contract_refusesAPathThatIsAnExistingFile(testCase)
@@ -688,46 +679,49 @@ classdef TestDispatch < matlab.unittest.TestCase
                 'A file was accepted as a data folder.');
         end
 
-        function downloadEop_contract_refusesWithoutAPoolBeforeAnyTransfer(testCase)
-            % D133: WITHOUT CacheDir THE SERIES GOES TO <pool>/EOP, AND
-            % WITHOUT A POOL IT GOES NOWHERE. The refusal is raised by
-            % dataFolder before websave is reached, so this needs no network:
-            % a call that reached the transfer would fail with downloadFailed
-            % or succeed, and either is a different identifier.
+        function downloadData_contract_refusesWithoutAPoolBeforeAnyTransfer(testCase)
+            % D133/D135: WITHOUT A POOL NOTHING IS WRITTEN ANYWHERE. The
+            % refusal is raised by dataFolder before the first transfer; the
+            % injected Downloader raises if it is reached, so a call that got
+            % that far would fail with another identifier.
             isolation = TestDispatch.isolatedFromThePool();  %#ok<NASGU>
             committed = fullfile(testCase.toolboxRoot(), 'data');
             before = TestDispatch.folderListing(committed);
 
-            testCase.verifyError(@() referenceSystem.downloadEop("finals2000A"), ...
+            testCase.verifyError(@() referenceSystem.downloadData("EOP", ...
+                Verbose = false, Downloader = @TestDispatch.refuseDownload), ...
                 'referenceSystem:dataFolder:noDataPool');
             testCase.verifyEqual(TestDispatch.folderListing(committed), before, ...
-                'downloadEop wrote into the toolbox data/ folder.');
+                'downloadData wrote into the toolbox data/ folder.');
         end
 
-        function downloadKernels_contract_noPoolRefusesDownloadNotList(testCase)
-            % D133: THE POOL IS RESOLVED ONLY WHEN SOMETHING IS TO BE
-            % WRITTEN. A listing reads no folder and must work on a machine
-            % that has not chosen a pool; a download without CacheDir must
-            % refuse before its first transfer - here proved without the
-            % network, since the refusal precedes every Url.
+        function dataCatalogue_contract_needsNoPoolAndNamesEveryPoolFolder(testCase)
+            % THE CATALOGUE IS READ WITHOUT A POOL: setup prints it on a
+            % machine that has none. Every product is a field of dataFolder's
+            % location, so no folder name is spelled in the catalogue.
             isolation = TestDispatch.isolatedFromThePool();  %#ok<NASGU>
-
-            manifest = referenceSystem.downloadKernels();
-            testCase.verifyTrue(all(manifest.Status == "listed"), ...
-                'Mode "list" must work without a data pool.');
-            testCase.verifyError(@() referenceSystem.downloadKernels( ...
-                Set = "minimal", Mode = "download"), ...
-                'referenceSystem:dataFolder:noDataPool');
+            catalogue = referenceSystem.dataCatalogue();
+            testCase.verifyClass(catalogue, 'table');
+            testCase.verifyEqual(string(catalogue.Properties.VariableNames), ...
+                ["Product", "Series", "File", "Url", "Set", "Span", "Default", ...
+                "Bytes", "Sha256", "Licence", "Purpose", "Note"]);
+            [~, location] = referenceSystem.dataFolder(DataPool = string(tempdir));
+            testCase.verifyTrue(all(isfield(location, cellstr(unique(catalogue.Product)))), ...
+                'A catalogue product is not a folder dataFolder spells.');
+            testCase.verifyEqual(numel(unique(catalogue.File)), height(catalogue), ...
+                'Two catalogue rows name the same file.');
+            isKernel = catalogue.Product == "SPICE";
+            testCase.verifyTrue(all(strlength(catalogue.Sha256(isKernel)) == 64), ...
+                'Every kernel row carries a SHA-256.');
+            testCase.verifyTrue(all(catalogue.Bytes(isKernel) > 0), ...
+                'Every kernel row carries a measured size.');
         end
 
-        function setupReferenceSystem_contract_dataFolderIsResolvedBeforeTheFetch(testCase)
-            % D118: THE OPTION IS ONLY WORTH ANYTHING IF IT IS RESOLVED BEFORE
-            % ANYTHING IS DOWNLOADED. Resolving it afterwards, or reporting it
-            % without using it, would look identical in the status struct and
-            % would put 660 MB in the wrong place. Fetch is "none" here, so
-            % what is asserted is the RESOLUTION and the folder creation; the
-            % ordering is guarded structurally by the fact that both downloads
-            % receive the folder as an argument and cannot pick another.
+        function setupReferenceSystem_contract_dataFolderIsResolvedAndStored(testCase)
+            % D118: A NAMED DataFolder IS RESOLVED, CREATED AND STORED before
+            % any report reads it. Since D135 nothing is fetched, so what is
+            % asserted is the resolution, the folder creation and the stored
+            % shared preference.
             originalPath = path();
             restorePath = onCleanup(@() path(originalPath));
             isolation = TestDispatch.isolatedFromThePool(); %#ok<NASGU>
@@ -768,16 +762,15 @@ classdef TestDispatch < matlab.unittest.TestCase
                 string(fullfile(status.dataFolder, 'SPICE')));
             testCase.verifyEqual(status.dataPool.EOP, ...
                 string(fullfile(status.dataFolder, 'EOP')));
+            testCase.verifyTrue(all(startsWith(status.data.Path, status.dataFolder)), ...
+                'The data check must read the pool setup resolved.');
         end
 
         function setupReferenceSystem_contract_omittedPoolIsNeverTheToolbox(testCase)
             % D113's idiom: an OMITTED DataFolder is not the same argument as
-            % one naming a folder. D119 made the omission follow a stored
-            % preference - otherwise a user who moved their data and then ran
-            % setup with no arguments would fetch 700 MB back into the toolbox
-            % tree. D133 removes the toolbox tree from the chain altogether:
-            % the omission follows the preference, then DATAPOOL, and with
-            % neither it is "" - reported, never <toolboxRoot>/data.
+            % one naming a folder. The omission follows the stored preference,
+            % then DATAPOOL, and with neither it is "" - reported, never
+            % <toolboxRoot>/data (D133).
             originalPath = path();
             restorePath = onCleanup(@() path(originalPath));
             isolation = TestDispatch.isolatedFromThePool(); %#ok<NASGU>
@@ -788,7 +781,7 @@ classdef TestDispatch < matlab.unittest.TestCase
             status = setupReferenceSystem(TestDispatch.setupOptionsForTesting{:});
             testCase.verifyEqual(status.dataFolder, preferred, ...
                 ['An omitted DataFolder must follow a stored preference, ', ...
-                'or setup fetches somewhere the user did not choose.']);
+                'or setup reports a pool the user did not choose.']);
             testCase.verifyEqual(status.dataPool.source, "preference");
 
             referenceSystem.dataFolder("reset");
@@ -804,133 +797,111 @@ classdef TestDispatch < matlab.unittest.TestCase
             unsetenv('DATAPOOL');
             status = setupReferenceSystem(TestDispatch.setupOptionsForTesting{:});
             testCase.verifyEqual(status.dataFolder, "", ...
-                ['Without any pool an offline setup must report none, not ', ...
-                'fall back to the toolbox folder.']);
+                ['Without any pool setup must report none, not fall back to ', ...
+                'the toolbox folder.']);
             testCase.verifyEqual(status.dataPool.source, "");
             testCase.verifyEmpty(status.kernels, ...
                 'Without a pool no kernel can be reported as installed.');
+            testCase.verifyTrue(all(status.data.State == "missing"));
+            testCase.verifyTrue(all(startsWith(status.data.Folder, "<pool>")), ...
+                'Without a pool every target folder is named below <pool>.');
         end
 
-        function setupReferenceSystem_contract_fetchWithoutAPoolWarnsAndSkips(testCase)
-            % D134 (docs/DATA_POOL.md section 5): A DOWNLOAD REFUSES WITHOUT A
-            % POOL, AND THE INSTALLATION DOES NOT. With no DataPool, no
-            % preference and no variable, the DEFAULT call - which fetches
-            % everything - must warn with an identifier, download nothing
-            % (the injected Downloader raises if reached) and still finish,
-            % since an error here would break a person's install.
+        function setupReferenceSystem_contract_withoutAPoolPrintsHowToSetOne(testCase)
+            % docs/DATA_POOL.md section 5, step 3: WITHOUT A POOL SETUP PRINTS
+            % HOW TO SET DATAPOOL, lists every file as missing with its source
+            % and folder, and neither fails nor warns - nothing was assumed.
+            % The injected-nothing call cannot download: since D135 setup has
+            % no transfer to make.
             originalPath = path();
             restorePath = onCleanup(@() path(originalPath));
             isolation = TestDispatch.isolatedFromThePool(); %#ok<NASGU>
-            consumeWarning = onCleanup(@() lastwarn('', ''));
 
-            status = testCase.verifyWarning(@() setupReferenceSystem( ...
-                'Save', false, 'Verbose', false, ...
-                'Downloader', @TestDispatch.refuseDownload), ...
-                'referenceSystem:setupReferenceSystem:noDataPool');
+            printed = string(testCase.verifyWarningFree(@() evalc( ...
+                'setupReferenceSystem(''Save'', false, ''Build'', "never")')));
+            status = setupReferenceSystem(TestDispatch.setupOptionsForTesting{:}, ...
+                'Build', "never");
             testCase.verifyTrue(status.ready);
-            testCase.verifyEqual(status.fetch.requested, "all", ...
-                'The default Fetch is "all" (D134).');
-            testCase.verifyNotEqual(status.fetch.skipped, "");
-            testCase.verifyEmpty(status.fetch.failures, ...
-                'Nothing was attempted, so nothing can have failed.');
-            testCase.verifyEqual(height(status.testData), 0);
+            testCase.verifyTrue(contains(printed, ...
+                "Data (no pool set: setx DATAPOOL <folder>"), printed);
+            catalogue = referenceSystem.dataCatalogue();
+            testCase.verifyEqual(count(printed, "[missing]"), sum(catalogue.Default), ...
+                'Every default catalogue file must be listed as missing.');
+            testCase.verifyTrue(contains(printed, "from  https://"), printed);
+            testCase.verifyTrue(contains(printed, "<pool>" + filesep + "SPICE"), printed);
+            testCase.verifyTrue(contains(printed, "referenceSystem.downloadData("), ...
+                'The summary must name the one command that fetches the data.');
         end
 
-        function setupReferenceSystem_contract_defaultsFetchEverythingIntoTheProducts(testCase)
-            % D134: THE DEFAULTS FETCH THE WHOLE CATALOGUE - Set "all", Span
-            % "both", both EOP series - AND THE TEST DATA, INTO <pool>/SPICE
-            % AND <pool>/EOP, AFTER STATING THE SIZE. Driven through an
-            % injected Downloader, so nothing leaves the machine; the size is
-            % checked against the catalogue it is computed from, and a second
-            % call must find everything present and transfer nothing.
+        function setupReferenceSystem_contract_printsTheStateOfEachFileAndWritesNothing(testCase)
+            % D3 OF THE PLAN, AND D135: one line per catalogue file, [ok] or
+            % [missing] (or [size differs]), the source and folder of a missing
+            % one, and the downloadData call last. The pool is a scratch folder
+            % holding one EOP series and one kernel of the catalogue's size and
+            % one of another size; setup must report the three states and leave
+            % the pool exactly as it found it.
             originalPath = path();
             restorePath = onCleanup(@() path(originalPath));
             isolation = TestDispatch.isolatedFromThePool(); %#ok<NASGU>
             pool = string(tempname());
             cleanupPool = onCleanup(@() TestDispatch.removeIfPresent(pool));
-
-            url = "https://fixture.invalid/probe.dat";
-            sources = TestDispatch.writeSources(pool + "_sources", struct( ...
-                'product', "SPICE", 'file', "probe.dat", 'url', url, ...
-                'bytes', 1000, 'sha256', TestDispatch.fakeDigest(url), ...
-                'licence', "test fixture", 'usedBy', "TestDispatch"));
-            cleanupSources = onCleanup(@() TestDispatch.removeIfPresent( ...
-                pool + "_sources"));
-
-            status = setupReferenceSystem('Save', false, 'Verbose', false, ...
-                'Build', "never", 'DataPool', pool, ...
-                'Downloader', @TestDispatch.writeFake, 'TestDataSources', sources);
-
-            catalogue = referenceSystem.downloadKernels(Set = "all", Span = "both");
-            testCase.verifyEqual(status.fetch.plannedBytes, ...
-                sum(catalogue.ApproximateBytes) + 5.2e6 + 3.8e6 + 1000, ...
-                'RelTol', 1e-12, ...  % sums of the same doubles; only rounding
-                'The planned size must be the catalogue, EOP and test data.');
-            testCase.verifyEmpty(status.fetch.failures, ...
-                TestDispatch.describeList(status.fetch.failures));
-            for k = 1:height(catalogue)
-                testCase.verifyTrue(isfile(fullfile(status.dataPool.SPICE, ...
-                    catalogue.File(k))), catalogue.File(k) + " is not in SPICE/.");
-            end
-            testCase.verifyTrue(all(ismember(["de421.bsp"; "gm_de440.tpc"; ...
-                "de440.bsp"; "de440s.bsp"], catalogue.File)));
-            testCase.verifyEqual(numel(status.fetch.eop), 2);
-            testCase.verifyTrue(all(startsWith(status.fetch.eop, status.dataPool.EOP)));
-            testCase.verifyEqual(status.testData.Status, "fetched");
-            testCase.verifyTrue(isfile(fullfile(status.dataPool.SPICE, "probe.dat")));
-            testCase.verifyEqual(referenceSystem.dataFolder(), status.dataFolder, ...
-                'DataPool must be stored as the shared preference.');
-
-            again = setupReferenceSystem('Save', false, 'Verbose', false, ...
-                'Build', "never", 'Downloader', @TestDispatch.refuseDownload, ...
-                'TestDataSources', sources);
-            testCase.verifyEqual(again.dataFolder, status.dataFolder);
-            testCase.verifyEqual(again.fetch.plannedBytes, 0, ...
-                'Everything is present, so nothing is planned.');
-            testCase.verifyEmpty(again.fetch.failures, ...
-                TestDispatch.describeList(again.fetch.failures));
-            testCase.verifyEqual(again.testData.Status, "present");
-        end
-
-        function setupReferenceSystem_contract_testDataAreCheckedAgainstTheirDigest(testCase)
-            % docs/DATA_POOL.md section 5, step 4: SHA-256 checked. A transfer
-            % whose digest disagrees is discarded; a file already in the pool
-            % with another digest is reported and LEFT AS IT IS, because it is
-            % not setup's to overwrite. Neither stops setup.
-            originalPath = path();
-            restorePath = onCleanup(@() path(originalPath));
-            isolation = TestDispatch.isolatedFromThePool(); %#ok<NASGU>
-            consumeWarning = onCleanup(@() lastwarn('', ''));
-            pool = string(tempname());
-            cleanupPool = onCleanup(@() TestDispatch.removeIfPresent(pool));
-            sourceFolder = pool + "_sources";
-            cleanupSources = onCleanup(@() TestDispatch.removeIfPresent(sourceFolder));
-
-            wrong = repmat('0', 1, 64);
-            sources = TestDispatch.writeSources(sourceFolder, [ ...
-                struct('product', "SPICE", 'file', "fresh.dat", ...
-                'url', "https://fixture.invalid/fresh.dat", 'bytes', 10, ...
-                'sha256', wrong, 'licence', "x", 'usedBy', "x"), ...
-                struct('product', "SPICE", 'file', "held.dat", ...
-                'url', "https://fixture.invalid/held.dat", 'bytes', 10, ...
-                'sha256', wrong, 'licence', "x", 'usedBy', "x")]);
+            mkdir(fullfile(pool, "EOP"));
             mkdir(fullfile(pool, "SPICE"));
-            held = fullfile(pool, "SPICE", "held.dat");
-            fileId = fopen(held, 'w');
-            fwrite(fileId, 'a person''s own file');
-            fclose(fileId);
+            catalogue = referenceSystem.dataCatalogue();
+            gm = catalogue(catalogue.File == "gm_de440.tpc", :);
+            TestDispatch.writeBytes(fullfile(pool, "EOP", "finals2000A.all"), 10);
+            TestDispatch.writeBytes(fullfile(pool, "SPICE", gm.File), gm.Bytes);
+            TestDispatch.writeBytes(fullfile(pool, "SPICE", "pck00011.tpc"), 7);
+            before = [TestDispatch.folderListing(fullfile(pool, "EOP")), ...
+                TestDispatch.folderListing(fullfile(pool, "SPICE"))];
 
-            status = testCase.verifyWarning(@() setupReferenceSystem( ...
-                'Save', false, 'Verbose', false, 'Build', "never", ...
-                'Fetch', "none", 'DataPool', pool, ...
-                'Downloader', @TestDispatch.writeFake, 'TestDataSources', sources), ...
-                'referenceSystem:setupReferenceSystem:fetchIncomplete');
-            testCase.verifyTrue(all(startsWith(status.testData.Status, "FAILED")));
-            testCase.verifyFalse(isfile(fullfile(pool, "SPICE", "fresh.dat")), ...
-                'A transfer with the wrong digest must be discarded.');
-            testCase.verifyEqual(string(fileread(held)), "a person's own file", ...
-                'A file already in the pool must not be overwritten.');
-            testCase.verifyTrue(status.ready);
+            printed = string(evalc(sprintf(['setupReferenceSystem(''Save'', ', ...
+                'false, ''Build'', "never", ''DataPool'', "%s")'], pool)));
+            status = setupReferenceSystem(TestDispatch.setupOptionsForTesting{:}, ...
+                'Build', "never", 'DataPool', pool);
+
+            state = @(file) status.data.State(status.data.File == file);
+            testCase.verifyEqual(state("finals2000A.all"), "ok");
+            testCase.verifyEqual(state("gm_de440.tpc"), "ok");
+            testCase.verifyEqual(state("pck00011.tpc"), "size differs");
+            testCase.verifyEqual(state("de440s.bsp"), "missing");
+            testCase.verifyTrue(contains(printed, "Data (pool " + status.dataFolder), printed);
+            testCase.verifyTrue(contains(printed, "[ok]      SPICE  gm_de440.tpc"), printed);
+            testCase.verifyTrue(contains(printed, "[size differs] SPICE  pck00011.tpc"), printed);
+            testCase.verifyTrue(contains(printed, "[missing] SPICE  de440s.bsp"), printed);
+            testCase.verifyTrue(contains(printed, ...
+                "to    " + status.dataPool.SPICE + filesep), printed);
+            missing = status.data.State ~= "ok";
+            testCase.verifyTrue(contains(printed, sprintf( ...
+                'fetch the %d missing file(s)', sum(missing))), printed);
+            after = [TestDispatch.folderListing(fullfile(pool, "EOP")), ...
+                TestDispatch.folderListing(fullfile(pool, "SPICE"))];
+            testCase.verifyEqual(after, before, 'Setup changed the data pool.');
+        end
+
+        function setupReferenceSystem_contract_removedDownloadOptionsNameTheirReplacement(testCase)
+            % D135: EACH DOWNLOAD OPTION OF 3.x IS REFUSED WITH ITS FIX. A
+            % script written for 3.x must fail at once and say where the
+            % option went, not with MATLAB's generic "invalid name" and not by
+            % being silently ignored. Refused before the path is touched.
+            originalPath = path();
+            restorePath = onCleanup(@() path(originalPath));
+            removed = {'Fetch', "none"; 'KernelSet', "all"; 'KernelSpan', "both"; ...
+                'TestData', false; 'Downloader', @TestDispatch.refuseDownload; ...
+                'TestDataSources', "x.json"};
+            for k = 1:size(removed, 1)
+                try
+                    setupReferenceSystem(TestDispatch.setupOptionsForTesting{:}, ...
+                        removed{k, 1}, removed{k, 2});
+                    testCase.verifyFail(removed{k, 1} + " was accepted.");
+                catch failure
+                    testCase.verifyEqual(string(failure.identifier), ...
+                        "referenceSystem:setupReferenceSystem:optionRemoved", removed{k, 1});
+                    testCase.verifyTrue(contains(failure.message, removed{k, 1}) && ...
+                        contains(failure.message, ["downloadData", "dataCatalogue"]), ...
+                        failure.message);
+                end
+            end
         end
 
         function setupReferenceSystem_contract_movePoolMovesOnlyOnRequest(testCase)
@@ -1992,10 +1963,10 @@ classdef TestDispatch < matlab.unittest.TestCase
             %   defaults cannot leave one call site behind - which is exactly
             %   how this trap would be sprung a second time.
             %
-            %   D134 ADDS THE TEST DATA: setup now fetches them by default
-            %   too, so TestData=false belongs to the same list.
-            option = {'Save', false, 'Fetch', "none", 'TestData', false, ...
-                'Verbose', false};
+            %   D135 REMOVED THE DOWNLOADS FROM SETUP (Fetch and TestData are
+            %   now refused), so the list is down to the two that still change
+            %   the machine or the console: Save and Verbose.
+            option = {'Save', false, 'Verbose', false};
         end
 
         function writeFake(url, target, ~)
@@ -2014,24 +1985,10 @@ classdef TestDispatch < matlab.unittest.TestCase
                 'A download of %s was attempted where none was expected.', url);
         end
 
-        function digest = fakeDigest(url)
-            %FAKEDIGEST SHA-256 of what writeFake writes for url.
-            bytes = uint8(char("fake download of " + string(url)));
-            digester = java.security.MessageDigest.getInstance('SHA-256');
-            digester.update(typecast(bytes, 'int8'));
-            digest = string(lower(reshape(dec2hex(typecast( ...
-                digester.digest(), 'uint8')).', 1, [])));
-        end
-
-        function file = writeSources(folder, entry)
-            %WRITESOURCES A test-data list in the SOURCES.json layout.
-            if ~isfolder(folder)
-                mkdir(folder);
-            end
-            file = string(fullfile(folder, 'SOURCES.json'));
+        function writeBytes(file, count)
+            %WRITEBYTES A file of COUNT zero bytes: a stand-in of a known size.
             fileId = fopen(file, 'w');
-            fwrite(fileId, jsonencode(struct('toolbox', "referenceSystem", ...
-                'files', {num2cell(entry)})));
+            fwrite(fileId, zeros(1, count, 'uint8'));
             fclose(fileId);
         end
 
@@ -3060,15 +3017,14 @@ classdef TestDispatch < matlab.unittest.TestCase
             exemption(end+1) = TestDispatch.exemption("teardownReferenceSystem", ...
                 ["reference", "precision"], ...
                 "Reports what holds the folder on this machine.");
-            exemption(end+1) = TestDispatch.exemption("downloadKernels", ...
-                ["reference", "precision"], ...
+            % D135: downloadData replaces downloadKernels and downloadEop. Its
+            % reference coverage is the FIPS 180-2 digest every kernel transfer
+            % is checked against, driven through an injected Downloader.
+            exemption(end+1) = TestDispatch.exemption("downloadData", ...
+                "precision", ...
                 "Transfers files and computes nothing, so there is no " + ...
-                "quantity whose precision could be asserted. A reference " + ...
-                "test would have to check the catalogue's URLs against the " + ...
-                "servers, which needs a live network and would make the " + ...
-                "suite non-deterministic and offline-hostile; that check " + ...
-                "exists as Mode = ""verify"", run deliberately by a human, " + ...
-                "and it has already found two wrong rows (O26).");
+                "quantity whose precision could be asserted. A real transfer " + ...
+                "needs the network and runs in the realdata tier only.");
             % REFERENCE COVERAGE REMOVED FROM THIS EXEMPTION AT REV. 1.146.
             % Section H.7.7 wrote it with "REVISIT AT P22b: if the suite ever
             % gains an optional kernel-backed tier, a reference test becomes
@@ -3091,17 +3047,12 @@ classdef TestDispatch < matlab.unittest.TestCase
                 "is the second recurring shape named at the head of this " + ...
                 "list. Its reference coverage is real: the heliocentric " + ...
                 "band test drives every row of the registry.");
-            % CONTRACT REMOVED AT REV. 1.163 FOR THE SAME REASON AS buildMex.
-            % "Every code path reaches the network" was false of the rejection
-            % paths, which is where a contract test lives. Open item B3.
-            exemption(end+1) = TestDispatch.exemption("downloadEop", ...
-                ["reference", "precision"], ...
-                "Every SUCCEEDING code path reaches the network, which " + ...
-                "section D.2 forbids, so no reference or precision test can " + ...
-                "be written offline. The properties testable without it - " + ...
-                "that an unknown series is refused by the arguments block, " + ...
-                "and that the series it offers are exactly the set readEop " + ...
-                "can read - are asserted in TestEop.");
+            exemption(end+1) = TestDispatch.exemption("dataCatalogue", ...
+                "precision", ...
+                "Returns a fixed table of published files, sizes and " + ...
+                "digests, so there is nothing for a precision test to " + ...
+                "round-trip. Its reference test checks the kernel sizes " + ...
+                "against the integration intervals of Park et al. (2021).");
             exemption(end+1) = TestDispatch.exemption("timeScale", ...
                 ["reference", "precision"], ...
                 "A registry of scale names and boolean properties.");
@@ -3126,6 +3077,41 @@ classdef TestDispatch < matlab.unittest.TestCase
 
 
     methods (Test, TestTags = {'provenance'})
+
+        function dataCatalogue_provenance_dataPoolSectionSixIsTheCatalogue(testCase)
+            % D3 OF THE PLAN OF 2026-11-29: docs/DATA_POOL.md section 6 is the
+            % same table as the catalogue in code, and a test keeps the two in
+            % step. Every row of the section 6.2 table must be a catalogue row
+            % with the same folder, file and URL, every catalogue row must be in
+            % the table, and every kernel size the table quotes in bytes must be
+            % the catalogue's. A prose table no code reads is how the handover
+            % once carried a wrong kernel row for four sessions (O26).
+            text = string(fileread(fullfile(testCase.toolboxRoot(), 'docs', ...
+                'DATA_POOL.md')));
+            section = extractBetween(text, "### 6.2", "### 6.3");
+            testCase.assertNotEmpty(section, 'DATA_POOL.md has no section 6.2.');
+            line = splitlines(section(1));
+            line = line(startsWith(line, "| `"));
+            row = regexp(line, ['^\| `(\w+)/` \| `([^`]+)`[^|]*\| (\S+) \| ', ...
+                '([^|]*)\|'], 'tokens', 'once');
+            row = vertcat(row{:});
+            testCase.assertNotEmpty(row, 'No table rows parsed from section 6.2.');
+
+            catalogue = referenceSystem.dataCatalogue();
+            documented = row(:, 1) + "/" + row(:, 2) + " " + row(:, 3);
+            catalogued = catalogue.Product + "/" + catalogue.File + " " + catalogue.Url;
+            testCase.verifyEqual(sort(documented), sort(catalogued), ...
+                'Section 6.2 and dataCatalogue() name different files or URLs.');
+            for k = 1:size(row, 1)
+                quoted = regexp(row(k, 4), '^([\d ]+) B\s*$', 'tokens', 'once');
+                if isempty(quoted)
+                    continue
+                end
+                bytes = str2double(erase(quoted, " "));
+                testCase.verifyEqual(bytes, catalogue.Bytes(catalogue.File == row(k, 2)), ...
+                    row(k, 2) + ": the size in section 6.2 is not the catalogue's.");
+            end
+        end
 
         function toolbox_provenance_functionReferenceCoversThePackage(testCase)
             % DECISION D33: the function reference is GENERATED, never
@@ -3179,8 +3165,8 @@ classdef TestDispatch < matlab.unittest.TestCase
             restorer = onCleanup(@() TestDispatch.restoreEnvironment( ...
                 previousFolder, previousPath));
 
-            % Save, Fetch and Verbose are named because rev. 1.204 turned all
-            % three on by default. See TestDispatch.setupOptionsForTesting.
+            % Save and Verbose are named because rev. 1.204 turned them on by
+            % default. See TestDispatch.setupOptionsForTesting.
             status = setupReferenceSystem(TestDispatch.setupOptionsForTesting{:});
 
             testCase.assertTrue(isfield(status, 'documentation'), ...

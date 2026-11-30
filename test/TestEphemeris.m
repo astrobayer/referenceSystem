@@ -18,7 +18,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
 %   explicitly, as required by handover section C.5 rule 4.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v3.1
+% referenceSystem v4.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-28 11:45 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -164,14 +164,34 @@ classdef TestEphemeris < matlab.unittest.TestCase
             end
         end
 
-        function catalogue = unresolvableCatalogue()
-            %UNRESOLVABLECATALOGUE One kernel row whose host can never resolve.
-            %   .invalid is reserved by RFC 6761 for exactly this, so a transfer
-            %   from it fails on every machine, with or without a network.
-            catalogue = table("de440s.bsp", "https://kernels.invalid/de440s.bsp", ...
-                "minimal", "short", 1, "A test row.", "Never resolves.", ...
-                'VariableNames', ["File", "Url", "Set", "Span", ...
-                "ApproximateBytes", "Purpose", "Note"]);
+        function catalogue = abcCatalogue()
+            %ABCCATALOGUE One kernel row whose recorded digest is SHA-256("abc").
+            %   FIPS 180-2 Appendix B.1, an authority not built here; the host
+            %   is under .invalid (RFC 6761), so nothing could ever be fetched
+            %   from it - every transfer is an injected Downloader's.
+            catalogue = table("SPICE", "", "abc.bin", "https://fixture.invalid/abc.bin", ...
+                "minimal", "short", true, 3, ...
+                "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", ...
+                "test fixture", "A test row.", "FIPS 180-2 B.1.", 'VariableNames', ...
+                ["Product", "Series", "File", "Url", "Set", "Span", "Default", ...
+                "Bytes", "Sha256", "Licence", "Purpose", "Note"]);
+        end
+
+        function file = selectedKernels(setName, spanName)
+            %SELECTEDKERNELS The kernel files downloadData selects for Set and Span.
+            %   Read from downloadData's own manifest, in a scratch pool, with
+            %   a Downloader that refuses every transfer: the selection is
+            %   downloadData's, and nothing moves.
+            pool = string(tempname);
+            cleanupPool = onCleanup(@() TestEphemeris.removeFolder(pool));
+            previousState = warning('off', 'referenceSystem:downloadData:incompleteFetch');
+            restoreWarning = onCleanup(@() warning(previousState));
+            consumeWarning = onCleanup(@() lastwarn('', ''));
+            manifest = referenceSystem.downloadData("SPICE", Set = setName, ...
+                Span = spanName, DataPool = pool, Verbose = false, ...
+                Downloader = @(url, ~, ~) error('TestEphemeris:noTransfer', ...
+                'selection only: %s', url));
+            file = manifest.File;
         end
 
     end
@@ -194,7 +214,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
                 end
                 testCase.assumeFail(['No data pool is configured (DATAPOOL ', ...
                     'unset), so no kernels can be found; set DATAPOOL and run ', ...
-                    'setupReferenceSystem(Fetch = "kernels").']);
+                    'referenceSystem.downloadData("SPICE").']);
             end
             folder = location.SPICE;
         end
@@ -257,13 +277,13 @@ classdef TestEphemeris < matlab.unittest.TestCase
                 end
                 testCase.assumeFail(['No data pool is configured (DATAPOOL ', ...
                     'unset), so no kernels can be found; set DATAPOOL and run ', ...
-                    'setupReferenceSystem(Fetch = "kernels").']);
+                    'referenceSystem.downloadData("SPICE").']);
             end
             folder = location.SPICE;
             planetary = fullfile(folder, 'de440s.bsp');
             testCase.assumeTrue(isfile(planetary), ...
                 "de440s.bsp is not in " + folder + ...
-                "; run setupReferenceSystem(Fetch = ""kernels"").");
+                "; run referenceSystem.downloadData(""SPICE"").");
 
             found = dir(fullfile(folder, '*.bsp'));
             kernel = string(fullfile({found.folder}, {found.name}));
@@ -346,7 +366,8 @@ classdef TestEphemeris < matlab.unittest.TestCase
             file = fullfile(testCase.toolboxRoot(), 'test', 'fixtures', ...
                 'horizonsVectors.txt');
             testCase.assumeTrue(isfile(file), ...
-                'horizonsVectors.txt is missing; run fetchHorizonsVectors.');
+                ['horizonsVectors.txt is missing; it is committed, so restore it ', ...
+                'from git (its header records every HORIZONS request).']);
             text = string(splitlines(fileread(file)));
             text = text(startsWith(text, "VECTOR | ") & ~contains(text, "JDTDB"));
 
@@ -369,265 +390,6 @@ classdef TestEphemeris < matlab.unittest.TestCase
     end
 
     methods (Test, TestTags = {'contract'})
-
-        function readEphemeris_contract_onlyTheLiveSetAnswers(testCase)
-            % D130. SPICE answers from the loaded pool, not from the struct a
-            % caller passes, so a result of readEphemeris is usable only while
-            % its kernels are exactly the loaded SPK and binary PCK files. Three
-            % ways that stops being true are each refused with staleEphemeris,
-            % and the struct works again once the pool holds its set:
-            %   a later readEphemeris replaced the set,
-            %   other code loaded an SPK beside it, and
-            %   a set refused by readEphemeris must not have been loaded at all.
-            testCase.assumeTrue(exist('cspice_spkezr', 'file') == 2 || ...
-                exist('cspice_spkezr', 'file') == 3, ...
-                'MICE is not on the path; the kernel-backed tier is skipped.');
-            folder = testCase.kernelFolder();
-            planetary = string(fullfile(folder, 'de440s.bsp'));
-            other = dir(fullfile(folder, '*.bsp'));
-            other = string(fullfile({other.folder}, {other.name}));
-            other = other(~strcmpi(other, planetary));
-            testCase.assumeTrue(isfile(planetary) && ~isempty(other), ...
-                "de440s.bsp and a second SPK are needed in " + folder + ".");
-            consumeWarning = onCleanup(@() lastwarn('', ''));
-            % THE SECOND SPK IS CHOSEN FOR NAMING A GENERATION, NOT BY ITS PLACE
-            % IN THE ALPHABET. The first other SPK used to be sb441-n16.bsp; with
-            % de421.bsp in the pool (D134) it is de421, whose comment area holds
-            % no DE token, so the refusal at the end could not be exercised and
-            % the test filtered (local gate, 2026-11-28). One that names its
-            % generation is put first when the pool holds one.
-            probeState = warning('off', ...
-                'referenceSystem:readEphemeris:generationNotVerified');
-            named = false(size(other));
-            for k = 1:numel(other)
-                probe = referenceSystem.readEphemeris(other(k), 'Digest', false);
-                named(k) = probe.meta.generationVerified;
-            end
-            warning(probeState);
-            other = [other(named), other(~named)];
-            epoch = referenceSystem.daySecondToEpoch([60000 0], "TDB");
-            moon = @(ephemeris) referenceSystem.geocentricBodyState("moon", ...
-                epoch, Source = "mice", Ephemeris = ephemeris);
-
-            live = referenceSystem.readEphemeris(planetary, 'Digest', false);
-            reference = moon(live);
-
-            replacement = referenceSystem.readEphemeris(other(1), 'Digest', false);
-            testCase.verifyError(@() moon(live), ...
-                'referenceSystem:geocentricBodyState:staleEphemeris', ...
-                'A replaced set still answered.');
-            testCase.verifyNotEmpty(replacement.meta.file);
-
-            live = referenceSystem.readEphemeris(planetary, 'Digest', false);
-            cspice_furnsh(char(other(1)));
-            unloadOther = onCleanup(@() cspice_unload(char(other(1))));
-            testCase.verifyError(@() moon(live), ...
-                'referenceSystem:geocentricBodyState:staleEphemeris', ...
-                'An SPK loaded beside the set went unnoticed.');
-            cspice_unload(char(other(1)));
-            testCase.verifyEqual(moon(live), reference, 'AbsTol', 0, ...
-                'The live set must answer as it did before.');
-
-            % A refusal leaves the pool as it was. Whether de440s.bsp names a
-            % generation decides whether DE430 is refused or merely unverified,
-            % so the assertion is made only when it is refused.
-            warningState = warning('off', ...
-                'referenceSystem:readEphemeris:generationNotVerified');
-            restoreWarning = onCleanup(@() warning(warningState));
-            refused = false;
-            try
-                referenceSystem.readEphemeris(other(1), 'Digest', false, ...
-                    'ExpectedEphemeris', "DE999");
-            catch exception
-                refused = exception.identifier == ...
-                    "referenceSystem:readEphemeris:mismatchedGeneration";
-            end
-            testCase.assumeTrue(refused, ...
-                'The second SPK names no generation, so nothing was refused.');
-            testCase.verifyEqual(moon(live), reference, 'AbsTol', 0, ...
-                'A refused set replaced the live one.');
-        end
-
-        function readEphemeris_contract_warnsOnTwoGenerationsFurnishedTogether(testCase)
-            % D15's COMBINATION BRANCH, UNDER D110's RULE: IT WARNS, IT DOES
-            % NOT REFUSE. Mixing generations is not harmless - different fits
-            % differ by of order 100 km at the barycentre - but "not harmless"
-            % is an argument for TELLING the caller, not for overruling them.
-            % Comparing two generations deliberately is ordinary work, and a
-            % library that will not let you do it is not protecting you.
-            %
-            % What must hold is that the mixture cannot happen UNNOTICED: the
-            % warning fires, meta.generations lists every generation found,
-            % and meta.ephemeris names the set rather than picking one of it.
-            testCase.assumeTrue(exist('cspice_spkezr', 'file') == 2 || ...
-                exist('cspice_spkezr', 'file') == 3, ...
-                'MICE is not on the path; the kernel-backed tier is skipped.');
-            found = dir(fullfile(testCase.kernelFolder(), '*.bsp'));
-            testCase.assumeGreaterThanOrEqual(numel(found), 2, ...
-                "Fewer than two SPKs are in <pool>/SPICE, so no mixed set exists.");
-            kernel = string(fullfile({found.folder}, {found.name}));
-
-            consumeWarning = onCleanup(@() lastwarn('', ''));
-            mixed = testCase.verifyWarning(@() referenceSystem.readEphemeris( ...
-                kernel, 'Digest', false), ...
-                'referenceSystem:readEphemeris:mixedGenerations');
-
-            testCase.assumeGreaterThanOrEqual(numel(mixed.meta.generations), 2, ...
-                "The SPKs in <pool>/SPICE name one generation, so nothing is mixed.");
-            testCase.verifyTrue(contains(mixed.meta.ephemeris, "+"), ...
-                'A mixed set names its members, not one of them.');
-            testCase.verifyTrue(mixed.meta.generationVerified, ...
-                'Every generation was read from a comment area, so it is verified.');
-
-            testCase.log(1, TestPerformance.noteRecord( ...
-                "readEphemeris generation mix", ...
-                join(mixed.meta.generations, "+"), ...
-                "furnished together and accepted with a warning (D110)"));
-
-            % AND EACH ALONE MUST RAISE NOTHING, or the warning above would be
-            % telling us about the function rather than about the set.
-            for k = 1:numel(kernel)
-                lastwarn('', '');
-                referenceSystem.readEphemeris(kernel(k), 'Digest', false);
-                [~, raised] = lastwarn;
-                testCase.verifyNotEqual(string(raised), ...
-                    "referenceSystem:readEphemeris:mixedGenerations", ...
-                    "A single kernel reported a mixture: " + kernel(k));
-            end
-        end
-
-        function readEphemeris_contract_allowGenerationsSilencesTheWarning(testCase)
-            % ONCE THE CALLER HAS DECIDED, THE WARNING MUST STOP - AND ONLY
-            % FOR WHAT THEY DECIDED. A warning that keeps firing after the
-            % question has been settled is how a WARNINGS section becomes
-            % something a reader skips, which is the failure O17 exists to
-            % prevent. So naming a set silences it for exactly that set.
-            %
-            % TWO PROPERTIES, AND THE SECOND IS THE ONE THAT MATTERS. Naming
-            % every generation present silences the warning; naming only some
-            % of them does not - a declaration that quietly covered a
-            % generation the caller had not named would be the boolean this
-            % option exists to avoid.
-            testCase.assumeTrue(exist('cspice_spkezr', 'file') == 2 || ...
-                exist('cspice_spkezr', 'file') == 3, ...
-                'MICE is not on the path; the kernel-backed tier is skipped.');
-            found = dir(fullfile(testCase.kernelFolder(), '*.bsp'));
-            testCase.assumeGreaterThanOrEqual(numel(found), 2, ...
-                "Fewer than two SPKs are in <pool>/SPICE, so no mixed set exists.");
-            kernel = string(fullfile({found.folder}, {found.name}));
-
-            present = strings(0, 1);
-            for k = 1:numel(kernel)
-                single = referenceSystem.readEphemeris(kernel(k), ...
-                    'Digest', false);
-                if single.meta.generationVerified
-                    present(end + 1, 1) = single.meta.ephemeris; %#ok<AGROW>
-                end
-            end
-            distinct = unique(present);
-            testCase.assumeGreaterThanOrEqual(numel(distinct), 2, ...
-                "The SPKs in <pool>/SPICE name one generation, so nothing is mixed.");
-
-            consumeWarning = onCleanup(@() lastwarn('', ''));
-
-            % DECLARING EVERY GENERATION PRESENT MUST SILENCE IT.
-            lastwarn('', '');
-            allowed = referenceSystem.readEphemeris(kernel, 'Digest', false, ...
-                'AllowGenerations', distinct);
-            [~, raised] = lastwarn;
-            testCase.verifyNotEqual(string(raised), ...
-                "referenceSystem:readEphemeris:mixedGenerations", ...
-                'A fully declared family still warned.');
-            testCase.verifyEqual(sort(allowed.meta.generations), ...
-                reshape(sort(distinct), 1, []), ...
-                'meta.generations must list every generation furnished.');
-
-            % DECLARING ONLY SOME OF THEM MUST STILL WARN. This is the half a
-            % boolean could not express and the reason the option takes a
-            % list: the caller declares a FAMILY, not a mood.
-            testCase.verifyWarning(@() referenceSystem.readEphemeris(kernel, ...
-                'Digest', false, 'AllowGenerations', distinct(1)), ...
-                'referenceSystem:readEphemeris:mixedGenerations');
-        end
-
-        function readEphemeris_contract_neverAcceptsAnUnverifiedGeneration(testCase)
-            % OPEN ITEM B5, REWRITTEN AFTER RUN 68 REFUTED THE FIRST VERSION.
-            % That version asserted that de440s.bsp with ExpectedEphemeris
-            % "DE430" must raise mismatchedGeneration. IT DID NOT RAISE, and
-            % the reason is a defect the test had no way to predict:
-            % localCheckPairing returned the CALLER'S OWN declaration whenever
-            % no comment area named a generation, and meta.ephemeris then
-            % carried a declared value indistinguishable from a measured one -
-            % which is precisely the distinction D15 exists to draw. The test
-            % found a real fault by asserting the right thing about the wrong
-            % assumption, which is the best outcome available to a first test.
-            %
-            % THIS VERSION ASSERTS THE PROPERTY THAT HOLDS IN BOTH WORLDS AND
-            % FORBIDS THE DEFECT IN EITHER. A stated expectation must be
-            % either REFUSED, because a comment area contradicts it, or
-            % REPORTED AS UNVERIFIED. What may never happen is the third
-            % thing: silent agreement. That is checkable without knowing what
-            % this particular kernel's comment area contains, which the
-            % previous version assumed and should not have (obligation O28 -
-            % the file is the authority, and it had not been read).
-            testCase.assumeTrue(exist('cspice_spkezr', 'file') == 2 || ...
-                exist('cspice_spkezr', 'file') == 3, ...
-                'MICE is not on the path; the kernel-backed tier is skipped.');
-            folder = testCase.kernelFolder();
-            kernel = fullfile(folder, 'de440s.bsp');
-            testCase.assumeTrue(isfile(kernel), ...
-                "de440s.bsp is not in " + folder + ...
-                "; run setupReferenceSystem(Fetch = ""kernels"").");
-
-            refused = false;
-            reportedUnverified = false;
-            warned = false;
-            previous = warning('off', ...
-                'referenceSystem:readEphemeris:generationNotVerified');
-            restoreWarning = onCleanup(@() warning(previous));
-            % A TEST THAT RAISES A WARNING DELIBERATELY CONSUMES IT, which is
-            % WarningRecordingPlugin's documented rule and not a workaround:
-            % suppression does not hide a warning from lastwarn, so without
-            % this the WARNINGS section fills with warnings somebody asked for
-            % and stops being worth reading. A cleanup rather than a trailing
-            % statement, so it fires on failure and on a filtered assumption
-            % too - which rev. 1.167's trailing lastwarn('') did not.
-            consumeWarning = onCleanup(@() lastwarn('', ''));
-            lastwarn('');
-            try
-                ephemeris = referenceSystem.readEphemeris(string(kernel), ...
-                    'ExpectedEphemeris', "DE430");
-                reportedUnverified = ~ephemeris.meta.generationVerified;
-                [~, warningId] = lastwarn;
-                warned = string(warningId) == ...
-                    "referenceSystem:readEphemeris:generationNotVerified";
-            catch exception
-                refused = string(exception.identifier) == ...
-                    "referenceSystem:readEphemeris:mismatchedGeneration";
-                if ~refused
-                    rethrow(exception)
-                end
-            end
-
-            testCase.verifyTrue(refused || reportedUnverified, ...
-                ['A stated ExpectedEphemeris was neither refused nor ', ...
-                'reported as unverified. Silent agreement with the ', ...
-                'caller''s own declaration is the declared pairing D15 ', ...
-                'forbids, wearing the measured one''s clothes.']);
-            if reportedUnverified
-                testCase.verifyTrue(warned, ...
-                    ['generationVerified is false and no warning was ', ...
-                    'raised. A flag nobody reads is not a report (O17).']);
-            end
-
-            % AND THE TRUTHFUL DECLARATION MUST BE ACCEPTED, or everything
-            % above would pass on a function that refuses or doubts
-            % everything. The pair is what makes either half an assertion.
-            accepted = referenceSystem.readEphemeris(string(kernel), ...
-                'ExpectedEphemeris', "DE440");
-            testCase.verifyNotEmpty(accepted);
-
-        end
 
             function ephemerisBodies_contract_returnsDocumentedColumns(testCase)
                 bodies = referenceSystem.ephemerisBodies();
@@ -812,327 +574,323 @@ classdef TestEphemeris < matlab.unittest.TestCase
                     'referenceSystem:gcrsToBcrs:sizeMismatch');
             end
 
-            function downloadKernels_contract_defaultModeDownloadsNothing(testCase)
-                % One entry is 650 MB and another 2.6 GB, so the exploratory call
-                % has to be the harmless one. This asserts that calling with no
-                % arguments returns a plan and touches no network and no disk.
-                manifest = referenceSystem.downloadKernels();
-
-                testCase.verifyClass(manifest, 'table');
-                testCase.verifyTrue(all(manifest.Status == "listed"), ...
-                    'Mode "list" must not fetch or probe anything.');
-                testCase.verifyTrue(all(isnan(manifest.Bytes)), ...
-                    'Nothing is on disk, so no size may be reported.');
+            function dataCatalogue_contract_listsWithoutTouchingTheNetworkOrTheDisk(testCase)
+                % D135: THE CATALOGUE IS THE HARMLESS CALL. One entry is 646 MB,
+                % so what a full fetch would bring must be readable without a
+                % transfer and without a pool; the bill is the sum of Bytes.
+                catalogue = referenceSystem.dataCatalogue();
+                testCase.verifyClass(catalogue, 'table');
+                testCase.verifyEqual(height(catalogue), 13);
+                testCase.verifyEqual(sum(catalogue.Product == "SPICE"), 9);
+                testCase.verifyGreaterThan(sum(catalogue.Bytes(catalogue.Default), ...
+                    'omitnan'), 8e8, 'A full fetch is about 840 MB.');
             end
 
-            function downloadKernels_contract_setsAccumulateAndAllMeansAll(testCase)
+            function downloadData_contract_setsAccumulateAndAllMeansAll(testCase)
                 % D99, AND THE TEST IT REPLACES ASSERTED THE OPPOSITE. Rev. 1.134
-                % gave "all" the meaning "everything except the 2.6 GB file",
+                % gave "all" the meaning "everything except the biggest file",
                 % documented it, and tested it - which turned a bad name into an
-                % enforced one. A test is not neutral about a design: it makes the
-                % behaviour it asserts expensive to change.
-                minimal = referenceSystem.downloadKernels(Set = "minimal");
-                orientation = referenceSystem.downloadKernels(Set = "orientation");
-                everything = referenceSystem.downloadKernels(Set = "all");
+                % enforced one. Driven through downloadData itself (its
+                % selection), with a Downloader that refuses every transfer.
+                minimal = TestEphemeris.selectedKernels("minimal", "short");
+                orientation = TestEphemeris.selectedKernels("orientation", "short");
+                everything = TestEphemeris.selectedKernels("all", "short");
 
-                testCase.verifyTrue(all(ismember(minimal.File, orientation.File)), ...
+                testCase.verifyTrue(all(ismember(minimal, orientation)), ...
                     'The sets must accumulate: orientation includes minimal.');
-                testCase.verifyTrue(all(ismember(orientation.File, everything.File)), ...
+                testCase.verifyTrue(all(ismember(orientation, everything)), ...
                     'The sets must accumulate: all includes orientation.');
-                testCase.verifyTrue(any(everything.File == "sb441-n16.bsp"), ...
+                testCase.verifyTrue(any(everything == "sb441-n16.bsp"), ...
                     '"all" must include the small bodies. It means all.');
+                testCase.verifyEqual(TestEphemeris.selectedKernels("smallBodies", "short"), ...
+                    everything, '"smallBodies" is a synonym of "all".');
             end
 
-            function downloadKernels_contract_spanSelectsOneIssueOrBothOnRequest(testCase)
+            function downloadData_contract_spanSelectsOneIssueOrBothOnRequest(testCase)
                 % D114. de440s.bsp and de440.bsp are the SAME integration over
                 % different intervals, so they agree in the overlap and SPICE
-                % takes whichever was furnished last. Until rev. 1.191 that was
-                % read as a reason to refuse both; D110 had already settled the
-                % principle one level up, for whole generations - this toolbox
-                % prevents an unknowing mixture, not a deliberate choice. So a
-                % NAMED span still returns exactly one planetary kernel, and
-                % "both" returns exactly the union of the two.
+                % takes whichever was furnished last. This toolbox prevents an
+                % unknowing mixture, not a deliberate choice (D110): a NAMED
+                % span returns exactly one planetary kernel, and "both" exactly
+                % the union of the two, and Span disturbs nothing else.
                 for setName = ["minimal", "orientation", "all"]
                     for spanName = ["short", "full"]
-                        manifest = referenceSystem.downloadKernels( ...
-                            Set = setName, Span = spanName);
-                        planetary = manifest.File(startsWith(manifest.File, "de440"));
-                        testCase.verifyEqual(numel(planetary), 1, ...
-                            sprintf(['Set "%s" Span "%s" returned %d planetary ', ...
-                            'kernels; exactly one is correct.'], setName, ...
-                            spanName, numel(planetary)));
-                        if spanName == "short"
-                            testCase.verifyEqual(planetary, "de440s.bsp");
-                        else
-                            testCase.verifyEqual(planetary, "de440.bsp");
+                        file = TestEphemeris.selectedKernels(setName, spanName);
+                        planetary = file(startsWith(file, "de440"));
+                        expected = "de440s.bsp";
+                        if spanName == "full"
+                            expected = "de440.bsp";
                         end
+                        testCase.verifyEqual(planetary, expected, sprintf( ...
+                            'Set "%s" Span "%s" must give exactly %s.', setName, ...
+                            spanName, expected));
                     end
-
-                    both = referenceSystem.downloadKernels( ...
-                        Set = setName, Span = "both");
-                    testCase.verifyEqual( ...
-                        sort(both.File(startsWith(both.File, "de440"))), ...
-                        ["de440.bsp"; "de440s.bsp"], ...
-                        sprintf(['Set "%s" Span "both" must return both ', ...
-                        'issues of the planetary ephemeris.'], setName));
-
-                    % "both" changes the SPAN axis and nothing else: the rest
-                    % of the selection must be identical to either named span.
-                    %
-                    % (:) ON BOTH SIDES, AND RUN 82 IS WHY. For Set "minimal"
-                    % every row is planetary, so both sides are empty - but
-                    % they are empty in DIFFERENT SHAPES. The "short" manifest
-                    % has ONE row, and MATLAB returns 0x0 when a SCALAR source
-                    % is indexed by a false logical, while the two-row "both"
-                    % manifest returns 0x1. verifyEqual compares size, so the
-                    % test failed on a shape that carries no information. This
-                    % is the same family as rev. 1.147's (:,1) rejecting a 0x0
-                    % and B5's column-major flatten: an empty's orientation is
-                    % an artefact of how it was made, never a result, so it is
-                    % normalised before comparison and not asserted.
-                    short = referenceSystem.downloadKernels( ...
-                        Set = setName, Span = "short");
-                    bothOther = sort(both.File(~startsWith(both.File, "de440")));
-                    shortOther = sort(short.File(~startsWith(short.File, "de440")));
+                    both = TestEphemeris.selectedKernels(setName, "both");
+                    testCase.verifyEqual(sort(both(startsWith(both, "de440"))), ...
+                        ["de440.bsp"; "de440s.bsp"], sprintf( ...
+                        'Set "%s" Span "both" must return both issues.', setName));
+                    % (:) ON BOTH SIDES: an empty's orientation is an artefact of
+                    % how it was made (run 82), so it is normalised, not asserted.
+                    short = TestEphemeris.selectedKernels(setName, "short");
+                    bothOther = sort(both(~startsWith(both, "de440")));
+                    shortOther = sort(short(~startsWith(short, "de440")));
                     testCase.verifyEqual(bothOther(:), shortOther(:), ...
                         'Span must not disturb the Set selection.');
                 end
             end
 
-            function downloadKernels_contract_fullSpanSizeIsDe440NotDe441(testCase)
-                % REV. 1.191: the catalogue carried 2.6e9 for de440.bsp, which
-                % is DE441's scale, and the help, the refusal message and D99's
-                % reasoning all leaned on it. The replacement is DERIVED, not
-                % measured, so this asserts the ORDER and not the number: the
-                % long file is the same integration at the same Chebyshev
-                % degree over 1100 years against the short file's 300, so it
-                % must be a few times larger and cannot be a hundred times.
-                % Pinning 120e6 would pin an estimate and would have to be
-                % rewritten by the first real fetch, which is the measurement
-                % this bound is waiting for.
-                manifest = referenceSystem.downloadKernels(Span = "both");
-                shortBytes = manifest.ApproximateBytes( ...
-                    manifest.File == "de440s.bsp");
-                fullBytes = manifest.ApproximateBytes( ...
-                    manifest.File == "de440.bsp");
-
-                ratio = fullBytes/shortBytes;
-                testCase.verifyGreaterThan(ratio, 2, ...
-                    sprintf(['de440.bsp is %.2fx de440s.bsp; it covers 3.7x ', ...
-                    'the span of the same integration.'], ratio));
-                testCase.verifyLessThan(ratio, 10, ...
-                    sprintf(['de440.bsp is %.2fx de440s.bsp. A figure this ', ...
-                    'large is DE441 confused in - DE440 spans 1100 years, ', ...
-                    'DE441 spans 33000.'], ratio));
-            end
-
-            function downloadKernels_contract_unknownSpanIsRefused(testCase)
-                testCase.verifyError( ...
-                    @() referenceSystem.downloadKernels(Span = "deepTime"), ...
-                    'referenceSystem:downloadKernels:unknownSpan', ...
+            function downloadData_contract_unknownSetAndSpanAreRefused(testCase)
+                % Refused before the pool is resolved: no pool, no network.
+                testCase.verifyError(@() referenceSystem.downloadData("SPICE", ...
+                    Set = "everything", Verbose = false), ...
+                    'referenceSystem:downloadData:unknownSet');
+                testCase.verifyError(@() referenceSystem.downloadData("SPICE", ...
+                    Span = "deepTime", Verbose = false), ...
+                    'referenceSystem:downloadData:unknownSpan', ...
                     ['"deepTime" was a Set value until D99 and is now a Span ', ...
                     'that does not exist; the refusal must name the real ones.']);
+                testCase.verifyError(@() referenceSystem.downloadData("SPICE", ...
+                    Downloader = "websave"), ...
+                    'referenceSystem:downloadData:badDownloader');
             end
 
-            function downloadKernels_contract_noLeapSecondKernelInTheCatalogue(testCase)
+            function dataCatalogue_contract_noLeapSecondKernelIsOfferedOrAccepted(testCase)
                 % D89 AT THE OTHER END OF THE PATH. readEphemeris refuses to
-                % furnish a .tls; this asserts that nothing offers to fetch one, so
-                % a caller who trusted the catalogue could not acquire one to
-                % furnish. Both ends, because either alone leaves a way through.
-                manifest = referenceSystem.downloadKernels(Set = "all");
-                testCase.verifyFalse(any(endsWith(lower(manifest.File), ".tls")), ...
+                % furnish a .tls; the catalogue offers none, and a caller's
+                % catalogue that holds one is refused by downloadData before
+                % any transfer. Both ends, because either alone leaves a way
+                % through.
+                catalogue = referenceSystem.dataCatalogue();
+                testCase.verifyFalse(any(endsWith(lower(catalogue.File), ".tls")), ...
                     'A leapseconds kernel must never appear in the catalogue.');
-
-                full = referenceSystem.downloadKernels(Set = "all", Span = "full");
-                testCase.verifyFalse(any(endsWith(lower(full.File), ".tls")));
+                leap = TestEphemeris.abcCatalogue();
+                leap.File = "naif0012.tls";
+                testCase.verifyError(@() referenceSystem.downloadData("SPICE", ...
+                    Catalogue = leap, Verbose = false), ...
+                    'referenceSystem:downloadData:leapSecondKernelInCatalogue');
             end
 
-            function downloadKernels_contract_unknownSetAndModeAreRefused(testCase)
-                testCase.verifyError( ...
-                    @() referenceSystem.downloadKernels(Set = "everything"), ...
-                    'referenceSystem:downloadKernels:unknownSet');
-                testCase.verifyError( ...
-                    @() referenceSystem.downloadKernels(Mode = "fetch"), ...
-                    'referenceSystem:downloadKernels:unknownMode');
-            end
-
-            function downloadKernels_contract_orbitintegrationKernelsAreCatalogued(testCase)
+            function dataCatalogue_contract_orbitintegrationKernelsAreCatalogued(testCase)
                 % D134 (docs/DATA_POOL.md section 3): SPICE/ holds
                 % gm_de440.tpc and de421.bsp for orbitintegration. gm_de440
                 % pairs with the planetary ephemeris and is in every set;
                 % de421 is ANOTHER GENERATION and only "all" may select it.
                 for setName = ["minimal", "orientation", "all"]
-                    manifest = referenceSystem.downloadKernels(Set = setName);
-                    testCase.verifyTrue(any(manifest.File == "gm_de440.tpc"), ...
+                    file = TestEphemeris.selectedKernels(setName, "short");
+                    testCase.verifyTrue(any(file == "gm_de440.tpc"), ...
                         "gm_de440.tpc must be in Set " + setName);
-                    testCase.verifyEqual(any(manifest.File == "de421.bsp"), ...
-                        setName == "all", ...
+                    testCase.verifyEqual(any(file == "de421.bsp"), setName == "all", ...
                         "de421.bsp must be in Set ""all"" and only there, not " + setName);
                 end
-                both = referenceSystem.downloadKernels(Set = "all", Span = "both");
-                testCase.verifyEqual(sum(both.File == "de421.bsp"), 1, ...
+                both = TestEphemeris.selectedKernels("all", "both");
+                testCase.verifyEqual(sum(both == "de421.bsp"), 1, ...
                     'Span must not duplicate de421.bsp.');
-                row = both(both.File == "de421.bsp", :);
+                catalogue = referenceSystem.dataCatalogue();
+                row = catalogue(catalogue.File == "de421.bsp", :);
                 testCase.verifySubstring(char(row.Url), ...
                     'naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/a_old_versions/');
-                testCase.verifySubstring(char(row.Note), 'DIFFERENT GENERATION');
+                testCase.verifySubstring(char(row.Note), 'different generation');
             end
 
-            function downloadKernels_contract_anInjectedDownloaderIsTheOnlyTransfer(testCase)
-                % D134: THE SEAM A TEST INJECTS SO IT NEVER DOWNLOADS. Every
-                % transfer goes through Downloader(url, target, timeout); a
-                % downloader that writes nothing is a FAILED row, not a
-                % "fetched" one; anything but a function handle is refused.
-                scratch = string(tempname);
-                cleanupScratch = onCleanup(@() TestEphemeris.removeFolder(scratch));
-                manifest = referenceSystem.downloadKernels(Set = "minimal", ...
-                    Span = "short", Mode = "download", CacheDir = scratch, ...
-                    Downloader = @TestEphemeris.writeUrl);
-                testCase.verifyEqual(manifest.Status, ...
-                    repmat("fetched", height(manifest), 1));
-                for k = 1:height(manifest)
-                    testCase.verifyEqual(string(fileread(fullfile(scratch, ...
-                        manifest.File(k)))), manifest.Url(k), ...
-                        'The file must be what the injected downloader wrote.');
-                    testCase.verifyEqual(strlength(manifest.Digest(k)), 64);
-                end
-
-                % THE DIGEST AGAINST AN AUTHORITY NOT BUILT HERE: FIPS 180-2,
-                % Appendix B.1, SHA-256("abc"). Until 2026-11-28 the digest was
-                % that of as many ZERO bytes as the file held, and nothing
-                % compared it with a known answer.
-                abc = referenceSystem.downloadKernels(Mode = "download", ...
-                    CacheDir = scratch, Catalogue = table("abc.bin", ...
-                    "https://fixture.invalid/abc.bin", "minimal", "short", 3, ...
-                    "A test row.", "FIPS 180-2 B.1.", 'VariableNames', ["File", ...
-                    "Url", "Set", "Span", "ApproximateBytes", "Purpose", "Note"]), ...
-                    Downloader = @TestEphemeris.writeAbc);
-                testCase.verifyEqual(abc.Digest, ...
-                    "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
-
-                warningId = 'referenceSystem:downloadKernels:incompleteFetch';
-                previousState = warning('off', warningId);
-                restoreWarning = onCleanup(@() warning(previousState));
-                consumeWarning = onCleanup(@() lastwarn('', ''));
-                empty = referenceSystem.downloadKernels(Set = "minimal", ...
-                    Span = "short", Mode = "download", Overwrite = true, ...
-                    CacheDir = scratch, Downloader = @(varargin) []);
-                testCase.verifyTrue(all(startsWith(empty.Status, "FAILED")), ...
-                    'A downloader that wrote nothing must leave FAILED rows.');
-
-                testCase.verifyError(@() referenceSystem.downloadKernels( ...
-                    Downloader = "websave"), ...
-                    'referenceSystem:downloadKernels:badDownloader');
-            end
-
-            function downloadKernels_contract_smallBodiesUrlIsNotOnTheNaifTree(testCase)
+            function dataCatalogue_contract_smallBodiesUrlIsNotOnTheNaifTree(testCase)
                 % OBLIGATION O26, TURNED INTO A TEST. sb441-n16.bsp is a JPL SSD
                 % file; the NAIF asteroid directory holds codes_300ast_20100725.bsp,
                 % a DE405-era set whose use with DE440 is the D15 generation error.
-                % The handover carried the wrong host for four sessions, so the
-                % distinction is asserted rather than described.
-                manifest = referenceSystem.downloadKernels(Set = "all");
-                smallBodies = manifest(manifest.File == "sb441-n16.bsp", :);
-
-                testCase.verifySize(smallBodies, [1 10]);
+                catalogue = referenceSystem.dataCatalogue();
+                smallBodies = catalogue(catalogue.File == "sb441-n16.bsp", :);
+                testCase.verifyEqual(height(smallBodies), 1);
                 testCase.verifySubstring(char(smallBodies.Url), 'ssd.jpl.nasa.gov');
                 testCase.verifyFalse(contains(smallBodies.Url, "naif.jpl.nasa.gov"), ...
                     'sb441-n16.bsp is NOT a NAIF generic kernel.');
-                testCase.verifyFalse(any(contains(manifest.File, "codes_300ast")), ...
+                testCase.verifyFalse(any(contains(catalogue.File, "codes_300ast")), ...
                     'The DE405-era perturber set must never be offered.');
             end
 
-            function downloadKernels_contract_aCallerCatalogueIsUsedAndHeldToTheRules(testCase)
-                % THE CATALOGUE OPTION (rev. 1.233). A caller's table replaces the
-                % built-in one - the list comes back with its rows and the three
-                % transfer columns added - and it is held to the rules the
-                % built-in one is: all seven descriptive variables
-                % (badCatalogue), and no leapseconds kernel (D89).
-                given = TestEphemeris.unresolvableCatalogue();
-                listed = referenceSystem.downloadKernels(Catalogue = given);
-                testCase.verifyEqual(listed.File, given.File);
-                testCase.verifyEqual(listed.Status, "listed");
-                testCase.verifySize(listed, [1 10]);
-
-                testCase.verifyError(@() referenceSystem.downloadKernels( ...
-                    Catalogue = removevars(given, "Url")), ...
-                    'referenceSystem:downloadKernels:badCatalogue');
-
-                leap = given;
-                leap.File = "naif0012.tls";
-                testCase.verifyError(@() referenceSystem.downloadKernels( ...
-                    Catalogue = leap), ...
-                    'referenceSystem:downloadKernels:leapSecondKernelInCatalogue');
+            function downloadData_contract_aCallerCatalogueIsUsedAndHeldToTheRules(testCase)
+                % THE CATALOGUE OPTION (rev. 1.233, kept at D135). A caller's
+                % table replaces the built-in one, in its layout, and is held
+                % to its rules: every variable (badCatalogue) and no
+                % leapseconds kernel (D89, the test above).
+                pool = string(tempname);
+                cleanupPool = onCleanup(@() TestEphemeris.removeFolder(pool));
+                given = TestEphemeris.abcCatalogue();
+                manifest = referenceSystem.downloadData("SPICE", Catalogue = given, ...
+                    DataPool = pool, Verbose = false, Downloader = @TestEphemeris.writeAbc);
+                testCase.verifyEqual(manifest.File, given.File);
+                testCase.verifyEqual(manifest.Status, "fetched");
+                testCase.verifyEqual(width(manifest), 10);
+                testCase.verifyError(@() referenceSystem.downloadData("SPICE", ...
+                    Catalogue = removevars(given, "Url"), Verbose = false), ...
+                    'referenceSystem:downloadData:badCatalogue');
             end
 
-            function downloadKernels_contract_partialFetchWarnsAndReturnsTheManifest(testCase)
+            function downloadData_contract_aPresentKernelIsKeptOnlyWithItsDigest(testCase)
+                % D135: A KERNEL IS SKIPPED WHEN PRESENT WITH THE RECORDED
+                % DIGEST, and one present with ANOTHER digest is left exactly as
+                % it is and reported - a person's file is not this function's
+                % to overwrite - until Overwrite = true says otherwise.
+                pool = string(tempname);
+                cleanupPool = onCleanup(@() TestEphemeris.removeFolder(pool));
+                refuse = @(url, ~, ~) error('TestEphemeris:unexpectedDownload', ...
+                    'A download of %s was attempted.', url);
+                given = TestEphemeris.abcCatalogue();
+                first = referenceSystem.downloadData("SPICE", Catalogue = given, ...
+                    DataPool = pool, Verbose = false, Downloader = @TestEphemeris.writeAbc);
+                testCase.verifyEqual(first.Status, "fetched");
+                again = referenceSystem.downloadData("SPICE", Catalogue = given, ...
+                    DataPool = pool, Verbose = false, Downloader = refuse);
+                testCase.verifyEqual(again.Status, "present");
+
+                fileId = fopen(again.Path, 'w');
+                fwrite(fileId, 'a person''s own file');
+                fclose(fileId);
+                warningId = 'referenceSystem:downloadData:incompleteFetch';
+                previousState = warning('off', warningId);
+                restoreWarning = onCleanup(@() warning(previousState));
+                consumeWarning = onCleanup(@() lastwarn('', ''));
+                held = referenceSystem.downloadData("SPICE", Catalogue = given, ...
+                    DataPool = pool, Verbose = false, Downloader = refuse);
+                testCase.verifyTrue(startsWith(held.Status, "FAILED"), held.Status);
+                testCase.verifyEqual(string(fileread(held.Path)), "a person's own file", ...
+                    'A file already in the pool must not be overwritten.');
+                replaced = referenceSystem.downloadData("SPICE", Catalogue = given, ...
+                    DataPool = pool, Verbose = false, Overwrite = true, ...
+                    Downloader = @TestEphemeris.writeAbc);
+                testCase.verifyEqual(replaced.Status, "fetched");
+                testCase.verifyEqual(string(fileread(replaced.Path)), "abc");
+            end
+
+            function downloadData_contract_aTransferWithTheWrongDigestIsDiscarded(testCase)
+                % A transfer whose SHA-256 differs from the catalogue's is
+                % discarded and its row FAILS, so a truncated or substituted
+                % kernel never takes the real name; a Downloader that writes
+                % nothing is a FAILED row too, never "fetched".
+                pool = string(tempname);
+                cleanupPool = onCleanup(@() TestEphemeris.removeFolder(pool));
+                warningId = 'referenceSystem:downloadData:incompleteFetch';
+                previousState = warning('off', warningId);
+                restoreWarning = onCleanup(@() warning(previousState));
+                consumeWarning = onCleanup(@() lastwarn('', ''));
+                given = TestEphemeris.abcCatalogue();
+                wrong = referenceSystem.downloadData("SPICE", Catalogue = given, ...
+                    DataPool = pool, Verbose = false, Downloader = @TestEphemeris.writeUrl);
+                testCase.verifyTrue(contains(wrong.Status, "SHA-256"), wrong.Status);
+                testCase.verifyFalse(isfile(wrong.Path), ...
+                    'A transfer with the wrong digest must be discarded.');
+                testCase.verifyEmpty(dir(fullfile(pool, "SPICE", "*.partial")), ...
+                    'No partial transfer may survive.');
+                nothing = referenceSystem.downloadData("SPICE", Catalogue = given, ...
+                    DataPool = pool, Verbose = false, Downloader = @(varargin) []);
+                testCase.verifyTrue(contains(nothing.Status, "without writing"), ...
+                    nothing.Status);
+            end
+
+            function downloadData_contract_partialFetchWarnsAndReturnsTheManifest(testCase)
                 % D98, AND THE ONLY TEST IN THIS CLASS WRITTEN BECAUSE A REAL RUN
                 % FAILED. Rev. 1.134 raised on a partial fetch "so the rows that
                 % succeeded are not lost". A MATLAB function that throws returns
                 % NOTHING, so the manifest was destroyed by the very mechanism
-                % meant to preserve it, and setup reported "0 kernels" with four on
-                % disk. The contract is now: WARN, and return.
+                % meant to preserve it. The contract is: WARN, and return.
                 %
-                % REV. 1.191 FOUND THREE THINGS WRONG WITH THIS TEST, AND THE
-                % COMMENT WAS ONE OF THEM. It claimed the failure was "exercised
-                % with an unreachable host ... so it needs no network and cannot
-                % become flaky", and the code below has always called the REAL
-                % NAIF url with a one-second timeout. It does need the network.
-                % Worse, nothing here asserted that the warning was raised, so on
-                % a machine that connects inside one second every assertion would
-                % still pass while the D98 path went untested - a vacuous pass,
-                % which is the failure mode this suite fears most. And the
-                % warning reached the console on every run, because consuming it
-                % through lastwarn keeps it out of the report but does not stop
-                % MATLAB printing it.
+                % DETERMINISTIC AND OFF THE NETWORK SINCE D135. Until then the
+                % failed transfer was a HEAD request to a host under .invalid -
+                % a DNS lookup on every run. Now the injected Downloader raises,
+                % which fails on every machine and reaches nothing.
                 %
-                % So: display is suppressed and the identifier is then read from
-                % lastwarn, which works precisely because SUPPRESSION DOES NOT
-                % HIDE A WARNING FROM lastwarn - the fact WarningRecordingPlugin
-                % has documented since S4 and rev. 1.174 re-measured.
-                %
-                % DETERMINISTIC SINCE REV. 1.233, AND NO LONGER ON THE NETWORK.
-                % Until then this called the real NAIF url with a one-second
-                % timeout, and on any connection that answered in time it was
-                % FILTERED - an intended skip, listed in runTestSuite's catalogue.
-                % downloadKernels now takes a caller's Catalogue, and the one
-                % here names a host under .invalid, which RFC 6761 reserves so
-                % that it can never resolve. The failed transfer the test needs
-                % therefore happens on every machine, and the premise is
-                % verified rather than assumed.
-                warningId = 'referenceSystem:downloadKernels:incompleteFetch';
+                % Display is suppressed and the identifier then read from
+                % lastwarn: SUPPRESSION DOES NOT HIDE A WARNING FROM lastwarn.
+                warningId = 'referenceSystem:downloadData:incompleteFetch';
                 previousState = warning('off', warningId);
                 restoreWarning = onCleanup(@() warning(previousState));
                 cleanup = onCleanup(@() lastwarn('', ''));
                 lastwarn('', '');
-                scratch = string(tempname);
+                pool = string(tempname);
+                cleanupPool = onCleanup(@() TestEphemeris.removeFolder(pool));
+                fail = @(url, ~, ~) error('TestEphemeris:offline', 'no route to %s', url);
 
                 manifest = [];
                 try
-                    manifest = referenceSystem.downloadKernels( ...
-                        Set = "minimal", Mode = "verify", Timeout = 1, ...
-                        Catalogue = TestEphemeris.unresolvableCatalogue());
+                    manifest = referenceSystem.downloadData("SPICE", Set = "minimal", ...
+                        Span = "short", DataPool = pool, Verbose = false, Downloader = fail);
                 catch failure
-                    testCase.verifyFail(['downloadKernels must not throw on a ', ...
+                    testCase.verifyFail(['downloadData must not throw on a ', ...
                         'failed transfer; it threw ' failure.identifier]);
                 end
 
                 testCase.verifyClass(manifest, 'table', ...
                     'The manifest must survive a failure, because it IS the artifact.');
-                testCase.assertEqual(height(manifest), 1);
-                testCase.verifyTrue(startsWith(manifest.Status(1), "FAILED"), ...
-                    'A host under .invalid cannot resolve, so the transfer must fail.');
-
+                testCase.assertEqual(height(manifest), 2);
+                testCase.verifyTrue(all(startsWith(manifest.Status, "FAILED")));
+                testCase.verifyTrue(all(contains(manifest.Status, "no route to")), ...
+                    'Each row must carry its own reason.');
                 [~, raisedId] = lastwarn;
                 testCase.verifyEqual(string(raisedId), string(warningId), ...
                     'D98: a partial fetch WARNS, and this is the identifier.');
-                testCase.verifyTrue(exist(scratch, 'dir') == 0, ...
-                    'Mode "verify" must not create anything.');
+            end
+
+    end
+
+    methods (Test, TestTags = {'contract', 'realdata'})
+
+            function downloadData_contract_realTransferOfTheEopSeries(testCase)
+                % THE ONE TEST THAT USES THE NETWORK, AND IT IS NOT IN THE FAST
+                % TIER (D135). It downloads the two EOP series (about 9 MB) into
+                % a scratch pool - never the user's - through the built-in
+                % transfer, and reads them back with readEop: the end-to-end
+                % evidence the injected-Downloader tests cannot give. Run with
+                % the realdata tier, by hand; offline it fails, informatively.
+                pool = string(tempname);
+                cleanupPool = onCleanup(@() TestEphemeris.removeFolder(pool));
+                manifest = referenceSystem.downloadData("EOP", DataPool = pool, ...
+                    Verbose = false);
+                testCase.verifyEqual(manifest.Status, ["fetched"; "fetched"], ...
+                    join(manifest.Status, newline));
+                for k = 1:height(manifest)
+                    eop = referenceSystem.readEop(manifest.Path(k));
+                    testCase.verifyGreaterThan(numel(eop.mjd), 1000, manifest.File(k));
+                end
             end
 
     end
 
     methods (Test, TestTags = {'reference'})
+
+        function downloadData_reference_aKernelTransferIsCheckedAgainstFips180(testCase)
+            % THE DIGEST AGAINST AN AUTHORITY NOT BUILT HERE: FIPS 180-2,
+            % Appendix B.1, SHA-256("abc") = ba7816bf...15ad. A catalogue row
+            % recording that digest accepts a transfer of "abc" and reports it
+            % measured; until 2026-11-28 the measured digest was that of as
+            % many ZERO bytes as the file held, and nothing compared it with a
+            % known answer. This also pins private/fileSha256, the one hashing
+            % authority readEphemeris shares.
+            pool = string(tempname);
+            cleanupPool = onCleanup(@() TestEphemeris.removeFolder(pool));
+            manifest = referenceSystem.downloadData("SPICE", ...
+                Catalogue = TestEphemeris.abcCatalogue(), DataPool = pool, ...
+                Verbose = false, Downloader = @TestEphemeris.writeAbc);
+            testCase.verifyEqual(manifest.Status, "fetched");
+            testCase.verifyEqual(manifest.Digest, ...
+                "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+            testCase.verifyEqual(manifest.BytesOnDisk, 3);
+        end
+
+        function dataCatalogue_reference_planetarySizesFollowTheIntegrationSpans(testCase)
+            % Park et al. (2021, AJ 161:105): de440.bsp covers 1550-2650 and
+            % de440s.bsp 1849-12-26 to 2150-01-22, the SAME integration at the
+            % same Chebyshev degree, so the measured sizes must scale with the
+            % spans, 1100/300.1 = 3.67. The catalogue carried DE441's 2.6 GB
+            % for de440.bsp until rev. 1.191; a ratio near 3.7 is what a
+            % DE440 file must show. The 1 % band bounds the file header and
+            % the partial records at the two ends, which do not scale with the
+            % span; measured 2026-11-30, the two differ by 0.14 %.
+            catalogue = referenceSystem.dataCatalogue();
+            short = catalogue.Bytes(catalogue.File == "de440s.bsp");
+            full = catalogue.Bytes(catalogue.File == "de440.bsp");
+            spanRatio = (2650 - 1550)/(2150.06 - 1849.98);
+            testCase.verifyEqual(full/short, spanRatio, 'RelTol', 0.01, ...
+                sprintf('de440.bsp/de440s.bsp = %.3f against the span ratio %.3f.', ...
+                full/short, spanRatio));
+        end
 
         function readEphemeris_reference_digestIsTheSha256OfTheFile(testCase)
             % THE DIGEST AGAINST AN AUTHORITY NOT BUILT HERE: Python's hashlib,
@@ -1140,8 +898,8 @@ classdef TestEphemeris < matlab.unittest.TestCase
             % rev. 1.261.\n').hexdigest(), 52 bytes. Until rev. 1.261
             % meta.digest was the SHA-256 of 52 ZERO bytes (7955cb2d...): its
             % private copy read the file through a Java call that filled a copy
-            % of the buffer. downloadKernels had the same copy and is pinned
-            % to FIPS 180-2 B.1; this pins the readEphemeris call site of the
+            % of the buffer. downloadKernels had the same copy; its successor
+            % downloadData is pinned to FIPS 180-2 B.1; this pins the readEphemeris call site of the
             % one helper both now use. A text kernel, because the bytes must be
             % one SPICE accepts: "abc" itself is refused by furnsh.
             testCase.assumeTrue(exist('cspice_spkezr', 'file') == 2 || ...
@@ -1309,179 +1067,6 @@ classdef TestEphemeris < matlab.unittest.TestCase
                 'The velocity does not follow the resolution''s time transformation.');
             testCase.verifyGreaterThan(factor, [5e-6, 5e-6], ...
                 'The trajectory does not exercise the time factor.');
-        end
-
-        function barycentricBodyState_reference_miceMatchesTheHorizonsFixture(testCase)
-            % THE CHECK SECTION H.7.5 ITEM 1 HAS BEEN WAITING FOR, AND THE
-            % FIRST TIME THE "mice" PROVIDER HAS EVER BEEN EXECUTED. The
-            % fixture is a committed record of what JPL HORIZONS returned on
-            % 2026-07-29 for five bodies at three epochs - an authority
-            % entirely outside this toolbox and outside the kernel.
-            %
-            % HORIZONS SERVES DE441 AND THE FURNISHED KERNEL IS DE440, SO THIS
-            % MEASURES THAT DIFFERENCE RATHER THAN ASSUMING IT AWAY, which is
-            % what section H.7.6 requires. The bound below is deliberately
-            % loose on the first pass and the measured residual is reported in
-            % the diagnostic; it is to be tightened from the measurement, never
-            % from an expectation.
-            %
-            % Ceres needs sb441-n16.bsp, which is not in the "orientation"
-            % kernel set, so its rows are skipped rather than failed - a body
-            % the furnished kernels do not cover is not a defect.
-            ephemeris = testCase.requirePlanetaryKernel();
-            fixture = testCase.horizonsFixture();
-
-            name = containers.Map( ...
-                {'Sun', 'Moon', 'Mars Barycenter', 'Jupiter Barycenter'}, ...
-                {"sun", "moon", "mars", "jupiter"});
-
-            % CERES IS ADDED WHEN, AND ONLY WHEN, THE FURNISHED KERNELS COVER
-            % IT (open item B4). The fixture has carried its three rows since
-            % rev. 1.146 - THE FIXTURE WAS NEVER THE BLOCKER - and the reason
-            % they were never checked is that de440s.bsp contains no asteroid.
-            % Until now the map had no entry either, so the rows would have
-            % been skipped EVEN WITH sb441-n16.bsp furnished: the test could
-            % not have used the kernel if it were there.
-            %
-            % The registry is asked rather than assumed. readEphemeris reports
-            % the union of the SPK body tables, and a body the bundled
-            % ephemerisBodies does not name keeps the addressable naif<id>
-            % form - Ceres is NAIF 2000001, so "naif2000001".
-            if any(ephemeris.meta.bodies.NaifId == 2000001)
-                name('Ceres') = "naif2000001";
-            end
-
-            worstPosition = [0 0];      % [planetary, small body]
-            worstVelocity = [0 0];
-            checked = 0;
-            skipped = strings(0, 1);
-            for k = 1:numel(fixture)
-                if ~isKey(name, char(fixture(k).body))
-                    % OPEN ITEM B4. THE SKIP IS NOW REPORTED RATHER THAN
-                    % SILENT. Ceres needs sb441-n16.bsp, which is not in the
-                    % "orientation" kernel set, so its rows cannot be checked
-                    % here - but a fixture row that is quietly stepped over is
-                    % indistinguishable in the report from one that passed,
-                    % and the small-body path through Source = "mice" has
-                    % therefore never been executed against an external
-                    % authority without anything saying so. Obligation O17: a
-                    % gap that reaches only the loop body reaches nobody.
-                    %
-                    % SINCE REV. 1.171 THIS IS REACHED ONLY FOR A BODY THE
-                    % FURNISHED KERNELS GENUINELY DO NOT COVER, not for one
-                    % the test simply had no name for.
-                    skipped(end+1, 1) = string(fixture(k).body); %#ok<AGROW>
-                    continue
-                end
-                % THERE IS NO julianDateToEpoch AND I NEARLY CALLED ONE.
-                % The five constructors are mjdToEpoch, daySecondToEpoch,
-                % datetimeToEpoch, gpsWeekToEpoch and j2000SecondsToEpoch.
-                % The fixture epochs are exact half Julian days, so
-                % JD - 2400000.5 is an integer MJD and the conversion is exact
-                % rather than merely close.
-                epoch = referenceSystem.mjdToEpoch(fixture(k).julianDate - ...
-                    referenceSystem.iersConstants().julianDateOffset, "TDB");
-                [position, velocity] = referenceSystem.barycentricBodyState( ...
-                    name(char(fixture(k).body)), epoch, Source = "mice", ...
-                    Ephemeris = ephemeris);
-
-                % THE RESIDUALS ARE KEPT BY BODY CLASS, NOT POOLED, AND RUN 74
-                % IS WHY. Pooling them put Ceres's 8021.9 m against a bound
-                % chosen for planets, and the run then reported a "failure" in
-                % a comparison that was working perfectly - it had simply
-                % never been made before. A planetary ephemeris and a
-                % small-body one are two accuracy regimes and one number
-                % cannot bound both (obligation O8: a tolerance is a claim
-                % about which error dominates, and here there are two).
-                bodyId = TestEphemeris.naifIdOfName( ...
-                    name(char(fixture(k).body)));
-                if any(referenceSystem.ephemerisBodies().NaifId == bodyId)
-                    class = 1;                     % in the bundled registry
-                else
-                    class = 2;                     % a small body from a kernel
-                end
-                worstPosition(class) = max(worstPosition(class), ...
-                    norm(position - fixture(k).state(1:3)));
-                worstVelocity(class) = max(worstVelocity(class), ...
-                    norm(velocity - fixture(k).state(4:6)));
-                checked = checked + 1;
-            end
-
-            testCase.verifyGreaterThanOrEqual(checked, 12, ...
-                'Four bodies at three epochs must have been compared.');
-            % AND FIFTEEN WHEN THE SMALL-BODY KERNEL IS THERE. A count that
-            % only ever asserts its floor cannot notice that the kernel was
-            % furnished and the rows still did not run, which is the exact
-            % failure this item has already had once.
-            if any(ephemeris.meta.bodies.NaifId == 2000001)
-                testCase.verifyGreaterThanOrEqual(checked, 15, ...
-                    ['sb441-n16.bsp is furnished, so Ceres must have been ', ...
-                    'compared as well - five bodies at three epochs.']);
-            end
-            if ~isempty(skipped)
-                % THE REASON IS DERIVED, NOT DECLARED. It read "sb441-n16.bsp
-                % is not in the orientation kernel set" - a sentence that was
-                % true when it was written and that the report went on
-                % printing while the file sat in data/. That is the DECLARED
-                % pairing all over again, in a diagnostic instead of in
-                % metadata: a message asserting a fact about the world without
-                % asking it. What is printed now is what was measured.
-                testCase.log(1, TestPerformance.noteRecord( ...
-                    "barycentricBodyState (mice)", ...
-                    "not compared: " + join(unique(skipped), ","), ...
-                    "the furnished kernels cover " + ...
-                    height(ephemeris.meta.bodies) + " bodies and none of " + ...
-                    "them is this one"));
-            end
-            % BOTH FIGURES ARE REPORTED WHETHER THEY PASS OR NOT, because a
-            % bound that passes silently is how the small-body regime went
-            % unmeasured for thirty revisions in the first place.
-            testCase.log(1, TestPerformance.noteRecord( ...
-                "barycentricBodyState (mice) vs HORIZONS", ...
-                sprintf('planetary %.1f m, small body %.1f m', ...
-                    worstPosition(1), worstPosition(2)), ...
-                sprintf(['%d comparisons, DE440+sb441 (a bounded mixture: ', ...
-                    'sb441 is referenced to DE441) against HORIZONS DE441'], ...
-                    checked)));
-
-            % 1000 m FOR THE PLANETARY BODIES. This bounds the DE440-minus-
-            % DE441 difference plus any residual frame or unit error, and it
-            % has held on every run since rev. 1.146.
-            testCase.verifyLessThan(worstPosition(1), 1000, ...
-                sprintf('worst planetary position residual %.3f m', ...
-                worstPosition(1)));
-            testCase.verifyLessThan(worstVelocity(1), 0.01, ...
-                sprintf('worst planetary velocity residual %.6f m/s', ...
-                worstVelocity(1)));
-
-            % 50 km AND 0.1 m/s FOR A SMALL BODY, FROM THE MEASUREMENT AND NOT
-            % FROM AN EXPECTATION. Run 74 measured 8021.9 m for Ceres, which
-            % is 2e-8 of its 2.77 au distance: a frozen 2021 small-body
-            % integration against HORIZONS' current solution, over epochs from
-            % 2000 to 2025. **That is the ephemerides disagreeing, not this
-            % toolbox being wrong**, and it is the first number the small-body
-            % path has ever produced against an outside authority. The bound
-            % keeps the discrimination that matters - a unit or frame blunder
-            % is three to six orders larger and could not hide under it -
-            % while leaving room for a different asteroid kernel.
-            %
-            % THE SOURCE MEMO DECLINES TO GIVE AN UNCERTAINTY AND SAYS SO IN
-            % SO MANY WORDS (Farnocchia, IOM 392R-21-005; see
-            % CompatibleGenerations). Its iteration-to-iteration differences
-            % are within about 1 km over 1500-2500, and it states explicitly
-            % that these measure CONVERGENCE, NOT EPHEMERIS UNCERTAINTY. So
-            % 50 km cannot be derived from a published bound even now, and it
-            % stays what it has been since rev. 1.177: a discrimination
-            % threshold set from the measurement, with the measurement logged
-            % beside it whether it passes or not.
-            if worstPosition(2) > 0
-                testCase.verifyLessThan(worstPosition(2), 50e3, ...
-                    sprintf('worst small-body position residual %.1f m', ...
-                    worstPosition(2)));
-                testCase.verifyLessThan(worstVelocity(2), 0.1, ...
-                    sprintf('worst small-body velocity residual %.6f m/s', ...
-                    worstVelocity(2)));
-            end
         end
 
             function bcrsToGcrs_reference_matchesADenseSolveOfTheConventions(testCase)
@@ -2107,6 +1692,507 @@ classdef TestEphemeris < matlab.unittest.TestCase
 
     methods (Test, TestTags = {'diagnostics'})
 
+
+            function barycentricBodyState_diagnostics_outOfRangeWarnsAggregated(testCase)
+                % iauEpv00 reports epochs outside 1900-2100. A hundred of them are
+                % ONE fact about the call, and a hundred identical warnings are how
+                % a real one gets lost.
+                %
+                % THE OBVIOUS ASSERTION - count the warnings - CANNOT BE WRITTEN.
+                % MATLAB exposes no warning callback and no counter, which
+                % WarningRecordingPlugin records as a limitation it could not
+                % design away; lastwarn holds only the last one, so a helper
+                % returning "1" would report a number it does not have. That is the
+                % false-instrument failure this project keeps paying for, so it is
+                % not written.
+                %
+                % What CAN be asserted is the wording, and it is sufficient: a
+                % message reading "100 of 100" is unreachable from a per-epoch
+                % loop, which has no access to the total. The aggregation is
+                % therefore checked through the only evidence that distinguishes it.
+                testCase.requireGateway();
+                cleanup = onCleanup(@() lastwarn('', ''));
+                day = (-58000:-57901).';            % about the year 1700
+                epoch = referenceSystem.daySecondToEpoch( ...
+                    [day repmat(43200, numel(day), 1)], "TT");
+
+                testCase.verifyWarning( ...
+                    @() referenceSystem.barycentricBodyState("earth", epoch), ...
+                    'referenceSystem:barycentricBodyState:outsideModelRange');
+
+                [message, identifier] = lastwarn();
+                testCase.verifyEqual(identifier, ...
+                    'referenceSystem:barycentricBodyState:outsideModelRange');
+                testCase.verifySubstring(message, '100 of 100 epochs', ...
+                    ['The warning must report the aggregate, which is what says ', ...
+                    'it was raised once for the call rather than once per epoch.']);
+            end
+
+            function ephemerisBodies_diagnostics_accuracyTableIsOrdered(testCase)
+                % A DIAGNOSTIC ABOUT THE DOCUMENT, NOT THE CODE. The whole reason
+                % this table exists is that the SOFA provider must not look
+                % adequate, so the Moon's error must be visibly above the 1e-10
+                % m/s2 accelerometer floor when propagated as 3*(dr/r)*a. If a
+                % future edit improved the tabulated lunar figure by an order of
+                % magnitude without changing the model, this fires.
+                bodies = referenceSystem.ephemerisBodies();
+                moonError = bodies.PositionError(bodies.Body == "moon");
+
+                lunarDistance = 3.844e8;
+                lunarDifferentialAcceleration = 1.19e-6;
+                accelerationError = 3*(moonError/lunarDistance)* ...
+                    lunarDifferentialAcceleration;
+
+                testCase.verifyGreaterThan(accelerationError, 5e-11, ...
+                    ['The tabulated lunar error implies an acceleration error ', ...
+                    'below the accelerometer noise floor, which would make the ', ...
+                    'SOFA provider look adequate for POD. It is not.']);
+            end
+
+    end
+
+    methods (Test, TestTags = {'contract', 'realdata'})
+
+        function readEphemeris_contract_onlyTheLiveSetAnswers(testCase)
+            % D130. SPICE answers from the loaded pool, not from the struct a
+            % caller passes, so a result of readEphemeris is usable only while
+            % its kernels are exactly the loaded SPK and binary PCK files. Three
+            % ways that stops being true are each refused with staleEphemeris,
+            % and the struct works again once the pool holds its set:
+            %   a later readEphemeris replaced the set,
+            %   other code loaded an SPK beside it, and
+            %   a set refused by readEphemeris must not have been loaded at all.
+            testCase.assumeTrue(exist('cspice_spkezr', 'file') == 2 || ...
+                exist('cspice_spkezr', 'file') == 3, ...
+                'MICE is not on the path; the kernel-backed tier is skipped.');
+            folder = testCase.kernelFolder();
+            planetary = string(fullfile(folder, 'de440s.bsp'));
+            other = dir(fullfile(folder, '*.bsp'));
+            other = string(fullfile({other.folder}, {other.name}));
+            other = other(~strcmpi(other, planetary));
+            testCase.assumeTrue(isfile(planetary) && ~isempty(other), ...
+                "de440s.bsp and a second SPK are needed in " + folder + ".");
+            consumeWarning = onCleanup(@() lastwarn('', ''));
+            % THE SECOND SPK IS CHOSEN FOR NAMING A GENERATION, NOT BY ITS PLACE
+            % IN THE ALPHABET. The first other SPK used to be sb441-n16.bsp; with
+            % de421.bsp in the pool (D134) it is de421, whose comment area holds
+            % no DE token, so the refusal at the end could not be exercised and
+            % the test filtered (local gate, 2026-11-28). One that names its
+            % generation is put first when the pool holds one.
+            probeState = warning('off', ...
+                'referenceSystem:readEphemeris:generationNotVerified');
+            named = false(size(other));
+            for k = 1:numel(other)
+                probe = referenceSystem.readEphemeris(other(k), 'Digest', false);
+                named(k) = probe.meta.generationVerified;
+            end
+            warning(probeState);
+            other = [other(named), other(~named)];
+            epoch = referenceSystem.daySecondToEpoch([60000 0], "TDB");
+            moon = @(ephemeris) referenceSystem.geocentricBodyState("moon", ...
+                epoch, Source = "mice", Ephemeris = ephemeris);
+
+            live = referenceSystem.readEphemeris(planetary, 'Digest', false);
+            reference = moon(live);
+
+            replacement = referenceSystem.readEphemeris(other(1), 'Digest', false);
+            testCase.verifyError(@() moon(live), ...
+                'referenceSystem:geocentricBodyState:staleEphemeris', ...
+                'A replaced set still answered.');
+            testCase.verifyNotEmpty(replacement.meta.file);
+
+            live = referenceSystem.readEphemeris(planetary, 'Digest', false);
+            cspice_furnsh(char(other(1)));
+            unloadOther = onCleanup(@() cspice_unload(char(other(1))));
+            testCase.verifyError(@() moon(live), ...
+                'referenceSystem:geocentricBodyState:staleEphemeris', ...
+                'An SPK loaded beside the set went unnoticed.');
+            cspice_unload(char(other(1)));
+            testCase.verifyEqual(moon(live), reference, 'AbsTol', 0, ...
+                'The live set must answer as it did before.');
+
+            % A refusal leaves the pool as it was. Whether de440s.bsp names a
+            % generation decides whether DE430 is refused or merely unverified,
+            % so the assertion is made only when it is refused.
+            warningState = warning('off', ...
+                'referenceSystem:readEphemeris:generationNotVerified');
+            restoreWarning = onCleanup(@() warning(warningState));
+            refused = false;
+            try
+                referenceSystem.readEphemeris(other(1), 'Digest', false, ...
+                    'ExpectedEphemeris', "DE999");
+            catch exception
+                refused = exception.identifier == ...
+                    "referenceSystem:readEphemeris:mismatchedGeneration";
+            end
+            testCase.assumeTrue(refused, ...
+                'The second SPK names no generation, so nothing was refused.');
+            testCase.verifyEqual(moon(live), reference, 'AbsTol', 0, ...
+                'A refused set replaced the live one.');
+        end
+
+        function readEphemeris_contract_warnsOnTwoGenerationsFurnishedTogether(testCase)
+            % D15's COMBINATION BRANCH, UNDER D110's RULE: IT WARNS, IT DOES
+            % NOT REFUSE. Mixing generations is not harmless - different fits
+            % differ by of order 100 km at the barycentre - but "not harmless"
+            % is an argument for TELLING the caller, not for overruling them.
+            % Comparing two generations deliberately is ordinary work, and a
+            % library that will not let you do it is not protecting you.
+            %
+            % What must hold is that the mixture cannot happen UNNOTICED: the
+            % warning fires, meta.generations lists every generation found,
+            % and meta.ephemeris names the set rather than picking one of it.
+            testCase.assumeTrue(exist('cspice_spkezr', 'file') == 2 || ...
+                exist('cspice_spkezr', 'file') == 3, ...
+                'MICE is not on the path; the kernel-backed tier is skipped.');
+            found = dir(fullfile(testCase.kernelFolder(), '*.bsp'));
+            testCase.assumeGreaterThanOrEqual(numel(found), 2, ...
+                "Fewer than two SPKs are in <pool>/SPICE, so no mixed set exists.");
+            kernel = string(fullfile({found.folder}, {found.name}));
+
+            consumeWarning = onCleanup(@() lastwarn('', ''));
+            mixed = testCase.verifyWarning(@() referenceSystem.readEphemeris( ...
+                kernel, 'Digest', false), ...
+                'referenceSystem:readEphemeris:mixedGenerations');
+
+            testCase.assumeGreaterThanOrEqual(numel(mixed.meta.generations), 2, ...
+                "The SPKs in <pool>/SPICE name one generation, so nothing is mixed.");
+            testCase.verifyTrue(contains(mixed.meta.ephemeris, "+"), ...
+                'A mixed set names its members, not one of them.');
+            testCase.verifyTrue(mixed.meta.generationVerified, ...
+                'Every generation was read from a comment area, so it is verified.');
+
+            testCase.log(1, TestPerformance.noteRecord( ...
+                "readEphemeris generation mix", ...
+                join(mixed.meta.generations, "+"), ...
+                "furnished together and accepted with a warning (D110)"));
+
+            % AND EACH ALONE MUST RAISE NOTHING, or the warning above would be
+            % telling us about the function rather than about the set.
+            for k = 1:numel(kernel)
+                lastwarn('', '');
+                referenceSystem.readEphemeris(kernel(k), 'Digest', false);
+                [~, raised] = lastwarn;
+                testCase.verifyNotEqual(string(raised), ...
+                    "referenceSystem:readEphemeris:mixedGenerations", ...
+                    "A single kernel reported a mixture: " + kernel(k));
+            end
+        end
+
+        function readEphemeris_contract_allowGenerationsSilencesTheWarning(testCase)
+            % ONCE THE CALLER HAS DECIDED, THE WARNING MUST STOP - AND ONLY
+            % FOR WHAT THEY DECIDED. A warning that keeps firing after the
+            % question has been settled is how a WARNINGS section becomes
+            % something a reader skips, which is the failure O17 exists to
+            % prevent. So naming a set silences it for exactly that set.
+            %
+            % TWO PROPERTIES, AND THE SECOND IS THE ONE THAT MATTERS. Naming
+            % every generation present silences the warning; naming only some
+            % of them does not - a declaration that quietly covered a
+            % generation the caller had not named would be the boolean this
+            % option exists to avoid.
+            testCase.assumeTrue(exist('cspice_spkezr', 'file') == 2 || ...
+                exist('cspice_spkezr', 'file') == 3, ...
+                'MICE is not on the path; the kernel-backed tier is skipped.');
+            found = dir(fullfile(testCase.kernelFolder(), '*.bsp'));
+            testCase.assumeGreaterThanOrEqual(numel(found), 2, ...
+                "Fewer than two SPKs are in <pool>/SPICE, so no mixed set exists.");
+            kernel = string(fullfile({found.folder}, {found.name}));
+
+            present = strings(0, 1);
+            for k = 1:numel(kernel)
+                single = referenceSystem.readEphemeris(kernel(k), ...
+                    'Digest', false);
+                if single.meta.generationVerified
+                    present(end + 1, 1) = single.meta.ephemeris; %#ok<AGROW>
+                end
+            end
+            distinct = unique(present);
+            testCase.assumeGreaterThanOrEqual(numel(distinct), 2, ...
+                "The SPKs in <pool>/SPICE name one generation, so nothing is mixed.");
+
+            consumeWarning = onCleanup(@() lastwarn('', ''));
+
+            % DECLARING EVERY GENERATION PRESENT MUST SILENCE IT.
+            lastwarn('', '');
+            allowed = referenceSystem.readEphemeris(kernel, 'Digest', false, ...
+                'AllowGenerations', distinct);
+            [~, raised] = lastwarn;
+            testCase.verifyNotEqual(string(raised), ...
+                "referenceSystem:readEphemeris:mixedGenerations", ...
+                'A fully declared family still warned.');
+            testCase.verifyEqual(sort(allowed.meta.generations), ...
+                reshape(sort(distinct), 1, []), ...
+                'meta.generations must list every generation furnished.');
+
+            % DECLARING ONLY SOME OF THEM MUST STILL WARN. This is the half a
+            % boolean could not express and the reason the option takes a
+            % list: the caller declares a FAMILY, not a mood.
+            testCase.verifyWarning(@() referenceSystem.readEphemeris(kernel, ...
+                'Digest', false, 'AllowGenerations', distinct(1)), ...
+                'referenceSystem:readEphemeris:mixedGenerations');
+        end
+
+        function readEphemeris_contract_neverAcceptsAnUnverifiedGeneration(testCase)
+            % OPEN ITEM B5, REWRITTEN AFTER RUN 68 REFUTED THE FIRST VERSION.
+            % That version asserted that de440s.bsp with ExpectedEphemeris
+            % "DE430" must raise mismatchedGeneration. IT DID NOT RAISE, and
+            % the reason is a defect the test had no way to predict:
+            % localCheckPairing returned the CALLER'S OWN declaration whenever
+            % no comment area named a generation, and meta.ephemeris then
+            % carried a declared value indistinguishable from a measured one -
+            % which is precisely the distinction D15 exists to draw. The test
+            % found a real fault by asserting the right thing about the wrong
+            % assumption, which is the best outcome available to a first test.
+            %
+            % THIS VERSION ASSERTS THE PROPERTY THAT HOLDS IN BOTH WORLDS AND
+            % FORBIDS THE DEFECT IN EITHER. A stated expectation must be
+            % either REFUSED, because a comment area contradicts it, or
+            % REPORTED AS UNVERIFIED. What may never happen is the third
+            % thing: silent agreement. That is checkable without knowing what
+            % this particular kernel's comment area contains, which the
+            % previous version assumed and should not have (obligation O28 -
+            % the file is the authority, and it had not been read).
+            testCase.assumeTrue(exist('cspice_spkezr', 'file') == 2 || ...
+                exist('cspice_spkezr', 'file') == 3, ...
+                'MICE is not on the path; the kernel-backed tier is skipped.');
+            folder = testCase.kernelFolder();
+            kernel = fullfile(folder, 'de440s.bsp');
+            testCase.assumeTrue(isfile(kernel), ...
+                "de440s.bsp is not in " + folder + ...
+                "; run referenceSystem.downloadData(""SPICE"").");
+
+            refused = false;
+            reportedUnverified = false;
+            warned = false;
+            previous = warning('off', ...
+                'referenceSystem:readEphemeris:generationNotVerified');
+            restoreWarning = onCleanup(@() warning(previous));
+            % A TEST THAT RAISES A WARNING DELIBERATELY CONSUMES IT, which is
+            % WarningRecordingPlugin's documented rule and not a workaround:
+            % suppression does not hide a warning from lastwarn, so without
+            % this the WARNINGS section fills with warnings somebody asked for
+            % and stops being worth reading. A cleanup rather than a trailing
+            % statement, so it fires on failure and on a filtered assumption
+            % too - which rev. 1.167's trailing lastwarn('') did not.
+            consumeWarning = onCleanup(@() lastwarn('', ''));
+            lastwarn('');
+            try
+                ephemeris = referenceSystem.readEphemeris(string(kernel), ...
+                    'ExpectedEphemeris', "DE430");
+                reportedUnverified = ~ephemeris.meta.generationVerified;
+                [~, warningId] = lastwarn;
+                warned = string(warningId) == ...
+                    "referenceSystem:readEphemeris:generationNotVerified";
+            catch exception
+                refused = string(exception.identifier) == ...
+                    "referenceSystem:readEphemeris:mismatchedGeneration";
+                if ~refused
+                    rethrow(exception)
+                end
+            end
+
+            testCase.verifyTrue(refused || reportedUnverified, ...
+                ['A stated ExpectedEphemeris was neither refused nor ', ...
+                'reported as unverified. Silent agreement with the ', ...
+                'caller''s own declaration is the declared pairing D15 ', ...
+                'forbids, wearing the measured one''s clothes.']);
+            if reportedUnverified
+                testCase.verifyTrue(warned, ...
+                    ['generationVerified is false and no warning was ', ...
+                    'raised. A flag nobody reads is not a report (O17).']);
+            end
+
+            % AND THE TRUTHFUL DECLARATION MUST BE ACCEPTED, or everything
+            % above would pass on a function that refuses or doubts
+            % everything. The pair is what makes either half an assertion.
+            accepted = referenceSystem.readEphemeris(string(kernel), ...
+                'ExpectedEphemeris', "DE440");
+            testCase.verifyNotEmpty(accepted);
+
+        end
+
+    end
+
+    methods (Test, TestTags = {'reference', 'realdata'})
+
+        function barycentricBodyState_reference_miceMatchesTheHorizonsFixture(testCase)
+            % THE CHECK SECTION H.7.5 ITEM 1 HAS BEEN WAITING FOR, AND THE
+            % FIRST TIME THE "mice" PROVIDER HAS EVER BEEN EXECUTED. The
+            % fixture is a committed record of what JPL HORIZONS returned on
+            % 2026-07-29 for five bodies at three epochs - an authority
+            % entirely outside this toolbox and outside the kernel.
+            %
+            % HORIZONS SERVES DE441 AND THE FURNISHED KERNEL IS DE440, SO THIS
+            % MEASURES THAT DIFFERENCE RATHER THAN ASSUMING IT AWAY, which is
+            % what section H.7.6 requires. The bound below is deliberately
+            % loose on the first pass and the measured residual is reported in
+            % the diagnostic; it is to be tightened from the measurement, never
+            % from an expectation.
+            %
+            % Ceres needs sb441-n16.bsp, which is not in the "orientation"
+            % kernel set, so its rows are skipped rather than failed - a body
+            % the furnished kernels do not cover is not a defect.
+            ephemeris = testCase.requirePlanetaryKernel();
+            fixture = testCase.horizonsFixture();
+
+            name = containers.Map( ...
+                {'Sun', 'Moon', 'Mars Barycenter', 'Jupiter Barycenter'}, ...
+                {"sun", "moon", "mars", "jupiter"});
+
+            % CERES IS ADDED WHEN, AND ONLY WHEN, THE FURNISHED KERNELS COVER
+            % IT (open item B4). The fixture has carried its three rows since
+            % rev. 1.146 - THE FIXTURE WAS NEVER THE BLOCKER - and the reason
+            % they were never checked is that de440s.bsp contains no asteroid.
+            % Until now the map had no entry either, so the rows would have
+            % been skipped EVEN WITH sb441-n16.bsp furnished: the test could
+            % not have used the kernel if it were there.
+            %
+            % The registry is asked rather than assumed. readEphemeris reports
+            % the union of the SPK body tables, and a body the bundled
+            % ephemerisBodies does not name keeps the addressable naif<id>
+            % form - Ceres is NAIF 2000001, so "naif2000001".
+            if any(ephemeris.meta.bodies.NaifId == 2000001)
+                name('Ceres') = "naif2000001";
+            end
+
+            worstPosition = [0 0];      % [planetary, small body]
+            worstVelocity = [0 0];
+            checked = 0;
+            skipped = strings(0, 1);
+            for k = 1:numel(fixture)
+                if ~isKey(name, char(fixture(k).body))
+                    % OPEN ITEM B4. THE SKIP IS NOW REPORTED RATHER THAN
+                    % SILENT. Ceres needs sb441-n16.bsp, which is not in the
+                    % "orientation" kernel set, so its rows cannot be checked
+                    % here - but a fixture row that is quietly stepped over is
+                    % indistinguishable in the report from one that passed,
+                    % and the small-body path through Source = "mice" has
+                    % therefore never been executed against an external
+                    % authority without anything saying so. Obligation O17: a
+                    % gap that reaches only the loop body reaches nobody.
+                    %
+                    % SINCE REV. 1.171 THIS IS REACHED ONLY FOR A BODY THE
+                    % FURNISHED KERNELS GENUINELY DO NOT COVER, not for one
+                    % the test simply had no name for.
+                    skipped(end+1, 1) = string(fixture(k).body); %#ok<AGROW>
+                    continue
+                end
+                % THERE IS NO julianDateToEpoch AND I NEARLY CALLED ONE.
+                % The five constructors are mjdToEpoch, daySecondToEpoch,
+                % datetimeToEpoch, gpsWeekToEpoch and j2000SecondsToEpoch.
+                % The fixture epochs are exact half Julian days, so
+                % JD - 2400000.5 is an integer MJD and the conversion is exact
+                % rather than merely close.
+                epoch = referenceSystem.mjdToEpoch(fixture(k).julianDate - ...
+                    referenceSystem.iersConstants().julianDateOffset, "TDB");
+                [position, velocity] = referenceSystem.barycentricBodyState( ...
+                    name(char(fixture(k).body)), epoch, Source = "mice", ...
+                    Ephemeris = ephemeris);
+
+                % THE RESIDUALS ARE KEPT BY BODY CLASS, NOT POOLED, AND RUN 74
+                % IS WHY. Pooling them put Ceres's 8021.9 m against a bound
+                % chosen for planets, and the run then reported a "failure" in
+                % a comparison that was working perfectly - it had simply
+                % never been made before. A planetary ephemeris and a
+                % small-body one are two accuracy regimes and one number
+                % cannot bound both (obligation O8: a tolerance is a claim
+                % about which error dominates, and here there are two).
+                bodyId = TestEphemeris.naifIdOfName( ...
+                    name(char(fixture(k).body)));
+                if any(referenceSystem.ephemerisBodies().NaifId == bodyId)
+                    class = 1;                     % in the bundled registry
+                else
+                    class = 2;                     % a small body from a kernel
+                end
+                worstPosition(class) = max(worstPosition(class), ...
+                    norm(position - fixture(k).state(1:3)));
+                worstVelocity(class) = max(worstVelocity(class), ...
+                    norm(velocity - fixture(k).state(4:6)));
+                checked = checked + 1;
+            end
+
+            testCase.verifyGreaterThanOrEqual(checked, 12, ...
+                'Four bodies at three epochs must have been compared.');
+            % AND FIFTEEN WHEN THE SMALL-BODY KERNEL IS THERE. A count that
+            % only ever asserts its floor cannot notice that the kernel was
+            % furnished and the rows still did not run, which is the exact
+            % failure this item has already had once.
+            if any(ephemeris.meta.bodies.NaifId == 2000001)
+                testCase.verifyGreaterThanOrEqual(checked, 15, ...
+                    ['sb441-n16.bsp is furnished, so Ceres must have been ', ...
+                    'compared as well - five bodies at three epochs.']);
+            end
+            if ~isempty(skipped)
+                % THE REASON IS DERIVED, NOT DECLARED. It read "sb441-n16.bsp
+                % is not in the orientation kernel set" - a sentence that was
+                % true when it was written and that the report went on
+                % printing while the file sat in data/. That is the DECLARED
+                % pairing all over again, in a diagnostic instead of in
+                % metadata: a message asserting a fact about the world without
+                % asking it. What is printed now is what was measured.
+                testCase.log(1, TestPerformance.noteRecord( ...
+                    "barycentricBodyState (mice)", ...
+                    "not compared: " + join(unique(skipped), ","), ...
+                    "the furnished kernels cover " + ...
+                    height(ephemeris.meta.bodies) + " bodies and none of " + ...
+                    "them is this one"));
+            end
+            % BOTH FIGURES ARE REPORTED WHETHER THEY PASS OR NOT, because a
+            % bound that passes silently is how the small-body regime went
+            % unmeasured for thirty revisions in the first place.
+            testCase.log(1, TestPerformance.noteRecord( ...
+                "barycentricBodyState (mice) vs HORIZONS", ...
+                sprintf('planetary %.1f m, small body %.1f m', ...
+                    worstPosition(1), worstPosition(2)), ...
+                sprintf(['%d comparisons, DE440+sb441 (a bounded mixture: ', ...
+                    'sb441 is referenced to DE441) against HORIZONS DE441'], ...
+                    checked)));
+
+            % 1000 m FOR THE PLANETARY BODIES. This bounds the DE440-minus-
+            % DE441 difference plus any residual frame or unit error, and it
+            % has held on every run since rev. 1.146.
+            testCase.verifyLessThan(worstPosition(1), 1000, ...
+                sprintf('worst planetary position residual %.3f m', ...
+                worstPosition(1)));
+            testCase.verifyLessThan(worstVelocity(1), 0.01, ...
+                sprintf('worst planetary velocity residual %.6f m/s', ...
+                worstVelocity(1)));
+
+            % 50 km AND 0.1 m/s FOR A SMALL BODY, FROM THE MEASUREMENT AND NOT
+            % FROM AN EXPECTATION. Run 74 measured 8021.9 m for Ceres, which
+            % is 2e-8 of its 2.77 au distance: a frozen 2021 small-body
+            % integration against HORIZONS' current solution, over epochs from
+            % 2000 to 2025. **That is the ephemerides disagreeing, not this
+            % toolbox being wrong**, and it is the first number the small-body
+            % path has ever produced against an outside authority. The bound
+            % keeps the discrimination that matters - a unit or frame blunder
+            % is three to six orders larger and could not hide under it -
+            % while leaving room for a different asteroid kernel.
+            %
+            % THE SOURCE MEMO DECLINES TO GIVE AN UNCERTAINTY AND SAYS SO IN
+            % SO MANY WORDS (Farnocchia, IOM 392R-21-005; see
+            % CompatibleGenerations). Its iteration-to-iteration differences
+            % are within about 1 km over 1500-2500, and it states explicitly
+            % that these measure CONVERGENCE, NOT EPHEMERIS UNCERTAINTY. So
+            % 50 km cannot be derived from a published bound even now, and it
+            % stays what it has been since rev. 1.177: a discrimination
+            % threshold set from the measurement, with the measurement logged
+            % beside it whether it passes or not.
+            if worstPosition(2) > 0
+                testCase.verifyLessThan(worstPosition(2), 50e3, ...
+                    sprintf('worst small-body position residual %.1f m', ...
+                    worstPosition(2)));
+                testCase.verifyLessThan(worstVelocity(2), 0.1, ...
+                    sprintf('worst small-body velocity residual %.6f m/s', ...
+                    worstVelocity(2)));
+            end
+        end
+
+    end
+
+    methods (Test, TestTags = {'diagnostics', 'realdata'})
+
         function readEphemeris_diagnostics_reportsWhatTheCommentAreaNamed(testCase)
             % THE INSTRUMENT RUN 68 SHOULD HAVE HAD. The pairing check turned
             % out to be inert on the shipped kernel and NOTHING IN THE REPORT
@@ -2128,7 +2214,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
             kernel = fullfile(folder, 'de440s.bsp');
             testCase.assumeTrue(isfile(kernel), ...
                 "de440s.bsp is not in " + folder + ...
-                "; run setupReferenceSystem(Fetch = ""kernels"").");
+                "; run referenceSystem.downloadData(""SPICE"").");
 
             ephemeris = referenceSystem.readEphemeris(string(kernel));
 
@@ -2199,63 +2285,6 @@ classdef TestEphemeris < matlab.unittest.TestCase
                     median(strlength(comment))));
             end
         end
-
-
-            function barycentricBodyState_diagnostics_outOfRangeWarnsAggregated(testCase)
-                % iauEpv00 reports epochs outside 1900-2100. A hundred of them are
-                % ONE fact about the call, and a hundred identical warnings are how
-                % a real one gets lost.
-                %
-                % THE OBVIOUS ASSERTION - count the warnings - CANNOT BE WRITTEN.
-                % MATLAB exposes no warning callback and no counter, which
-                % WarningRecordingPlugin records as a limitation it could not
-                % design away; lastwarn holds only the last one, so a helper
-                % returning "1" would report a number it does not have. That is the
-                % false-instrument failure this project keeps paying for, so it is
-                % not written.
-                %
-                % What CAN be asserted is the wording, and it is sufficient: a
-                % message reading "100 of 100" is unreachable from a per-epoch
-                % loop, which has no access to the total. The aggregation is
-                % therefore checked through the only evidence that distinguishes it.
-                testCase.requireGateway();
-                cleanup = onCleanup(@() lastwarn('', ''));
-                day = (-58000:-57901).';            % about the year 1700
-                epoch = referenceSystem.daySecondToEpoch( ...
-                    [day repmat(43200, numel(day), 1)], "TT");
-
-                testCase.verifyWarning( ...
-                    @() referenceSystem.barycentricBodyState("earth", epoch), ...
-                    'referenceSystem:barycentricBodyState:outsideModelRange');
-
-                [message, identifier] = lastwarn();
-                testCase.verifyEqual(identifier, ...
-                    'referenceSystem:barycentricBodyState:outsideModelRange');
-                testCase.verifySubstring(message, '100 of 100 epochs', ...
-                    ['The warning must report the aggregate, which is what says ', ...
-                    'it was raised once for the call rather than once per epoch.']);
-            end
-
-            function ephemerisBodies_diagnostics_accuracyTableIsOrdered(testCase)
-                % A DIAGNOSTIC ABOUT THE DOCUMENT, NOT THE CODE. The whole reason
-                % this table exists is that the SOFA provider must not look
-                % adequate, so the Moon's error must be visibly above the 1e-10
-                % m/s2 accelerometer floor when propagated as 3*(dr/r)*a. If a
-                % future edit improved the tabulated lunar figure by an order of
-                % magnitude without changing the model, this fires.
-                bodies = referenceSystem.ephemerisBodies();
-                moonError = bodies.PositionError(bodies.Body == "moon");
-
-                lunarDistance = 3.844e8;
-                lunarDifferentialAcceleration = 1.19e-6;
-                accelerationError = 3*(moonError/lunarDistance)* ...
-                    lunarDifferentialAcceleration;
-
-                testCase.verifyGreaterThan(accelerationError, 5e-11, ...
-                    ['The tabulated lunar error implies an acceleration error ', ...
-                    'below the accelerometer noise floor, which would make the ', ...
-                    'SOFA provider look adequate for POD. It is not.']);
-            end
 
     end
 

@@ -1,8 +1,9 @@
 classdef TestEop < matlab.unittest.TestCase
 %TESTEOP Layer L1 test suite — Earth orientation parameters.
 %
-%   Covers P5 (readEop, downloadEop), P6 (interpolateEop) and P7 (the two tidal
-%   corrections). The D30 correction-sense contract spans all three, so both
+%   Covers P5 (readEop; downloadData and dataCatalogue for the EOP series),
+%   P6 (interpolateEop) and P7 (the two tidal corrections). The D30
+%   correction-sense contract spans all three, so both
 %   directions of it — acceptance of an additive correction and rejection of a
 %   regularization one — are asserted here.
 %
@@ -27,7 +28,7 @@ classdef TestEop < matlab.unittest.TestCase
 %   explicitly; it must never import the package (handover section C.5 rule 4).
 %
 % -------------------------------------------------------------------------
-% referenceSystem v3.1
+% referenceSystem v4.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-25 13:10 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -47,22 +48,22 @@ classdef TestEop < matlab.unittest.TestCase
 
     methods (Test, TestTags = {'contract'})
 
-        function downloadEop_contract_rejectsAnUnknownSeriesWithoutTheNetwork(testCase)
-            % OPEN ITEM B3, THE SECOND EXEMPTION THAT WAS WRONG WHEN WRITTEN.
-            % downloadEop was exempted from contract coverage because "every
-            % code path reaches the network, which section D.2 forbids". The
-            % rejection paths do not: series carries a mustBeMember and the
-            % arguments block runs before any transfer, so an unknown series
-            % is refused offline, deterministically, in microseconds.
-            %
-            % This is the one downloadEop error a test can reach without a
-            % network, and it is worth reaching: mustBeMember is also what
-            % keeps the offered series in step with what readEop can read,
-            % which TestEop asserts statically elsewhere.
-            testCase.verifyError(@() referenceSystem.downloadEop("EOP 21 C04"), ...
+        function downloadData_contract_rejectsAnUnknownSeriesWithoutTheNetwork(testCase)
+            % OPEN ITEM B3, CARRIED TO D135. A series the catalogue does not
+            % hold is refused before the pool is resolved and before any
+            % transfer, so offline and in microseconds; so is a Series given
+            % without the product "EOP", and a product that is no pool folder.
+            refuse = @(url, ~, ~) error('TestEop:unexpectedDownload', ...
+                'A download of %s was attempted.', url);
+            testCase.verifyError(@() referenceSystem.downloadData("EOP", ...
+                Series = "EOP 21 C04", Downloader = refuse, Verbose = false), ...
+                'referenceSystem:downloadData:unknownSeries');
+            testCase.verifyError(@() referenceSystem.downloadData("SPICE", ...
+                Series = "finals2000A", Downloader = refuse, Verbose = false), ...
+                'referenceSystem:downloadData:seriesWithoutEop');
+            testCase.verifyError(@() referenceSystem.downloadData("GRAVITY"), ...
                 'MATLAB:validators:mustBeMember');
         end
-
 
         function readEop_contract_returnsDocumentedFields(testCase, fixtureName)
             eop = referenceSystem.readEop(testCase.fixture(fixtureName));
@@ -1038,56 +1039,67 @@ classdef TestEop < matlab.unittest.TestCase
                 'referenceSystem:subdailyEopCorrection:wrongScale');
         end
 
-        function downloadEop_contract_anInjectedDownloaderIsTheOnlyTransfer(testCase)
-            % D134: the seam a test injects so it never downloads. The
-            % series is written through Downloader(url, target, timeout) into
-            % CacheDir under its local name; anything but a function handle
-            % is refused before a transfer.
-            scratch = string(tempname);
-            cleanupScratch = onCleanup(@() rmdir(scratch, 's'));
-            [file, info] = referenceSystem.downloadEop("finals2000A", ...
-                CacheDir = scratch, Downloader = @(url, target, ~) ...
-                writelines(string(url), target));
-            testCase.verifyEqual(file, string(fullfile(scratch, "finals2000A.all")));
-            testCase.verifyFalse(info.fromCache);
-            testCase.verifyEqual(strtrim(string(fileread(file))), info.url);
-            testCase.verifyError(@() referenceSystem.downloadEop("finals2000A", ...
-                CacheDir = scratch, MaxAge = days(0), Downloader = 42), ...
-                'referenceSystem:downloadEop:badDownloader');
+        function downloadData_contract_eopSeriesAreFetchedOnceAndRefreshedWhenOld(testCase)
+            % D135: the EOP series go to <pool>/EOP through the injected
+            % Downloader, under the catalogue's names; a second call keeps a
+            % copy younger than MaxAge (the Downloader would raise), and
+            % MaxAge = 0 fetches again, because the IERS rewrites the series
+            % daily and no digest can be recorded for them.
+            pool = string(tempname);
+            cleanupPool = onCleanup(@() rmdir(pool, 's'));
+            write = @(url, target, ~) writelines(string(url), target);
+            refuse = @(url, ~, ~) error('TestEop:unexpectedDownload', ...
+                'A download of %s was attempted.', url);
+
+            first = referenceSystem.downloadData("EOP", DataPool = pool, ...
+                Downloader = write, Verbose = false);
+            testCase.verifyEqual(first.Series, ["EOP 20 C04"; "finals2000A"]);
+            testCase.verifyEqual(first.Status, ["fetched"; "fetched"]);
+            testCase.verifyEqual(first.Path, ...
+                string(fullfile(pool, "EOP", ["eopc04_20.1962-now"; "finals2000A.all"])));
+            testCase.verifyEqual(strtrim(string(fileread(first.Path(2)))), first.Url(2));
+            testCase.verifyEqual(strlength(first.Digest), [64; 64]);
+
+            again = referenceSystem.downloadData("EOP", DataPool = pool, ...
+                Downloader = refuse, Verbose = false);
+            testCase.verifyEqual(again.Status, ["present"; "present"]);
+
+            stale = referenceSystem.downloadData("EOP", DataPool = pool, ...
+                Series = "finals2000A", MaxAge = days(0), Downloader = write, ...
+                Verbose = false);
+            testCase.verifyEqual(stale.Status, "fetched");
+
+            testCase.verifyError(@() referenceSystem.downloadData("EOP", ...
+                DataPool = pool, Downloader = 42), ...
+                'referenceSystem:downloadData:badDownloader');
         end
 
-        function downloadEop_contract_offersExactlyTheSeriesReadEopCanRead(testCase)
-            % A SEAM, NOT A FORMALITY, and it is checked statically because
-            % section D.2 forbids a test that needs the network. downloadEop
-            % fetches a series and readEop must be able to read it; if the two
-            % name sets ever diverge, the toolbox will happily download a file
-            % it cannot open, and the user finds out after the transfer.
-            %
-            % Both lists are read from the source rather than restated here, so
+        function dataCatalogue_contract_offersExactlyTheSeriesReadEopCanRead(testCase)
+            % A SEAM, NOT A FORMALITY. downloadData fetches the series the
+            % catalogue names and readEop must be able to read each; if the
+            % two sets ever diverge, the toolbox downloads a file it cannot
+            % open and the user finds out after the transfer. readEop's set is
+            % read from its source, the catalogue's from the catalogue, so
             % this test cannot be satisfied by editing the test.
-            downloadSource = fileread(fullfile(testCase.packageFolder(), ...
-                'downloadEop.m'));
+            catalogue = referenceSystem.dataCatalogue();
+            offered = catalogue.Series(catalogue.Product == "EOP");
             readSource = fileread(fullfile(testCase.packageFolder(), 'readEop.m'));
-
-            offered = TestEop.quotedSeriesNames(downloadSource);
             readable = TestEop.quotedSeriesNames(readSource);
 
-            testCase.assertNotEmpty(offered, 'No series names found in downloadEop.');
+            testCase.assertNotEmpty(offered, 'The catalogue holds no EOP series.');
             unreadable = setdiff(offered, readable);
 
             % THE DIAGNOSTIC IS BUILT FROM A GUARDED LIST. join of an empty
             % string array returns <missing>, and verifyEmpty evaluates its
             % message eagerly - so the passing case ERRORED on its own
-            % diagnostic in the first S6 run. The empty branch is the one that
-            % runs every time the test succeeds, which is exactly the branch a
-            % message is least likely to be exercised in.
+            % diagnostic in the first S6 run.
             if isempty(unreadable)
                 offence = "none";
             else
                 offence = join(unreadable, ", ");
             end
             testCase.verifyEmpty(unreadable, ...
-                "downloadEop offers a series readEop cannot read: " + offence);
+                "The catalogue offers a series readEop cannot read: " + offence);
         end
 
     end

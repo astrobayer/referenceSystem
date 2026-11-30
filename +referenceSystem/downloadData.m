@@ -1,0 +1,466 @@
+function manifest = downloadData(products, options)
+%DOWNLOADDATA Download referenceSystem's data products into the data pool.
+%
+%   manifest = downloadData()
+%   manifest = downloadData(products)
+%   manifest = downloadData(products, Name = Value)
+%
+%   THE ONE FUNCTION OF THE TOOLBOX THAT USES THE NETWORK (decision D135, the
+%   organisation's D11 of 2026-11-30). With no argument it downloads every
+%   default product of referenceSystem.dataCatalogue - the two IERS Earth
+%   orientation series and the full SPICE kernel set, about 840 MB on a first
+%   run - into the data pool, states the size before the first transfer, and
+%   skips every file already there. downloadData(["EOP", "SPICE"]) names the
+%   products; downloadData("EOP") takes the two EOP series alone.
+%
+%   Nothing in the toolbox calls it: not setupReferenceSystem, not a test of
+%   the fast tier, not a workflow on a pull request. The setup prints what is
+%   missing and names this function; the user decides when bytes move.
+%
+% INPUT ARGUMENTS
+%   Name       Size   Type     Units  Description
+%   ----       ----   ----     -----  -----------
+%   products   1xP    string   -      Products to download: "EOP", "SPICE"
+%                                     or both, in any order. Default both.
+%                                     The names are the pool folders and the
+%                                     fields of dataFolder's location.
+%
+% OPTIONAL NAME-VALUE ARGUMENTS
+%   Name        Size  Type              Default   Description
+%   ----        ----  ----              -------   -----------
+%   Set         1x1   string            "all"     Kernel content: "minimal",
+%                                                 "orientation", "smallBodies"
+%                                                 or "all"; they accumulate.
+%                                                 "all" adds the 646 MB
+%                                                 sb441-n16.bsp and de421.bsp.
+%   Span        1x1   string            "both"    Planetary ephemeris issue:
+%                                                 "short" (de440s.bsp),
+%                                                 "full" (de440.bsp) or
+%                                                 "both".
+%   Series      1xS   string            []        EOP series to download, by
+%                                                 readEop's names. Empty means
+%                                                 the catalogue's defaults,
+%                                                 "EOP 20 C04" and
+%                                                 "finals2000A". Needs "EOP"
+%                                                 among the products.
+%   DataPool    1x1   string            ""        Pool root for this call, as
+%                                                 dataFolder's DataPool. ""
+%                                                 means the pool dataFolder
+%                                                 resolves.
+%   Overwrite   1x1   logical           false     Download a file again even
+%                                                 when it is present.
+%   MaxAge      1x1   duration          days(7)   An EOP series younger than
+%                                                 this is kept; the IERS
+%                                                 rewrites them daily.
+%   Timeout     1x1   double            900       Seconds per transfer.
+%   Verbose     1x1   logical           true      Print the plan and each
+%                                                 transfer (see METHOD).
+%   Downloader  1x1   function_handle   []        Called as Downloader(url,
+%                                                 target, timeout); it must
+%                                                 write target or raise. []
+%                                                 means websave. The seam a
+%                                                 test injects so it never
+%                                                 touches the network.
+%   Catalogue   Mx12  table             empty     Rows to use INSTEAD of
+%                                                 dataCatalogue(), in its
+%                                                 layout. Empty means the
+%                                                 built-in one. For a private
+%                                                 mirror, and for tests that
+%                                                 need a known digest. Held
+%                                                 to the same rules (no
+%                                                 leapseconds kernel, D89).
+%
+% OUTPUT ARGUMENTS
+%   Name           Size   Type      Units  Description
+%   ----           ----   ----      -----  -----------
+%   manifest       Nx10   table     -      One row per selected file.
+%   .Product       Nx1    string    -      "EOP" or "SPICE".
+%   .Series        Nx1    string    -      EOP series; "" for a kernel.
+%   .File          Nx1    string    -      File name.
+%   .Url           Nx1    string    -      Source.
+%   .Path          Nx1    string    -      Where it is, or would be, in the
+%                                          pool.
+%   .Bytes         Nx1    double    B      Catalogue size (planning).
+%   .Sha256        Nx1    string    -      Catalogue digest; "" for EOP.
+%   .Status        Nx1    string    -      "present", "fetched" or
+%                                          "FAILED | reason".
+%   .BytesOnDisk   Nx1    double    B      Measured size; NaN if absent.
+%   .Digest        Nx1    string    -      Measured SHA-256; "" if absent.
+%
+% METHOD
+%   THE POOL IS RESOLVED FIRST, AND WITHOUT ONE THE CALL REFUSES. Files go to
+%   <pool>/EOP and <pool>/SPICE, spelled by referenceSystem.dataFolder alone;
+%   without a pool dataFolder raises noDataPool before any transfer. There is
+%   no fallback inside the toolbox folder (D133).
+%
+%   A KERNEL IS SKIPPED WHEN IT IS PRESENT WITH THE RECORDED DIGEST. One that
+%   is present with ANOTHER digest is left untouched and reported as FAILED:
+%   overwriting a file a person put in the pool is not this function's call,
+%   and Overwrite = true is how the person makes it. A fresh transfer whose
+%   digest disagrees with the catalogue is discarded. AN EOP SERIES IS
+%   SKIPPED WHEN IT IS YOUNGER THAN MaxAge: the IERS rewrites it daily, so
+%   no digest can be recorded and age is the question a user has.
+%
+%   EVERY TRANSFER GOES TO A TEMPORARY NAME AND IS MOVED ONLY WHEN COMPLETE
+%   (and, for a kernel, verified), so an interruption never leaves a
+%   truncated file under the real name. A truncated EOP series parses and
+%   silently shortens the usable epoch range; a truncated kernel fails deep
+%   inside cspice_furnsh.
+%
+%   EVERY ENTRY IS ATTEMPTED AND EVERY FAILURE RECORDED, THEN ONE WARNING
+%   (D98). A function that throws returns nothing, so raising on the third of
+%   ten files would destroy the record of the two that arrived. With the
+%   built-in transfer, a failed row also names the files the server's
+%   directory listing holds with the same extension, which turns a renamed
+%   file into a fix rather than a dead end.
+%
+%   THIS FUNCTION PRINTS, AND IS THE SECOND OF TWO THAT MAY (section C.1,
+%   D135). Library code does not print, but the convention requires the size
+%   to be stated before anything moves, and a 646 MB transfer that shows
+%   nothing is indistinguishable from a hang. Verbose = false silences it.
+%
+% ACCURACY
+%   Not applicable; the function transfers files and computes no quantity.
+%   BytesOnDisk and Digest are measured from the file on disk; Bytes is the
+%   catalogue's planning figure.
+%
+% ERRORS
+%   referenceSystem:downloadData:unknownSet
+%   referenceSystem:downloadData:unknownSpan
+%   referenceSystem:downloadData:unknownSeries
+%       Series names a series the catalogue does not hold.
+%   referenceSystem:downloadData:seriesWithoutEop
+%       Series is given but "EOP" is not among the products.
+%   referenceSystem:downloadData:badDownloader
+%       Downloader is neither [] nor a scalar function handle.
+%   referenceSystem:downloadData:badCatalogue
+%       Catalogue lacks a variable of dataCatalogue's layout.
+%   referenceSystem:downloadData:leapSecondKernelInCatalogue
+%       Catalogue holds a .tls file. Decision D89: leapSecondTable is the one
+%       leap-second authority, and SPICE does not see its overrides.
+%   referenceSystem:downloadData:folderNotWritable
+%       A product folder below the pool could not be created. Raised before
+%       any transfer.
+%   referenceSystem:dataFolder:noDataPool
+%       No pool is configured and DataPool is "". Raised by dataFolder
+%       before any transfer; see there.
+%   referenceSystem:downloadData:nothingWritten
+%       Raised for one entry when the Downloader returned without writing
+%       the file, and caught: that row reads "FAILED | " and the message.
+%   referenceSystem:downloadData:digestMismatch
+%       Raised for one kernel whose transfer has another SHA-256 than the
+%       catalogue, and caught: the transfer is discarded and the row FAILS.
+%
+% WARNINGS
+%   referenceSystem:downloadData:incompleteFetch
+%       At least one row FAILED. A warning, not an error, because the
+%       manifest is the artifact (D98). Inspect Status and run again.
+%
+% REFERENCES
+%   docs/DATA_POOL.md sections 5 and 6; handover sections C.1, C.10 and
+%   H.7.1; decisions D89, D98, D99, D114, D133, D134, D135.
+%
+% EXAMPLE
+%   catalogue = referenceSystem.dataCatalogue();     % what would come, offline
+%   manifest = referenceSystem.downloadData("EOP");  % the two EOP series, ~9 MB
+%   manifest = referenceSystem.downloadData("SPICE", Set = "orientation", ...
+%       Span = "short");                             % the kernels P23 needs
+%   eop = referenceSystem.readEop(manifest.Path(1));
+%
+% KEYWORDS
+%   download, data pool, EOP, C04, finals2000A, SPICE, kernel, NAIF, IERS
+%
+% See also DATACATALOGUE, DATAFOLDER, SETUPREFERENCESYSTEM, READEOP, READEPHEMERIS.
+%
+% -------------------------------------------------------------------------
+% referenceSystem v4.0
+% Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
+% Created: 2026-11-30 20:45 (CET, UTC+01:00)
+% -------------------------------------------------------------------------
+
+    arguments
+        products (1,:) string {mustBeMember(products, ["EOP", "SPICE"])} = ...
+            ["EOP", "SPICE"]
+        options.Set (1,1) string = "all"
+        options.Span (1,1) string = "both"
+        options.Series (1,:) string = strings(1, 0)
+        options.DataPool (1,1) string = ""
+        options.Overwrite (1,1) logical = false
+        options.MaxAge (1,1) duration = days(7)
+        options.Timeout (1,1) double {mustBePositive} = 900
+        options.Verbose (1,1) logical = true
+        options.Downloader = []
+        options.Catalogue table = table()
+    end
+
+    builtIn = isempty(options.Downloader);
+    if builtIn
+        options.Downloader = @localWebsave;
+    end
+    if ~isa(options.Downloader, 'function_handle') || ~isscalar(options.Downloader)
+        error('referenceSystem:downloadData:badDownloader', ...
+            ['Downloader must be a function handle called as ', ...
+            'Downloader(url, target, timeout), or [] for the built-in ', ...
+            'websave transfer; it is a %s.'], class(options.Downloader));
+    end
+
+    products = unique(products, 'stable');
+    catalogue = referenceSystem.dataCatalogue();
+    if ~isempty(options.Catalogue)
+        catalogue = localCallerCatalogue(options.Catalogue, catalogue);
+    end
+    if any(endsWith(lower(catalogue.File), ".tls"))
+        error('referenceSystem:downloadData:leapSecondKernelInCatalogue', ...
+            ['A leapseconds kernel is in the catalogue. Decision D89 forbids ', ...
+            'it: leapSecondTable is the single leap-second authority and ', ...
+            'SPICE does not see its overrides.']);
+    end
+    selected = false(height(catalogue), 1);
+    if any(products == "SPICE")
+        selected = selected | (catalogue.Product == "SPICE" & ...
+            localSelectKernels(catalogue, options.Set, options.Span));
+    end
+    selected = selected | localSelectSeries(catalogue, products, options.Series);
+    rows = catalogue(selected, :);
+
+    % THE POOL, BEFORE ANYTHING ELSE TOUCHES THE DISK OR THE NETWORK.
+    [~, location] = referenceSystem.dataFolder(DataPool = options.DataPool);
+    count = height(rows);
+    target = strings(count, 1);
+    for k = 1:count
+        target(k) = string(fullfile(location.(rows.Product(k)), rows.File(k)));
+    end
+    for product = unique(rows.Product).'
+        localRequireFolder(location.(product));
+    end
+
+    manifest = table(rows.Product, rows.Series, rows.File, rows.Url, target, ...
+        rows.Bytes, rows.Sha256, strings(count, 1), nan(count, 1), ...
+        strings(count, 1), 'VariableNames', ["Product", "Series", "File", ...
+        "Url", "Path", "Bytes", "Sha256", "Status", "BytesOnDisk", "Digest"]);
+
+    % --- what is already there ---------------------------------------------
+    for k = 1:count
+        if options.Overwrite || ~isfile(manifest.Path(k))
+            continue
+        end
+        if manifest.Product(k) == "EOP"
+            age = datetime('now') - datetime(dir(manifest.Path(k)).datenum, ...
+                'ConvertFrom', 'datenum');
+            if age <= options.MaxAge
+                manifest.Status(k) = "present";
+            end
+        else
+            [manifest.BytesOnDisk(k), manifest.Digest(k)] = localDescribe(manifest.Path(k));
+            if manifest.Digest(k) == manifest.Sha256(k)
+                manifest.Status(k) = "present";
+            else
+                manifest.Status(k) = "FAILED | " + manifest.Path(k) + " is present " + ...
+                    "with another SHA-256 than the catalogue's; left as it is " + ...
+                    "(Overwrite = true replaces it)";
+            end
+        end
+    end
+
+    pending = find(strlength(manifest.Status) == 0);
+    if options.Verbose
+        fprintf(['referenceSystem.downloadData: %d of %d file(s) to fetch, ', ...
+            '~%.0f MB, into %s; %d already present.\n'], numel(pending), count, ...
+            sum(manifest.Bytes(pending), 'omitnan')/1e6, location.root, ...
+            sum(manifest.Status == "present"));
+    end
+
+    % --- the transfers -----------------------------------------------------
+    for n = 1:numel(pending)
+        k = pending(n);
+        if options.Verbose
+            fprintf('  fetching %d/%d  %-34s ~%.0f MB\n', n, numel(pending), ...
+                manifest.File(k), manifest.Bytes(k)/1e6);
+        end
+        try
+            localFetch(manifest(k, :), options.Downloader, options.Timeout);
+            manifest.Status(k) = "fetched";
+            [manifest.BytesOnDisk(k), manifest.Digest(k)] = localDescribe(manifest.Path(k));
+        catch failure
+            manifest.Status(k) = "FAILED | " + string(failure.message);
+            if builtIn
+                manifest.Status(k) = manifest.Status(k) + ...
+                    localSuggestAlternatives(manifest.Url(k), options.Timeout);
+            end
+        end
+    end
+
+    failed = startsWith(manifest.Status, "FAILED");
+    if options.Verbose
+        fprintf('referenceSystem.downloadData: %d fetched, %d present, %d failed.\n', ...
+            sum(manifest.Status == "fetched"), sum(manifest.Status == "present"), ...
+            sum(failed));
+    end
+    if any(failed)
+        warning('referenceSystem:downloadData:incompleteFetch', ...
+            ['%d of %d file(s) could not be fetched; the other %d are fine. The ', ...
+            'returned manifest carries a FAILED row for each. First failure: %s'], ...
+            sum(failed), count, sum(~failed), manifest.Status(find(failed, 1)));
+    end
+end
+
+% =========================== local functions ===========================
+
+function selected = localSelectKernels(catalogue, setName, spanName)
+%LOCALSELECTKERNELS Kernel rows of a cumulative Set and an exclusive Span.
+%   "all" MEANS ALL (D99): every content group, the legacy de421.bsp
+%   included, which no other value of Set reaches (D134).
+
+    switch setName
+        case "minimal"
+            wanted = "minimal";
+        case "orientation"
+            wanted = ["minimal", "orientation"];
+        case {"smallBodies", "all"}
+            wanted = ["minimal", "orientation", "smallBodies", "legacy"];
+        otherwise
+            error('referenceSystem:downloadData:unknownSet', ...
+                ['Set is "%s"; it must be "minimal", "orientation", ', ...
+                '"smallBodies" or "all", which accumulate in that order. The ', ...
+                'length of the planetary ephemeris is the separate option Span.'], ...
+                setName);
+    end
+    switch spanName
+        case "both"
+            wantedSpan = ["any", "short", "full"];
+        case {"short", "full"}
+            wantedSpan = ["any", spanName];
+        otherwise
+            error('referenceSystem:downloadData:unknownSpan', ...
+                ['Span is "%s"; it must be "short" (de440s.bsp, 1849-2150), ', ...
+                '"full" (de440.bsp, 1550-2650) or "both". The two files are ', ...
+                'one integration over two spans (D114).'], spanName);
+    end
+    selected = ismember(catalogue.Set, wanted) & ismember(catalogue.Span, wantedSpan);
+end
+
+function selected = localSelectSeries(catalogue, products, series)
+%LOCALSELECTSERIES EOP rows: the requested series, or the catalogue's defaults.
+
+    isEop = catalogue.Product == "EOP";
+    if ~isempty(series) && ~any(products == "EOP")
+        error('referenceSystem:downloadData:seriesWithoutEop', ...
+            ['Series names %s, but "EOP" is not among the products %s. Add ', ...
+            '"EOP", or leave Series out.'], strjoin(series, ", "), strjoin(products, ", "));
+    end
+    if ~any(products == "EOP")
+        selected = false(height(catalogue), 1);
+        return
+    end
+    if isempty(series)
+        selected = isEop & catalogue.Default;
+        return
+    end
+    unknown = series(~ismember(series, catalogue.Series(isEop)));
+    if ~isempty(unknown)
+        error('referenceSystem:downloadData:unknownSeries', ...
+            'Series "%s" is not catalogued; the catalogue holds %s.', ...
+            unknown(1), strjoin(catalogue.Series(isEop), ", "));
+    end
+    selected = isEop & ismember(catalogue.Series, series);
+end
+
+function catalogue = localCallerCatalogue(given, builtIn)
+%LOCALCALLERCATALOGUE A caller's catalogue, in the layout of dataCatalogue.
+%   Taken by variable name, so the order does not matter; converted to the
+%   built-in classes, so the rest of the function sees one layout.
+
+    required = string(builtIn.Properties.VariableNames);
+    missing = required(~ismember(required, string(given.Properties.VariableNames)));
+    if ~isempty(missing)
+        error('referenceSystem:downloadData:badCatalogue', ...
+            'A Catalogue must carry the variables %s; it is missing %s.', ...
+            strjoin(required, ", "), strjoin(missing, ", "));
+    end
+    catalogue = table(string(given.Product), string(given.Series), ...
+        string(given.File), string(given.Url), string(given.Set), ...
+        string(given.Span), logical(given.Default), double(given.Bytes), ...
+        lower(string(given.Sha256)), string(given.Licence), string(given.Purpose), ...
+        string(given.Note), 'VariableNames', required);
+end
+
+function localRequireFolder(folder)
+%LOCALREQUIREFOLDER Make a product folder, or say why it cannot be made.
+
+    if isfolder(folder)
+        return
+    end
+    [made, message] = mkdir(folder);
+    if ~made
+        error('referenceSystem:downloadData:folderNotWritable', ...
+            'Cannot create "%s": %s', folder, message);
+    end
+end
+
+function localFetch(entry, downloader, timeout)
+%LOCALFETCH Transfer to a temporary name, check, then move into place.
+
+    temporary = entry.Path + ".partial";
+    cleanup = onCleanup(@() localDiscard(temporary));
+    downloader(entry.Url, temporary, timeout);
+    if ~isfile(temporary)
+        error('referenceSystem:downloadData:nothingWritten', ...
+            'The downloader returned without writing %s.', temporary);
+    end
+    if strlength(entry.Sha256) > 0
+        digest = fileSha256(temporary);
+        if digest ~= entry.Sha256
+            error('referenceSystem:downloadData:digestMismatch', ...
+                'The transfer of %s has SHA-256 %s; the catalogue records %s.', ...
+                entry.File, digest, entry.Sha256);
+        end
+    end
+    movefile(temporary, entry.Path, 'f');
+end
+
+function localDiscard(temporary)
+%LOCALDISCARD Remove a partial transfer if one survived.
+
+    if isfile(temporary)
+        delete(temporary);
+    end
+end
+
+function [bytes, digest] = localDescribe(file)
+%LOCALDESCRIBE Size and SHA-256 of a file on disk, through the one hashing authority.
+
+    bytes = dir(file).bytes;
+    digest = fileSha256(file);
+end
+
+function localWebsave(url, target, timeout)
+%LOCALWEBSAVE The built-in Downloader: one byte-exact HTTP transfer.
+
+    websave(target, url, weboptions('Timeout', timeout, 'ContentType', 'binary'));
+end
+
+function suggestion = localSuggestAlternatives(url, timeout)
+%LOCALSUGGESTALTERNATIVES Ask the parent directory what it actually holds.
+%   NAIF, JPL SSD and the IERS serve directory listings, so a renamed file
+%   can be found without a person going to look. Returns "" when the listing
+%   cannot be read: a failed suggestion must never mask the failure itself.
+
+    suggestion = "";
+    try
+        parts = split(url, "/");
+        parent = join(parts(1:end - 1), "/") + "/";
+        [~, ~, extension] = fileparts(parts(end));
+        listing = string(webread(parent, weboptions('Timeout', timeout, ...
+            'ContentType', 'text')));
+        found = regexp(listing, 'href="([^"?/][^"]*)"', 'tokens');
+        found = unique(string(cellfun(@(c) c{1}, found, 'UniformOutput', false)));
+        if strlength(extension) > 0
+            found = found(endsWith(found, extension));
+        end
+        if ~isempty(found)
+            suggestion = " | " + parent + " holds: " + strjoin(found, ", ");
+        end
+    catch
+        % Deliberately silent: see above.
+    end
+end

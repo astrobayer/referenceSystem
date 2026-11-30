@@ -11,7 +11,8 @@
 #            rsCore, the ported IERS routines, the public C API, the
 #            Chebyshev panels and the gateway logic - 237 assertions that
 #            cost no licence and no minutes worth caring about.
-#   matlab   the 590-test suite. Only reached when the cheap gates are green.
+#   matlab   the fast tier of the suite (D135). Only reached when the cheap
+#            gates are green.
 name: referenceSystem CI
 
 on:
@@ -21,13 +22,15 @@ on:
   # Re-run main by hand with workflow_dispatch when needed (2026-11-14).
   workflow_dispatch:
     inputs:
-      extended:
+      tier:
         description: >-
-          Run the extended suite (the speed tests and their BENCHMARKS table)
-          instead of the unit suite. Pull requests run the unit suite since
-          rev. 1.255 (owner, 2026-11-14).
-        type: boolean
-        default: false
+          Test tier (D135). fast: committed data only, what every pull
+          request runs. realdata: the tests that read the runner's data pool
+          (DATAPOOL); they skip where data are absent. speed: the speed tests
+          and their BENCHMARKS table.
+        type: choice
+        options: [fast, realdata, speed]
+        default: fast
   pull_request:        # ONE run per dev push, on the merge-preview commit.
                        # push-on-all-branches PLUS pull_request runs
                        # everything twice once a PR exists; lsqvce paid for
@@ -52,6 +55,8 @@ jobs:
       # No pip install: auditPackage.py imports os, re, sys and collections
       # and nothing else. Verified against the source, not assumed.
       - run: python3 auditPackage.py
+      # D135: the network check proves it fires on injected defects, every run.
+      - run: python3 auditPackage.py --selftest-network
 
   csuites:
     runs-on: ubuntu-latest
@@ -73,62 +78,45 @@ jobs:
   # checkout and upload live there, and the four MATLAB steps are one
   # session. Check: "local / MATLAB local".
   #
-  # D133: DOWNLOADS GO TO THE DATA POOL, NEVER INTO THE CHECKOUT. The pool
-  # root is the organisation variable READING_DATA_POOL (the repository
-  # variable REF_DATA_POOL is retired, CI_GUIDE B.2.7); the command exports it
-  # as DATAPOOL, whose <pool>/SPICE holds the kernels. Without a pool it
-  # falls back to the runner's temp area and the gate's Fetch="kernels"
-  # downloads them there. The GitHub cache of the kernels is gone with the
-  # hosted fallback: a local machine keeps its pool between runs.
+  # D135 (the organisation's plan of 2026-11-29, D5/D6/D11): NOTHING IS
+  # DOWNLOADED. A pull request runs the FAST tier: committed files only, 5 min
+  # or less on A8, hard stop at 8. Its DATAPOOL is an EMPTY folder of the
+  # runner, so a test that reached for the pool would find nothing rather
+  # than whatever A8 holds. The realdata tier (tag realdata) reads the pool
+  # ci-actions v1.6.0 exports as DATAPOOL and skips where data are absent;
+  # the speed tier runs the benchmarks. Both start only by hand.
   #
   # THE STORED PREFERENCE IS DISCARDED, NOT SET (3.0.1): setpref is per user
   # and outlives the job on a local machine, so a stored pool would leak
   # into every other repository's jobs. A reset lets DATAPOOL answer; the
-  # assert proves it did. The kernels are reported against downloadKernels'
-  # own catalogue, because an absent pool and a pool with the wrong layout
-  # both end as a silent re-download.
+  # assert proves it did. CI never saves the MATLAB path (Save=false).
   local:
     needs: [audit, csuites]
-    uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v1.5.0
+    uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v1.6.0
     with:
-      timeout-minutes: 60      # backstop: no wedge sits for hours
+      timeout-minutes: ${{ (inputs.tier == 'realdata' || inputs.tier == 'speed') && 30 || 8 }}
       artifact-name: referenceSystemTestReport
       artifacts: referenceSystem_testReport.txt
       command: |
         setenv('REFERENCESYSTEM_CI', '1');   % read by referenceSystemCiGate; the ONE CI policy switch
         addpath(pwd);
-        pool = string(getenv("READING_DATA_POOL"));
-        if strlength(pool) == 0
-            pool = string(fullfile(getenv("RUNNER_TEMP"), "datapool"));
+        tier = "${{ inputs.tier || 'fast' }}";
+        if tier ~= "realdata"
+            pool = string(fullfile(getenv("RUNNER_TEMP"), "emptyDatapool"));
+            if isfolder(pool)
+                rmdir(pool, 's');
+            end
+            mkdir(pool);
+            setenv('DATAPOOL', pool);
         end
-        setenv('DATAPOOL', pool);
         referenceSystem.dataFolder("reset");
         [root, location] = referenceSystem.dataFolder();
         assert(location.source == "DATAPOOL", 'referenceSystem:ci:poolNotFromDatapool', ...
             'After the reset the pool must come from DATAPOOL, not %s.', location.source);
+        fprintf('tier     : %s\n', tier);
         fprintf('data pool: %s (from %s)\n', root, location.source);
-        fprintf('kernels  : %s\n', location.SPICE);
-        want = ["de440s.bsp"
-                "pck00011.tpc"
-                "pck00011_n0066.tpc"
-                "moon_pa_de440_200625.bpc"
-                "moon_de440_250416.tf"
-                "sb441-n16.bsp"];
-        for k = 1:numel(want)
-            f = fullfile(location.SPICE, want(k));
-            if isfile(f)
-                d = dir(f);
-                fprintf('  FOUND   %-28s %11d B\n', want(k), d.bytes);
-            else
-                fprintf('  ABSENT  %s\n', want(k));
-            end
-        end
-        % de440.bsp is fetched only for KernelSet="all" with a long span; reported, not required.
-        fprintf('  optional de440.bsp present: %d\n', isfile(fullfile(location.SPICE, "de440.bsp")));
-        % The EOP tables the suite needs are COMMITTED in data/; the pool's EOP/ is reported only.
-        fprintf('  pool EOP folder present: %d\n', isfolder(location.EOP));
-        % MICE is optional: TestBodyFrames skips without it, and a skipped tier looks like a pass.
-        fprintf('  MICE on path: %d\n', exist('cspice_tkvrsn', 'file') > 0);
+        % MICE is optional: the realdata tests skip without it, and a skipped tier looks like a pass.
+        fprintf('MICE on path: %d\n', exist('cspice_tkvrsn', 'file') > 0);
         issues = codeIssues(pwd);
         if ~isempty(issues.Issues)
             disp(issues.Issues(:, ["Location" "Severity" "CheckID" "Description"]));
@@ -136,4 +124,4 @@ jobs:
         end
         disp("Code Analyzer: clean");
         % Renamed from ciGate at rev. 1.229: a sibling project's ciGate.m won on the path.
-        referenceSystemCiGate(Suite="${{ inputs.extended && 'extended' || 'unit' }}")
+        referenceSystemCiGate(Suite=tier)
