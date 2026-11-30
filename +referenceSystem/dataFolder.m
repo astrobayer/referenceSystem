@@ -15,14 +15,12 @@ function [folder, location] = dataFolder(newFolder, options)
 %   is stored in the SHARED preference astrobayer/dataPool, which every
 %   astrobayer setup given DataPool writes and every toolbox reads, so it is
 %   made once for all of them and PERSISTS ACROSS SESSIONS; no startup.m is
-%   needed. The retired preference referenceSystem/dataFolder is removed in
-%   the same call, because the shared one supersedes it.
+%   needed.
 %
-%   folder = dataFolder("reset") discards BOTH stored choices - the shared
-%   astrobayer/dataPool, which other toolboxes read too, and the retired
-%   referenceSystem/dataFolder - and returns the root the remaining rules
-%   resolve to now, or "" when none does. A reset is a successful act, so it
-%   does not raise when the pool is then unset.
+%   folder = dataFolder("reset") discards the stored choice - the shared
+%   astrobayer/dataPool, which other toolboxes read too - and returns the
+%   root the remaining rules resolve to now, or "" when none does. A reset is
+%   a successful act, so it does not raise when the pool is then unset.
 %
 %   folder = dataFolder(DataPool = path) uses path as the root FOR THIS CALL
 %   ONLY and stores nothing. It is the explicit first rule below, and what an
@@ -58,11 +56,7 @@ function [folder, location] = dataFolder(newFolder, options)
 %   .source                  1x1    string   -      The rule that chose it:
 %                                                   "argument", "DATAPOOL",
 %                                                   "preference" (the shared
-%                                                   astrobayer/dataPool), and
-%                                                   for one release the
-%                                                   fallbacks
-%                                                   "legacyPreference" and
-%                                                   "READING_DATA_POOL"; ""
+%                                                   astrobayer/dataPool); ""
 %                                                   when none did.
 %   .SPICE                   1x1    string   -      <root>/SPICE, where
 %                                                   downloadData writes kernels.
@@ -77,15 +71,17 @@ function [folder, location] = dataFolder(newFolder, options)
 %     2. getenv("DATAPOOL");
 %     3. the shared preference getpref('astrobayer', 'dataPool'), which
 %        dataFolder(path) and every setup given DataPool write;
-%     4. FOR ONE RELEASE ONLY, two fallbacks, each with the warning
-%        referenceSystem:dataFolder:legacySource naming its replacement: the
-%        retired preference getpref('referenceSystem', 'dataFolder'), then
-%        getenv("READING_DATA_POOL");
-%     5. otherwise referenceSystem:dataFolder:noDataPool. NOTHING IS WRITTEN
+%     4. otherwise referenceSystem:dataFolder:noDataPool. NOTHING IS WRITTEN
 %        INTO THE TOOLBOX FOLDER AS A FALLBACK, because a download that lands
 %        in a git checkout makes the checkout dirty and is a second copy of a
 %        product another toolbox already holds.
 %   An environment variable holding only blanks counts as unset.
+%
+%   THE ONE-RELEASE FALLBACKS ARE GONE (5.0, D136). 3.1 and 4.0 still read
+%   the retired preference referenceSystem/dataFolder and READING_DATA_POOL,
+%   each with a warning naming its replacement; from 5.0 neither is read,
+%   written or removed, so a leftover of either is inert and the pool comes
+%   only from the three rules above.
 %
 %   THE ENVIRONMENT VARIABLE NOW OUTRANKS EVERY PREFERENCE (D134). Until 3.1
 %   the stored preference came second and DATAPOOL third, so a preference
@@ -104,8 +100,8 @@ function [folder, location] = dataFolder(newFolder, options)
 %   ONE AUTHORITY FOR THE LOCATION, AND THIS IS IT. downloadData,
 %   setupReferenceSystem, the test suite and its report all
 %   resolve through this function and read the fields of location; none of
-%   them composes a path of its own. The two preference names are spelled
-%   here and nowhere else in the package.
+%   them composes a path of its own. The preference name is spelled here and
+%   nowhere else in the package.
 %
 %   THE ROOT IS CREATED ON QUERY, WHICH IS A SIDE EFFECT AND IS INTENDED.
 %   Every caller is about to read or write under it, and returning a path that
@@ -124,8 +120,8 @@ function [folder, location] = dataFolder(newFolder, options)
 %
 % ERRORS
 %   referenceSystem:dataFolder:noDataPool
-%       No rule named a pool root: no DataPool argument, DATAPOOL unset, no
-%       stored preference and no retired fallback. Set DATAPOOL (Windows:
+%       No rule named a pool root: no DataPool argument, DATAPOOL unset and
+%       no stored preference. Set DATAPOOL (Windows:
 %       setx DATAPOOL E:\DATAPOOL), call referenceSystem.dataFolder(path)
 %       once, or pass DataPool to any one astrobayer setup. Nothing is written
 %       anywhere before this is raised.
@@ -139,14 +135,8 @@ function [folder, location] = dataFolder(newFolder, options)
 %       the reason the file system gave.
 %
 % WARNINGS
-%   Each once per session and folder, so a CI log shows it and a loop does
-%   not repeat it.
-%   referenceSystem:dataFolder:legacySource
-%       The root came from a fallback kept for one release: the retired
-%       preference referenceSystem/dataFolder or READING_DATA_POOL. It still
-%       answers; the message names the replacement (dataFolder(path), which
-%       writes astrobayer/dataPool, or DATAPOOL). The fallbacks are removed in
-%       the release after 3.1.
+%   Once per session and folder, so a CI log shows it and a loop does not
+%   repeat it.
 %   referenceSystem:dataFolder:oldLayout
 %       A stored preference names a folder holding kernels or EOP series FLAT,
 %       the per-toolbox layout before 3.0. Nothing reads files there, so the
@@ -156,7 +146,7 @@ function [folder, location] = dataFolder(newFolder, options)
 % REFERENCES
 %   docs/DATA_POOL.md, the organisation's data-pool convention (sections 1-5
 %   identical in every astrobayer repository). Handover decisions D119, D133
-%   and D134, section C.10.
+%   D134 and D136, section C.10.
 %
 % EXAMPLE
 %   % Where does downloaded data go, and how do I name the pool?
@@ -171,10 +161,10 @@ function [folder, location] = dataFolder(newFolder, options)
 % See also DOWNLOADDATA, DATACATALOGUE, SETUPREFERENCESYSTEM
 %
 % -------------------------------------------------------------------------
-% referenceSystem v4.0
+% referenceSystem v5.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-08-21 18:05 (CEST, UTC+02:00)
-% Revised: 2026-11-28 21:30 (CET, UTC+01:00)
+% Revised: 2026-11-30 23:00 (CET, UTC+01:00)
 % -------------------------------------------------------------------------
 
     arguments
@@ -182,23 +172,19 @@ function [folder, location] = dataFolder(newFolder, options)
         options.DataPool (1,1) string = ""
     end
 
-    % D134: THE SHARED PREFERENCE OF DATA_POOL.md, AND THE RETIRED ONE, READ
-    % FOR ONE RELEASE. Both names are spelled here and nowhere else.
+    % D134: THE SHARED PREFERENCE OF DATA_POOL.md, spelled here and nowhere
+    % else.
     sharedGroup = 'astrobayer';
     sharedName = 'dataPool';
-    retiredGroup = 'referenceSystem';
-    retiredName = 'dataFolder';
 
     isReset = newFolder == "reset";
     if isReset
         localRemovePreference(sharedGroup, sharedName);
-        localRemovePreference(retiredGroup, retiredName);
         newFolder = "";
     end
 
     if strlength(strtrim(newFolder)) > 0
         setpref(sharedGroup, sharedName, char(strtrim(newFolder)));
-        localRemovePreference(retiredGroup, retiredName);
     end
 
     % D134: THE ORDER OF DATA_POOL.md SECTION 1, EACH RULE TRIED ONLY WHEN THE
@@ -212,14 +198,6 @@ function [folder, location] = dataFolder(newFolder, options)
     if strlength(folder) == 0 && ispref(sharedGroup, sharedName)
         folder = strtrim(string(getpref(sharedGroup, sharedName)));
         source = "preference";
-    end
-    if strlength(folder) == 0 && ispref(retiredGroup, retiredName)
-        folder = strtrim(string(getpref(retiredGroup, retiredName)));
-        source = "legacyPreference";
-    end
-    if strlength(folder) == 0
-        folder = strtrim(string(getenv("READING_DATA_POOL")));
-        source = "READING_DATA_POOL";
     end
 
     if strlength(folder) == 0
@@ -269,8 +247,8 @@ function [folder, location] = dataFolder(newFolder, options)
         'SPICE', string(fullfile(folder, 'SPICE')), ...
         'EOP', string(fullfile(folder, 'EOP')));
 
-    if ismember(source, ["preference", "legacyPreference", "READING_DATA_POOL"])
-        localDiagnose(folder, source);
+    if source == "preference"
+        localDiagnose(folder);
     end
 end
 
@@ -281,38 +259,15 @@ function localRemovePreference(group, name)
     end
 end
 
-function localDiagnose(folder, source)
-%LOCALDIAGNOSE What a stored or retired rule can hide, said once.
-%   Warnings, not errors: a configuration that was legal yesterday must not
-%   stop a session today. Each is raised once per session for one folder,
-%   keyed on the paths, so a test with its own scratch folders sees its
-%   warning whatever ran before it.
+function localDiagnose(folder)
+%LOCALDIAGNOSE What a stored preference can hide, said once.
+%   A warning, not an error: a configuration that was legal yesterday must
+%   not stop a session today. Raised once per session for one folder, keyed
+%   on the path, so a test with its own scratch folder sees its warning
+%   whatever ran before it.
     persistent raised
     if isempty(raised)
         raised = strings(0, 1);
-    end
-
-    if source == "legacyPreference" || source == "READING_DATA_POOL"
-        key = "legacy|" + source + "|" + folder;
-        if ~any(raised == key)
-            raised(end + 1) = key;
-            if source == "legacyPreference"
-                label = "the retired preference referenceSystem/dataFolder";
-                replacement = "the shared preference astrobayer/dataPool, " + ...
-                    "referenceSystem.dataFolder(path)";
-            else
-                label = "READING_DATA_POOL";
-                replacement = "the environment variable DATAPOOL";
-            end
-            warning('referenceSystem:dataFolder:legacySource', ...
-                ['The data pool "%s" comes from %s, a fallback read for one ', ...
-                'release only (docs/DATA_POOL.md section 1). Replace it with %s.'], ...
-                folder, label, replacement);
-        end
-    end
-
-    if source == "READING_DATA_POOL"
-        return
     end
 
     flat = strings(1, 0);

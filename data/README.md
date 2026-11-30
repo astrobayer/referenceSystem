@@ -9,8 +9,7 @@ astrobayer repository) followed by this toolbox's products (section 6).
 to the shared data pool, by product: SPICE kernels to `<pool>/SPICE`, Earth
 orientation series to `<pool>/EOP` (decisions D133 and D134). `referenceSystem.dataFolder`
 resolves the pool root - an explicit argument, `DATAPOOL`, the shared preference
-`astrobayer/dataPool`, and for one release the retired `referenceSystem/dataFolder`
-and `READING_DATA_POOL` - and refuses when none is set; it never falls back to here.
+`astrobayer/dataPool` - and refuses when none is set; it never falls back to here.
 
 **What this folder holds is committed and stays:** `eopc04_20.1962-now` and
 `finals2000A.all`, pinned copies tracked by git so that the CI gate needs to

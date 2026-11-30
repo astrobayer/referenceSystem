@@ -12,7 +12,7 @@ classdef TestDispatch < matlab.unittest.TestCase
 %   anyway, which is precisely the defect being tested for.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v4.0
+% referenceSystem v5.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 12:20 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -403,7 +403,7 @@ classdef TestDispatch < matlab.unittest.TestCase
                 sort(["toolboxRoot"; "version"; "matlabRelease"; "pathAdded"; ...
                 "pathSaved"; "removedFromPath"; "unlistedFiles"; "dataFolder"; ...
                 "dataPool"; "eopSources"; "kernels"; "toolkit"; "data"; ...
-                "movePool"; "mex"; ...
+                "mex"; ...
                 "leapSecondTable"; "documentation"; "build"; "ready"]));
             testCase.verifyEmpty(status.unlistedFiles, ...
                 "Files left in the package by an older version: " + ...
@@ -451,43 +451,26 @@ classdef TestDispatch < matlab.unittest.TestCase
         end
 
         function dataFolder_contract_resolvesInTheContractOrder(testCase)
-            % D134: DataPool > DATAPOOL > astrobayer/dataPool > (one release)
-            % referenceSystem/dataFolder > READING_DATA_POOL, the order of
-            % docs/DATA_POOL.md section 1, each rule consulted only while the
-            % ones above it are silent. Built up from the bottom so every step
-            % shows a rule overriding the one below it, and a blank variable
-            % is shown to count as unset. The product folders are read from
-            % location and must sit directly under the root with the
-            % case-exact names; they are NOT created by a query.
+            % D134/D136: DataPool > DATAPOOL > astrobayer/dataPool, the order
+            % of docs/DATA_POOL.md section 1, each rule consulted only while
+            % the ones above it are silent. Built up from the bottom so every
+            % step shows a rule overriding the one below it, and a blank
+            % variable is shown to count as unset. The product folders are
+            % read from location and must sit directly under the root with
+            % the case-exact names; they are NOT created by a query.
             isolation = TestDispatch.isolatedFromThePool();  %#ok<NASGU>
-            consumeWarning = onCleanup(@() lastwarn('', ''));
             base = string(tempname());
             cleanupFolder = onCleanup(@() TestDispatch.removeIfPresent(base));
-            folder = base + filesep + ["argument", "datapool", "shared", ...
-                "retired", "reading"];
+            folder = base + filesep + ["argument", "datapool", "shared"];
 
-            setenv('READING_DATA_POOL', char(folder(5)));
             setenv('DATAPOOL', '   ');
-            [root, location] = testCase.verifyWarning( ...
-                @() referenceSystem.dataFolder(), ...
-                'referenceSystem:dataFolder:legacySource');
-            testCase.verifyEqual(location.source, "READING_DATA_POOL", ...
+            setpref('astrobayer', 'dataPool', char(folder(3)));
+            [root, location] = testCase.verifyWarningFree( ...
+                @() referenceSystem.dataFolder());
+            testCase.verifyEqual(location.source, "preference", ...
                 'A blank DATAPOOL must count as unset.');
             testCase.verifyEqual(root, location.root);
-            testCase.verifyTrue(endsWith(root, "reading"), root);
-
-            setpref('referenceSystem', 'dataFolder', char(folder(4)));
-            [~, location] = testCase.verifyWarning( ...
-                @() referenceSystem.dataFolder(), ...
-                'referenceSystem:dataFolder:legacySource');
-            testCase.verifyEqual(location.source, "legacyPreference");
-            testCase.verifyTrue(endsWith(location.root, "retired"), location.root);
-
-            setpref('astrobayer', 'dataPool', char(folder(3)));
-            [~, location] = testCase.verifyWarningFree( ...
-                @() referenceSystem.dataFolder());
-            testCase.verifyEqual(location.source, "preference");
-            testCase.verifyTrue(endsWith(location.root, "shared"), location.root);
+            testCase.verifyTrue(endsWith(root, "shared"), root);
 
             setenv('DATAPOOL', char(folder(2)));
             [~, location] = testCase.verifyWarningFree( ...
@@ -516,21 +499,15 @@ classdef TestDispatch < matlab.unittest.TestCase
             % shLowLevel.dataFolder in shAnalysis has the same three, and the
             % two toolboxes are meant to feel identical here. D133: "the
             % default" after a reset is the next rule, here DATAPOOL.
-            % D134: the set writes the SHARED preference astrobayer/dataPool
-            % and retires referenceSystem/dataFolder in the same call; a
-            % reset discards both.
+            % D134: the set writes the SHARED preference astrobayer/dataPool;
+            % a reset discards it. D136: the retired referenceSystem/dataFolder
+            % is neither written, removed nor read, so a leftover one stays
+            % where it is and changes nothing.
             isolation = TestDispatch.isolatedFromThePool();  %#ok<NASGU>
-            % The reset deliberately falls through to READING_DATA_POOL, whose
-            % legacySource warning is asserted by
-            % dataFolder_contract_legacySourcesWarnOnceAndNameTheReplacement;
-            % here it is a by-product, so it is silenced as well as consumed.
-            warningState = warning('off', 'referenceSystem:dataFolder:legacySource');
-            restoreWarning = onCleanup(@() warning(warningState));
-            consumeWarning = onCleanup(@() lastwarn('', ''));
-            fallback = fullfile(tempname(), "rsReadingPool");
+            fallback = fullfile(tempname(), "rsDatapoolAfterReset");
             cleanupFallback = onCleanup(@() TestDispatch.removeIfPresent(fallback));
-            setenv('READING_DATA_POOL', char(fallback));
-            setpref('referenceSystem', 'dataFolder', char(tempname()));
+            retired = string(tempname());
+            setpref('referenceSystem', 'dataFolder', char(retired));
 
             wanted = fullfile(tempname(), "rsPreferredData");
             cleanupFolder = onCleanup(@() TestDispatch.removeIfPresent(wanted));
@@ -543,18 +520,20 @@ classdef TestDispatch < matlab.unittest.TestCase
                 'A set must return the resolved folder it stored.');
             testCase.verifyEqual(string(getpref('astrobayer', 'dataPool')), ...
                 string(wanted), 'A set must write the shared astrobayer/dataPool.');
-            testCase.verifyFalse(ispref('referenceSystem', 'dataFolder'), ...
-                'A set must retire the old referenceSystem/dataFolder.');
+            testCase.verifyEqual(string(getpref('referenceSystem', 'dataFolder')), ...
+                retired, 'A set must leave the retired preference alone (D136).');
             testCase.verifyEqual(referenceSystem.dataFolder(), stored, ...
                 'A set did not persist: the next query gave a different answer.');
+
+            setenv('DATAPOOL', char(fallback));
 
             afterReset = referenceSystem.dataFolder("reset");
             testCase.verifyFalse(ispref('astrobayer', 'dataPool'), ...
                 '"reset" left the shared preference in place.');
             testCase.verifyNotEqual(afterReset, stored, ...
                 '"reset" returned the folder it was supposed to discard.');
-            testCase.verifyTrue(endsWith(afterReset, "rsReadingPool"), ...
-                "After a reset the next rule must answer: " + afterReset);
+            testCase.verifyTrue(endsWith(afterReset, "rsDatapoolAfterReset"), ...
+                "After a reset the next rule, DATAPOOL, must answer: " + afterReset);
         end
 
         function dataFolder_contract_warnsOnceForAPreferenceInTheOldLayout(testCase)
@@ -606,29 +585,25 @@ classdef TestDispatch < matlab.unittest.TestCase
             testCase.verifyTrue(endsWith(root, "pool"), root);
         end
 
-        function dataFolder_contract_legacySourcesWarnOnceAndNameTheReplacement(testCase)
-            % D134: the retired preference and READING_DATA_POOL still answer
-            % for one release, each with referenceSystem:dataFolder:legacySource
-            % naming its replacement, once per session and folder.
+        function dataFolder_contract_retiredSourcesAreIgnored(testCase)
+            % D136: the one-release fallbacks of 3.1 and 4.0 are gone. With
+            % only the retired preference referenceSystem/dataFolder and
+            % READING_DATA_POOL set, no rule names a pool: the query refuses
+            % with noDataPool, and neither folder is created.
             isolation = TestDispatch.isolatedFromThePool();  %#ok<NASGU>
-            consumeWarning = onCleanup(@() lastwarn('', ''));
             base = string(tempname());
             cleanupFolder = onCleanup(@() TestDispatch.removeIfPresent(base));
-
             setpref('referenceSystem', 'dataFolder', char(base + filesep + "retired"));
-            testCase.verifyWarning(@() referenceSystem.dataFolder(), ...
-                'referenceSystem:dataFolder:legacySource');
-            message = string(lastwarn());
-            testCase.verifyTrue(contains(message, "astrobayer/dataPool"), message);
-            testCase.verifyWarningFree(@() referenceSystem.dataFolder(), ...
-                'Once per session and folder: the second query must be quiet.');
-
-            rmpref('referenceSystem', 'dataFolder');
             setenv('READING_DATA_POOL', char(base + filesep + "reading"));
-            testCase.verifyWarning(@() referenceSystem.dataFolder(), ...
-                'referenceSystem:dataFolder:legacySource');
-            message = string(lastwarn());
-            testCase.verifyTrue(contains(message, "DATAPOOL"), message);
+
+            testCase.verifyError(@() referenceSystem.dataFolder(), ...
+                'referenceSystem:dataFolder:noDataPool');
+            testCase.verifyEqual(referenceSystem.dataFolder("reset"), "", ...
+                'A reset must not fall through to a retired source.');
+            testCase.verifyTrue(ispref('referenceSystem', 'dataFolder'), ...
+                'dataFolder must no longer touch the retired preference.');
+            testCase.verifyFalse(isfolder(base), ...
+                'A retired source must not be created as a pool.');
         end
 
         function dataFolder_contract_isTheOneAuthorityDownloadDataResolves(testCase)
@@ -880,7 +855,8 @@ classdef TestDispatch < matlab.unittest.TestCase
         end
 
         function setupReferenceSystem_contract_removedDownloadOptionsNameTheirReplacement(testCase)
-            % D135: EACH DOWNLOAD OPTION OF 3.x IS REFUSED WITH ITS FIX. A
+            % D135: EACH DOWNLOAD OPTION OF 3.x IS REFUSED WITH ITS FIX, and
+            % D136 adds MovePool, gone in 5.0 with the old folder. A
             % script written for 3.x must fail at once and say where the
             % option went, not with MATLAB's generic "invalid name" and not by
             % being silently ignored. Refused before the path is touched.
@@ -888,7 +864,7 @@ classdef TestDispatch < matlab.unittest.TestCase
             restorePath = onCleanup(@() path(originalPath));
             removed = {'Fetch', "none"; 'KernelSet', "all"; 'KernelSpan', "both"; ...
                 'TestData', false; 'Downloader', @TestDispatch.refuseDownload; ...
-                'TestDataSources', "x.json"};
+                'TestDataSources', "x.json"; 'MovePool', true};
             for k = 1:size(removed, 1)
                 try
                     setupReferenceSystem(TestDispatch.setupOptionsForTesting{:}, ...
@@ -898,46 +874,10 @@ classdef TestDispatch < matlab.unittest.TestCase
                     testCase.verifyEqual(string(failure.identifier), ...
                         "referenceSystem:setupReferenceSystem:optionRemoved", removed{k, 1});
                     testCase.verifyTrue(contains(failure.message, removed{k, 1}) && ...
-                        contains(failure.message, ["downloadData", "dataCatalogue"]), ...
-                        failure.message);
+                        contains(failure.message, ["downloadData", "dataCatalogue", ...
+                        "<pool>/SPICE"]), failure.message);
                 end
             end
-        end
-
-        function setupReferenceSystem_contract_movePoolMovesOnlyOnRequest(testCase)
-            % docs/DATA_POOL.md section 3: <pool>/Ephemeris/spice becomes
-            % <pool>/SPICE, and files move only with MovePool=true. A name
-            % already in SPICE/ is never overwritten.
-            originalPath = path();
-            restorePath = onCleanup(@() path(originalPath));
-            isolation = TestDispatch.isolatedFromThePool(); %#ok<NASGU>
-            pool = string(tempname());
-            cleanupPool = onCleanup(@() TestDispatch.removeIfPresent(pool));
-            old = fullfile(pool, "Ephemeris", "spice");
-            mkdir(old);
-            mkdir(fullfile(pool, "SPICE"));
-            for name = ["a.bsp", "b.tpc"]
-                fileId = fopen(fullfile(old, name), 'w');
-                fwrite(fileId, 'old');
-                fclose(fileId);
-            end
-            fileId = fopen(fullfile(pool, "SPICE", "b.tpc"), 'w');
-            fwrite(fileId, 'new');
-            fclose(fileId);
-
-            option = [TestDispatch.setupOptionsForTesting(), {'Build', "never", ...
-                'DataPool', pool}];
-            status = setupReferenceSystem(option{:});
-            testCase.verifyEqual(sort(status.movePool.found), ["a.bsp"; "b.tpc"]);
-            testCase.verifyEmpty(status.movePool.moved, 'Nothing moves by default.');
-            testCase.verifyTrue(isfile(fullfile(old, "a.bsp")));
-
-            status = setupReferenceSystem(option{:}, 'MovePool', true);
-            testCase.verifyEqual(status.movePool.moved, "a.bsp");
-            testCase.verifyEqual(status.movePool.kept, "b.tpc");
-            testCase.verifyTrue(isfile(fullfile(pool, "SPICE", "a.bsp")));
-            testCase.verifyEqual(string(fileread(fullfile(pool, "SPICE", "b.tpc"))), ...
-                "new", 'A file already in SPICE/ must not be overwritten.');
         end
 
         function setupReferenceSystem_contract_twoDifferentPoolsAreRefused(testCase)
@@ -1998,9 +1938,10 @@ classdef TestDispatch < matlab.unittest.TestCase
             %   RECONFIGURED, and unlike a path change that survives a restart.
             %   Every dataFolder test goes through this, so the suite cannot
             %   move where a person's data lives as a side effect of checking
-            %   that it can be moved. D134: BOTH preferences, the shared
+            %   that it can be moved. BOTH preferences, the shared
             %   astrobayer/dataPool - which every other toolbox reads - and
-            %   the retired referenceSystem/dataFolder.
+            %   the retired referenceSystem/dataFolder, which D136 no longer
+            %   reads but a test still sets to prove it.
             [group, name] = TestDispatch.poolPreferences();
             saved = cell(size(group));
             had = false(size(group));
@@ -2015,7 +1956,8 @@ classdef TestDispatch < matlab.unittest.TestCase
         end
 
         function [group, name] = poolPreferences()
-            %POOLPREFERENCES The two preferences dataFolder reads (D134).
+            %POOLPREFERENCES The shared preference dataFolder reads, and the
+            %   retired one a test sets to prove it is ignored (D136).
             group = ["astrobayer", "referenceSystem"];
             name = ["dataPool", "dataFolder"];
         end
@@ -2035,9 +1977,10 @@ classdef TestDispatch < matlab.unittest.TestCase
         function restorer = isolatedFromThePool()
             %ISOLATEDFROMTHEPOOL Remove every pool rule for one test, then put
             %   them all back.
-            %   D134 resolves the pool from two preferences AND two
-            %   environment variables, so a test of the order must control all
-            %   four, and restoring only a preference would leave a test's
+            %   The pool comes from DATAPOOL and astrobayer/dataPool; the
+            %   retired READING_DATA_POOL and referenceSystem/dataFolder are
+            %   controlled too, so a test can set them to prove D136 ignores
+            %   them. Restoring only a preference would leave a test's
             %   DATAPOOL in the session for every test after it. An absent
             %   variable is restored as absent (unsetenv), not as an empty one.
             preferences = TestDispatch.preferenceRestorer();
