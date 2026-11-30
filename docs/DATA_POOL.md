@@ -74,32 +74,27 @@ Changes this makes to today's folders:
 Each toolbox reads the old folder for one release as a fallback, and a setup offers to
 move the files (`MovePool=true`, never by default).
 
-## 4. One owner per product
+## 4. One documenting toolbox per product
 
-Each product has exactly one owner, the toolbox whose function fetches it. A toolbox
-that needs another toolbox's product calls the owner's fetch function, and only when it
-already depends on the owner. It never has a second download of its own. NonGravForces'
-own finals2000A download (from datacenter.iers.org) goes, for example, and it calls
-`referenceSystem.downloadEop`.
+Each product is documented by exactly one toolbox, its owner: section 6 of that toolbox
+names the source, the files and the folder. A toolbox that reads another's product
+points to the owner's section 6. No toolbox downloads anything.
 
-## 5. What a setup does by default
+## 5. What a setup does
 
 With no arguments, every setup:
 
 1. puts the toolbox on the path and saves it (`Save=true`);
 2. builds everything it compiles (MEX gateways) and registers its documentation;
-3. fetches every model source it compiles;
-4. downloads its **test data** into the product folders, from its
-   `tests/data/SOURCES.json` (URL, files, size, SHA-256, licence), skipping files
-   already there with the recorded digest;
-5. downloads its **bulk data**: every product it owns, at the extent its catalogue
-   declares as its default (for an open-ended series, the reference days or months the
-   catalogue names, not the whole mission);
-6. prints what it did and what it skipped.
+3. checks the pool. For every product the toolbox reads, it prints whether it is there,
+   and for each missing one where to download it, which files, and the folder below the
+   pool where they go (and whether to unpack them). Without a pool it prints how to set
+   `DATAPOOL`. Missing data never make the setup fail.
 
-Every step has an option to turn it off (`Fetch="none"`, `TestData=false`,
-`Build="never"`, ...). A step that downloads asks nothing, but it states the size
-before it starts and refuses when the pool is not set.
+The tests that run on every change use only small excerpts committed to the
+repository. The tests that read the full data in the pool (tag `realdata`) and the
+speed tests (tag `speed`) run only when you start them, and a realdata test skips
+when its data are absent.
 
 ## 6. This toolbox's products
 
@@ -122,30 +117,42 @@ the toolbox composes a pool path.
 `dataFolder("reset")` removes both preferences. Because `DATAPOOL` now outranks every
 preference, the 3.0 warning `referenceSystem:dataFolder:preferenceOverridesPool` is retired.
 
-### 6.2 Products this toolbox owns
+### 6.2 Products this toolbox documents
 
-| Folder | File | Fetch function | Host | Size | Selected by | Licence |
-|---|---|---|---|---|---|---|
-| `EOP/` | `eopc04_20.1962-now` (IERS EOP 20 C04) | `downloadEop("EOP 20 C04")` | hpiers.obspm.fr (IERS EOP Product Centre) | 5.2 MB | `Fetch="eop"`/`"all"` | IERS data product, its own terms |
-| `EOP/` | `finals2000A.all` (IERS Rapid Service) | `downloadEop("finals2000A")` | maia.usno.navy.mil (IERS Rapid Service/Prediction Centre) | 3.8 MB | `Fetch="eop"`/`"all"` | IERS data product, its own terms |
-| `SPICE/` | `de440s.bsp` | `downloadKernels` | naif.jpl.nasa.gov | 32.7 MB | Set `minimal`, Span `short` | NAIF/JPL, its own terms |
-| `SPICE/` | `de440.bsp` | `downloadKernels` | naif.jpl.nasa.gov | ~120 MB (estimate) | Set `minimal`, Span `full` | NAIF/JPL, its own terms |
-| `SPICE/` | `gm_de440.tpc` | `downloadKernels` | naif.jpl.nasa.gov | 12.4 kB | Set `minimal` (every set) | NAIF/JPL, its own terms |
-| `SPICE/` | `pck00011.tpc`, `pck00011_n0066.tpc` | `downloadKernels` | naif.jpl.nasa.gov | 131 kB each | Set `orientation` | NAIF/JPL, its own terms |
-| `SPICE/` | `moon_pa_de440_200625.bpc`, `moon_de440_250416.tf` | `downloadKernels` | naif.jpl.nasa.gov | 12.9 MB, 19 kB | Set `orientation` | NAIF/JPL, its own terms |
-| `SPICE/` | `sb441-n16.bsp` | `downloadKernels` | ssd.jpl.nasa.gov | 646 MB | Set `all` | JPL SSD, its own terms |
-| `SPICE/` | `de421.bsp` | `downloadKernels` | naif.jpl.nasa.gov | 16.8 MB | Set `all` only | NAIF/JPL, its own terms |
+`referenceSystem.dataCatalogue()` is the authority for every row below (source, file,
+folder, size, SHA-256); this table is the same catalogue, and
+`TestDispatch/dataCatalogue_provenance_dataPoolSectionSixIsTheCatalogue` keeps the two in
+step. Nothing is unpacked: every file is used as published. `setupReferenceSystem()` prints
+each row as `[ok]` or `[missing]`, with the source and folder of a missing one.
 
-`downloadKernels` is the authority for every kernel URL and size; this table is
-derived from it (`referenceSystem.downloadKernels(Set="all", Span="both")` prints it). None of
-these files is redistributed with the toolbox (`THIRD_PARTY_NOTICES.md`). `gm_de440.tpc`
-and `de421.bsp` are orbitintegration's needs; `de421.bsp` is a different generation
-from DE440 and must never be furnished beside it (decisions D15, D110).
+| Folder | File | From | Size | Selected by | Licence |
+|---|---|---|---|---|---|
+| `EOP/` | `eopc04_20.1962-now` (IERS EOP 20 C04) | https://hpiers.obspm.fr/iers/eop/eopc04/eopc04.1962-now | 5.2 MB, grows daily | default | IERS data product, its own terms |
+| `EOP/` | `finals2000A.all` (IERS Rapid Service) | https://maia.usno.navy.mil/ser7/finals2000A.all | 3.8 MB, grows daily | default | IERS data product, its own terms |
+| `EOP/` | `eopc04_14_IAU2000.62-now` (EOP 14 C04) | https://hpiers.obspm.fr/iers/eop/eopc04_14/eopc04_IAU2000.62-now | not measured | `Series` only | IERS data product, its own terms |
+| `EOP/` | `eopc04_20_12h_dPsi_dEps.1984-now` | https://hpiers.obspm.fr/iers/eop/eopc04/eopc04_12h_dPsi_dEps.1984-now | not measured | `Series` only | IERS data product, its own terms |
+| `SPICE/` | `de440s.bsp` | https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de440s.bsp | 32 726 016 B | Set `minimal`, Span `short` | NAIF/JPL, its own terms |
+| `SPICE/` | `pck00011.tpc` | https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/pck00011.tpc | 131 226 B | Set `orientation` | NAIF/JPL, its own terms |
+| `SPICE/` | `pck00011_n0066.tpc` | https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/pck00011_n0066.tpc | 132 183 B | Set `orientation` | NAIF/JPL, its own terms |
+| `SPICE/` | `moon_pa_de440_200625.bpc` | https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/moon_pa_de440_200625.bpc | 12 863 488 B | Set `orientation` | NAIF/JPL, its own terms |
+| `SPICE/` | `moon_de440_250416.tf` | https://naif.jpl.nasa.gov/pub/naif/generic_kernels/fk/satellites/moon_de440_250416.tf | 19 478 B | Set `orientation` | NAIF/JPL, its own terms |
+| `SPICE/` | `sb441-n16.bsp` | https://ssd.jpl.nasa.gov/ftp/eph/small_bodies/asteroids_de441/sb441-n16.bsp | 645 727 232 B | Set `all` | JPL SSD, its own terms |
+| `SPICE/` | `de440.bsp` | https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de440.bsp | 119 799 808 B | Set `minimal`, Span `full` | NAIF/JPL, its own terms |
+| `SPICE/` | `gm_de440.tpc` | https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/gm_de440.tpc | 12 406 B | every Set | NAIF/JPL, its own terms |
+| `SPICE/` | `de421.bsp` | https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/a_old_versions/de421.bsp | 16 790 528 B | Set `all` only | NAIF/JPL, its own terms |
 
-**Default extent.** `setupReferenceSystem()` takes `Fetch="all"`, `KernelSet="all"`,
-`KernelSpan="both"`: both EOP series and every kernel above, about 840 MB on a first run
-(the planned size is printed before the first transfer), nothing on later runs. The two
-EOP series grow daily; `downloadEop` refreshes a copy older than 7 days.
+None of these files is redistributed with the toolbox (`THIRD_PARTY_NOTICES.md`).
+`gm_de440.tpc` and `de421.bsp` are orbitintegration's needs; `de421.bsp` is a different
+generation from DE440 and must never be furnished beside it (decisions D15, D110).
+
+**Fetching them (this toolbox's one exception to section 4, D11 of the plan of
+2026-11-29, here D135).** Place the files by hand, or call
+`referenceSystem.downloadData()`: every default row above, about 840 MB on a first run,
+the size stated before the first transfer, every file already there skipped (a kernel
+only when its SHA-256 matches the catalogue, an EOP series when younger than 7 days).
+`downloadData(["EOP", "SPICE"])` selects products; `Set`, `Span` and `Series` select
+rows. It refuses when no pool is set. Nothing else in the toolbox calls it: no setup,
+no test that runs on a pull request, no workflow.
 
 ### 6.3 Products this toolbox reads from others
 
@@ -154,24 +161,23 @@ CI gate, not pool products; see `data/README.md`.
 
 ### 6.4 Test data
 
-`test/data/SOURCES.json` (this repository's test folder is `test/`) lists:
+The tests that run on every change read only files committed to the repository: the two
+EOP tables in `data/` (pinned copies, see `data/README.md`) and the fixtures in
+`test/fixtures/`, among them the JPL HORIZONS state vectors with the request URL of each
+body in the file's header. No excerpt is cut from a pool product.
 
-| File | Folder | Size | SHA-256 | Read by |
-|---|---|---|---|---|
-| `de440s.bsp` | `SPICE/` | 32 726 016 B | `c1c7feea...a49f2` | TestEphemeris |
-| `pck00011.tpc` | `SPICE/` | 131 226 B | `3dff7b1d...e28bb1` | TestBodyFrames |
-
-`setupReferenceSystem(TestData=true)`, the default, fetches a missing file, checks its
-SHA-256 and keeps it only on a match; a file already there with another digest is
-reported and left alone. Both are also kernels of the default fetch, so they cost
-nothing extra. **The NAIF MICE toolkit**, which the kernel-backed tests also need, is
-software, not data: setup detects it (`status.toolkit`) and never installs it. Get it
-from <https://naif.jpl.nasa.gov/naif/toolkit_MATLAB.html> and add its `src/mice` and
-`lib` folders to the path; without it those tests skip by assumption.
+The tests that read the pool carry the tag `realdata`: eight compare against JPL's SPICE
+through the NAIF MICE toolkit and the kernels in `SPICE/` (`de440s.bsp`, `de421.bsp`,
+`pck00011.tpc`), and one downloads the two EOP series into a scratch folder. They run
+only when started (`referenceSystemCiGate(Suite="realdata")`, or the `tier` input of the
+CI workflow) and skip when MICE or their kernels are absent. **MICE** is software, not
+data: setup detects it (`status.toolkit`) and never installs it. Get it from
+<https://naif.jpl.nasa.gov/naif/toolkit_MATLAB.html> and add its `src/mice` and `lib`
+folders to the path.
 
 ### 6.5 Old folders
 
 `<pool>/Ephemeris/spice/` (kernels orbitintegration fetched before the convention) is
 reported by setup; `setupReferenceSystem(MovePool=true)` moves its kernels into `SPICE/`,
-leaving any name already there untouched. `downloadKernels` does not read the old
+leaving any name already there untouched. `downloadData` does not read the old
 folder, so a kernel that is only there is fetched again into `SPICE/` unless moved.

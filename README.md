@@ -18,22 +18,30 @@ installer and no `.mltbx`.
 >> setupReferenceSystem
 ```
 
-That is the whole procedure. `setupReferenceSystem` installs the **toolbox and
-its data** (the organisation's convention, [`docs/DATA_POOL.md`](docs/DATA_POOL.md)
+That is the whole procedure. `setupReferenceSystem` installs the **toolbox**
+(the organisation's convention, [`docs/DATA_POOL.md`](docs/DATA_POOL.md)
 section 5): it sets **and saves** the path, compiles the MEX gateway, builds the
-function reference and the help search database, downloads both Earth
-orientation series, the full kernel set (both issues of DE440) and the test data
-into the data pool, and prints a summary — **each step only when it is out of
-date or absent**. It prints the planned size (about 840 MB on a first run)
-before the first transfer; later runs find everything present and take seconds.
+function reference and the help search database — **each step only when it is
+out of date or absent** — and **checks the data pool**: for every file of
+`referenceSystem.dataCatalogue` (both Earth orientation series, the NAIF kernels)
+it prints `[ok]` or `[missing]`, and for a missing one where it is published and
+the folder it goes in. **Setup downloads nothing** (since 4.0). The data are
+yours to place, by hand or with the one function that downloads:
 
-**Downloaded data goes to the data pool, never into the toolbox.** The pool is
+```matlab
+>> referenceSystem.downloadData()            % everything, ~840 MB, size stated first
+>> referenceSystem.downloadData("EOP")       % the two EOP series, ~9 MB
+>> referenceSystem.downloadData("SPICE", Set="minimal", Span="short")  % ~33 MB
+>> referenceSystem.dataCatalogue()           % what each file is, offline
+```
+
+**Data go to the data pool, never into the toolbox.** The pool is
 the one folder all astrobayer toolboxes share, laid out by product: kernels in
 `<pool>/SPICE`, Earth orientation series in `<pool>/EOP`. `referenceSystem.dataFolder`
 is the one authority for the pool root and resolves it in this order:
 
 1. an explicit argument - `setupReferenceSystem(DataPool=...)`,
-   `referenceSystem.dataFolder(DataPool=...)`, or `CacheDir` of the downloaders;
+   `referenceSystem.dataFolder(DataPool=...)` or `downloadData(DataPool=...)`;
 2. the environment variable `DATAPOOL` (Windows: `setx DATAPOOL E:\DATAPOOL`);
 3. the shared preference `astrobayer/dataPool`, which
    `referenceSystem.dataFolder("E:\DATAPOOL")` and any astrobayer setup given
@@ -43,18 +51,14 @@ is the one authority for the pool root and resolves it in this order:
 5. otherwise a refusal, `referenceSystem:dataFolder:noDataPool`. There is no
    default inside the toolbox folder.
 
-**Without a pool, setup still installs the toolbox**: it skips every download
-with the warning `referenceSystem:setupReferenceSystem:noDataPool` and says how
-to name one. `referenceSystem.dataFolder("reset")` discards both preferences. The
+**Without a pool, setup still installs the toolbox** and prints how to set
+`DATAPOOL`; missing data never make it fail. `referenceSystem.dataFolder("reset")` discards both preferences. The
 two EOP tables committed to `data/` are part of the repository and stay there;
 nothing downloads into `data/`. Kernels left in the old `<pool>/Ephemeris/spice`
 are reported, and moved into `<pool>/SPICE` only by `MovePool=true`.
 
 ```matlab
 >> setupReferenceSystem(DataPool="E:\DATAPOOL")  % name and store the pool once
->> setupReferenceSystem(Fetch="eop")       % Earth orientation only (+ test data)
->> setupReferenceSystem(KernelSet="minimal", KernelSpan="short")  % ~33 MB
->> setupReferenceSystem(Fetch="none", TestData=false)  % offline, no downloads
 >> setupReferenceSystem(MovePool=true)     % move kernels out of Ephemeris/spice
 >> setupReferenceSystem(Save=false)        % this session only
 >> setupReferenceSystem(Verbose=false)     % no summary
@@ -63,9 +67,12 @@ are reported, and moved into `<pool>/SPICE` only by `MovePool=true`.
 >> referenceSystem.runTestSuite            % writes referenceSystem_testReport.txt
 ```
 
-A failed download never stops setup; it is recorded in `status.fetch.failures`
-and reported. The NAIF MICE toolkit, which the kernel-backed tests use, is
-detected and never installed; see `docs/DATA_POOL.md` section 6.4.
+The 3.x download options of setup (`Fetch`, `KernelSet`, `KernelSpan`,
+`TestData`, `Downloader`, `TestDataSources`) are refused with
+`referenceSystem:setupReferenceSystem:optionRemoved`, which names the
+`downloadData` call that replaces each. The NAIF MICE toolkit, which the
+`realdata` tests use, is detected and never installed; see `docs/DATA_POOL.md`
+section 6.4.
 
 **Add the parent folder to the path, never `+referenceSystem` itself.** A folder
 whose name begins with `+` is a namespace folder and is never on the path — that
@@ -201,13 +208,13 @@ Never edit the function reference by hand. Edit the help block and build again
   the expected format and errors outside its grid rather than returning NaN.
 - **The leap-second table is frozen at 2017-01-01.** Check IERS Bulletin C and
   supply an override before operational use.
-- **No test needs the network**, nor a downloaded multi-decade EOP file. The last
-  one that did, `downloadKernels_contract_partialFetchWarnsAndReturnsTheManifest`,
-  provoked a failed transfer against the real NAIF host and was filtered on any
-  connection fast enough to answer. Since v2.1.233 `downloadKernels` takes a
-  caller's `Catalogue`, and the test points one at a host under `.invalid`,
-  which can never resolve. The kernel-backed tier still needs the kernels, which
-  setup fetches once.
+- **The tests run in three tiers** (since 4.0). A pull request runs the **fast**
+  tier: committed files only, no network, no data pool. The **realdata** tier
+  (tag `realdata`: the eight tests against JPL's SPICE through MICE and the
+  kernels in `<pool>/SPICE`, and one real download of the EOP series) and the
+  **speed** tier run only when started, `referenceSystemCiGate(Suite="realdata")`
+  or `Suite="speed"`, or the `tier` input of the CI workflow; a realdata test
+  skips when its data are absent.
 
 ## Licence
 

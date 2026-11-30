@@ -25,11 +25,12 @@ the path &mdash; each step only when it is missing or out of date, and nothing a
 all when everything is current. It touches no network and takes seconds, so it is
 safe in <code>startup.m</code>.</p>
 
-<p>It does <b>not</b> download the external <b>data</b>. That is one further
-call, <code>setupReferenceSystem(Fetch="all")</code>, about 700 MB on a first run
-and nothing afterwards; <code>KernelSet="minimal"</code> leaves out the 650 MB
-small-body kernel. Setup prints this instruction itself when nothing is installed
-yet, so an empty data pool is never silent. The data goes to the shared
+<p>It does <b>not</b> download the external <b>data</b>, and since 4.0 it cannot.
+It lists every file of <code>referenceSystem.dataCatalogue</code> as [ok] or
+[missing], with where to get a missing one, and names the one function that
+downloads: <code>referenceSystem.downloadData()</code>, about 840 MB on a first
+run and nothing afterwards; <code>downloadData("SPICE", Set="minimal")</code>
+leaves out the 646 MB small-body kernel. An empty data pool is never silent. The data goes to the shared
 <b>data pool</b> and never into the toolbox: kernels to
 <code>&lt;pool&gt;/SPICE</code>, Earth orientation series to
 <code>&lt;pool&gt;/EOP</code>. <code>referenceSystem.dataFolder</code> finds the

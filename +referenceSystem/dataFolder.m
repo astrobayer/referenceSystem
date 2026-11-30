@@ -65,9 +65,9 @@ function [folder, location] = dataFolder(newFolder, options)
 %                                                   "READING_DATA_POOL"; ""
 %                                                   when none did.
 %   .SPICE                   1x1    string   -      <root>/SPICE, where
-%                                                   downloadKernels writes.
+%                                                   downloadData writes kernels.
 %   .EOP                     1x1    string   -      <root>/EOP, where
-%                                                   downloadEop writes.
+%                                                   downloadData writes EOP.
 %
 % METHOD
 %   THE POOL ROOT IS RESOLVED IN THE ORGANISATION'S ONE ORDER (docs/
@@ -101,8 +101,8 @@ function [folder, location] = dataFolder(newFolder, options)
 %   folders. The product folders are NOT created on query: the downloader
 %   that writes into one creates it, and a reader that finds none reports it.
 %
-%   ONE AUTHORITY FOR THE LOCATION, AND THIS IS IT. downloadEop,
-%   downloadKernels, setupReferenceSystem, the test suite and its report all
+%   ONE AUTHORITY FOR THE LOCATION, AND THIS IS IT. downloadData,
+%   setupReferenceSystem, the test suite and its report all
 %   resolve through this function and read the fields of location; none of
 %   them composes a path of its own. The two preference names are spelled
 %   here and nowhere else in the package.
@@ -115,8 +115,8 @@ function [folder, location] = dataFolder(newFolder, options)
 %   A STORED PREFERENCE OR AN ENVIRONMENT VARIABLE IS INVISIBLE IN A SCRIPT,
 %   which is the cost of configuration and is stated here rather than
 %   discovered. Where that matters - a test, a published result, a CI run -
-%   pass the folder explicitly: DataPool here, or CacheDir to downloadEop and
-%   downloadKernels, which no rule above touches.
+%   pass the folder explicitly: DataPool here or to downloadData, which no
+%   rule above touches.
 %
 % ACCURACY
 %   Not applicable; the function resolves a path and computes no numerical
@@ -162,16 +162,16 @@ function [folder, location] = dataFolder(newFolder, options)
 %   % Where does downloaded data go, and how do I name the pool?
 %   [folder, location] = referenceSystem.dataFolder()  % refuses if unset
 %   referenceSystem.dataFolder("E:\DATAPOOL");          % astrobayer/dataPool
-%   referenceSystem.downloadKernels(Mode = "download"); % to E:\DATAPOOL\SPICE
+%   referenceSystem.downloadData("SPICE");             % to E:\DATAPOOL\SPICE
 %   referenceSystem.dataFolder("reset");                % DATAPOOL answers now
 %
 % KEYWORDS
 %   data pool, DATAPOOL, data folder, preference, cache, installation, kernels
 %
-% See also DOWNLOADKERNELS, DOWNLOADEOP, SETUPREFERENCESYSTEM
+% See also DOWNLOADDATA, DATACATALOGUE, SETUPREFERENCESYSTEM
 %
 % -------------------------------------------------------------------------
-% referenceSystem v3.1
+% referenceSystem v4.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-08-21 18:05 (CEST, UTC+02:00)
 % Revised: 2026-11-28 21:30 (CET, UTC+01:00)

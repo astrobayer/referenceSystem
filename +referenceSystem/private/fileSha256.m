@@ -5,11 +5,11 @@ function digest = fileSha256(fileName)
 %   fileName as 64 lowercase hexadecimal characters.
 %
 %   PACKAGE-PRIVATE, AND THE SINGLE AUTHORITY FOR HASHING A FILE.
-%   downloadKernels records it per fetched file and readEphemeris carries it
+%   downloadData checks every kernel with it and readEphemeris carries it
 %   in meta.digest, and neither holds a copy of its own: two copies once
 %   carried the same defect (see METHOD), and a repair reached only one of
 %   them because nothing compared the two. One function is what makes the
-%   FIPS test of downloadKernels cover both callers.
+%   FIPS test of downloadData cover both callers.
 %
 % INPUT ARGUMENTS
 %   Name       Size   Type            Units  Description
@@ -34,7 +34,7 @@ function digest = fileSha256(fileName)
 %
 % ACCURACY
 %   Not applicable: a digest is exact or wrong. It is pinned to FIPS 180-2
-%   Appendix B.1, SHA-256("abc"), by the downloadKernels test in TestEphemeris.
+%   Appendix B.1, SHA-256("abc"), by the downloadData test in TestEphemeris.
 %
 % ERRORS
 %   (none raised here; fopen of a missing file returns -1 and fread then
@@ -56,7 +56,7 @@ function digest = fileSha256(fileName)
 % See also DOWNLOADKERNELS, READEPHEMERIS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v3.1
+% referenceSystem v4.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-11-30 18:58 (CET, UTC+01:00)
 % -------------------------------------------------------------------------

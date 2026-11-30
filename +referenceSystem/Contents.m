@@ -1,5 +1,5 @@
 % referenceSystem — Time systems, Earth orientation and coordinate transformations
-% Version 3.1.2  30-Nov-2026
+% Version 4.0.0  30-Nov-2026
 %
 %   Reference and time system transformations for satellite geodesy, built on
 %   the IERS Conventions (2010) and the IAU SOFA library. All functions live in
@@ -17,6 +17,7 @@
 % L0 — Time and constants
 %   toolboxVersion       - Version, build date and provenance of the toolbox.
 %   dataFolder           - Root of the shared data pool for downloaded EOP and kernels.
+%   dataCatalogue        - The data products this toolbox reads: source, files, pool folder.
 %   iersConstants        - Named IERS, IAU and BIPM constants.
 %   ellipsoidParameters  - Defining and derived parameters of a reference ellipsoid.
 %   timeScale            - Registry of the supported time scales.
@@ -39,7 +40,6 @@
 %   interpolateEop       - Interpolate an EOP series to a vector of epochs.
 %   subdailyEopCorrection - Sub-daily ocean tide and libration variation in the EOP.
 %   zonalTideEopCorrection - Long-period zonal tide effect on Earth rotation.
-%   downloadEop          - Fetch a current IERS series, with local caching (optional).
 %
 % L2 — Earth orientation transformation, ITRS <-> GCRS
 %   cipCoordinates       - CIP coordinates and CIO locator, IAU 2006/2000A.
@@ -122,7 +122,6 @@
 %   barycentricBodyState - Position and velocity of a body in the BCRS.
 %   geocentricBodyState  - Position and velocity of a body seen from the Earth.
 %   readEphemeris        - Furnish NAIF kernels and record what was furnished.
-%   downloadKernels      - Fetch the SPICE kernels the MICE provider needs, or list them.
 %   gcrsToBcrs           - Express a geocentric vector in barycentric coordinates.
 %   bcrsToGcrs           - Express a barycentric-coordinate vector in the GCRS.
 %
@@ -138,13 +137,14 @@
 %   buildDocumentation   - Generate the function reference and the search database.
 %   runTestSuite         - Run the test suite and write one plain-text report.
 %   teardownReferenceSystem - Release the toolbox so its folder can be deleted.
+%   downloadData         - Download referenceSystem's data products into the data pool.
 %
 %   See README.md for installation and a quick start, and
 %   HANDOVER_referenceSystem.md for the design, the workflow and the rules
 %   that govern every function in this package.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v3.1
+% referenceSystem v4.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 20:30 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------

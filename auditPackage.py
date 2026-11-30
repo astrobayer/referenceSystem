@@ -320,8 +320,11 @@ def check_test_tags(path, text):
     findings = []
     tag = None
     for number, line in enumerate(text.splitlines(), 1):
-        block = re.search(r"methods\s*\(Test,\s*TestTags\s*=\s*\{'(\w+)'\}\)",
-                          line)
+        # The FIRST tag is the category; a second one names a tier (D135:
+        # {'reference', 'realdata'}), which moves a test, never re-files it.
+        block = re.search(
+            r"methods\s*\(Test,\s*TestTags\s*=\s*\{'(\w+)'(?:\s*,\s*'\w+')*\}\)",
+            line)
         if block:
             tag = block.group(1)
             continue
@@ -1187,9 +1190,90 @@ def check_unrun_revisions_against_the_o37_ceiling():
              % (len(unrun), ceiling, ', '.join(unrun)))
 
 
+NETWORK_CALL = re.compile(
+    r'\b(websave|webread|webwrite|urlread|urlwrite)\s*\(|\bmatlab\.net\.http\b|'
+    r'\bftp\s*\(')
+WORKFLOW_NETWORK = re.compile(
+    r'\b(curl|wget|Invoke-WebRequest|Invoke-RestMethod|Start-BitsTransfer)\b|'
+    r'\b(websave|webread|urlread|urlwrite)\s*\(')
+NETWORK_ALLOWED = {os.path.join('+referenceSystem', 'downloadData.m')}
+
+
+def check_no_network_outside_download_data(root=None):
+    """D1 and D11 of the organisation's plan of 2026-11-29 (here D135).
+
+    Shipped MATLAB code may CALL the network in exactly one file,
+    +referenceSystem/downloadData.m: no setup, no other package function, no
+    test and no helper.  Calls are found in code with comments and literals
+    blanked (code_only), so a help text that names websave is no finding and a
+    call hidden after a string is.  The workflows are scanned too, whole,
+    because a download step in CI is the same fetch by another route.
+    Returns the findings, so a scratch tree with an injected call can be
+    shown to fire it (`python auditPackage.py --selftest-network`).
+    """
+    root = ROOT if root is None else root
+    findings = []
+    for folder, dirs, tree in os.walk(root):
+        dirs[:] = [d for d in dirs if d not in ('.git', '__pycache__')]
+        relative_folder = os.path.relpath(folder, root)
+        for leaf in sorted(tree):
+            relative = os.path.normpath(os.path.join(relative_folder, leaf))
+            full = os.path.join(folder, leaf)
+            if leaf.endswith('.m'):
+                if relative in NETWORK_ALLOWED:
+                    continue
+                text = code_only(open(full, encoding='utf-8').read())
+                pattern = NETWORK_CALL
+            elif leaf.endswith(('.yml', '.yaml')) and '.github' in relative:
+                text = open(full, encoding='utf-8').read()
+                pattern = WORKFLOW_NETWORK
+            else:
+                continue
+            for number, line in enumerate(text.split('\n'), 1):
+                if pattern.search(line):
+                    findings.append(('network/callOutsideDownloadData',
+                                     '%s:%d - %s' % (relative, number,
+                                                     line.strip()[:80])))
+    return findings
+
+
+def selftest_network():
+    """Fault injection for the network check: silent on a clean scratch
+    tree, firing on each kind of defect it claims to catch."""
+    import tempfile
+    with tempfile.TemporaryDirectory() as scratch:
+        package = os.path.join(scratch, '+referenceSystem')
+        os.makedirs(package)
+        os.makedirs(os.path.join(scratch, '.github', 'workflows'))
+        allowed = os.path.join(package, 'downloadData.m')
+        open(allowed, 'w').write("function f\n    websave('a', 'b');\nend\n")
+        other = os.path.join(scratch, 'other.m')
+        open(other, 'w').write("function g\n% websave(x) in a comment\n"
+                               "s = \"webread(u)\";\nend\n")
+        assert check_no_network_outside_download_data(scratch) == [], \
+            'the clean tree must be silent'
+        cases = ["x = webread (u);", "websave(f, u);", "r = matlab.net.http.RequestMessage;",
+                 "urlwrite(u, f);", "s = 'a'; webread(u);"]
+        for case in cases:
+            open(other, 'w').write("function g\n%s\nend\n" % case)
+            found = check_no_network_outside_download_data(scratch)
+            assert len(found) == 1, (case, found)
+        open(other, 'w').write("function g\nend\n")
+        workflow = os.path.join(scratch, '.github', 'workflows', 'ci.yml')
+        open(workflow, 'w').write("steps:\n  - run: curl -O https://x/y\n")
+        assert len(check_no_network_outside_download_data(scratch)) == 1, \
+            'a curl step in a workflow must be found'
+    print('network check self-test: silent on a clean tree, fired on 6 defects')
+
+
 def main():
+    if '--selftest-network' in sys.argv:
+        selftest_network()
+        return
     check_handover_revision_is_declared()
     check_no_unexpected_file_at_the_root()
+    for what, detail in check_no_network_outside_download_data():
+        fail(what, detail)
     check_benchmark_targets_match_section_b7()
     check_unrun_revisions_against_the_o37_ceiling()
     check_build_date_agrees_with_contents()

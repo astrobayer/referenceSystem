@@ -18,7 +18,14 @@ function [results, reportFile, summary] = runTestSuite(options)
 %                                            reference, precision, speed,
 %                                            vectorization, layering,
 %                                            provenance, diagnostics,
-%                                            concurrency, convergence.
+%                                            concurrency, convergence,
+%                                            realdata.
+%   options.ExcludeTags
+%                    1xE    string    -      Tags whose tests are removed after
+%                                            the selection by Tags. Default
+%                                            none. The fast tier is
+%                                            ExcludeTags=["speed", "realdata"]
+%                                            (D135).
 %   options.Output   1x1    string    -      Report file name or path. Default
 %                                            'referenceSystem_testReport.txt'.
 %                                            A bare name is written to the
@@ -151,7 +158,7 @@ function [results, reportFile, summary] = runTestSuite(options)
 % See also MEXINFO, TOOLBOXVERSION.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v3.1
+% referenceSystem v4.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 12:20 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -159,7 +166,12 @@ function [results, reportFile, summary] = runTestSuite(options)
     arguments
         options.Tags (1,:) string {mustBeMember(options.Tags, ["all", "contract", ...
             "reference", "precision", "speed", "vectorization", "layering", ...
-            "provenance", "diagnostics", "concurrency", "convergence"])} = "all"
+            "provenance", "diagnostics", "concurrency", "convergence", ...
+            "realdata"])} = "all"
+        options.ExcludeTags (1,:) string {mustBeMember(options.ExcludeTags, [ ...
+            "contract", "reference", "precision", "speed", "vectorization", ...
+            "layering", "provenance", "diagnostics", "concurrency", ...
+            "convergence", "realdata"])} = strings(1, 0)
         options.Output (1,1) string {mustBeNonzeroLengthText} = ...
             "referenceSystem_testReport.txt"
         options.Verbose (1,1) logical = false
@@ -205,6 +217,11 @@ function [results, reportFile, summary] = runTestSuite(options)
             selector = selector | HasTag(options.Tags(k));
         end
         suite = suite.selectIf(selector);
+    end
+    % D135: THE FAST TIER IS "EVERYTHING BUT", so the exclusion is applied
+    % after the selection and a test carrying both kinds of tag is excluded.
+    for k = 1:numel(options.ExcludeTags)
+        suite = suite.selectIf(~HasTag(options.ExcludeTags(k)));
     end
 
     if options.Verbose
@@ -598,7 +615,7 @@ function text = tagBreakdown(suite, results)
 %TAGBREAKDOWN passed/total per tag, in the order the categories are defined.
 
     knownTag = ["contract", "reference", "precision", "speed", "vectorization", ...
-        "layering", "provenance", "diagnostics", "concurrency", "convergence"];
+        "layering", "provenance", "diagnostics", "concurrency", "convergence", "realdata"];
     passed = [results.Passed];
     failed = [results.Failed];
     % Filtered, not Incomplete: see the note in summaryBlock.
@@ -952,15 +969,19 @@ function catalogue = intendedFilterCatalogue()
 %   asking the framework why an assumption failed - is not available, because
 %   a filtered result carries the diagnostic text and not the predicate.
 
-    % THE MICE ROWS ARE D117 AND ALL EIGHT CARRY THE SAME REASON, because they
-    % skip for the same cause: MICE is JPL's MATLAB interface to SPICE, it is
-    % a separate download that no MathWorks product list can install, and a
-    % hosted CI runner therefore cannot have it. The kernels are NOT the
-    % missing piece - a CI run fetches all six - so the symbol, not the data,
-    % is what the row names.
+    % THE MICE ROWS ARE D117, AND SINCE D135 THE KERNEL ROWS NAME THEIR DATA
+    % TOO. MICE is JPL's MATLAB interface to SPICE, a separate download that
+    % no MathWorks product list installs. The kernels are no longer fetched by
+    % CI either (D135): the eight kernel-backed tests carry the tag realdata,
+    % run only when the user starts that tier, and read the user's pool, where
+    % a skip for absent data is approved (2026-11-28). Requires lists every
+    % capability a row's skip depends on, separated by "|": a MATLAB symbol,
+    % or "pool:<Product>/<file>" for a file of the data pool. The skip is
+    % intended while ANY of them is absent, and a finding once all are there.
     miceName = [ ...
         "TestBodyFrames/bodyRotationElements_reference_pckAgreesWithTheBundledTable"; ...
         "TestBodyFrames/rotationIcrfToBodyFixed_reference_pckReachesTablesTwoAndThree"; ...
+        "TestEphemeris/readEphemeris_contract_onlyTheLiveSetAnswers"; ...
         "TestEphemeris/readEphemeris_contract_warnsOnTwoGenerationsFurnishedTogether"; ...
         "TestEphemeris/readEphemeris_contract_allowGenerationsSilencesTheWarning"; ...
         "TestEphemeris/readEphemeris_contract_neverAcceptsAnUnverifiedGeneration"; ...
@@ -968,31 +989,31 @@ function catalogue = intendedFilterCatalogue()
         "TestEphemeris/barycentricBodyState_reference_miceMatchesTheHorizonsFixture"; ...
         "TestRotationAlgebra/rotationAlgebra_reference_matchesSpice"];
 
-    % One symbol per row, copied from the assumeTrue each test reaches:
-    % TestBodyFrames.requireOrientationKernels probes cspice_pxform,
-    % TestEphemeris.requirePlanetaryKernel and its four siblings probe
-    % cspice_spkezr, TestRotationAlgebra probes cspice_q2m.
+    % Copied from the assumptions each test reaches: TestBodyFrames probes
+    % cspice_pxform and pck00011.tpc; the TestEphemeris rows probe
+    % cspice_spkezr and de440s.bsp, and the three that need two generations
+    % find de421.bsp as the second (D134); TestRotationAlgebra probes
+    % cspice_q2m alone and reads no data, so it stays in the fast tier.
+    pck = "pool:SPICE/pck00011.tpc";
+    de440s = "pool:SPICE/de440s.bsp";
+    twoGenerations = de440s + "|pool:SPICE/de421.bsp";
     miceSymbol = [ ...
-        "cspice_pxform"; "cspice_pxform"; ...
-        "cspice_spkezr"; "cspice_spkezr"; "cspice_spkezr"; "cspice_spkezr"; ...
-        "cspice_spkezr"; "cspice_q2m"];
+        "cspice_pxform|" + pck; "cspice_pxform|" + pck; ...
+        "cspice_spkezr|" + twoGenerations; "cspice_spkezr|" + twoGenerations; ...
+        "cspice_spkezr|" + twoGenerations; "cspice_spkezr|" + de440s; ...
+        "cspice_spkezr|" + de440s; "cspice_spkezr|" + de440s; "cspice_q2m"];
 
-    miceReason = "Toolkit-dependent, and expected to filter wherever MICE " + ...
-        "is not installed. The kernel-backed tier compares this toolbox " + ...
-        "against JPL's own SPICE implementation, which is the whole point " + ...
-        "of the comparison and also why it cannot be vendored: MICE is a " + ...
-        "separate JPL download and is not a MathWorks product, so no " + ...
-        "products list installs it on a hosted runner. The kernels " + ...
-        "themselves are present - a CI run fetches all six - so nothing " + ...
-        "here is a data gap. THIS ROW IS CONDITIONAL: on a machine that " + ...
-        "HAS MICE the same skip is reported as unexpected, because there " + ...
-        "the premise could have been built and was not.";
+    miceReason = "Toolkit- or data-dependent, and expected to filter wherever " + ...
+        "MICE or the named kernels of the data pool are absent. These tests " + ...
+        "compare this toolbox against JPL's own SPICE implementation, which " + ...
+        "cannot be vendored: MICE is a separate JPL download, and the NAIF " + ...
+        "kernels are the user's to place in <pool>/SPICE " + ...
+        "(referenceSystem.downloadData, D135). THIS ROW IS CONDITIONAL: on a " + ...
+        "machine that HAS MICE and the kernels the same skip is reported as " + ...
+        "unexpected, because there the premise could have been built and was not.";
 
-    % downloadKernels_contract_partialFetchWarnsAndReturnsTheManifest LEFT THIS
-    % LIST AT REV. 1.233. It filtered on any connection that answered NAIF
-    % inside a second; downloadKernels now takes a caller's Catalogue, the test
-    % points one at a host that cannot resolve, and the failed transfer it
-    % needs happens on every machine, network or none.
+    % The partial-fetch test LEFT THIS LIST AT REV. 1.233 and the network at
+    % D135: its failed transfer is an injected Downloader that raises.
     name = [ ...
         "TestDispatch/setupReferenceSystem_contract_removesThePackageFolderFromPath"; ...
         miceName];
@@ -1029,6 +1050,20 @@ function present = capabilityIsPresent(symbol)
 %   THE ANSWER IS CACHED because it cannot change during a run: nothing in
 %   the suite installs a toolkit, and intendedFilter is asked once per result,
 %   which at 590 results would otherwise be 590 path searches for one fact.
+
+    % A POOL FILE IS ASKED FOR EVERY TIME AND NEVER CACHED: the pool is the
+    % user's and a test may point DATAPOOL elsewhere between two runs. Its
+    % folder comes from dataFolder, the one authority; no pool means absent.
+    if startsWith(symbol, "pool:")
+        part = split(extractAfter(symbol, "pool:"), "/");
+        try
+            [~, location] = referenceSystem.dataFolder();
+            present = isfile(fullfile(location.(part(1)), part(2)));
+        catch
+            present = false;
+        end
+        return
+    end
 
     persistent cachedSymbol cachedAnswer
     if isempty(cachedSymbol)
@@ -1068,7 +1103,8 @@ function [isIntended, reason] = intendedFilter(testName)
     % CAPABILITY IS ABSENT. Listing a test here must not become a permanent
     % licence to skip it on the one machine where it could actually run.
     requires = catalogue.Requires(row);
-    isIntended = requires == "" || ~capabilityIsPresent(requires);
+    isIntended = requires == "" || ...
+        ~all(arrayfun(@capabilityIsPresent, split(requires, "|")));
     if isIntended
         reason = catalogue.Reason(row);
     else

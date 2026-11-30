@@ -29,23 +29,23 @@ the C sources: identity travels, bulk does not.
 
 ## Where the files come from
 
-**`referenceSystem.downloadKernels` is the single authority for the kernel URLs
-and `referenceSystem.downloadEop` for the Earth orientation series.** This file
-deliberately no longer repeats them. A prose table that no code reads is how
-handover section H.7.1 came to carry a wrong host for `sb441-n16.bsp` across four
-sessions (obligation O26); the catalogue in `downloadKernels.m` is executable, so
-it is checkable.
+**`referenceSystem.dataCatalogue` is the single authority for the URLs, sizes
+and SHA-256 digests of the kernels and the Earth orientation series** (D135).
+This file deliberately does not repeat them. A prose table that no code reads is
+how handover section H.7.1 came to carry a wrong host for `sb441-n16.bsp` across
+four sessions (obligation O26); the catalogue is executable, so it is checkable,
+and `docs/DATA_POOL.md` section 6.2 is held to it by a test.
 
 ```matlab
-referenceSystem.downloadKernels()                    % what it would fetch
-referenceSystem.downloadKernels(Mode = "verify")     % do the URLs resolve?
-referenceSystem.downloadKernels(Set = "minimal", Mode = "download")
-
-setupReferenceSystem()                                % everything, size printed first
+referenceSystem.dataCatalogue()                         % what there is, offline
+referenceSystem.downloadData()                          % everything, size printed first
+referenceSystem.downloadData("SPICE", Set = "minimal")  % selected kernels
+setupReferenceSystem()                                  % [ok]/[missing] per file
 ```
 
-`downloadKernels` fetches nothing by default — `Mode` defaults to `"list"`.
-`setupReferenceSystem` fetches everything by default (docs/DATA_POOL.md section 5).
+Setup downloads nothing (docs/DATA_POOL.md section 5); `downloadData` is the one
+function that does, and it skips a kernel already present with its catalogued
+SHA-256.
 
 There are **two axes**, because there are two independent questions.
 
@@ -58,18 +58,18 @@ There are **two axes**, because there are two independent questions.
 | `Span` — which issue of the ephemeris | |
 |---|---|
 | `short` | `de440s.bsp`, 1849–2150, ~33 MB. Ample for anything GRACE-era. |
-| `full` | `de440.bsp`, 1550–2650, ~120 MB (an estimate until a fetch measures it) |
-| `both` | both files; setup's default |
+| `full` | `de440.bsp`, 1550–2650, 119.8 MB (measured 2026-11-30) |
+| `both` | both files; `downloadData`'s default |
 
 `de440s.bsp` and `de440.bsp` are the **same integration** over different
 intervals, so they agree where they overlap; holding both is a deliberate choice
-`downloadKernels` offers (D114). That is why the span is a separate option and
+`downloadData` offers (D114). That is why the span is a separate option and
 not another step in the set. `de421.bsp` is a different generation and is never
 furnished beside them.
 
 Handover section H.7.1 keeps the narrative — the toolkit-version trap in
 `pck00011.tpc`, and why `codes_300ast_20100725.bsp` is the wrong file even though
-it is the one NAIF's asteroid directory contains — and `downloadKernels` carries
+it is the one NAIF's asteroid directory contains — and `dataCatalogue` carries
 both as `Note` rows so they travel with the download rather than beside it.
 
 ## What to hand over instead of a kernel
@@ -80,5 +80,6 @@ carries the information is small and textual:
 - `cspice_dafec` on the kernel's comment area — it names the planetary
   ephemeris the file expects, which is D15's pairing check;
 - `cspice_spkobj` — the body identifiers and their coverage intervals;
-- the HORIZONS fixture written by `test/fetchHorizonsVectors.m`;
+- the HORIZONS fixture `test/fixtures/horizonsVectors.txt`, whose header records
+  every request;
 - the measured DE440−DE441 residual required by §H.7.5.
