@@ -1,0 +1,80 @@
+# POOL SYNC - brings referenceSystem's products in the runner's data pool to the layout of
+# docs/DATA_POOL.md (the data pool as downloaded, 2026-12-01; D137): it runs
+# referenceSystem.downloadData(["EOP", "SPICE"]) on the self-hosted runner, so EOP/ holds
+# eopc04.1962-now and finals2000A.all under their IERS names and SPICE/ the default kernels,
+# each exactly as served. Files already present are skipped (downloadData's own rule); the
+# old eopc04_20.1962-now is not read any more; with the label "prune-pool" (or the dispatch
+# input prune) it and the kernels of the old Ephemeris/spice/ are deleted, else listed.
+#
+# The owner starts it (the toolbox downloads only when its user calls downloadData, D135).
+# It runs on A8, the one machine that writes the pool (ci-admin CI_GUIDE D-05), through the
+# organisation's shared workflow. A dispatch needs this file on main; on a pull request the
+# label "sync-pool" runs it from the head branch.
+#
+# referenceSystem | 2026-12-01 | Claude (Anthropic) for Matthias Weigelt
+name: pool-sync
+on:
+  workflow_dispatch:
+    inputs:
+      prune:
+        description: "Also delete the old copies the downloads replace (otherwise only listed)"
+        type: boolean
+        default: false
+  pull_request:
+    types: [labeled]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  sync:
+    if: >-
+      github.event_name == 'workflow_dispatch' || github.event.label.name == 'sync-pool' ||
+      github.event.label.name == 'prune-pool'
+    uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v1.6.0
+    with:
+      timeout-minutes: 60
+      command: |
+        pool = string(getenv('DATAPOOL'));
+        fprintf('DATAPOOL = %s\n', pool);
+        assert(strlength(pool) > 0 && isfolder(pool), 'referenceSystem:poolSync:noPool', ...
+            'DATAPOOL is not set to a folder on this runner.');
+        addpath(pwd);
+        manifest = referenceSystem.downloadData(["EOP", "SPICE"], DataPool = pool);
+        disp(manifest);
+        for f = ["EOP/eopc04.1962-now", "EOP/finals2000A.all", "SPICE/de440s.bsp"]
+            p = fullfile(pool, f);
+            assert(isfile(p), 'referenceSystem:poolSync:missing', '%s is not in the pool.', p);
+            fprintf('present  %s (%.1f MB)\n', p, dir(p).bytes / 1e6);
+        end
+        % PRUNE: the EOP files under the names before D137 go once the IERS name is there,
+        % and a kernel in the old Ephemeris/spice/ goes once SPICE/ holds it at the same
+        % size. Without the label prune-pool (or the dispatch input prune) only listed.
+        prune = "${{ (inputs.prune || github.event.label.name == 'prune-pool') && 'true' || 'false' }}" == "true";
+        if prune, verb = "deleted"; else, verb = "WOULD DELETE"; end
+        fprintf('\n=== PRUNE (%s) ===\n', verb);
+        old = ["eopc04_20.1962-now" "eopc04_14_IAU2000.62-now" "eopc04_20_12h_dPsi_dEps.1984-now"];
+        new = ["eopc04.1962-now" "eopc04_IAU2000.62-now" "eopc04_12h_dPsi_dEps.1984-now"];
+        for k = 1:numel(old)
+            q = fullfile(pool, "EOP", old(k));
+            if isfile(q) && isfile(fullfile(pool, "EOP", new(k)))
+                fprintf('%s %s (now %s)\n', verb, q, new(k));
+                if prune, delete(q); end
+            end
+        end
+        e = dir(fullfile(pool, 'Ephemeris', 'spice', '*')); e = e(~[e.isdir]);
+        for k = 1:numel(e)
+            q = fullfile(e(k).folder, e(k).name); twin = dir(fullfile(pool, 'SPICE', e(k).name));
+            if ~isempty(twin) && twin.bytes == e(k).bytes
+                fprintf('%s %s (same size in SPICE/)\n', verb, q);
+                if prune, delete(q); end
+            else
+                fprintf('left     %s (not in SPICE/ at the same size)\n', q);
+            end
+        end
+        for q = [fullfile(pool, "Ephemeris", "spice"), fullfile(pool, "Ephemeris")]
+            if prune && isfolder(q) && numel(dir(q)) == 2, rmdir(q); end
+        end
+    secrets:
+      READ_TOKEN: ${{ secrets.REFERENCE_READ_TOKEN }}
