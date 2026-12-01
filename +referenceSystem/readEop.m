@@ -203,7 +203,7 @@ function [eop, info] = readEop(file, options)
 %     https://hpiers.obspm.fr/eoppc/eop/eopc04/
 %
 % EXAMPLE
-%   eop = referenceSystem.readEop("eopc04_20.1962-now");
+%   eop = referenceSystem.readEop("eopc04.1962-now");
 %   fprintf('%s, %s, %d rows\n', eop.meta.series, eop.meta.cipModel, eop.meta.nRows);
 %
 % KEYWORDS
@@ -212,7 +212,7 @@ function [eop, info] = readEop(file, options)
 % See also INTERPOLATEEOP, DOWNLOADEOP, SUBDAILYEOPCORRECTION.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v5.0
+% referenceSystem v6.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-25 11:20 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------

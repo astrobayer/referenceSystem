@@ -26,7 +26,9 @@ function catalogue = dataCatalogue()
 %                                              location: "EOP" or "SPICE".
 %   .Series            Nx1    string    -      EOP series name as readEop
 %                                              knows it; "" for a kernel.
-%   .File              Nx1    string    -      File name in the folder.
+%   .File              Nx1    string    -      File name in the folder:
+%                                              the last path element of
+%                                              Url, as published (D137).
 %   .Url               Nx1    string    -      Where the file is published.
 %   .Set               Nx1    string    -      Kernel content group:
 %                                              "minimal", "orientation",
@@ -58,6 +60,15 @@ function catalogue = dataCatalogue()
 %   in E:\DATAPOOL\EOP the same day; they grow every day, so their size is a
 %   planning figure and carries no digest.
 %
+%   EVERY FILE KEEPS THE NAME ITS SERVER PUBLISHES (D137, docs/DATA_POOL.md
+%   section 2): File is the last path element of Url, so a file fetched by
+%   hand and one fetched by downloadData are the same file under the same
+%   name, and nothing is renamed after the download. The EOP 20 C04 series is
+%   therefore eopc04.1962-now, as the IERS serves it; the names
+%   eopc04_20.1962-now, eopc04_14_IAU2000.62-now and
+%   eopc04_20_12h_dPsi_dEps.1984-now of 4.0 and 5.0 are no longer read. A
+%   test asserts the identity for every row.
+%
 %   SET ACCUMULATES AND SPAN SELECTS, as downloadKernels defined them (D99,
 %   D114): Set "minimal" < "orientation" < "all" (= "smallBodies" plus the
 %   "legacy" de421.bsp, which no other value reaches); Span "short" takes
@@ -85,7 +96,7 @@ function catalogue = dataCatalogue()
 %   NAIF generic kernels, https://naif.jpl.nasa.gov/pub/naif/generic_kernels/
 %   JPL SSD small-body ephemerides, https://ssd.jpl.nasa.gov/ftp/eph/
 %   Park, R. S. et al., 2021, Astron. J. 161, 105 (DE440 and DE441).
-%   docs/DATA_POOL.md section 6; decisions D89, D99, D114, D134, D135.
+%   docs/DATA_POOL.md section 6; decisions D89, D99, D114, D134, D135, D137.
 %
 % EXAMPLE
 %   catalogue = referenceSystem.dataCatalogue();
@@ -98,7 +109,7 @@ function catalogue = dataCatalogue()
 % See also DOWNLOADDATA, DATAFOLDER, SETUPREFERENCESYSTEM, READEOP, READEPHEMERIS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v5.0
+% referenceSystem v6.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-11-30 20:30 (CET, UTC+01:00)
 % -------------------------------------------------------------------------
@@ -113,7 +124,7 @@ function catalogue = dataCatalogue()
     % Product  Series                     File                          Url
     %   Set            Span     Default  Bytes      Sha256
     %   Licence  Purpose  Note
-    "EOP", "EOP 20 C04", "eopc04_20.1962-now", iers + "eopc04/eopc04.1962-now", ...
+    "EOP", "EOP 20 C04", "eopc04.1962-now", iers + "eopc04/eopc04.1962-now", ...
         "", "any", true, 5186430, "", iersLicence, ...
         "The final smoothed IERS series of record, IAU 2006/2000A, from 1962.", ...
         "Stops some weeks short of today; finals2000A covers the gap."
@@ -122,12 +133,12 @@ function catalogue = dataCatalogue()
         "", "any", true, 3780492, "", iersLicence, ...
         "IERS Rapid Service values and predictions up to a year ahead.", ...
         "The predicted part degrades with lead time; prefer C04 for reprocessing."
-    "EOP", "EOP 14 C04", "eopc04_14_IAU2000.62-now", ...
+    "EOP", "EOP 14 C04", "eopc04_IAU2000.62-now", ...
         iers + "eopc04_14/eopc04_IAU2000.62-now", ...
         "", "any", false, NaN, "", iersLicence, ...
         "The superseded C04 series aligned to ITRF2014.", ...
         "Only on request (Series); size not measured."
-    "EOP", "EOP 20 C04 dPsiDEpsilon", "eopc04_20_12h_dPsi_dEps.1984-now", ...
+    "EOP", "EOP 20 C04 dPsiDEpsilon", "eopc04_12h_dPsi_dEps.1984-now", ...
         iers + "eopc04/eopc04_12h_dPsi_dEps.1984-now", ...
         "", "any", false, NaN, "", iersLicence, ...
         "EOP 20 C04 at 12 h with the celestial pole offsets as dPsi, dEpsilon.", ...

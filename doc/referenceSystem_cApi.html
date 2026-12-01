@@ -43,7 +43,7 @@ The two halves never run at the same time.</p>
 
 <pre>
 % MATLAB, once per arc
-eop  = referenceSystem.readEop("data/eopc04_20.1962-now");
+eop  = referenceSystem.readEop("data/eopc04.1962-now");
 span = referenceSystem.daySecondToEpoch([57754 0; 57755 0], "UTC");
 eoi  = referenceSystem.earthOrientationInterpolant(span, 'Eop', eop);
 referenceSystem.writeInterpolant(eoi, "arc.eopi");

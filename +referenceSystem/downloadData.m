@@ -68,7 +68,9 @@ function manifest = downloadData(products, options)
 %                                                 mirror, and for tests that
 %                                                 need a known digest. Held
 %                                                 to the same rules (no
-%                                                 leapseconds kernel, D89).
+%                                                 leapseconds kernel, D89;
+%                                                 File is the Url's last
+%                                                 path element, D137).
 %
 % OUTPUT ARGUMENTS
 %   Name           Size   Type      Units  Description
@@ -76,7 +78,8 @@ function manifest = downloadData(products, options)
 %   manifest       Nx10   table     -      One row per selected file.
 %   .Product       Nx1    string    -      "EOP" or "SPICE".
 %   .Series        Nx1    string    -      EOP series; "" for a kernel.
-%   .File          Nx1    string    -      File name.
+%   .File          Nx1    string    -      File name, as the server
+%                                          publishes it (D137).
 %   .Url           Nx1    string    -      Source.
 %   .Path          Nx1    string    -      Where it is, or would be, in the
 %                                          pool.
@@ -88,6 +91,11 @@ function manifest = downloadData(products, options)
 %   .Digest        Nx1    string    -      Measured SHA-256; "" if absent.
 %
 % METHOD
+%   EVERY FILE IS WRITTEN UNDER ITS UPSTREAM NAME (D137): the last path
+%   element of its Url, exactly what a download by hand gives. Nothing is
+%   renamed, unpacked or moved after the transfer, and a Catalogue row whose
+%   File differs from that name is refused before any transfer.
+%
 %   THE POOL IS RESOLVED FIRST, AND WITHOUT ONE THE CALL REFUSES. Files go to
 %   <pool>/EOP and <pool>/SPICE, spelled by referenceSystem.dataFolder alone;
 %   without a pool dataFolder raises noDataPool before any transfer. There is
@@ -138,6 +146,9 @@ function manifest = downloadData(products, options)
 %   referenceSystem:downloadData:leapSecondKernelInCatalogue
 %       Catalogue holds a .tls file. Decision D89: leapSecondTable is the one
 %       leap-second authority, and SPICE does not see its overrides.
+%   referenceSystem:downloadData:renamedFile
+%       A catalogue row's File is not the last path element of its Url.
+%       Decision D137: every file keeps the name its server publishes.
 %   referenceSystem:downloadData:folderNotWritable
 %       A product folder below the pool could not be created. Raised before
 %       any transfer.
@@ -158,7 +169,7 @@ function manifest = downloadData(products, options)
 %
 % REFERENCES
 %   docs/DATA_POOL.md sections 5 and 6; handover sections C.1, C.10 and
-%   H.7.1; decisions D89, D98, D99, D114, D133, D134, D135.
+%   H.7.1; decisions D89, D98, D99, D114, D133, D134, D135, D137.
 %
 % EXAMPLE
 %   catalogue = referenceSystem.dataCatalogue();     % what would come, offline
@@ -173,7 +184,7 @@ function manifest = downloadData(products, options)
 % See also DATACATALOGUE, DATAFOLDER, SETUPREFERENCESYSTEM, READEOP, READEPHEMERIS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v5.0
+% referenceSystem v6.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-11-30 20:45 (CET, UTC+01:00)
 % -------------------------------------------------------------------------
@@ -214,6 +225,18 @@ function manifest = downloadData(products, options)
             ['A leapseconds kernel is in the catalogue. Decision D89 forbids ', ...
             'it: leapSecondTable is the single leap-second authority and ', ...
             'SPICE does not see its overrides.']);
+    end
+    % D137: A FILE IS STORED UNDER THE NAME ITS SERVER PUBLISHES, never
+    % renamed, so a manual download and this function give the same file.
+    upstream = regexprep(catalogue.Url, '^.*/', '');
+    renamed = find(catalogue.File ~= upstream, 1);
+    if ~isempty(renamed)
+        error('referenceSystem:downloadData:renamedFile', ...
+            ['Catalogue row "%s" names the file %s, but %s publishes it as ', ...
+            '%s. Files are stored under the name the server publishes ', ...
+            '(docs/DATA_POOL.md section 2); set File to %s.'], ...
+            catalogue.File(renamed), catalogue.File(renamed), ...
+            catalogue.Url(renamed), upstream(renamed), upstream(renamed));
     end
     selected = false(height(catalogue), 1);
     if any(products == "SPICE")

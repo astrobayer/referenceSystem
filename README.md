@@ -126,7 +126,7 @@ files, and removal.
 ## Quick start
 
 ```matlab
-eop  = referenceSystem.readEop("eopc04_20.1962-now.txt");
+eop  = referenceSystem.readEop("eopc04.1962-now");
 utc  = referenceSystem.daySecondToEpoch([day, secondOfDay], "UTC");
 [R, Rdot] = referenceSystem.rotationItrsToGcrs(utc, 'Eop', eop);
 [rGcrs, vGcrs] = referenceSystem.applyRotation(R, Rdot, rItrs, vItrs);
