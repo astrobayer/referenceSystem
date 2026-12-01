@@ -1,0 +1,44 @@
+# POOL SYNC - brings referenceSystem's products in the runner's data pool to the layout of
+# docs/DATA_POOL.md (the data pool as downloaded, 2026-12-01; D137): it runs
+# referenceSystem.downloadData(["EOP", "SPICE"]) on the self-hosted runner, so EOP/ holds
+# eopc04.1962-now and finals2000A.all under their IERS names and SPICE/ the default kernels,
+# each exactly as served. Files already present are skipped (downloadData's own rule); the
+# old eopc04_20.1962-now is not read any more and is left in place (nothing is deleted).
+#
+# The owner starts it (the toolbox downloads only when its user calls downloadData, D135).
+# It runs on A8, the one machine that writes the pool (ci-admin CI_GUIDE D-05), through the
+# organisation's shared workflow. A dispatch needs this file on main; on a pull request the
+# label "sync-pool" runs it from the head branch.
+#
+# referenceSystem | 2026-12-01 | Claude (Anthropic) for Matthias Weigelt
+name: pool-sync
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [labeled]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  sync:
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'sync-pool'
+    uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v1.6.0
+    with:
+      timeout-minutes: 60
+      command: |
+        pool = string(getenv('DATAPOOL'));
+        fprintf('DATAPOOL = %s\n', pool);
+        assert(strlength(pool) > 0 && isfolder(pool), 'referenceSystem:poolSync:noPool', ...
+            'DATAPOOL is not set to a folder on this runner.');
+        addpath(pwd);
+        manifest = referenceSystem.downloadData(["EOP", "SPICE"], DataPool = pool);
+        disp(manifest);
+        for f = ["EOP/eopc04.1962-now", "EOP/finals2000A.all", "SPICE/de440s.bsp"]
+            p = fullfile(pool, f);
+            assert(isfile(p), 'referenceSystem:poolSync:missing', '%s is not in the pool.', p);
+            fprintf('present  %s (%.1f MB)\n', p, dir(p).bytes / 1e6);
+        end
+    secrets:
+      READ_TOKEN: ${{ secrets.REFERENCE_READ_TOKEN }}
