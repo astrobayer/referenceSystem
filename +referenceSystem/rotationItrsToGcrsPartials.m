@@ -154,7 +154,7 @@ function [dRdXp, dRdYp, dRdDeltaUt1, info, dRdotdXp, dRdotdYp, ...
 %   Handover decisions D9 (EOP estimation in scope), D28, D102.
 %
 % EXAMPLE
-%   eop = referenceSystem.readEop("eopc04_20.1962-now");
+%   eop = referenceSystem.readEop("eopc04.1962-now");
 %   t   = referenceSystem.daySecondToEpoch([57754 43200], "UTC");
 %   [dXp, dYp, dUt1] = referenceSystem.rotationItrsToGcrsPartials(t, Eop = eop);
 %
@@ -165,7 +165,7 @@ function [dRdXp, dRdYp, dRdDeltaUt1, info, dRdotdXp, dRdotdYp, ...
 %   IERSCONSTANTS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v5.0
+% referenceSystem v6.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-08-05 09:30 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------

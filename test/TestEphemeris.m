@@ -18,7 +18,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
 %   explicitly, as required by handover section C.5 rule 4.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v5.0
+% referenceSystem v6.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-28 11:45 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -709,8 +709,9 @@ classdef TestEphemeris < matlab.unittest.TestCase
             function downloadData_contract_aCallerCatalogueIsUsedAndHeldToTheRules(testCase)
                 % THE CATALOGUE OPTION (rev. 1.233, kept at D135). A caller's
                 % table replaces the built-in one, in its layout, and is held
-                % to its rules: every variable (badCatalogue) and no
-                % leapseconds kernel (D89, the test above).
+                % to its rules: every variable (badCatalogue), no
+                % leapseconds kernel (D89, the test above) and every file
+                % under its upstream name (renamedFile, D137).
                 pool = string(tempname);
                 cleanupPool = onCleanup(@() TestEphemeris.removeFolder(pool));
                 given = TestEphemeris.abcCatalogue();
@@ -722,6 +723,16 @@ classdef TestEphemeris < matlab.unittest.TestCase
                 testCase.verifyError(@() referenceSystem.downloadData("SPICE", ...
                     Catalogue = removevars(given, "Url"), Verbose = false), ...
                     'referenceSystem:downloadData:badCatalogue');
+                % D137: a row that would store its file under another name
+                % than the server publishes is refused before any transfer.
+                renamed = given;
+                renamed.File = "renamed.bin";
+                testCase.verifyError(@() referenceSystem.downloadData("SPICE", ...
+                    Catalogue = renamed, DataPool = pool, Verbose = false, ...
+                    Downloader = @TestEphemeris.writeAbc), ...
+                    'referenceSystem:downloadData:renamedFile');
+                testCase.verifyFalse(isfile(fullfile(pool, "SPICE", "renamed.bin")), ...
+                    'A refused catalogue row must not be written.');
             end
 
             function downloadData_contract_aPresentKernelIsKeptOnlyWithItsDigest(testCase)

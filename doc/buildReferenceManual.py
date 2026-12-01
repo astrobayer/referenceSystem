@@ -582,7 +582,7 @@ def chapterWalkthrough(story, st):
         st['section']))
     story.append(Preformatted(
         '% 1. Read the Earth orientation series once per session.\n'
-        'eop = referenceSystem.readEop("eopc04_20.1962-now");\n\n'
+        'eop = referenceSystem.readEop("eopc04.1962-now");\n\n'
         '% 2. Build the epoch column for the whole arc, in one call.\n'
         'day = repmat(57754, 5000, 1);\n'
         'sec = (0:4999).\' * 10;\n'

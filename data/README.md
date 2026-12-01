@@ -11,7 +11,7 @@ orientation series to `<pool>/EOP` (decisions D133 and D134). `referenceSystem.d
 resolves the pool root - an explicit argument, `DATAPOOL`, the shared preference
 `astrobayer/dataPool` - and refuses when none is set; it never falls back to here.
 
-**What this folder holds is committed and stays:** `eopc04_20.1962-now` and
+**What this folder holds is committed and stays:** `eopc04.1962-now` and
 `finals2000A.all`, pinned copies tracked by git so that the CI gate needs to
 fetch only the kernels. They are not downloads, nothing writes them, and setup
 lists them as `committed` beside the pool's series.

@@ -12,7 +12,7 @@ classdef TestDispatch < matlab.unittest.TestCase
 %   anyway, which is precisely the defect being tested for.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v5.0
+% referenceSystem v6.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 12:20 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -690,6 +690,28 @@ classdef TestDispatch < matlab.unittest.TestCase
                 'Every kernel row carries a SHA-256.');
             testCase.verifyTrue(all(catalogue.Bytes(isKernel) > 0), ...
                 'Every kernel row carries a measured size.');
+        end
+
+        function dataCatalogue_contract_everyFileKeepsItsUpstreamName(testCase)
+            % D137 (docs/DATA_POOL.md section 2): FILES STAY AS DOWNLOADED.
+            % A catalogue File that differs from the last path element of its
+            % Url is a rename the user would have to make by hand after a
+            % manual download - which is how EOP 20 C04 came to be read as
+            % eopc04_20.1962-now while the IERS serves eopc04.1962-now. The
+            % committed copy in data/ carries the same name, so the CI gate
+            % reads the file a user downloads.
+            catalogue = referenceSystem.dataCatalogue();
+            upstream = regexprep(catalogue.Url, '^.*/', '');
+            testCase.verifyEqual(catalogue.File, upstream, ...
+                'A catalogue row renames its file after the download.');
+            c04 = catalogue.File(catalogue.Series == "EOP 20 C04");
+            testCase.verifyEqual(c04, "eopc04.1962-now", ...
+                'EOP 20 C04 must be stored under its IERS name.');
+            committed = fullfile(testCase.toolboxRoot(), 'data');
+            testCase.verifyTrue(isfile(fullfile(committed, c04)), ...
+                'The committed EOP 20 C04 copy is not under its IERS name.');
+            testCase.verifyFalse(isfile(fullfile(committed, 'eopc04_20.1962-now')), ...
+                'The committed EOP 20 C04 copy still carries the retired name.');
         end
 
         function setupReferenceSystem_contract_dataFolderIsResolvedAndStored(testCase)

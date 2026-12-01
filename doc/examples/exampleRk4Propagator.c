@@ -30,7 +30,7 @@
  * RUN:
  *
  *   % in MATLAB, once, to produce the interpolant file
- *   eop  = referenceSystem.readEop("data/eopc04_20.1962-now");
+ *   eop  = referenceSystem.readEop("data/eopc04.1962-now");
  *   span = referenceSystem.daySecondToEpoch([57754 0; 57755 0], "UTC");
  *   referenceSystem.writeInterpolant( ...
  *       referenceSystem.earthOrientationInterpolant(span, 'Eop', eop), ...

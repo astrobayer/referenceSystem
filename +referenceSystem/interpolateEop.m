@@ -172,7 +172,7 @@ function eopAtEpoch = interpolateEop(eop, epoch, options)
 %     utility.
 %
 % EXAMPLE
-%   eop = referenceSystem.readEop("eopc04_20.1962-now");
+%   eop = referenceSystem.readEop("eopc04.1962-now");
 %   utc = referenceSystem.daySecondToEpoch([57754*ones(86400,1) (0:86399)'], "UTC");
 %   subdaily = referenceSystem.subdailyEopCorrection(utc);
 %   e = referenceSystem.interpolateEop(eop, utc, 'Correction', subdaily);
@@ -183,7 +183,7 @@ function eopAtEpoch = interpolateEop(eop, epoch, options)
 % See also READEOP, SUBDAILYEOPCORRECTION, ZONALTIDEEOPCORRECTION, LEAPSECONDTABLE.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v5.0
+% referenceSystem v6.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-25 11:55 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------

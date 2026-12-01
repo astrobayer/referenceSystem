@@ -28,7 +28,7 @@ classdef TestEop < matlab.unittest.TestCase
 %   explicitly; it must never import the package (handover section C.5 rule 4).
 %
 % -------------------------------------------------------------------------
-% referenceSystem v5.0
+% referenceSystem v6.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-25 13:10 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -1056,7 +1056,7 @@ classdef TestEop < matlab.unittest.TestCase
             testCase.verifyEqual(first.Series, ["EOP 20 C04"; "finals2000A"]);
             testCase.verifyEqual(first.Status, ["fetched"; "fetched"]);
             testCase.verifyEqual(first.Path, ...
-                string(fullfile(pool, "EOP", ["eopc04_20.1962-now"; "finals2000A.all"])));
+                string(fullfile(pool, "EOP", ["eopc04.1962-now"; "finals2000A.all"])));
             testCase.verifyEqual(strtrim(string(fileread(first.Path(2)))), first.Url(2));
             testCase.verifyEqual(strlength(first.Digest), [64; 64]);
 
