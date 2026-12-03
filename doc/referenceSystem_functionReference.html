@@ -2462,7 +2462,11 @@ Created: 2026-07-25 11:20 (CEST, UTC+02:00)
   that cubic. rotationItrsToGcrs passes it for its difference shoulders;
   before 7.1.0 its Rddot moved by 1.49e-9 m/s^2 at 7000 km between h = 100 s
   and h = 200 s at 0h UTC. Each shoulder still lies inside the four rows
-  read, so this is interpolation, not extrapolation.
+  read, so this is interpolation, not extrapolation. A query on the other
+  side of a leap second from its stencil epoch is placed on that cubic in
+  the stencil day's convention, which counts the inserted second (since
+  7.1.2; until then it was read one second off, 2e-15 1/s in Rdot). An
+  epoch in the last 0.3 us of its day reads that day's cubic (since 7.1.1).
 
   LEAP-SECOND-SAFE UT1. UT1 - UTC steps by one second at a leap second,
   while UT1 - TAI is smooth. The integer TAI - UTC of each row's own UTC day
@@ -12300,6 +12304,6 @@ Created: 2026-11-30 20:45 (CET, UTC+01:00)
 -------------------------------------------------------------------------</pre>
 <p class="top"><a href="#contents">back to contents</a></p>
 </div>
-<p class="foot">referenceSystem v7.1.1 &mdash; generated from the
+<p class="foot">referenceSystem v7.1.2 &mdash; generated from the
 package help blocks. See the handover document for the design.</p>
 </body></html>
