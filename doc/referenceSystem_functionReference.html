@@ -1114,9 +1114,11 @@ Created: 2026-07-24 19:20 (CEST, UTC+02:00)
   handing a UTC timetable to a TT-expecting routine is exactly the class of
   bug the scale field was introduced to remove.</pre>
 <h4>ACCURACY</h4>
-<pre>MATLAB datetime resolves about 1 ns over the range of interest, so the
-  conversion is exact at the level this toolbox works at but does not reach
-  the 1.5e-11 s resolution of daySecondToEpoch. datetime knows nothing about
+<pre>The second of day is formed from the difference to the start of its own
+  day, so it keeps the resolution datetime itself carries (better than 1 ns;
+  a test holds 0.123456789 s to 1e-9 s) rather than the 2^-10 ms of a
+  duration measured from MJD 0. It does not reach the 1.5e-11 s resolution
+  of daySecondToEpoch. datetime knows nothing about
   leap seconds, so a UTC instant inside a positive leap second cannot be
   expressed here at all; use daySecondToEpoch for that.</pre>
 <h4>ERRORS</h4>
@@ -12202,6 +12204,6 @@ Created: 2026-11-30 20:45 (CET, UTC+01:00)
 -------------------------------------------------------------------------</pre>
 <p class="top"><a href="#contents">back to contents</a></p>
 </div>
-<p class="foot">referenceSystem v7.0.0 &mdash; generated from the
+<p class="foot">referenceSystem v7.0.1 &mdash; generated from the
 package help blocks. See the handover document for the design.</p>
 </body></html>
