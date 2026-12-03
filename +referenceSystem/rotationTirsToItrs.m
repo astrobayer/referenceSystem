@@ -1,7 +1,7 @@
-function W = rotationTirsToItrs(xp, yp, sp)
+function W = rotationTirsToItrs(xp, yp, sPrime)
 %ROTATIONTIRSTOITRS Polar motion rotation from the pole coordinates.
 %
-%   W = rotationTirsToItrs(xp, yp, sp)
+%   W = rotationTirsToItrs(xp, yp, sPrime)
 %
 %   Returns the polar motion matrix, the rotation from the Terrestrial
 %   Intermediate Reference System to the International Terrestrial Reference
@@ -13,7 +13,7 @@ function W = rotationTirsToItrs(xp, yp, sp)
 %   ----   ----        ----     -----  -----------
 %   xp     Nx1         double   rad    Pole coordinate x, IERS convention.
 %   yp     1x1 | Nx1   double   rad    Pole coordinate y, IERS convention.
-%   sp     1x1 | Nx1   double   rad    TIO locator s'.
+%   sPrime 1x1 | Nx1   double   rad    TIO locator s'.
 %
 % OUTPUT ARGUMENTS
 %   Name   Size     Type     Units  Description
@@ -22,6 +22,9 @@ function W = rotationTirsToItrs(xp, yp, sp)
 %                                   For N = 1 the result is 3x3.
 %
 % METHOD
+%   ITRS is the terrestrial frame commonly called ECEF, here realized by the
+%   ITRF consistent with the supplied EOP series.
+%
 %   SOFA iauPom00, unmodified, evaluated in C:
 %
 %       W = R1(-yp) * R2(-xp) * R3(s')
@@ -32,8 +35,9 @@ function W = rotationTirsToItrs(xp, yp, sp)
 %       W(IERS) = R3(-s') * R2(xp) * R1(yp)
 %
 %   and equation 5.1 uses it as [GCRS] = Q R W(IERS) [ITRS], so the matrix
-%   equation 5.3 defines is the ITRS to TIRS rotation. This function is named
-%   for the direction it performs and returns the other one. The two differ by
+%   equation 5.3 defines is the ITRS to TIRS rotation. This function returns
+%   the TIRS to ITRS rotation its name states, which is the transpose of
+%   TN36's W - the matrix iauPom00 returns. The two differ by
 %   4.7e-06 at the pole rates of 2007, which is 30 metres at the surface: large
 %   enough to be obvious in a residual and small enough to survive every
 %   orthogonality and round-trip check, since a transpose is still a rotation.
@@ -90,7 +94,7 @@ function W = rotationTirsToItrs(xp, yp, sp)
 %   assert(norm(W' * W - eye(3)) < 1e-15);
 %
 % KEYWORDS
-%   polar motion, TIRS, ITRS, TIO locator, xp, yp, rotation matrix, SOFA
+%   polar motion, TIRS, ITRS, TIO locator, xp, yp, rotation matrix, SOFA, ECEF
 %
 % See also ROTATIONGCRSTOCIRS, ROTATIONITRSTOGCRS, INTERPOLATEEOP, APPLYROTATION.
 %
@@ -103,15 +107,15 @@ function W = rotationTirsToItrs(xp, yp, sp)
     arguments
         xp (:,1) double
         yp (:,1) double
-        sp (:,1) double
+        sPrime (:,1) double
     end
 
     epochCount = numel(xp);
     yp = localBroadcast(yp, epochCount, "yp");
-    sp = localBroadcast(sp, epochCount, "sp");
+    sPrime = localBroadcast(sPrime, epochCount, "sPrime");
 
     try
-        W = mexGateway('pom00', xp, yp, sp);
+        W = mexGateway('pom00', xp, yp, sPrime);
     catch cause
         if strcmp(cause.identifier, 'MATLAB:UndefinedFunction')
             error('referenceSystem:rotationTirsToItrs:gatewayMissing', ...

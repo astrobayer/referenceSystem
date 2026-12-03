@@ -1,10 +1,14 @@
 function interpolant = earthOrientationInterpolant(epoch, options)
 %EARTHORIENTATIONINTERPOLANT Chebyshev panels for the ITRS to GCRS chain.
-%   interpolant = earthOrientationInterpolant(epoch, 'Eop', eop) fits the
-%   quantities the terrestrial-to-celestial rotation and its rate need - the
-%   CIP X and Y, the CIO locator s, the two pole coordinates and UT1 minus
-%   UTC - over the span covered by epoch, and returns them as Chebyshev
-%   coefficients on consecutive panels, one channel per entry of .quantity.
+%
+%   interpolant = earthOrientationInterpolant(epoch, 'Eop', eop)
+%   interpolant = earthOrientationInterpolant(epoch, 'Eop', eop, Name, Value)
+%
+%   Fits the quantities the terrestrial-to-celestial rotation and its rate
+%   need - the CIP X and Y, the CIO locator s, the two pole coordinates and
+%   UT1 minus UTC - over the span covered by epoch, and returns them as
+%   Chebyshev coefficients on consecutive panels, one channel per entry of
+%   .quantity.
 %
 %   The result is accepted by rotationItrsToGcrs through its 'Interpolant'
 %   option, and it is the same object the public C API evaluates, so an
@@ -35,8 +39,12 @@ function interpolant = earthOrientationInterpolant(epoch, options)
 %                                        change and leap seconds fall.
 %   ApplyTidalCorrections
 %               1x1    logical  true     Whether the sub-daily ocean tide and
-%                                        libration are folded into the fitted
-%                                        pole and UT1. MUST MATCH the setting
+%                                        libration terms of
+%                                        subdailyEopCorrection are folded into
+%                                        the fitted pole and UT1. The zonal
+%                                        tides are not governed by this: they
+%                                        are always removed and restored by
+%                                        interpolateEop. MUST MATCH the setting
 %                                        the consumer uses; an interpolant
 %                                        built without them is wrong by tens of
 %                                        microarcseconds for a caller that
@@ -61,8 +69,8 @@ function interpolant = earthOrientationInterpolant(epoch, options)
 %                                                   equally spaced.
 %   .panelSpan        1x1           double   d      Panel length.
 %   .degree           1x1           double   -      Chebyshev degree.
-%   .taiMinusUtc      Px1           double   s      Leap second count on each
-%                                                   panel. The public C
+%   .taiMinusUtc      Px1           double   s      TAI - UTC on each panel
+%                                                   (37 s from 2017). The public C
 %                                                   interface needs it to reach
 %                                                   TT from UTC without a leap
 %                                                   second table of its own, and
@@ -94,7 +102,8 @@ function interpolant = earthOrientationInterpolant(epoch, options)
 %                                                   for dut1.
 %   .meta.tolerance   1x1           double   uas    Tolerance that was met (see
 %                                                   Tolerance).
-%   .meta.cipModel    1x1           string   -      Frame of the CIP offsets.
+%   .meta.cipModel    1x1           string   -      Precession-nutation model
+%                                                   the CIP offsets refer to.
 %   .meta.eopFile     1x1           string   -      Series the fit was built on.
 %   .meta.method      1x1           string   -      interpolateEop Method used.
 %   .meta.zonalTides  1x1           string   -      interpolateEop ZonalTides
@@ -109,6 +118,9 @@ function interpolant = earthOrientationInterpolant(epoch, options)
 %   .meta.builtOn     1x1           string   -      Toolbox version and date.
 %
 % METHOD
+%   ITRS is the terrestrial frame commonly called ECEF, here realized by the
+%   ITRF consistent with the supplied EOP series; GCRS is commonly called ECI.
+%
 %   One panel per PanelSpan days, aligned to whole days so that panel
 %   boundaries fall where the EOP series changes row. Inside a panel each
 %   quantity is a Chebyshev expansion on Gauss-Lobatto nodes.
@@ -180,16 +192,20 @@ function interpolant = earthOrientationInterpolant(epoch, options)
 %   Handover section B.9.1 and B.9.2, decisions D22 and D82, risk R5.
 %
 % EXAMPLE
-%   eop = referenceSystem.readEop('eop20c04.txt');
+%   file = fullfile(fileparts(which("setupReferenceSystem")), "data", "eopc04.1962-now");
+%   eop = referenceSystem.readEop(file);
+%   % This series begins in 1962, so interpolateEop warns preUtcRowsIgnored.
 %   span = referenceSystem.daySecondToEpoch([57754 0; 57764 0], "UTC");
 %   ip = referenceSystem.earthOrientationInterpolant(span, 'Eop', eop);
-%   R = referenceSystem.rotationItrsToGcrs(epoch, 'Interpolant', ip);
+%   utc = referenceSystem.daySecondToEpoch([57758 43200], "UTC");
+%   R = referenceSystem.rotationItrsToGcrs(utc, 'Interpolant', ip);
 %
 % KEYWORDS
 %   Chebyshev, interpolation, Earth orientation, CIP, polar motion, UT1,
-%   length of day, precise orbit determination
+%   ITRS, GCRS, ECEF, ECI, precise orbit determination
 %
-% See also rotationItrsToGcrs, cipCoordinates, interpolateEop, readEop
+% See also ROTATIONITRSTOGCRS, CIPCOORDINATES, INTERPOLATEEOP, READEOP,
+%   EVALUATEINTERPOLANT, WRITEINTERPOLANT.
 %
 % -------------------------------------------------------------------------
 % referenceSystem v6.0
@@ -224,6 +240,7 @@ function interpolant = earthOrientationInterpolant(epoch, options)
             'a leap second can fall; use a whole number of days.'], ...
             options.PanelSpan);
     end
+    epoch = referenceSystem.normalizeEpoch(epoch);
     if epoch.scale ~= "UTC"
         error('referenceSystem:earthOrientationInterpolant:wrongScale', ...
             ['The span is given in UTC, not %s. It is not converted for you, ', ...
@@ -232,9 +249,6 @@ function interpolant = earthOrientationInterpolant(epoch, options)
             epoch.scale);
     end
 
-    % epoch.sec, not epoch.second. The field name was taken from memory at
-    % rev. 1.89 rather than from daySecondToEpoch, which is the authority
-    % for it, and every test of this function failed on the same line.
     requestedMjd = epoch.day + epoch.sec / 86400;
     if numel(requestedMjd) < 2
         error('referenceSystem:earthOrientationInterpolant:singleEpoch', ...
@@ -317,12 +331,9 @@ function interpolant = earthOrientationInterpolant(epoch, options)
     end
 
     % THE CHANNEL COUNT IS TAKEN FROM THE DATA, NOT WRITTEN DOWN A SECOND
-    % TIME. P19c added a seventh channel by editing a literal 7 here and
-    % missing an unrelated literal 6 in localResidual eighty lines below;
-    % every interpolant test then failed on a size mismatch. A magic number
-    % that appears twice will eventually appear twice with different values
-    % (obligation O33). localQuantityNames is the single authority for what
-    % the columns are, and everything else counts them.
+    % TIME (obligation O33). localQuantityNames is the single authority for
+    % what the columns are - six, since the length-of-day channel P19c added
+    % was removed again at rev. 1.239 - and everything else counts them.
     coefficient = zeros(nodeCount, size(value, 2), panelCount);
     for k = 1:panelCount
         rows = (k - 1) * nodeCount + (1:nodeCount);

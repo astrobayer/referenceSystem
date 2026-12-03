@@ -17,8 +17,10 @@ function correction = subdailyEopCorrection(epoch)
 %   Name             Size   Type     Units  Description
 %   ----             ----   ----     -----  -----------
 %   correction       1x1    struct   -      Tagged correction. Fields below.
-%   .dxp, .dyp       Nx1    double   rad    Polar motion variation.
-%   .dut1            Nx1    double   s      UT1 variation.
+%   .dxp, .dyp       Nx1    double   rad    Polar motion variation, added
+%                                           to eop.xp and eop.yp.
+%   .dut1            Nx1    double   s      UT1 variation, added to eop.dut1
+%                                           (UT1 - UTC).
 %   .sense           1x1    string   -      "additive". See METHOD.
 %   .source          1x1    string   -      "subdailyEopCorrection".
 %   .model           1x1    string   -      The three models summed.
@@ -39,8 +41,9 @@ function correction = subdailyEopCorrection(epoch)
 %   v1 buried these inside its C rotation core, where they could not be
 %   inspected, tested or plotted from MATLAB, and defaulted them off. They are
 %   first-class functions here and handover approximation #5 makes them default
-%   on for the workflow, because omitting them is a 15 mm error at the surface
-%   for GRACE-class work.
+%   on for the workflow - 'ApplyTidalCorrections', true in rotationItrsToGcrs,
+%   earthOrientationInterpolant and rotationItrsToGcrsPartials - because
+%   omitting them is a 15 mm error at the surface for GRACE-class work.
 %
 %   THE SENSE TAG, decision D30. This function returns sense "additive", which
 %   is what interpolateEop accepts by default, because these terms genuinely
@@ -107,6 +110,9 @@ function correction = subdailyEopCorrection(epoch)
 %   IERS Conventions software ORTHO_EOP.F, PMSDNUT2.F, UTLIBR.F.
 %
 % EXAMPLE
+%   file = fullfile(fileparts(which("setupReferenceSystem")), "data", "eopc04.1962-now");
+%   eop = referenceSystem.readEop(file);
+%   % This series begins in 1962, so interpolateEop warns preUtcRowsIgnored.
 %   utc = referenceSystem.daySecondToEpoch([57754*ones(24,1) (0:3600:82800)'], "UTC");
 %   correction = referenceSystem.subdailyEopCorrection(utc);
 %   e = referenceSystem.interpolateEop(eop, utc, 'Correction', correction);

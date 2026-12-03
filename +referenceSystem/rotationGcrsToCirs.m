@@ -23,6 +23,8 @@ function Q = rotationGcrsToCirs(X, Y, s)
 %                                   singleton and the result is 3x3.
 %
 % METHOD
+%   GCRS is the celestial frame commonly called ECI.
+%
 %   SOFA iauC2ixys, unmodified, evaluated in C. The matrix is
 %
 %       Q = R3(-(E + s)) * R2(d) * R3(E)
@@ -73,7 +75,7 @@ function Q = rotationGcrsToCirs(X, Y, s)
 %   assert(norm(Q' * Q - eye(3)) < 1e-15);
 %
 % KEYWORDS
-%   GCRS, CIRS, CIP, CIO, precession, nutation, rotation matrix, SOFA
+%   GCRS, CIRS, CIP, CIO, precession, nutation, rotation matrix, SOFA, ECI
 %
 % See also CIPCOORDINATES, ROTATIONTIRSTOITRS, ROTATIONITRSTOGCRS, APPLYROTATION.
 %

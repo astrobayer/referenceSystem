@@ -54,7 +54,7 @@ function gst = greenwichSiderealTime(epochUt1, epochTt, options)
 %
 % ACCURACY
 %   iauGmst06 and iauGst06a are exact evaluations of their published series
-%   given the epochs, so the error is that of the supplied Delta UT1, of order
+%   given the epochs, so the error is that of the supplied dut1 = UT1 - UTC, of order
 %   10 us for an IERS C04 series, that is 7.3e-10 rad.
 %
 %   Consistency with the CIO route, measured over twelve epochs spanning 1990

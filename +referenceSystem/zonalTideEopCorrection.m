@@ -20,8 +20,11 @@ function correction = zonalTideEopCorrection(epoch)
 %   Name        Size   Type     Units    Description
 %   ----        ----   ----     -----    -----------
 %   correction  1x1    struct   -        Tagged correction. Fields below.
-%   .dut1       Nx1    double   s        Zonal tide effect on UT1.
-%   .dlod       Nx1    double   s        Effect on excess length of day, per day.
+%   .dut1       Nx1    double   s        Zonal tide effect on UT1, the
+%                                        change of eop.dut1 (UT1 - UTC).
+%   .dlod       Nx1    double   s        Effect on the excess length of day,
+%                                        the change of eop.lod (0.93e-3 s at
+%                                        most; see ACCURACY).
 %   .domega     Nx1    double   rad/s    Effect on rotational speed.
 %   .sense      1x1    string   -        "regularization". See METHOD.
 %   .source     1x1    string   -        "zonalTideEopCorrection".
@@ -61,7 +64,7 @@ function correction = zonalTideEopCorrection(epoch)
 %   epoch is refused rather than converted, for the same reason
 %   fundamentalArguments refuses one.
 %
-%   THE THIRD OUTPUT. domega is the effect on rotational speed and is returned
+%   THE domega FIELD. domega is the effect on rotational speed and is returned
 %   because RG_ZONT2 computes it in the same pass and because it is the natural
 %   input to an angular-momentum budget. It is not used by anything else in this
 %   toolbox and interpolateEop ignores it.
@@ -100,6 +103,9 @@ function correction = zonalTideEopCorrection(epoch)
 %   IERS Conventions software RG_ZONT2.F, published test case.
 %
 % EXAMPLE
+%   file = fullfile(fileparts(which("setupReferenceSystem")), "data", "eopc04.1962-now");
+%   eop = referenceSystem.readEop(file);
+%   % This series begins in 1962, so interpolateEop warns preUtcRowsIgnored.
 %   utc = referenceSystem.daySecondToEpoch([57754 0], "UTC");
 %   tt = referenceSystem.convertTimeScale(utc, "TT");
 %   correction = referenceSystem.zonalTideEopCorrection(tt);

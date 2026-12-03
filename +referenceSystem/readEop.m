@@ -13,7 +13,11 @@ function [eop, info] = readEop(file, options)
 % INPUT ARGUMENTS
 %   Name    Size   Type            Units  Description
 %   ----    ----   ----            -----  -----------
-%   file    1x1    string | char   -      Path to the series file.
+%   file    1x1    string | char   -      Path to the series file, absolute or
+%                                          relative to the current folder. The
+%                                          MATLAB path and the data pool are
+%                                          not searched; see EXAMPLE for the
+%                                          committed copy in data/.
 %
 % OPTIONAL NAME-VALUE ARGUMENTS
 %   Name       Size  Type    Default   Description
@@ -81,14 +85,6 @@ function [eop, info] = readEop(file, options)
 %   .duration         1x1    double   s      Wall-clock time of the read.
 %
 % METHOD
-%   Finding M-6 is what this function replaces. v1 read a 23 000-row file with
-%   fgetl into a growing cell array, identified the header by sniffing for the
-%   substring ' DX ', supported neither the 20 C04 nor the finals series, and
-%   printed unconditionally on every call. Here the file is read in one
-%   readmatrix or one fixed-width slice, the format comes from an explicit
-%   registry rather than a substring, and nothing is printed: diagnostics leave
-%   through info, warnings through warning identifiers.
-%
 %   The registry is the local function localFormatRegistry. Each entry names,
 %   for one published series, the column map, the unit of every column, the
 %   consistent ITRF realization, the kind of pole offset published, and the
@@ -151,6 +147,13 @@ function [eop, info] = readEop(file, options)
 %   physically absurd, and the range gate is the only thing between that and a
 %   plausible wrong answer.
 %
+%   History, finding M-6: v1 read the file with fgetl into a growing cell
+%   array, identified the header by sniffing for the substring ' DX ',
+%   supported neither the 20 C04 nor the finals series, and printed on every
+%   call. Here the file is read in one pass, the format comes from the
+%   registry, and nothing is printed: diagnostics leave through info, warnings
+%   through warning identifiers.
+%
 % ACCURACY
 %   Reading is exact. The values are those published, converted to SI by
 %   multiplication with an exact factor, so no accuracy is lost or gained here.
@@ -203,13 +206,14 @@ function [eop, info] = readEop(file, options)
 %     https://hpiers.obspm.fr/eoppc/eop/eopc04/
 %
 % EXAMPLE
-%   eop = referenceSystem.readEop("eopc04.1962-now");
+%   file = fullfile(fileparts(which("setupReferenceSystem")), "data", "eopc04.1962-now");
+%   eop = referenceSystem.readEop(file);
 %   fprintf('%s, %s, %d rows\n', eop.meta.series, eop.meta.cipModel, eop.meta.nRows);
 %
 % KEYWORDS
 %   EOP, Earth orientation, C04, finals2000A, polar motion, UT1, dX, dY
 %
-% See also INTERPOLATEEOP, DOWNLOADEOP, SUBDAILYEOPCORRECTION.
+% See also INTERPOLATEEOP, DOWNLOADDATA, SUBDAILYEOPCORRECTION.
 %
 % -------------------------------------------------------------------------
 % referenceSystem v6.0
@@ -283,6 +287,9 @@ function registry = localFormatRegistry()
 %   character positions, one-based and inclusive, verified in session S2
 %   against real rows of finals2000A.all rather than taken from documentation.
 %
+%   rowSize is the EXACT number of numeric fields of a delimited data row, and
+%   the MINIMUM length in characters of a fixed-width record.
+%
 %   scale is the factor that takes the published unit to SI. arcsecondsToRadians
 %   comes from iersConstants, which is the single authority for it.
 
@@ -291,14 +298,14 @@ function registry = localFormatRegistry()
     ms2s = 1e-3;
 
     registry = struct( ...
-        'name', {}, 'fixedWidth', {}, 'commentPrefix', {}, 'minimumFields', {}, ...
+        'name', {}, 'fixedWidth', {}, 'commentPrefix', {}, 'rowSize', {}, ...
         'index', {}, 'scale', {}, 'cipModel', {}, 'itrf', {}, ...
         'poleOffsetsAreEquinoxBased', {}, 'samplingHour', {}, 'stepDays', {}, ...
         'hasBulletinB', {}, 'signature', {});
 
     registry(1) = struct( ...
         'name', "EOP 14 C04", 'fixedWidth', false, 'commentPrefix', "", ...
-        'minimumFields', 16, ...
+        'rowSize', 16, ...
         'index', struct('mjd', 4, 'xp', 5, 'yp', 6, 'dut1', 7, 'lod', 8, ...
             'dX', 9, 'dY', 10, 'sigmaXp', 11, 'sigmaYp', 12, 'sigmaDut1', 13, ...
             'sigmaLod', 14, 'sigmaDX', 15, 'sigmaDY', 16), ...
@@ -310,7 +317,7 @@ function registry = localFormatRegistry()
 
     registry(2) = struct( ...
         'name', "EOP 20 C04", 'fixedWidth', false, 'commentPrefix', "#", ...
-        'minimumFields', 21, ...
+        'rowSize', 21, ...
         'index', struct('mjd', 5, 'xp', 6, 'yp', 7, 'dut1', 8, 'lod', 13, ...
             'dX', 9, 'dY', 10, 'sigmaXp', 14, 'sigmaYp', 15, 'sigmaDut1', 16, ...
             'sigmaLod', 21, 'sigmaDX', 17, 'sigmaDY', 18), ...
@@ -330,7 +337,7 @@ function registry = localFormatRegistry()
 
     registry(4) = struct( ...
         'name', "finals2000A", 'fixedWidth', true, 'commentPrefix', "", ...
-        'minimumFields', 134, ...
+        'rowSize', 134, ...
         'index', struct('mjd', [8 15], 'xp', [18 27], 'yp', [37 46], ...
             'dut1', [59 68], 'lod', [79 86], 'dX', [97 106], 'dY', [116 125], ...
             'sigmaXp', [28 36], 'sigmaYp', [47 55], 'sigmaDut1', [69 78], ...
@@ -347,17 +354,10 @@ end
 
 function entry = localLookup(registry, formatName)
 %LOCALLOOKUP The registry entry for a format name.
-%   The comparison is between string arrays. It used to be
-%   strcmp({registry.name}, formatName), which looks equivalent and is not:
-%   strcmp is documented for character vectors, cell arrays of character
-%   vectors and string arrays, and a CELL ARRAY OF STRING SCALARS is none of
-%   those. It does not error, it returns false for every element, so the
-%   lookup silently found nothing and the next line failed with "Error using ~,
-%   not enough input arguments" -- a message that names neither the format nor
-%   the registry. Found by running the suite (rev. 1.41).
-%
-%   The guard below exists so that if this ever fails again it fails by name.
-%   A lookup that cannot fail loudly is a lookup that fails quietly.
+%   The comparison is between string arrays, not strcmp on {registry.name}:
+%   strcmp returns false for every element of a cell array of string scalars,
+%   so the lookup would find nothing without saying so (rev. 1.41). The guard
+%   below makes a failed lookup fail by name.
 
     match = [registry.name] == formatName;
     if ~any(match)
@@ -398,7 +398,8 @@ function formatName = localIdentify(headerText, registry, file)
     % of its first line: a two-digit year, a fixed-width MJD at columns 8 to 15
     % and a record at least as long as the Bulletin A block.
     firstLine = extractBefore(headerText + newline, newline);
-    if strlength(firstLine) >= 134 && ...
+    finals = localLookup(registry, "finals2000A");
+    if strlength(firstLine) >= finals.rowSize && ...
             ~isnan(str2double(extractBetween(firstLine, 8, 15))) && ...
             ~isnan(str2double(extractBetween(firstLine, 1, 2)))
         formatName = "finals2000A";
@@ -439,22 +440,22 @@ function [column, rowsRead] = localReadDelimited(file, entry)
     end
 
     fieldCount = numel(sscanf(dataText(1), '%f'));
-    if fieldCount ~= entry.minimumFields
+    if fieldCount ~= entry.rowSize
         error('referenceSystem:readEop:unknownFormat', ...
             ['The first data row of "%s" has %d numeric fields; the %s ', ...
             'layout has %d. The file is not the series it was identified ', ...
             'as, or the series has gained a column and the registry entry ', ...
-            'needs updating.'], file, fieldCount, entry.name, entry.minimumFields);
+            'needs updating.'], file, fieldCount, entry.name, entry.rowSize);
     end
 
     value = sscanf(join(dataText, newline), '%f');
-    if mod(numel(value), entry.minimumFields) ~= 0
+    if mod(numel(value), entry.rowSize) ~= 0
         error('referenceSystem:readEop:unknownFormat', ...
             ['"%s" has ragged rows: %d numeric fields do not divide into ', ...
             'rows of %d. One data row differs from the rest.'], ...
-            file, numel(value), entry.minimumFields);
+            file, numel(value), entry.rowSize);
     end
-    raw = reshape(value, entry.minimumFields, [])';
+    raw = reshape(value, entry.rowSize, [])';
 
     mapped = nan(size(raw, 1), numel(name));
     for k = 1:numel(name)
@@ -481,7 +482,7 @@ function [column, rowsRead] = localReadFixedWidth(file, entry, bulletin)
 %   below do not have to be defensive about short lines.
 
     lineText = string(splitlines(fileread(file)));
-    lineText = lineText(strlength(lineText) >= 134);
+    lineText = lineText(strlength(lineText) >= entry.rowSize);
     rowsRead = numel(lineText);
 
     name = localColumnNames();

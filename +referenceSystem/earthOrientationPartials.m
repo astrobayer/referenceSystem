@@ -1,19 +1,33 @@
-function [partialXp, partialYp, partialDeltaUt1, info] = ...
-        earthOrientationPartials(epoch, options)
-%EARTHORIENTATIONPARTIALS Partials of the ITRS to GCRS rotation in the EOP.
-%   [dXp, dYp, dUt1] = earthOrientationPartials(epoch, 'Eop', eop) returns the
-%   partial derivatives of the terrestrial-to-celestial rotation with respect to
-%   the two pole coordinates and to UT1 minus UTC.
+function [dRdXp, dRdYp, dRdDut1, info] = earthOrientationPartials(epoch, options)
+%EARTHORIENTATIONPARTIALS Approximate EOP partials of the ITRS-to-GCRS rotation, constant-axis.
 %
-%   These are the columns a least-squares adjustment needs when the Earth
-%   orientation parameters are estimated rather than held fixed - in precise
-%   orbit determination, in terrestrial frame realisation, and wherever an
-%   observation residual has to be differentiated with respect to the pole.
+%   [dRdXp, dRdYp, dRdDut1] = earthOrientationPartials(epoch, 'Eop', eop)
+%   [dRdXp, dRdYp, dRdDut1] = earthOrientationPartials(epoch, 'Interpolant', ip)
+%   [dRdXp, dRdYp, dRdDut1] = earthOrientationPartials(epoch, 'Rotation', R)
+%   [..., info] = earthOrientationPartials(...)
+%
+%   Returns the partial derivatives of the terrestrial-to-celestial rotation
+%   R with respect to the two pole coordinates xp, yp and to dut1 = UT1 - UTC,
+%   formed as R times a constant generator. These are the columns a
+%   least-squares adjustment needs when the Earth orientation parameters are
+%   estimated rather than held fixed - in precise orbit determination, in
+%   terrestrial frame realisation, and wherever an observation residual has
+%   to be differentiated with respect to the pole.
+%
+%   WHICH PARTIAL FUNCTION TO USE. rotationItrsToGcrsPartials is the exact
+%   one: analytic, exact to roundoff, with the rate partials dRdot/dp and the
+%   CipModel and ApplyTidalCorrections options of rotationItrsToGcrs. This
+%   function is the cheap approximate one: its relative error is of order the
+%   pole offset, below 5e-6 (see ACCURACY), but it accepts a rotation
+%   already computed ('Rotation') or an 'Interpolant', and with 'Rotation' it
+%   costs three matrix products. Use rotationItrsToGcrsPartials unless R is
+%   already at hand or the interpolated path is in use.
 %
 % INPUT ARGUMENTS
 %   Name    Size   Type     Units  Description
 %   ----    ----   ----     -----  -----------
-%   epoch   1x1    struct   -      Epoch struct, N entries, any scale.
+%   epoch   1x1    struct   -      Epoch struct, N entries, any scale that
+%                                  rotationItrsToGcrs accepts.
 %
 % OPTIONAL NAME-VALUE ARGUMENTS
 %   Name          Size   Type     Default  Description
@@ -22,68 +36,80 @@ function [partialXp, partialYp, partialDeltaUt1, info] = ...
 %                                          rotationItrsToGcrs takes it.
 %   Interpolant   1x1    struct   []       Panels from
 %                                          earthOrientationInterpolant.
-%   Rotation      3x3xN   double  []       A rotation already computed for
-%                                          these epochs. Supply it and the
+%   Rotation      3x3xN   double  []       A rotation ITRS to GCRS already
+%                                          computed for these epochs, in the
+%                                          "pages" layout. Supply it and the
 %                                          chain is not evaluated again; the
 %                                          partials are three matrix products.
 %
 % OUTPUT ARGUMENTS
-%   Name              Size     Type     Units    Description
-%   ----              ----     ----     -----    -----------
-%   partialXp         3x3xN    double   1/rad    dR/dxp.
-%   partialYp         3x3xN    double   1/rad    dR/dyp.
-%   partialDeltaUt1   3x3xN    double   1/s      dR/d(UT1-UTC).
-%   info              1x1      struct   -        .generatorAxis, the three
-%                                                terrestrial axes used, as a
-%                                                3x3 whose columns correspond
-%                                                to the three outputs; and
-%                                                .rotationSupplied, whether the
-%                                                caller provided R.
+%   Name      Size     Type     Units    Description
+%   ----      ----     ----     -----    -----------
+%   dRdXp     3x3xN    double   1/rad    dR/dxp.
+%   dRdYp     3x3xN    double   1/rad    dR/dyp.
+%   dRdDut1   3x3xN    double   1/s      dR/d(UT1-UTC), the eop field dut1.
+%   info      1x1      struct   -        .generatorAxis, the three
+%                                        terrestrial axes used, as a 3x3
+%                                        whose columns correspond to the
+%                                        three outputs; and .rotationSupplied,
+%                                        whether the caller provided R.
 %
 % METHOD
+%   ITRS is the terrestrial frame commonly called ECEF, here realized by the
+%   ITRF consistent with the supplied EOP series; GCRS is commonly called ECI.
+%
 %   Every one of the three has the same shape:
 %
 %       dR/dp = R * skew(a_p)
 %
-%   with a_p a CONSTANT axis in the terrestrial frame. That is not an
-%   approximation of convenience; it follows from each parameter entering the
-%   product W*R3(theta)*Q through exactly one factor, and from the identity
-%   skew(R*v) = R*skew(v)*R'. The axes are
+%   with a_p a CONSTANT axis in the terrestrial frame. Each parameter enters
+%   the product W*R3(theta)*Q through exactly one factor, and with the
+%   identity skew(R*v) = R*skew(v)*R' its derivative is R times a skew
+%   generator. That generator is constant only to first order in the pole
+%   offset - the exact axis is turned by W itself - which is the
+%   approximation ACCURACY quantifies. The axes are
 %
 %       xp        a = ( 0, -1,  0)
 %       yp        a = (-1,  0,  0)
 %       UT1-UTC   a = ( 0,  0,  omega)      omega from earthRotationAngleRate
 %
 %   xp ROTATES ABOUT MINUS Y AND yp ABOUT MINUS X, not the other way round.
-%   iauPom00 builds W as R3(-s')*R2(xp)*R1(yp), so xp enters through the
-%   SECOND-axis factor and yp through the first. The natural reading of "the x
+%   iauPom00 builds W = R1(-yp)*R2(-xp)*R3(s'), the transpose of TN36
+%   equation 5.3, so xp enters through the SECOND-axis factor and yp through
+%   the first, each with a negated argument. The natural reading of "the x
 %   pole coordinate" is a rotation about x, and it is wrong; the
 %   finite-difference test holds the assignment.
 %
+%   omega is earthRotationAngleRate(), which agrees with
+%   iersConstants().eraRatePerUt1Second, the value rotationItrsToGcrsPartials
+%   uses, to 6.8e-19 rad/s.
+%
 %   THE SIGNS WERE MEASURED, NOT DERIVED FROM THE FACTOR ORDER OF iauPom00.
 %   The generators were finite-differenced against rsRotationItrsToGcrs
-%   itself, so the code being
-%   differentiated is the authority for its own derivative. Differentiating a
-%   remembered factor order is the one place in this function where a sign error
-%   is likely, and a sign error in a partial does not announce itself - it slows
+%   itself, so the code being differentiated is the authority for its own
+%   derivative. A sign error in a partial does not announce itself - it slows
 %   a least-squares convergence or biases an estimate, and it looks like a
-%   modelling problem rather than a defect. The measurement also produced a free
-%   check: all three generators came out SKEW-SYMMETRIC, which the generator of
-%   a rotation must be and which a finite difference has no way to satisfy by
-%   accident.
+%   modelling problem rather than a defect. The measurement also produced a
+%   free check: all three generators came out SKEW-SYMMETRIC, which the
+%   generator of a rotation must be and which a finite difference has no way
+%   to satisfy by accident.
 %
 % ACCURACY
-%   The constant-axis form neglects terms of order xp, yp and s', which are
-%   below 1e-6 radians, so the partials are exact to about one part in 1e6 of
-%   themselves. That is six orders better than any use a partial is put to: a
-%   normal matrix built from these is limited by the observation model, never by
-%   this. The exact form would carry the CIP unit vector and the pole through
-%   each generator; it is not used because it would cost a second evaluation of
-%   the chain to buy accuracy nothing needs.
+%   The constant-axis form neglects the turn of each axis by the polar motion
+%   matrix W, an angle of at most sqrt(xp^2 + yp^2) in radians. The relative
+%   error of a partial, against its largest element, is of that order and at
+%   most 1/cos(45 deg) times it: about 1e-6 to 2e-6 at 2017 (yp = 0.263
+%   arcsec), and below 5e-6 for every pole the C04 series records
+%   (|xp| < 0.33 and |yp| < 0.60 arcsec). The yp partial is exact to roundoff, because yp
+%   enters W through its outermost factor. A test holds these partials to
+%   rotationItrsToGcrsPartials at that bound. The exact form would carry the
+%   pole through each generator; it is not used here because
+%   rotationItrsToGcrsPartials already provides it.
 %
-%   The partials are exact derivatives of the DIRECT path. If an interpolant is
-%   supplied, they are the derivatives of the interpolated rotation, which
-%   differs from the direct one by the fit residual in interpolant.meta.
+%   The partials are derivatives of the rotation they are formed from: of the
+%   direct path with 'Eop', of the interpolated rotation with 'Interpolant',
+%   which differs from the direct one by the fit residual in
+%   interpolant.meta, and of the caller's R with 'Rotation'.
 %
 % ERRORS
 %   referenceSystem:earthOrientationPartials:sizeMismatch
@@ -93,16 +119,19 @@ function [partialXp, partialYp, partialDeltaUt1, info] = ...
 %   Handover section H.10 (P20) for the measured generators.
 %
 % EXAMPLE
-%   eop = referenceSystem.readEop('eop20c04.txt');
+%   file = fullfile(fileparts(which("setupReferenceSystem")), "data", "eopc04.1962-now");
+%   eop = referenceSystem.readEop(file);
+%   % This series begins in 1962, so interpolateEop warns preUtcRowsIgnored.
 %   utc = referenceSystem.daySecondToEpoch([57754 0], "UTC");
-%   [dXp, dYp, dUt1] = referenceSystem.earthOrientationPartials(utc, 'Eop', eop);
+%   [dRdXp, dRdYp, dRdDut1] = referenceSystem.earthOrientationPartials(utc, ...
+%       'Eop', eop);
 %
 % KEYWORDS
 %   partial derivative, Earth orientation, polar motion, UT1, least squares,
-%   precise orbit determination
+%   precise orbit determination, ITRS, GCRS, ECEF, ECI
 %
-% See also rotationItrsToGcrs, rotationItrsToGcrsPartials,
-%   earthRotationAngleRate, interpolateEop
+% See also ROTATIONITRSTOGCRSPARTIALS, ROTATIONITRSTOGCRS,
+%   EARTHROTATIONANGLERATE, INTERPOLATEEOP.
 %
 % -------------------------------------------------------------------------
 % referenceSystem v6.0
@@ -157,9 +186,9 @@ function [partialXp, partialYp, partialDeltaUt1, info] = ...
     % about which axis belongs to which parameter.
     generatorAxis = [0, -1, 0; -1, 0, 0; 0, 0, omega]';
 
-    partialXp = localApplyGenerator(rotation, generatorAxis(:, 1));
-    partialYp = localApplyGenerator(rotation, generatorAxis(:, 2));
-    partialDeltaUt1 = localApplyGenerator(rotation, generatorAxis(:, 3));
+    dRdXp = localApplyGenerator(rotation, generatorAxis(:, 1));
+    dRdYp = localApplyGenerator(rotation, generatorAxis(:, 2));
+    dRdDut1 = localApplyGenerator(rotation, generatorAxis(:, 3));
 
     if nargout >= 4
         info = struct('generatorAxis', generatorAxis, ...

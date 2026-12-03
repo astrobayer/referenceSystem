@@ -26,14 +26,18 @@ function [X, Y, s] = cipCoordinates(epoch, options)
 %                                                      and meta.cipModel in one
 %                                                      argument.
 %   DeltaX        1x1 | Nx1   double          0        Observed dX in radians,
+%                                                      the quantity eop.dX,
 %                                                      when Eop is not given.
-%   DeltaY        1x1 | Nx1   double          0        Observed dY in radians.
-%   CipModel      1x1         string          from Eop Frame the offsets are
-%                                                      referred to, either
+%   DeltaY        1x1 | Nx1   double          0        Observed dY in radians,
+%                                                      the quantity eop.dY.
+%   CipModel      1x1         string          from Eop Precession-nutation
+%                                                      model the offsets dX
+%                                                      and dY refer to, either
 %                                                      "IAU2006/2000A" or
-%                                                      "IAU2000A". Required
-%                                                      whenever an offset is
-%                                                      non-zero.
+%                                                      "IAU2000A". "" takes
+%                                                      Eop.meta.cipModel.
+%                                                      Required whenever an
+%                                                      offset is non-zero.
 %
 % OUTPUT ARGUMENTS
 %   Name   Size   Type     Units  Description
@@ -64,8 +68,9 @@ function [X, Y, s] = cipCoordinates(epoch, options)
 %       "IAU2006/2000A"   X = X06 + dX                iauXys00a never called
 %       "IAU2000A"        X = X06 + (X00 - X06) + dX  the bias is correct here
 %
-%   and eop.meta.cipModel carries it from readEop, where it was recorded from
-%   the format registry or from the file. An unknown model is an error, not a
+%   and eop.meta.cipModel carries it from readEop, where it was set from the
+%   format registry or by the caller's CipModel, never from the file header
+%   (see readEop). An unknown model is an error, not a
 %   default: the wrong choice produces a rotation that is orthogonal, smooth
 %   and plausible, and wrong by millimetres, which is a failure mode no runtime
 %   check downstream can catch.

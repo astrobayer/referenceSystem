@@ -5,7 +5,9 @@ function rate = earthRotationAngleRate()
 %
 %   Returns d(ERA)/dt in radians per second: the constant of the IAU 2000
 %   definition of the Earth rotation angle, uncorrected for the excess length
-%   of day. It is the single authority for that constant in this toolbox.
+%   of day. It is measured from SOFA's iauEra00; the defining value written
+%   out is iersConstants().eraRatePerUt1Second, and the two agree to
+%   6.8e-19 rad/s (see ACCURACY), so either may be used.
 %
 % INPUT ARGUMENTS
 %   none.
@@ -85,6 +87,8 @@ function rate = earthRotationAngleRate()
     end
 
     interval = 1000.0;
+    % MJD 51544 is 2000-01-01, the J2000.0 day; any day would do, since ERA is
+    % linear in UT1, and a fixed one keeps the cached value reproducible.
     day = [51544; 51544];
     sec = [0; interval];
 

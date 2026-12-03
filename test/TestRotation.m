@@ -69,7 +69,7 @@ classdef TestRotation < matlab.unittest.TestCase
         %
         % PolarMotionAtCookbook is equation 5.3, W = R3(-s') R2(xp) R1(yp),
         % TRANSPOSED, because equation 5.1 uses that W as the ITRS to TIRS
-        % rotation while rotationTirsToItrs is named for the other direction.
+        % rotation while rotationTirsToItrs returns TIRS to ITRS, as named.
         % Transposed it agrees with iauPom00 to 0.0; untransposed it differs by
         % 4.7e-06, which is the defect this literal exists to pin.
         PolarMotionAtCookbook = [ ...
@@ -1586,7 +1586,8 @@ classdef TestRotation < matlab.unittest.TestCase
                 worst = max(worst, max(abs(R(:, :, k) - onGeodesic), [], 'all'));
                 testCase.verifyEqual(R(:, :, k), onGeodesic, 'AbsTol', 5e-12, ...
                     sprintf(['The direct rotation at %d %.7f s is off the SI-time ', ...
-                    'geodesic: UT1 is stepping inside the leap second.'], label(k, 1), label(k, 2)));
+                    'geodesic: UT1 is stepping inside the leap second.'], ...
+                    label(k, 1), label(k, 2)));
             end
             testCase.log(1, sprintf('direct path off the SI-time geodesic by %.3g', worst));
         end
@@ -2441,7 +2442,7 @@ classdef TestRotation < matlab.unittest.TestCase
             testCase.verifySize(arc, [3 3 3], 'An arc returns one page per epoch.');
             testCase.verifyEqual(arc(:, :, 1), ...
                 referenceSystem.rotationTirsToItrs(xp(1), 2e-7, 0), 'AbsTol', 0, ...
-                'A scalar yp and sp must broadcast to every epoch unchanged.');
+                'A scalar yp and sPrime must broadcast to every epoch unchanged.');
         end
 
         function rotationTirsToItrs_contract_refusesAMismatchedLength(testCase)
@@ -2714,6 +2715,105 @@ classdef TestRotation < matlab.unittest.TestCase
 
     end
 
+    methods (Test, TestTags = {'contract'})
+
+        function readInterpolant_contract_refusesAMissingHeaderKey(testCase)
+            % A missing header key used to be read as an empty string and
+            % str2double of it as NaN: without panelSpan the panels came back
+            % at NaN MJD and no error was raised. Every key writeInterpolant
+            % always writes is now required, and the refusal names it.
+            folder = tempname();
+            mkdir(folder);
+            cleanup = onCleanup(@() rmdir(folder, 's')); %#ok<NASGU>
+
+            source = fullfile(testCase.toolboxRoot(), 'test', 'fixtures', 'arc.eopi');
+            testCase.assumeTrue(isfile(source), 'arc.eopi is not present.');
+            line = splitlines(strtrim(fileread(source)));
+            damaged = fullfile(folder, "noPanelSpan.eopi");
+            fileId = fopen(damaged, 'w');
+            fprintf(fileId, '%s\n', line{~startsWith(line, "panelSpan ")});
+            fclose(fileId);
+
+            testCase.verifyError(@() referenceSystem.readInterpolant(damaged), ...
+                'referenceSystem:readInterpolant:badFormat');
+            try
+                referenceSystem.readInterpolant(damaged);
+            catch thrown
+                testCase.verifyTrue(contains(thrown.message, "panelSpan"), ...
+                    'The refusal must name the missing header key.');
+            end
+        end
+
+        function invertRotation_contract_validatesEveryDerivativeSupplied(testCase)
+            % A supplied derivative is checked whatever outputs are asked for.
+            % It used to be checked only when its transpose was requested, so a
+            % one-output call accepted a malformed Rdot, or one from an arc of
+            % a different length, without a word.
+            R = repmat(eye(3), 1, 1, 2);
+            testCase.verifyError(@() referenceSystem.invertRotation(R, zeros(2, 2)), ...
+                'referenceSystem:invertRotation:wrongMatrixSize');
+            testCase.verifyError(@() referenceSystem.invertRotation(R, zeros(3, 3, 3)), ...
+                'referenceSystem:invertRotation:sizeMismatch');
+            testCase.verifyError(@() referenceSystem.invertRotation(R, ...
+                zeros(3, 3, 2), zeros(3, 3, 5)), ...
+                'referenceSystem:invertRotation:sizeMismatch');
+            testCase.verifyWarningFree(@() referenceSystem.invertRotation(R, ...
+                zeros(3, 3, 2), zeros(3, 3, 2)));
+        end
+
+        function earthOrientationInterpolant_contract_normalizesTheEpochFirst(testCase)
+            % The scale used to be compared before normalizeEpoch ran, so an
+            % epoch normalizeEpoch accepts - here a lower-case "utc" - was
+            % refused as wrongScale. It must build the same panels as "UTC".
+            testCase.assumeTrue(referenceSystem.mexInfo().built, ...
+                'The MEX gateway is not built.');
+            eop = testCase.cookbookEop();
+            canonical = referenceSystem.daySecondToEpoch([57754 0; 57755 0], "UTC");
+            lowerCase = struct('day', [57754; 57755], 'sec', [0; 0], 'scale', "utc");
+
+            expected = referenceSystem.earthOrientationInterpolant(canonical, 'Eop', eop);
+            actual = referenceSystem.earthOrientationInterpolant(lowerCase, 'Eop', eop);
+            testCase.verifyEqual(actual.panelStartMjd, expected.panelStartMjd);
+            testCase.verifyEqual(actual.coefficient, expected.coefficient, ...
+                'A lower-case scale must give the panels of the canonical one.');
+        end
+
+    end
+
+    methods (Test, TestTags = {'reference'})
+
+        function earthOrientationPartials_reference_agreesWithTheAnalyticPartials(testCase)
+            % The two public partial functions compute one Jacobian two ways:
+            % constant-axis generators in earthOrientationPartials, closed-form
+            % factor derivatives in rotationItrsToGcrsPartials. They must agree,
+            % signs included, to the bound earthOrientationPartials states. The
+            % polar motion matrix turns the constant axis by an angle of order
+            % sqrt(xp^2 + yp^2), 1.3e-6 rad at this epoch, so 5e-6 relative is
+            % the stated bound and a sign error (relative 2) cannot pass it.
+            % The yp generator is exact, because yp enters W through its
+            % outermost factor, so that partial is held to roundoff.
+            testCase.assumeTrue(referenceSystem.mexInfo().built, ...
+                'The MEX gateway is not built.');
+            eop = testCase.cookbookEop();
+            utc = referenceSystem.daySecondToEpoch( ...
+                [57754 0; 57754 21600; 57754 43200; 57754 64800], "UTC");
+
+            [approxXp, approxYp, approxDut1] = ...
+                referenceSystem.earthOrientationPartials(utc, 'Eop', eop);
+            [exactXp, exactYp, exactDut1] = ...
+                referenceSystem.rotationItrsToGcrsPartials(utc, 'Eop', eop);
+
+            relative = @(approx, exact) max(abs(approx - exact), [], 'all') / ...
+                max(abs(exact), [], 'all');
+            testCase.verifyLessThan(relative(approxXp, exactXp), 5e-6, ...
+                'dR/dxp: the two partial functions disagree beyond the stated bound.');
+            testCase.verifyLessThan(relative(approxDut1, exactDut1), 5e-6, ...
+                'dR/ddut1: the two partial functions disagree beyond the stated bound.');
+            testCase.verifyLessThan(relative(approxYp, exactYp), 1e-10, ...
+                'dR/dyp: the yp generator is exact and must agree to roundoff.');
+        end
+
+    end
 end
 
 % -------------------------------------------------------------------------

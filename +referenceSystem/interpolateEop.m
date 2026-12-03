@@ -23,7 +23,9 @@ function eopAtEpoch = interpolateEop(eop, epoch, options)
 %   ----                 ----  ----      -------     -----------
 %   Method               1x1   string    "lagrange"  "lagrange" (4-point, as
 %                                                    IERS interp.f), "linear"
-%                                                    or "spline".
+%                                                    or "spline". The option
+%                                                    rotationItrsToGcrs calls
+%                                                    InterpolationMethod.
 %   ZonalTides           1x1   string    "restore"   "restore" removes the
 %                                                    RG_ZONT2 zonal tides from
 %                                                    dut1 and lod before
@@ -37,7 +39,13 @@ function eopAtEpoch = interpolateEop(eop, epoch, options)
 %                                                    propagation.
 %   Correction           1xK   struct    none        Tagged correction structs
 %                                                    from subdailyEopCorrection
-%                                                    or zonalTideEopCorrection.
+%                                                    or zonalTideEopCorrection,
+%                                                    evaluated at these N
+%                                                    epochs. The two kinds
+%                                                    carry different fields
+%                                                    and cannot be
+%                                                    concatenated: one call
+%                                                    takes structs of one kind.
 %   Regularize           1x1   logical   false       Permit a correction whose
 %                                                    sense is "regularization".
 %                                                    See METHOD before setting
@@ -65,7 +73,8 @@ function eopAtEpoch = interpolateEop(eop, epoch, options)
 %                                                they precede the first row of
 %                                                leapSecondTable. See METHOD.
 %   .meta.corrections     1xK    string   -      Source of each correction
-%                                                applied, "" where none.
+%                                                applied; a 1x0 string
+%                                                where none.
 %   .meta.regularized     1x1    logical  -      True where a regularization
 %                                                correction was applied, so
 %                                                dut1 is UT1R - UTC.
@@ -172,7 +181,9 @@ function eopAtEpoch = interpolateEop(eop, epoch, options)
 %     utility.
 %
 % EXAMPLE
-%   eop = referenceSystem.readEop("eopc04.1962-now");
+%   file = fullfile(fileparts(which("setupReferenceSystem")), "data", "eopc04.1962-now");
+%   eop = referenceSystem.readEop(file);
+%   % This series begins in 1962, so every call warns preUtcRowsIgnored once.
 %   utc = referenceSystem.daySecondToEpoch([57754*ones(86400,1) (0:86399)'], "UTC");
 %   subdaily = referenceSystem.subdailyEopCorrection(utc);
 %   e = referenceSystem.interpolateEop(eop, utc, 'Correction', subdaily);
@@ -563,31 +574,9 @@ function [eopAtEpoch, source, regularized] = localApplyCorrections(eopAtEpoch, .
                 'zonalTideEopCorrection.'], k);
         end
 
-        switch item.sense
-            case "additive"
-                sign = 1;
-            case "regularization"
-                if ~allowRegularization
-                    error('referenceSystem:interpolateEop:wrongCorrectionSense', ...
-                        ['Correction %d has sense "regularization" and ', ...
-                        '''Regularize'' is false, so it was refused.\n', ...
-                        'The %s series already contains the zonal tide ', ...
-                        'signal as observed. This correction removes it, ', ...
-                        'giving regularised UT1R; it is not missing signal ', ...
-                        'to add. Applying it here without meaning to costs ', ...
-                        'up to 168 ms of UT1, which is 78 m at the equator.\n', ...
-                        'Pass ''Regularize'', true if you genuinely want ', ...
-                        'UT1R - UTC in the dut1 field, and note that ', ...
-                        'everything downstream then works in UT1R.'], ...
-                        k, seriesName);
-                end
-                sign = -1;
-                regularized = true;
-            otherwise
-                error('referenceSystem:interpolateEop:wrongCorrectionSense', ...
-                    ['Correction %d has sense "%s", which is not a sense ', ...
-                    'this function knows. The two defined values are ', ...
-                    '"additive" and "regularization".'], k, item.sense);
+        senseSign = localCorrectionSign(item, k, allowRegularization, seriesName);
+        if senseSign < 0
+            regularized = true;
         end
 
         for name = ["dxp", "dyp", "dut1", "dlod"]
@@ -602,9 +591,42 @@ function [eopAtEpoch, source, regularized] = localApplyCorrections(eopAtEpoch, .
                     'A correction must be evaluated at the same epochs as ', ...
                     'the interpolation.'], k, numel(value), name, epochCount);
             end
-            eopAtEpoch.(target) = eopAtEpoch.(target) + sign * value(:);
+            eopAtEpoch.(target) = eopAtEpoch.(target) + senseSign * value(:);
         end
         source(end+1) = item.source; %#ok<AGROW> loop runs over a handful of corrections
+    end
+end
+
+function senseSign = localCorrectionSign(item, k, allowRegularization, seriesName)
+%LOCALCORRECTIONSIGN +1 for an additive correction, -1 for a regularization.
+%   The D30 sense contract: "regularization" is refused unless the caller
+%   passed 'Regularize', true, and a sense this function does not know is
+%   refused always. k is the position of the correction, for the message.
+
+    switch item.sense
+        case "additive"
+            senseSign = 1;
+        case "regularization"
+            if ~allowRegularization
+                error('referenceSystem:interpolateEop:wrongCorrectionSense', ...
+                    ['Correction %d has sense "regularization" and ', ...
+                    '''Regularize'' is false, so it was refused.\n', ...
+                    'The %s series already contains the zonal tide ', ...
+                    'signal as observed. This correction removes it, ', ...
+                    'giving regularised UT1R; it is not missing signal ', ...
+                    'to add. Applying it here without meaning to costs ', ...
+                    'up to 168 ms of UT1, which is 78 m at the equator.\n', ...
+                    'Pass ''Regularize'', true if you genuinely want ', ...
+                    'UT1R - UTC in the dut1 field, and note that ', ...
+                    'everything downstream then works in UT1R.'], ...
+                    k, seriesName);
+            end
+            senseSign = -1;
+        otherwise
+            error('referenceSystem:interpolateEop:wrongCorrectionSense', ...
+                ['Correction %d has sense "%s", which is not a sense ', ...
+                'this function knows. The two defined values are ', ...
+                '"additive" and "regularization".'], k, item.sense);
     end
 end
 
