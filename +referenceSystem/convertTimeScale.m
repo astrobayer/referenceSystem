@@ -270,7 +270,15 @@ function tai = localToTai(epoch, dut1, observer)
         case "UTC"
             tai = localUtcToTai(epoch);
         case "GLONASS"
-            utc = localShift(epoch, -constants.glonassMinusUtc, "UTC");
+            % GLONASS is a clock label three hours ahead of UTC and has no
+            % day of 86401 s, so the three hours come off with a UNIFORM
+            % carry. The UTC carry would add the leap second to the previous
+            % day and make every GLONASS 00:00-03:00 after a step one second
+            % late (fixed in 7.0.1).
+            [day, sec] = carryEpoch(epoch.day, ...
+                epoch.sec - constants.glonassMinusUtc, false);
+            utc = struct('day', day, 'sec', sec, 'scale', "UTC", ...
+                'source', epoch.source);
             tai = localUtcToTai(utc);
         case "UT1"
             utc = localShift(epoch, -dut1, "UTC");

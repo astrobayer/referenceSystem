@@ -1140,6 +1140,70 @@ classdef TestTime < matlab.unittest.TestCase
                 (back.sec - start.sec), 0, 'AbsTol', 1e-9);
         end
 
+        function convertTimeScale_precision_glonassClosesAroundEveryLeapSecond(testCase)
+            testCase.assumeTrue(referenceSystem.mexInfo().built, ...
+                'The MEX gateway is not built.');
+            % GLONASS is UTC + 3 h as a clock label, so the last three UTC
+            % hours before each inserted second are GLONASS 00:00-03:00 of the
+            % step day. 6.0.1 and 7.0.0 carried the three hours back with the
+            % UTC carry, which added the leap second, and returned every such
+            % GLONASS epoch one second late (+1.000 s measured at 2017-01-01).
+            % Integer-second arithmetic: AbsTol 1e-9 s is rounding only.
+            leap = referenceSystem.leapSecondTable('list');
+            stepDay = leap.stepDay(2:end);
+            utcSec = [75600; 80000; 86399.5];
+            gloSec = [0; 4400; 10799.5];
+            for k = 1:numel(stepDay)
+                d = stepDay(k);
+                utc = referenceSystem.daySecondToEpoch( ...
+                    [repmat(d - 1, 3, 1) utcSec], "UTC");
+                glo = referenceSystem.convertTimeScale(utc, "GLONASS");
+                testCase.verifyEqual([glo.day glo.sec], ...
+                    [repmat(d, 3, 1) gloSec], 'AbsTol', 1e-9, ...
+                    sprintf('UTC -> GLONASS before the step of MJD %d.', d));
+
+                back = referenceSystem.convertTimeScale(glo, "UTC");
+                testCase.verifyEqual([back.day back.sec], [utc.day utc.sec], ...
+                    'AbsTol', 1e-9, ...
+                    sprintf('GLONASS -> UTC after the step of MJD %d.', d));
+
+                viaGlonass = referenceSystem.convertTimeScale(glo, "TAI");
+                viaUtc = referenceSystem.convertTimeScale(utc, "TAI");
+                testCase.verifyEqual((viaGlonass.day - viaUtc.day)*86400 + ...
+                    (viaGlonass.sec - viaUtc.sec), zeros(3, 1), 'AbsTol', 1e-9, ...
+                    sprintf('GLONASS -> TAI after the step of MJD %d.', d));
+            end
+        end
+
+        function datetimeToEpoch_precision_keepsTheNanosecondsOfTheDay(testCase)
+            % The second of day must keep what datetime carries. 7.0.0 took it
+            % from instant - MJD 0, a duration of about 5.2e12 ms in one
+            % double (spacing 2^-10 ms), and lost 2.42e-7 s on 0.123456789 s.
+            % Oracle: the fraction the datetime was built from; AbsTol 1e-9 s
+            % is the help's claim. Non-dyadic fractions on purpose.
+            fraction = [0.123456789; 0.987654321; 43200.000000007];
+            t = datetime(2024, 1, 1) + seconds(fraction);
+            epoch = referenceSystem.datetimeToEpoch(t, "TT");
+            testCase.verifyEqual(epoch.day, repmat(60310, 3, 1));
+            testCase.verifyEqual(epoch.sec, fraction, 'AbsTol', 1e-9);
+
+            back = referenceSystem.datetimeToEpoch(referenceSystem.epochTo( ...
+                referenceSystem.daySecondToEpoch([repmat(60310, 3, 1) fraction], ...
+                "TT"), "datetime"), "TT");
+            testCase.verifyEqual(back.sec, fraction, 'AbsTol', 1e-9);
+
+            % 100 ns before midnight the long difference rounds onto the next
+            % day; the day must stay, and in UTC on a leap-second eve sec must
+            % not be carried into the leap second (86400.9999999).
+            beforeMidnight = referenceSystem.datetimeToEpoch( ...
+                datetime(2017, 1, 1) - seconds(1e-7), "UTC");
+            testCase.verifyEqual(beforeMidnight.day, 57753);
+            testCase.verifyEqual(beforeMidnight.sec, 86400 - 1e-7, 'AbsTol', 1e-9);
+
+            midnight = referenceSystem.datetimeToEpoch(datetime(2017, 1, 1), "UTC");
+            testCase.verifyEqual([midnight.day midnight.sec], [57754 0]);
+        end
+
         function convertTimeScale_precision_secularScalesGrowAsDefined(testCase)
             testCase.assumeTrue(referenceSystem.mexInfo().built, ...
                 'The MEX gateway is not built.');
