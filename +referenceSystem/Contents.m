@@ -6,17 +6,15 @@
 %   the single-level +referenceSystem namespace and are called as
 %   referenceSystem.<function>. Only the parent folder belongs on the MATLAB
 %   path; never add +referenceSystem itself. Run setupReferenceSystem once in
-%   the distribution folder and it arranges all of that for you, then
-%   referenceSystem.buildMex once to compile the gateway.
+%   the distribution folder: it sets the path, compiles the MEX gateway when
+%   it is missing or stale, and builds the documentation.
 %
 %   The grouping below follows the layer architecture. A function may call
-%   downward only; the layering test enforces this mechanically. Layers marked
-%   "not yet implemented" arrive with their own prompt and are listed here so
-%   the shape of the toolbox is visible from the first day.
+%   downward only; the layering test enforces this mechanically.
 %
 % L0 — Time and constants
 %   toolboxVersion       - Version, build date and provenance of the toolbox.
-%   dataFolder           - Root of the shared data pool for downloaded EOP and kernels.
+%   dataFolder           - Get or set the root of the data pool for EOP files and kernels.
 %   dataCatalogue        - The data products this toolbox reads: source, files, pool folder.
 %   iersConstants        - Named IERS, IAU and BIPM constants.
 %   ellipsoidParameters  - Defining and derived parameters of a reference ellipsoid.
@@ -26,7 +24,7 @@
 %   daySecondToEpoch     - Epoch from an Nx2 day-number and seconds-of-day matrix.
 %   datetimeToEpoch      - Epoch from a MATLAB datetime array.
 %   gpsWeekToEpoch       - Epoch from a GPS week number and seconds of week.
-%   j2000SecondsToEpoch  - Epoch from seconds elapsed since the J2000.0 epoch.
+%   j2000SecondsToEpoch  - Epoch from seconds since 2000-01-01 12:00 of a given scale.
 %   j2000NanosecondsToEpoch - Epoch from int64 GPS nanoseconds since 2000-01-01 12:00 GPS.
 %   epochTo              - Epoch to one of the six external representations.
 %   addSeconds           - Advance an epoch by seconds of its own time scale.
@@ -44,8 +42,8 @@
 % L2 — Earth orientation transformation, ITRS <-> GCRS
 %   cipCoordinates       - CIP coordinates and CIO locator, IAU 2006/2000A.
 %   earthOrientationInterpolant - Chebyshev panels for the ITRS to GCRS chain.
-%   earthOrientationPartials - Partials of the ITRS to GCRS rotation in the EOP.
-%   rotationItrsToGcrsPartials - Partials of the ITRS-to-GCRS rotation w.r.t. EOP.
+%   earthOrientationPartials - Approximate EOP partials of the ITRS-to-GCRS rotation, constant-axis.
+%   rotationItrsToGcrsPartials - Exact analytic EOP partials of the ITRS-to-GCRS rotation and rate.
 %   evaluateInterpolant  - Evaluate one panel of an Earth orientation interpolant.
 %   writeInterpolant     - Write an Earth orientation interpolant to a file.
 %   readInterpolant      - Read an interpolant written by writeInterpolant.
@@ -108,8 +106,8 @@
 %   orbitSunGeometry     - Solar beta angle and argument of latitude of a satellite.
 %   interpolateQuaternions - Interpolate an attitude series to a vector of epochs.
 %   rotationNavigationToBody - Navigation-frame to body-frame rotation from roll, pitch and yaw.
-%   angularVelocityToRotationRate - Rotation rate from an angular velocity.
-%   angularVelocityFromRotationRate - Angular velocity from a rotation rate.
+%   angularVelocityToRotationRate - Rotation rate from a body-to-navigation angular velocity.
+%   angularVelocityFromRotationRate - Body-to-navigation angular velocity from a rotation rate.
 %   integrateAttitude    - Propagate attitude over a gyro rate series.
 %   integrateAttitudeIncrements - Propagate attitude over integrated angle increments.
 %   wanderAzimuthRotation - Wander-azimuth local-level mechanisation.

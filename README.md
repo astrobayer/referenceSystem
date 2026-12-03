@@ -1,4 +1,4 @@
-# referenceSystem v2.1
+# referenceSystem v7.0
 
 Time systems, Earth orientation and coordinate transformations for satellite
 geodesy, in MATLAB with a C/MEX floor. Built on the **IERS Conventions (2010)**
@@ -67,9 +67,10 @@ nothing downloads into `data/`. Since 5.0 the retired preference
 ```
 
 The 3.x download options of setup (`Fetch`, `KernelSet`, `KernelSpan`,
-`TestData`, `Downloader`, `TestDataSources`) and 4.x's `MovePool` are refused with
+`TestData`, `Downloader`, `TestDataSources`), 4.x's `MovePool` and 6.x's
+`DataFolder` are refused with
 `referenceSystem:setupReferenceSystem:optionRemoved`, which names what replaces
-each. The NAIF MICE toolkit, which the
+each (`DataFolder` became `DataPool`; the pool root is `status.dataPool.root`). The NAIF MICE toolkit, which the
 `realdata` tests use, is detected and never installed; see `docs/DATA_POOL.md`
 section 6.4.
 
@@ -106,8 +107,9 @@ The repository holds **sources only**; every artefact is built locally and is
 listed in `.gitignore`. The MEX binary in particular is never committed: it is
 platform-specific, so a committed one is wrong for most people who clone, and
 wrong *silently* on the platform it was built for once the C sources move on.
-Setup compares the newest C source against the binary and rebuilds when the
-sources are newer — which works only because the binary is local.
+Setup compares a content digest of the C sources (`referenceSystem.mexSourceDigest`)
+with the one recorded when the binary was built and rebuilds when they differ —
+which works only because the binary is local.
 
 The generated function reference **is** committed, deliberately, so that it can
 be read from a web view of the repository without a MATLAB session. Setup
@@ -117,7 +119,7 @@ for every function in the package.
 For a release archive, `git archive` gives the right contents for free:
 
 ```bash
-$ git archive --format=zip --prefix=referenceSystem/ -o referenceSystem_v2.1.zip HEAD
+$ git archive --format=zip --prefix=referenceSystem/ -o referenceSystem_v7.0.0.zip HEAD
 ```
 
 See `doc/referenceSystem_installation.html` for requirements, the Help browser
@@ -126,11 +128,17 @@ files, and removal.
 ## Quick start
 
 ```matlab
-eop  = referenceSystem.readEop("eopc04.1962-now");
-utc  = referenceSystem.daySecondToEpoch([day, secondOfDay], "UTC");
+file  = fullfile(fileparts(which("setupReferenceSystem")), "data", "eopc04.1962-now");
+eop   = referenceSystem.readEop(file);          % a path: readEop searches nothing
+utc   = referenceSystem.daySecondToEpoch([57754 43200], "UTC");  % MJD, s of day
+rItrs = [6378137; 0; 0];                        % m, 3xN, one column per epoch
+vItrs = [0; 0; 0];                              % m/s
 [R, Rdot] = referenceSystem.rotationItrsToGcrs(utc, 'Eop', eop);
 [rGcrs, vGcrs] = referenceSystem.applyRotation(R, Rdot, rItrs, vItrs);
 ```
+
+The committed C04 series begins in 1962, before UTC had leap seconds, so each
+interpolation warns `preUtcRowsIgnored` once; the rows before 1972 are not used.
 
 `R` is `3x3xN` pages. The inverse is the transpose: use `invertRotation`, or
 `applyRotation(..., 'Inverse', true)`. There is no direction option anywhere.
@@ -139,14 +147,16 @@ utc  = referenceSystem.daySecondToEpoch([day, secondOfDay], "UTC");
 
 | Layer | What it owns | Examples |
 |---|---|---|
-| **L0** | time scales, epochs, constants | `convertTimeScale`, `mjdToEpoch`, `gpsNanosecondsToEpoch`, `epochTo`, `leapSecondTable`, `fundamentalArguments` |
+| **L0** | time scales, epochs, constants | `convertTimeScale`, `mjdToEpoch`, `j2000NanosecondsToEpoch`, `epochTo`, `leapSecondTable`, `fundamentalArguments` |
 | **L1** | Earth orientation data | `readEop`, `interpolateEop`, `subdailyEopCorrection`, `zonalTideEopCorrection` |
 | **L2** | ITRS ↔ GCRS | `cipCoordinates`, `earthRotationAngle`, `rotationItrsToGcrs`, `applyRotation` |
 | **L3** | terrestrial realizations | `itrfParameters`, `convertItrf`, `applyHelmert7`, `applyMolodensky` |
 | **L4** | coordinate representations | `cartesianToGeodetic`, `cartesianToEnu`, `geodeticToUtm`, `geoidUndulation` |
 | **L4b** | rotation algebra | `rotationX/Y/Z`, `rotationFromQuaternion`, `eulerSequenceFromRotation` |
-| **L5** | orbit, attitude, navigation | `rotationGcrsToRsw`, `orbitSunGeometry`, `interpolateQuaternions`, `integrateAttitude` |
-| **L6** | dispatch and infrastructure | `convertCoordinates`, `buildMex`, `buildDocumentation`, `runTestSuite` |
+| **L5** | orbit, attitude, navigation | `rotationGcrsToOrbitFrame`, `orbitSunGeometry`, `interpolateQuaternions`, `integrateAttitude` |
+| **L5e** | ephemerides and the BCRS | `barycentricBodyState`, `geocentricBodyState`, `readEphemeris`, `gcrsToBcrs` |
+| **L5f** | body-fixed frames | `bodyRotationElements`, `rotationIcrfToBodyFixed` |
+| **L6** | dispatch and infrastructure | `convertCoordinates`, `buildMex`, `buildDocumentation`, `runTestSuite`, `downloadData` |
 
 `help referenceSystem` lists every function grouped this way; `lookfor` works
 because every help block carries a `KEYWORDS` line.
@@ -169,8 +179,8 @@ UTM closes its round trip to 7.4e-4 m; SLERP tracks real GRACE-FO attitude to
 | `doc/referenceSystem_gettingStarted.html` | the namespace, the two data types, workflows |
 | `doc/referenceSystem_functionReference.html` | **generated** from the help blocks by `referenceSystem.buildDocumentation` |
 | `doc/referenceSystem_accuracy.html` | every approximation, measured, and when it matters |
-| `doc/referenceSystem_migration.html` | v1 → v2 names and the four behaviour changes |
-| `doc/examples/` | three runnable scripts |
+| `doc/referenceSystem_migration.html` | v1 → v2 names, the four behaviour changes, and the names changed in 7.0.0 |
+| `doc/examples/` | three runnable scripts and a C example of the public API |
 | `HANDOVER_referenceSystem.md` | **single point of truth** for the design, the workflow and the rules |
 
 Never edit the function reference by hand. Edit the help block and build again
@@ -185,8 +195,8 @@ Never edit the function reference by hand. Edit the help block and build again
 1. Every call is now `referenceSystem.`-qualified and camelCase, so **every v1
    call site fails immediately** as an undefined function. Deliberately loud.
 2. `R` returns `3x3xN` pages instead of `Nx9`; the `reshape` idiom is gone.
-3. `ApplyTidalCorrections` **defaults to `true`**, so results differ from v1 by
-   about 15 mm unless explicitly disabled.
+3. `ApplySubdailyCorrection` (v1 `ApplyTidalCorrections`) **defaults to
+   `true`**, so results differ from v1 by about 15 mm unless explicitly disabled.
 4. The `status` output is **gone entirely**. SOFA conditions surface as MATLAB
    warnings and errors. `info` is diagnostics, not a status code.
 5. The default ellipsoid is **GRS80**, not WGS84.
@@ -197,10 +207,12 @@ Never edit the function reference by hand. Edit the help block and build again
 
 - **In scope:** time scales, EOP, ITRS↔GCRS with derivatives, ITRF realizations,
   coordinate representations, rotation algebra, orbit and attitude kinematics.
-- **Not in v2.0:** the interpolated (Chebyshev) CIP mode, EOP partial
-  derivatives, barycentric frames, planetary ephemerides, planetary body-fixed
-  frames. All are specified in Part H of the handover, deferred rather than
-  cancelled.
+- **Added after v2.0** (Part H of the handover): the interpolated (Chebyshev)
+  CIP mode, EOP partial derivatives, barycentric frames, planetary ephemerides
+  through NAIF MICE, planetary body-fixed frames.
+- **Upgrading to 7.0:** 7.0.0 renamed functions, options and output fields and
+  deleted the old names outright, so old call sites fail loudly. The list is in
+  `doc/referenceSystem_migration.html` and in the handover's revision 1.266.
 - **Not ever:** force models, orbit determination filters, navigation filters.
   This toolbox supplies frames and kinematics; the dynamics belong elsewhere.
 - **No geoid grid is bundled** (licensing and size). `geoidUndulation` documents
@@ -254,5 +266,5 @@ the single test case in its own header.
 
 ---
 
-*referenceSystem v2.1*
+*referenceSystem v7.0*
 *Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)*

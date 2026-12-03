@@ -295,7 +295,6 @@ function [fallbackReason, flagName, compilerLog] = localBuild(baseArgument, ...
 
     fallbackReason = "";
     flagName = "";
-    compilerLog = "";
 
     if ~tryOpenMp
         fallbackReason = "OpenMp was set false by the caller";

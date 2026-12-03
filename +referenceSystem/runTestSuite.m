@@ -189,10 +189,8 @@ function [results, reportFile, summary] = runTestSuite(options)
 % -------------------------------------------------------------------------
 
     arguments
-        options.Tags (1,:) string {mustBeMember(options.Tags, ...
-            ["all", knownTags()])} = "all"
-        options.ExcludeTags (1,:) string {mustBeMember(options.ExcludeTags, ...
-            knownTags())} = strings(1, 0)
+        options.Tags (1,:) string = "all"
+        options.ExcludeTags (1,:) string = strings(1, 0)
         options.Output (1,1) string {mustBeNonzeroLengthText} = ...
             "referenceSystem_testReport.txt"
         options.Verbose (1,1) logical = false
@@ -205,6 +203,11 @@ function [results, reportFile, summary] = runTestSuite(options)
     import matlab.unittest.Verbosity
     import matlab.unittest.plugins.DiagnosticsRecordingPlugin
     import matlab.unittest.selectors.HasTag
+
+    % Checked here, not in the arguments block: a validator there may not call
+    % a local function, and knownTags is the one list of section D.1.
+    mustBeMember(options.Tags, ["all", knownTags()]);
+    mustBeMember(options.ExcludeTags, knownTags());
 
     toolboxRoot = fileparts(fileparts(mfilename('fullpath')));
     testFolder = fullfile(toolboxRoot, 'test');
@@ -509,7 +512,7 @@ end
 
 function tag = knownTags()
 %KNOWNTAGS The test tags of section D.1, in the order the report lists them.
-%   One list for the two validators of the arguments block and for
+%   One list for the two tag checks at the top of runTestSuite and for
 %   tagBreakdown, so a new category cannot be accepted by one and ignored
 %   by the other.
 

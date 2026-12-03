@@ -2763,7 +2763,7 @@ classdef TestRotation < matlab.unittest.TestCase
             % always writes is now required, and the refusal names it.
             folder = tempname();
             mkdir(folder);
-            cleanup = onCleanup(@() rmdir(folder, 's')); %#ok<NASGU>
+            cleanup = onCleanup(@() rmdir(folder, 's'));
 
             source = fullfile(testCase.toolboxRoot(), 'test', 'fixtures', 'arc.eopi');
             testCase.assumeTrue(isfile(source), 'arc.eopi is not present.');
