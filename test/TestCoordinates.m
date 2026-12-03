@@ -38,8 +38,13 @@ classdef TestCoordinates < matlab.unittest.TestCase
         StationSpherical = [0.85441692986665685, 0.22476245387427854, ...
             6366611.9867783962]
 
-        % UTM, GRS80. This implementation, then PROJ 9.5.1 for the same
-        % point. The station is at 12.877940 E, so its STANDARD zone is 33,
+        % UTM, GRS80. This implementation, then the reference for the same
+        % point: the n^6 Krueger series on GRS80 (Karney 2011, eq. 35),
+        % evaluated in numpy for 7.1.0. The two *Proj literals before it were
+        % PROJ EPSG:32632 values, i.e. WGS84 (the n^6 series on WGS84
+        % reproduces them to 1e-9 m) and 1.2e-4 m off GRS80 in northing;
+        % SydneyUtmProj was PROJ on GRS80 and agrees with the series to 1e-9 m,
+        % so it is kept. The station is at 12.877940 E, so its STANDARD zone is 33,
         % whose central meridian is 15 E: floor((12.87794 + 180)/6) + 1 = 33,
         % and the zone 32/33 boundary in Germany is at 12 E. The S4 run caught
         % this as a wrong expectation in this file - the code had it right -
@@ -47,9 +52,9 @@ classdef TestCoordinates < matlab.unittest.TestCase
         % forcing a survey into a neighbouring zone across a boundary is the
         % documented reason 'Zone' exists and now has a reference case.
         StationUtm = [345243.20330925041, 5445739.60351230484]
-        StationUtmProj = [345243.20331225690, 5445739.60368369520]
+        StationUtmProj = [345243.20331079961, 5445739.60356100462]
         StationUtmZone32 = [782787.18745360733, 5450815.02634494845]
-        StationUtmZone32Proj = [782787.18744807690, 5450815.02651743405]
+        StationUtmZone32Proj = [782787.18745073839, 5450815.02639479097]
         SydneyGeodetic = [-33.858611, 151.214167]
         SydneyUtm = [334799.23347988032, 6252086.1000222228]
         SydneyUtmProj = [334799.23347572226, 6252086.0999992164]
@@ -265,12 +270,13 @@ classdef TestCoordinates < matlab.unittest.TestCase
             testCase.verifyEqual(hemisphere, 1);
             testCase.verifyEqual(en, TestCoordinates.StationUtm, 'AbsTol', 1e-6, ...
                 'Against the independent Python implementation of the series.');
-            % The gap to PROJ is the documented n^3 truncation, not a defect:
-            % 3.0e-06 m in easting and 1.7e-04 m in northing, the northing term
-            % being the meridian arc series and independent of the offset from
-            % the central meridian.
+            % The gap to the n^6 series is the documented n^3 truncation, not
+            % a defect: 1.5e-06 m in easting and 4.9e-05 m in northing, the
+            % northing term being the meridian arc series and independent of
+            % the offset from the central meridian. 1e-4 m is twice that; it
+            % was 5e-4 m while the reference was a WGS84 value.
             testCase.verifyEqual(en, TestCoordinates.StationUtmProj, ...
-                'AbsTol', 5e-4, 'Against PROJ 9.5.1, at the truncation level.');
+                'AbsTol', 1e-4, 'Against the n^6 series on GRS80.');
         end
 
         function geodeticToUtm_reference_forcedZoneCrossesTheBoundary(testCase)
@@ -284,7 +290,7 @@ classdef TestCoordinates < matlab.unittest.TestCase
             testCase.verifyEqual(en, TestCoordinates.StationUtmZone32, ...
                 'AbsTol', 1e-6);
             testCase.verifyEqual(en, TestCoordinates.StationUtmZone32Proj, ...
-                'AbsTol', 5e-4, 'PROJ EPSG:32632 for the same point.');
+                'AbsTol', 1e-4, 'The n^6 series on GRS80 for the same point.');
         end
 
         function geodeticToUtm_reference_southernHemisphere(testCase)
@@ -355,10 +361,14 @@ classdef TestCoordinates < matlab.unittest.TestCase
                 worstHeight = max(worstHeight, max(abs(back(:, 3) - llh(:, 3))));
             end
 
-            % A few ulp on coordinates of order 1e7 m; not an empirical bound.
-            testCase.verifyLessThan(worstLatitude, 1e-12, sprintf( ...
+            % Measured on A8: 4.4e-16 rad (2.5e-14 deg) and 2.24e-8 m, the
+            % height at 4e7 m (about 0.5 ulp of the radius). 1e-13 deg adds
+            % the degree conversion's own ulp (1.4e-14 deg at 90 deg); 5e-8 m
+            % is about one ulp of 4.6e7 m. Until 7.1.0: 1e-12 deg and 1e-6 m,
+            % which would have hidden a defect of a thousand ulp.
+            testCase.verifyLessThan(worstLatitude, 1e-13, sprintf( ...
                 'Worst latitude round trip: %.3e deg', worstLatitude));
-            testCase.verifyLessThan(worstHeight, 1e-6, sprintf( ...
+            testCase.verifyLessThan(worstHeight, 5e-8, sprintf( ...
                 'Worst height round trip: %.3e m', worstHeight));
         end
 
@@ -482,8 +492,9 @@ classdef TestCoordinates < matlab.unittest.TestCase
             % implementation - so it is the METHOD, not this code. The forward
             % and inverse n^3 series are inverse to O(n^3) only; they are not
             % exact inverses of each other, and the residual decomposes as
-            % 1.7e-04 m from the forward meridian arc and 5.9e-04 m from the
-            % inverse conformal-latitude series. The original 1e-9 deg bound
+            % 6.2e-05 m from the forward meridian arc and 7.1e-04 m from the
+            % inverse conformal-latitude series (re-measured against the n^6
+            % series on GRS80 for 7.1.0; 1.7e-04 and 5.9e-04 m before). The original 1e-9 deg bound
             % was a guess at machine precision and was wrong by four orders;
             % see handover section A.3 #14, corrected in revision 1.53.
             testCase.verifyLessThan(worst, 1.5e-3, sprintf( ...
@@ -889,19 +900,18 @@ classdef TestCoordinates < matlab.unittest.TestCase
         end
 
         function utmToGeodetic_reference_invertsThePublishedProjPoint(testCase)
-            % PROJ 9.5.1's OWN easting and northing for the station, driven
-            % backwards through this toolbox. The forward direction is already
-            % checked against the same PROJ pair; running the published numbers
-            % the other way is what covers the inverse Krueger series, which
-            % revision 1.53 measured as the DOMINANT term of the round trip -
-            % 5.9e-04 m of the 7.4e-04 m total.
+            % The n^6 series' easting and northing for the station on GRS80
+            % (a PROJ EPSG:32632, i.e. WGS84, pair until 7.1.0), driven
+            % backwards through this toolbox. Running the reference numbers
+            % the other way is what covers the inverse Krueger series, the
+            % DOMINANT term of the round trip - 7.1e-04 m of the 7.4e-04 m
+            % total worst case, 5.5e-04 m (5.0e-09 deg of latitude) here.
             geodetic = referenceSystem.utmToGeodetic( ...
                 TestCoordinates.StationUtmProj, 33, 1, 'AngleUnit', "deg");
 
             % 2e-8 degrees is 2.2e-03 m at this latitude and bounds the n^3
-            % Krueger truncation of the inverse series plus PROJ's own forward
-            % truncation, measured together at 7.4e-04 m worst case over the
-            % zone. It is a TRUNCATION bound, not a rounding one, and it must be
+            % Krueger truncation of the inverse series, 7.1e-04 m worst case
+            % over the zone against an n^6 forward grid. It is a TRUNCATION bound, not a rounding one, and it must be
             % re-derived rather than relaxed if the series order changes.
             testCase.verifyEqual(geodetic(1:2), ...
                 TestCoordinates.StationGeodetic(1:2), 'AbsTol', 2e-8, ...

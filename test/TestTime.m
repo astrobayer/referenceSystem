@@ -1855,6 +1855,31 @@ classdef TestTime < matlab.unittest.TestCase
                 'Normalising twice moved the second of day.');
         end
 
+        function normalizeEpoch_precision_aTinyNegativeSecondStaysInRange(testCase)
+            % 7.0.x: for sec in (-7.3e-12, 0) the uniform carry took one day
+            % off and sec + 86400 rounded to exactly 86400, outside
+            % [0, 86400); a second call moved it to the next day, so the
+            % normaliser was not idempotent. -1e-12 s is the start of day
+            % 60000 to within half an ulp of 86400.
+            once = referenceSystem.normalizeEpoch(struct('day', [60000; 60000], ...
+                'sec', [-1e-12; 0.3 - (0.1 + 0.2)], 'scale', "TT", 'source', "test"));
+            testCase.verifyLessThan(once.sec, [86400; 86400]);
+            testCase.verifyGreaterThanOrEqual(once.sec, [0; 0]);
+            twice = referenceSystem.normalizeEpoch(once);
+            testCase.verifyEqual([twice.day twice.sec], [once.day once.sec], 'AbsTol', 0);
+            testCase.verifyEqual((once.day - 60000)*86400 + once.sec, ...
+                [-1e-12; 0.3 - (0.1 + 0.2)], 'AbsTol', 7.3e-12);
+
+            % The path the review found it on: TT 32.184 s - eps to TAI, then
+            % to datetime, which refused a TT epoch at 86400 as a leap second.
+            testCase.assumeTrue(referenceSystem.mexInfo().built, ...
+                'The MEX gateway is not built.');
+            tt = referenceSystem.daySecondToEpoch([60000 32.184 - eps(32.184)], "TT");
+            tai = referenceSystem.convertTimeScale(tt, "TAI");
+            testCase.verifyLessThan(tai.sec, 86400);
+            testCase.verifyClass(referenceSystem.epochTo(tai, "datetime"), 'datetime');
+        end
+
     end
 
     methods (Test, TestTags = {'speed'})

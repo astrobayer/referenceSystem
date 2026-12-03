@@ -82,7 +82,10 @@ function [R, Rdot, Rddot, info] = rotationItrsToGcrs(epoch, options)
 %   DifferenceStep         1x1   double    200            Central-difference
 %                                                         step in seconds. The
 %                                                         default is measured;
-%                                                         see ACCURACY.
+%                                                         5 s to 1800 s meet
+%                                                         the budgets; below
+%                                                         5 s Rddot warns. See
+%                                                         ACCURACY.
 %
 % OUTPUT ARGUMENTS
 %   Name    Size            Type     Units    Description
@@ -195,7 +198,12 @@ function [R, Rdot, Rddot, info] = rotationItrsToGcrs(epoch, options)
 %   The O(h^2) region runs from 3000 s to about 200 s and the roundoff plateau
 %   of the CIP series (4.5e-18 rad rms in X, 5.2e-17 in Y) begins below 150 s.
 %   THE DEFAULT IS h = 200 s, the minimum of the combined error against 1 nm/s
-%   and 1e-10 m/s^2; every step from 1 s to 1800 s meets both budgets.
+%   and 1e-10 m/s^2; every step from 5 s to 1800 s meets both budgets. Below
+%   that the roundoff of the second difference, which grows as eps/h^2, takes
+%   Rddot past 1e-10 m/s^2 (1.16e-9 m/s^2 at h = 1 s, 3.1e-11 m/s^2 at 5 s,
+%   measured on the CI runner), so a step below 5 s with Rddot requested raises
+%   smallDifferenceStep. Until 7.1.0 this paragraph claimed 1 s to 1800 s,
+%   which the table above already contradicted.
 %
 %   Rdot against the motion of R itself, logm(R(t-h)' R(t+h))/2h at
 %   h = 200 s, at hourly epochs over a day and clear of midnight: 1.1e-16 1/s
@@ -243,6 +251,8 @@ function [R, Rdot, Rddot, info] = rotationItrsToGcrs(epoch, options)
 % WARNINGS
 %   referenceSystem:rotationItrsToGcrs:dubiousYear   One per call, when epochs
 %       lie beyond the coverage of the leap-second table.
+%   referenceSystem:rotationItrsToGcrs:smallDifferenceStep   One per call, when
+%       Rddot is computed with a DifferenceStep below 5 s (since 7.1.0).
 %
 % REFERENCES
 %   IERS Conventions (2010), IERS Technical Note 36, Ch. 5.
@@ -318,7 +328,16 @@ function [R, Rdot, Rddot, info] = rotationItrsToGcrs(epoch, options)
         error('referenceSystem:rotationItrsToGcrs:badDifferenceStep', ...
             ['DifferenceStep must be a positive finite number of seconds; ', ...
             'it is %g. The measured optimum is 200 s and every step from ', ...
-            '1 s to 1800 s meets the error budget.'], step);
+            '5 s to 1800 s meets the error budget.'], step);
+    end
+    smallestStepForRddot = 5;
+    if derivativeOrder == 2 && step < smallestStepForRddot
+        warning('referenceSystem:rotationItrsToGcrs:smallDifferenceStep', ...
+            ['DifferenceStep %g s is below %g s: the roundoff of the second ', ...
+            'difference grows as eps/h^2 and takes Rddot past 1e-10 m/s^2 at ', ...
+            '7000 km (1.2e-9 m/s^2 at 1 s). R and Rdot are unaffected. Use ', ...
+            'the default 200 s unless a shorter step is needed.'], step, ...
+            smallestStepForRddot);
     end
 
     if ~useInterpolant

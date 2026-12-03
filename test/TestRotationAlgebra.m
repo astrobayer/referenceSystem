@@ -711,6 +711,50 @@ classdef TestRotationAlgebra < matlab.unittest.TestCase
                 'Gimbal-lock resolution must rebuild R exactly: %.3e', worst));
         end
 
+        function eulerSequenceFromRotation_diagnostics_nearLockStillRebuildsTheMatrix(testCase)
+            % 7.0.x applied the zero assignment to every page with c (or s)
+            % at or below LockTolerance, not only at c = 0, and kept the true
+            % second angle: the rebuild was off by 2*c, 1.87e-7 at c = 9.9e-8,
+            % against a warning that said "still exact". Pages at 0.5 and
+            % 0.99 of the default tolerance must be flagged and rebuild to
+            % 1e-14, for every sequence and both singular values.
+            consumeWarning = onCleanup(@() lastwarn('', ''));
+            c = referenceSystem.attitudeConvention();
+            worst = 0;
+            flagged = true;
+            rng(97);
+            for sequenceName = TestRotationAlgebra.AllSequences
+                c.sequence = sequenceName;
+                letters = char(sequenceName);
+                for fraction = [0.5, 0.99]
+                    offset = asin(fraction*1e-7);
+                    if letters(1) == letters(3)
+                        second = [offset, pi - offset];
+                    else
+                        second = [pi/2 - offset, -pi/2 + offset];
+                    end
+                    for value = second
+                        angles = [(rand(1, 20) - 0.5)*2*pi; ...
+                            repmat(value, 1, 20); (rand(1, 20) - 0.5)*2*pi];
+                        R = referenceSystem.rotationFromEulerSequence(angles, ...
+                            'Convention', c);
+                        warningState = warning('off', ...
+                            'referenceSystem:eulerSequenceFromRotation:gimbalLock');
+                        [back, info] = referenceSystem.eulerSequenceFromRotation(R, ...
+                            'Convention', c);
+                        warning(warningState);
+                        flagged = flagged && all(info.gimbalLock);
+                        rebuilt = referenceSystem.rotationFromEulerSequence(back, ...
+                            'Convention', c);
+                        worst = max(worst, max(abs(rebuilt - R), [], 'all'));
+                    end
+                end
+            end
+            testCase.verifyTrue(flagged, 'Pages inside LockTolerance must be flagged.');
+            testCase.verifyLessThan(worst, 1e-14, sprintf( ...
+                'Near-lock pages must rebuild R to rounding: %.3e', worst));
+        end
+
         function eulerSequenceFromRotation_diagnostics_reportsTheConventionUsed(testCase)
             % NOT eye(3). THE IDENTITY IS AT GIMBAL LOCK FOR EVERY SYMMETRIC
             % SEQUENCE: the six proper-Euler sequences are singular where the

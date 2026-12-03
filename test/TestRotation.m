@@ -776,7 +776,7 @@ classdef TestRotation < matlab.unittest.TestCase
             % 6.8e-10 m/s^2 from UT1 alone at MJD 57791 0h of this fixture
             % (derived in numpy from the fixture's rows). The shoulders now
             % read the centre's cubic. Oracle: invariance of Rddot under h,
-            % which the help claims for every step from 1 s to 1800 s;
+            % which the help claims for every step from 5 s to 1800 s;
             % tolerance the help's 1e-10 m/s^2 budget. 23:59:00 puts the
             % t + 200 s shoulder past the next row.
             testCase.assumeTrue(referenceSystem.mexInfo().built, ...
@@ -1259,6 +1259,25 @@ classdef TestRotation < matlab.unittest.TestCase
     end
 
     methods (Test, TestTags = {'diagnostics'})
+
+        function rotationItrsToGcrs_diagnostics_warnsOfASmallStepForRddot(testCase)
+            % 7.1.0. The help claimed every DifferenceStep from 1 s meets the
+            % 1e-10 m/s^2 budget; the roundoff of the second difference grows
+            % as eps/h^2 and reached 1.16e-9 m/s^2 at h = 1 s on the CI runner.
+            % Below 5 s Rddot now warns; Rdot alone, and 5 s, do not.
+            testCase.assumeTrue(referenceSystem.mexInfo().built, ...
+                'The MEX gateway is not built.');
+            consumeWarning = onCleanup(@() lastwarn('', ''));
+            eop = testCase.cookbookEop();
+            utc = referenceSystem.daySecondToEpoch([57791 43200], "UTC");
+            id = 'referenceSystem:rotationItrsToGcrs:smallDifferenceStep';
+            testCase.verifyWarning(@() referenceSystem.rotationItrsToGcrs(utc, ...
+                'Eop', eop, 'Derivatives', 2, 'DifferenceStep', 1), id);
+            testCase.verifyWarningFree(@() referenceSystem.rotationItrsToGcrs(utc, ...
+                'Eop', eop, 'Derivatives', 1, 'DifferenceStep', 1));
+            testCase.verifyWarningFree(@() referenceSystem.rotationItrsToGcrs(utc, ...
+                'Eop', eop, 'Derivatives', 2, 'DifferenceStep', 5));
+        end
 
         function rotationItrsToGcrs_diagnostics_warnsOnceBeyondTheTable(testCase)
             % THIS TEST ASSERTS A WARNING, SO IT CONSUMES IT. The report lists

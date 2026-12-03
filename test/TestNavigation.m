@@ -829,6 +829,27 @@ classdef TestNavigation < matlab.unittest.TestCase
                 'referenceSystem:graceFoImuIncrements:gapTooLarge');
         end
 
+        function graceFoImuIncrements_contract_refusesAGapInOneSourceGyro(testCase)
+            % 7.0.x checked MaximumGap on the common grid only, which is gyro
+            % 1's tags: 41 records (about 5 s) taken out of gyro 2 were bridged
+            % by pchip without notice while info.largestGap read 0.128 s.
+            % Every source gyro is now held to MaximumGap over the grid span.
+            imu = referenceSystem.readImu1b(testCase.imuFixture());
+            index2 = find(imu.gyroId == 2);
+            keep = true(numel(imu.gyroId), 1);
+            keep(index2(400:440)) = false;
+            imu.gyroId = imu.gyroId(keep);
+            imu.filteredAngle = imu.filteredAngle(keep);
+            imu.qualityFlag = imu.qualityFlag(keep);
+            imu.epoch.day = imu.epoch.day(keep);
+            imu.epoch.sec = imu.epoch.sec(keep);
+            testCase.verifyError(@() referenceSystem.graceFoImuIncrements(imu), ...
+                'referenceSystem:graceFoImuIncrements:gapTooLarge');
+            % The same reading is accepted when the gap is allowed knowingly.
+            deltaTheta = referenceSystem.graceFoImuIncrements(imu, 'MaximumGap', 10);
+            testCase.verifyTrue(all(isfinite(deltaTheta), 'all'));
+        end
+
         function graceFoImuIncrements_contract_allIncrementsWrappedIsNamed(testCase)
             % 7.0.0: a gyro whose every increment exceeds WrapThreshold has no
             % unwrapped neighbour to continue from. That is not too few
