@@ -149,8 +149,7 @@ function ephemeris = readEphemeris(kernelFile, options)
 %   t = referenceSystem.datetimeToEpoch(datetime(2023, 3, 1), "TT");
 %   [~, pool] = referenceSystem.dataFolder();     % kernels: <pool>/SPICE
 %   eph = referenceSystem.readEphemeris(fullfile(pool.SPICE, "de440s.bsp"));
-%   r = referenceSystem.geocentricBodyState("moon", t, Source = "mice", ...
-%       Ephemeris = eph);
+%   r = referenceSystem.geocentricBodyState("moon", t, Ephemeris = eph);
 %
 % KEYWORDS
 %   SPK, kernel, NAIF, MICE, DE440, ephemeris, provenance, digest, furnsh

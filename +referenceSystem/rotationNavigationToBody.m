@@ -1,13 +1,15 @@
-function [R, info] = rotationNavToBody(rollPitchYaw, options)
-%ROTATIONNAVTOBODY Navigation-frame to body-frame rotation from roll, pitch and yaw.
+function [R, info] = rotationNavigationToBody(rollPitchYaw, options)
+%ROTATIONNAVIGATIONTOBODY Navigation-frame to body-frame rotation from roll, pitch and yaw.
 %
-%   R = rotationNavToBody(rollPitchYaw, 'Convention', convention) returns the
-%   3x3xN rotation from the local navigation frame to the body frame. The
-%   convention is REQUIRED and has no default, because the ENU-versus-NED
-%   choice changes what pitch and yaw MEAN, not merely their sign.
+%   R = rotationNavigationToBody(rollPitchYaw, 'Convention', convention)
+%   returns the 3x3xN rotation from the local navigation frame to the body
+%   frame. The convention is REQUIRED and has no default, because the
+%   ENU-versus-NED choice changes what pitch and yaw MEAN, not merely their
+%   sign.
 %
-%   [R, info] = rotationNavToBody(...) also returns which frames the rotation
-%   runs between and the local-level frame the angles were read against.
+%   [R, info] = rotationNavigationToBody(...) also returns which frames the
+%   rotation runs between and the local-level frame the angles were read
+%   against.
 %
 % INPUT ARGUMENTS
 %   Name           Size   Type     Units    Description
@@ -34,8 +36,8 @@ function [R, info] = rotationNavToBody(rollPitchYaw, options)
 %   ----          ----     ----     -----  -----------
 %   R             3x3xN    double   -      Rotation matrices, one page each.
 %   info          1x1      struct   -      Diagnostics.
-%   .fromFrame    1x1      string   -      "NAV".
-%   .toFrame      1x1      string   -      "BODY".
+%   .fromFrame    1x1      string   -      "navigation".
+%   .toFrame      1x1      string   -      "body".
 %   .localFrame   1x1      string   -      "ENU" or "NED", from the convention.
 %   .angleOrder   1x3      string   -      What each input row is.
 %
@@ -44,11 +46,11 @@ function [R, info] = rotationNavToBody(rollPitchYaw, options)
 %   the intrinsic ZYX Euler angles by definition, so this function delegates
 %   wholly to rotationFromRollPitchYaw and adds only the statement of which two
 %   frames the result runs between. That statement is what a navigation user
-%   needs and what a bare Euler-angle function cannot give: NAV and BODY are
-%   frames whose realization the caller supplies (a body frame is defined by
-%   its platform, a nav frame by its origin), so the toolbox validates the
-%   names and requires the defining parameters explicitly rather than
-%   defaulting them.
+%   needs and what a bare Euler-angle function cannot give: the navigation
+%   and body frames are frames whose realization the caller supplies (a body
+%   frame is defined by its platform, a navigation frame by its origin), so
+%   the toolbox validates the names and requires the defining parameters
+%   explicitly rather than defaulting them.
 %
 %   WHY THE CONVENTION IS REQUIRED HERE AND OPTIONAL ELSEWHERE. Under ENU the
 %   third axis is Up and yaw increases from East towards North; under NED it is
@@ -76,9 +78,9 @@ function [R, info] = rotationNavToBody(rollPitchYaw, options)
 %   This function performs no arithmetic of its own, so it adds no error.
 %
 % ERRORS
-%   referenceSystem:rotationNavToBody:conventionRequired
-%   referenceSystem:rotationNavToBody:localFrameRequired
-%   referenceSystem:rotationNavToBody:wrongAngleSize
+%   referenceSystem:rotationNavigationToBody:conventionRequired
+%   referenceSystem:rotationNavigationToBody:localFrameRequired
+%   referenceSystem:rotationNavigationToBody:wrongAngleSize
 %
 % REFERENCES
 %   D. H. Titterton and J. L. Weston (2004), Strapdown Inertial Navigation
@@ -87,7 +89,7 @@ function [R, info] = rotationNavToBody(rollPitchYaw, options)
 %   Integrated Navigation Systems, 2nd ed., Sect. 2.2.
 %
 % EXAMPLE
-%   R = referenceSystem.rotationNavToBody([10; 20; 30], ...
+%   R = referenceSystem.rotationNavigationToBody([10; 20; 30], ...
 %       'Convention', "aerospace", 'AngleUnit', "deg");
 %
 % KEYWORDS
@@ -114,7 +116,7 @@ function [R, info] = rotationNavToBody(rollPitchYaw, options)
     % D67's required 'HelmertConvention' and 'ParameterUnits' on applyHelmert7.
     if (isstring(options.Convention) || ischar(options.Convention)) && ...
             all(strlength(string(options.Convention)) == 0)
-        error('referenceSystem:rotationNavToBody:conventionRequired', ...
+        error('referenceSystem:rotationNavigationToBody:conventionRequired', ...
             ['Convention must be supplied. The ENU and NED local frames give ', ...
             'the same three angles two different meanings - under ENU the ', ...
             'third axis is Up, under NED it is Down - and both produce a ', ...
@@ -126,14 +128,14 @@ function [R, info] = rotationNavToBody(rollPitchYaw, options)
     convention = referenceSystem.attitudeConvention(options.Convention);
 
     if strcmp(convention.localFrame, "none")
-        error('referenceSystem:rotationNavToBody:localFrameRequired', ...
+        error('referenceSystem:rotationNavigationToBody:localFrameRequired', ...
             ['The convention names no local frame. A navigation frame is ', ...
             'either ENU or NED here; "none" says nothing about which axis ', ...
             'pitch and yaw turn about.']);
     end
 
     if size(rollPitchYaw, 1) ~= 3 || ~ismatrix(rollPitchYaw)
-        error('referenceSystem:rotationNavToBody:wrongAngleSize', ...
+        error('referenceSystem:rotationNavigationToBody:wrongAngleSize', ...
             ['rollPitchYaw must be 3xN, one attitude per column; it is %s. ', ...
             'Row 1 is roll, row 2 pitch, row 3 yaw.'], ...
             mat2str(size(rollPitchYaw)));
@@ -146,8 +148,8 @@ function [R, info] = rotationNavToBody(rollPitchYaw, options)
         return
     end
     info = struct( ...
-        'fromFrame', "NAV", ...
-        'toFrame', "BODY", ...
+        'fromFrame', "navigation", ...
+        'toFrame', "body", ...
         'localFrame', convention.localFrame, ...
         'angleOrder', ["roll", "pitch", "yaw"]);
 end

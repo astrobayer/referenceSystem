@@ -109,7 +109,10 @@ direction is the single <code>epochTo(epoch, format)</code>. This deletes the
     <td><code>rotationItrsToGcrs</code></td>
     <td>Signature and output shape both changed; see 2 and 4 above.</td></tr>
 <tr><td><code>dcm_eci2rsw</code>, <code>dcmEci2Rsw</code></td>
-    <td><code>rotationGcrsToRsw</code></td><td></td></tr>
+    <td><code>rotationGcrsToOrbitFrame(r, v, 'Frame', "RSW")</code></td>
+    <td>Named <code>rotationGcrsToRsw</code> before 7.0.0, when
+        <code>'Frame'</code> defaulted to <code>"RSW"</code>; it is now
+        required.</td></tr>
 <tr><td><code>polarMotionMatrix</code></td><td><code>rotationTirsToItrs</code></td>
     <td>Takes <b>radians</b>. Returns the TIRS&rarr;ITRS rotation, which is the
         transpose of the matrix IERS TN36 eq.&nbsp;5.3 calls <i>W</i>.</td></tr>

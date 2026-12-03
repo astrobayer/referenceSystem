@@ -2,7 +2,8 @@ function bodies = ephemerisBodies(options)
 %EPHEMERISBODIES Bodies an ephemeris provider can supply, with their accuracy.
 %
 %   bodies = ephemerisBodies() lists the bodies of the bundled SOFA provider.
-%   bodies = ephemerisBodies(Name, Value) selects a different provider.
+%   bodies = ephemerisBodies(Ephemeris = ephemeris) lists the bodies the
+%   furnished kernel set of a readEphemeris struct covers.
 %
 %   This is the single authority for the mapping from a body NAME to the index
 %   the MEX gateway uses, to the NAIF identifier a kernel uses, and to the
@@ -15,13 +16,13 @@ function bodies = ephemerisBodies(options)
 %   (none)
 %
 % OPTIONAL NAME-VALUE ARGUMENTS
-%   Name         Size    Type      Default   Description
-%   ----         ----    ----      -------   -----------
-%   Source       1x1     string    "sofa"    Provider: "sofa" or "mice".
-%   Ephemeris    1x1     struct    struct([]) Furnished kernel set from
-%                                            readEphemeris. Required for
-%                                            Source "mice"; with "sofa" it is
-%                                            not read and may be omitted.
+%   Name         Size    Type             Default   Description
+%   ----         ----    ----             -------   -----------
+%   Ephemeris    1x1     string|struct    "sofa"    Provider: "sofa" for the
+%                                                   bundled models, or the
+%                                                   struct readEphemeris
+%                                                   returns for the furnished
+%                                                   kernels (MICE).
 %
 % OUTPUT ARGUMENTS
 %   Name              Size   Type     Units  Description
@@ -31,9 +32,9 @@ function bodies = ephemerisBodies(options)
 %   .NaifId           Nx1    double   -      NAIF integer identifier of the body.
 %   .Model            Nx1    string   -      What actually produces the state.
 %   .PositionError    Nx1    double   m      Barycentric position error, RMS.
-%                                            NaN under "mice"; see ACCURACY.
+%                                            NaN for kernels; see ACCURACY.
 %   .VelocityError    Nx1    double   m/s    Barycentric velocity error, RMS.
-%                                            NaN under "mice".
+%                                            NaN for kernels.
 %   .BodyIndex        Nx1    double   -      Gateway index; do not use elsewhere.
 %
 % METHOD
@@ -52,8 +53,8 @@ function bodies = ephemerisBodies(options)
 %   barycentre coincide. For the outer planets they do not, and the SOFA models
 %   do not resolve the difference: Jupiter's system barycentre lies up to about
 %   200 km from the planet centre against a model error of 71700 km, so the
-%   distinction is meaningless at this tier. It is NOT meaningless under the
-%   MICE provider, where the caller must ask for 5 or for 599 deliberately.
+%   distinction is meaningless at this tier. It is NOT meaningless for the
+%   furnished kernels, where the caller must ask for 5 or for 599 deliberately.
 %
 %   PositionError and VelocityError are the model's own published RMS PLUS the
 %   4.6 km and 1.4 mm/s of the Earth's barycentric vector, added LINEARLY rather
@@ -62,7 +63,7 @@ function bodies = ephemerisBodies(options)
 %   defensible bound and a quadrature sum would be a flattering one.
 %
 % ACCURACY
-%   Under "mice" PositionError and VelocityError are NaN: a kernel does not
+%   For a kernel set PositionError and VelocityError are NaN: a kernel does not
 %   state its own accuracy, and readEphemeris does not invent one.
 %
 %   The SOFA figures are those published in the SOFA source headers, not
@@ -91,12 +92,16 @@ function bodies = ephemerisBodies(options)
 %   provider sits ON that floor and is supplied so that the toolbox works with
 %   no kernel download - it needs only the MEX gateway that
 %   setupReferenceSystem builds - and for coarse, simulation and geometry
-%   work. Use the MICE provider for anything that will be compared against
-%   real observations.
+%   work. Use the furnished kernels (Ephemeris = readEphemeris(...)) for
+%   anything that will be compared against real observations.
 %
 % ERRORS
-%   referenceSystem:ephemerisBodies:unknownSource
+%   referenceSystem:ephemerisBodies:unknownEphemeris
+%       Ephemeris is neither "sofa" nor a struct. There is no name for the
+%       kernel path; the readEphemeris struct itself selects it.
 %   referenceSystem:ephemerisBodies:ephemerisRequired
+%       Ephemeris is an empty struct or one without the meta field of a
+%       readEphemeris result.
 %
 % REFERENCES
 %   IAU SOFA release 20231011, iauEpv00, iauPlan94 and iauMoon98 headers.
@@ -121,19 +126,15 @@ function bodies = ephemerisBodies(options)
 % -------------------------------------------------------------------------
 
     arguments
-        options.Source (1,1) string = "sofa"
-        options.Ephemeris struct = struct([])
+        options.Ephemeris = "sofa"
     end
 
-    switch lower(options.Source)
-        case "sofa"
-            bodies = localSofaRegistry();
-        case "mice"
-            bodies = localMiceRegistry(options.Ephemeris);
-        otherwise
-            error('referenceSystem:ephemerisBodies:unknownSource', ...
-                ['Source is "%s"; it must be "sofa" (the bundled models) or ', ...
-                '"mice" (NAIF kernels through cspice_spkezr).'], options.Source);
+    % A name selects the bundled models, a readEphemeris struct the kernels;
+    % anything else is refused there under this function's name.
+    if resolveEphemeris(options.Ephemeris, "sofa", "ephemerisBodies") == "sofa"
+        bodies = localSofaRegistry();
+    else
+        bodies = localKernelRegistry(options.Ephemeris);
     end
 end
 
@@ -173,23 +174,16 @@ function bodies = localSofaRegistry()
         "PositionError", "VelocityError", "BodyIndex"]);
 end
 
-function bodies = localMiceRegistry(ephemeris)
-%LOCALMICEREGISTRY The bodies a furnished kernel set actually covers.
+function bodies = localKernelRegistry(ephemeris)
+%LOCALKERNELREGISTRY The bodies a furnished kernel set actually covers.
 %
 %   The list is NOT hard-coded: it is whatever the furnished kernels contain,
 %   which readEphemeris obtained from cspice_spkobj. A hard-coded list would be
 %   a second authority beside the kernel and would go stale the first time a
-%   different kernel was furnished - finding M-2 in a new place.
-
-    if isempty(ephemeris)
-        error('referenceSystem:ephemerisBodies:ephemerisRequired', ...
-            ['Source "mice" reports the bodies the FURNISHED KERNELS ', ...
-            'contain, so an Ephemeris struct from readEphemeris is ', ...
-            'required. There is no fixed list: de440s.bsp and de440.bsp ', ...
-            'cover different intervals and sb441-n16.bsp adds sixteen ', ...
-            'asteroids, and answering from a table rather than from the ', ...
-            'kernel is how a body gets reported that cannot be evaluated.']);
-    end
+%   different kernel was furnished - finding M-2 in a new place. de440s.bsp
+%   and de440.bsp cover different intervals and sb441-n16.bsp adds sixteen
+%   asteroids; resolveEphemeris has already refused anything but a
+%   readEphemeris struct.
 
     bodies = ephemeris.meta.bodies;
 end

@@ -10,8 +10,8 @@ function [rBcrs, vBcrs, info] = gcrsToBcrs(rGcrs, vGcrs, epoch, options)
 %   velocity, the scaling by the external gravitational potential, the two
 %   acceleration terms and - for "tdbCompatible" - the TT-to-TDB length scale
 %   L_C. Without the acceleration terms this is IERS Conventions (2010)
-%   Eq. (11.19), or Eq. (11.18) with Scale "none". On request the velocity is
-%   transformed with the same resolution's time part.
+%   Eq. (11.19), or Eq. (11.18) with Scale "tcbCompatible". On request the
+%   velocity is transformed with the same resolution's time part.
 %
 %   IT RETURNS THE SAME SEPARATION VECTOR IN DIFFERENT COORDINATES, NOT A
 %   BARYCENTRIC POSITION. See METHOD.
@@ -26,17 +26,19 @@ function [rBcrs, vBcrs, info] = gcrsToBcrs(rGcrs, vGcrs, epoch, options)
 %   epoch   1x1    struct    -      Epoch struct, N entries, any scale but UT1.
 %
 % OPTIONAL NAME-VALUE ARGUMENTS
-%   Name         Size   Type     Default     Description
-%   ----         ----   ----     -------     -----------
-%   Scale        1x1    string   required    "tdbCompatible" (GCRS in
-%                                            TT-compatible and BCRS in
-%                                            TDB-compatible units) or "none"
-%                                            (GCRS in TCG-compatible and BCRS
-%                                            in TCB-compatible units, no L_C
-%                                            scaling). See ERRORS.
-%   Source       1x1    string   "sofa"      Ephemeris provider for U, V and
-%                                            A.
-%   Ephemeris    1x1    struct   struct([])  Kernels, for Source "mice".
+%   Name         Size   Type            Default    Description
+%   ----         ----   ----            -------    -----------
+%   Scale        1x1    string          required   "tdbCompatible" (GCRS in
+%                                                  TT-compatible and BCRS in
+%                                                  TDB-compatible units) or
+%                                                  "tcbCompatible" (GCRS in
+%                                                  TCG-compatible and BCRS
+%                                                  in TCB-compatible units,
+%                                                  no L_C scaling). See
+%                                                  ERRORS.
+%   Ephemeris    1x1    string|struct   "sofa"     Provider for U, V and A:
+%                                                  "sofa", or the struct
+%                                                  readEphemeris returns.
 %
 % OUTPUT ARGUMENTS
 %   Name                   Size   Type     Units    Description
@@ -47,7 +49,7 @@ function [rBcrs, vBcrs, info] = gcrsToBcrs(rGcrs, vGcrs, epoch, options)
 %                                                   vGcrs was [].
 %   info                   1x1    struct   -        Fields listed below.
 %   .scale                 1x1    string   -        The Scale actually applied.
-%   .scaleTerm             1x1    double   1        L_C, or 0 for "none".
+%   .scaleTerm             1x1    double   1        L_C, or 0 for "tcbCompatible".
 %   .externalPotential     1xN    double   m^2/s^2  U at the geocentre.
 %   .potentialBodies       1x1    string   -        Bodies summed into U.
 %   .reference             1x1    string   -        Equations implemented.
@@ -105,7 +107,7 @@ function [rBcrs, vBcrs, info] = gcrsToBcrs(rGcrs, vGcrs, epoch, options)
 %   THE VELOCITY is held to a difference of the position map over the
 %   resolution's own time transformation; see the ACCURACY of bcrsToGcrs:
 %   1.9e-10 m/s, where leaving out the time factor misses by 1.3e-4 m/s under
-%   "none" and 2.0e-5 m/s under "tdbCompatible".
+%   "tcbCompatible" and 2.0e-5 m/s under "tdbCompatible".
 %
 % ERRORS
 %   referenceSystem:gcrsToBcrs:scaleRequired
@@ -117,12 +119,12 @@ function [rBcrs, vBcrs, info] = gcrsToBcrs(rGcrs, vGcrs, epoch, options)
 %   referenceSystem:barycentricBodyState:wrongScale
 %       Raised for a UT1 epoch.
 %   referenceSystem:barycentricBodyState:gatewayMissing
-%   referenceSystem:barycentricBodyState:providerNotAvailable
+%   referenceSystem:barycentricBodyState:miceUnavailable
 %   referenceSystem:barycentricBodyState:staleEphemeris
 %   referenceSystem:geocentricBodyState:gatewayMissing
-%   referenceSystem:geocentricBodyState:providerNotAvailable
+%   referenceSystem:geocentricBodyState:miceUnavailable
 %   referenceSystem:geocentricBodyState:staleEphemeris
-%   referenceSystem:ephemerisBodies:unknownSource
+%   referenceSystem:ephemerisBodies:unknownEphemeris
 %   referenceSystem:ephemerisBodies:ephemerisRequired
 %       From the Earth, Sun and Moon states that supply U, V and A; see
 %       barycentricBodyState for when each is raised.
@@ -162,8 +164,7 @@ function [rBcrs, vBcrs, info] = gcrsToBcrs(rGcrs, vGcrs, epoch, options)
         vGcrs (:,:) double {mustBeReal, mustBeFinite}
         epoch (1,1) struct
         options.Scale (1,1) string = ""
-        options.Source (1,1) string = "sofa"
-        options.Ephemeris struct = struct([])
+        options.Ephemeris = "sofa"
     end
 
     % vGcrs IS REQUIRED AND ITS SIZE IS CHECKED HERE. It cannot have a

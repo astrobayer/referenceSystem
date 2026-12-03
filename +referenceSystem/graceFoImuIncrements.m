@@ -34,41 +34,41 @@ function [deltaTheta, epoch, info] = graceFoImuIncrements(imu, options)
 %   WrapThreshold    1x1    double   180       Increment magnitude, degrees,
 %                                              above which a sample is a
 %                                              counter wrap and not motion.
-%   MaxGap           1x1    double   1         Largest spacing, seconds, that
+%   MaximumGap       1x1    double   1         Largest spacing, seconds, that
 %                                              may be interpolated across.
 %   Alignment        1x1    struct   []        Override for
 %                                              graceFoImuAlignment. Its
 %                                              .satellite must match the data.
 %
 % OUTPUT ARGUMENTS
-%   Name                    Size     Type     Units  Description
-%   ----                    ----     ----     -----  -----------
-%   deltaTheta              3x(N-1)  double   rad    Integral of the body
-%                                                    angular velocity over each
-%                                                    interval, resolved in the
-%                                                    Satellite Frame.
-%   epoch                   1x1      struct   -      Common grid, N entries,
-%                                                    GPS scale.
-%   info                    1x1      struct   -      Diagnostics.
-%   .satellite              1x1      string   -      "C" or "D".
-%   .gyroUsed               1x3      double   -      Always [1 2 3]; see
-%                                                    METHOD, gyro 4.
-%   .gyroPresent            1xG      double   -      What the file held.
-%   .alignmentSource        1x1      string   -      Citation of the tables.
-%   .interpolationMethod    1x1      string   -      Method that ran.
-%   .maxInterpolationShift  1x1      double   s      Largest distance any gyro
-%                                                    sample was moved.
-%   .largestGap             1x1      double   s      Largest grid spacing.
-%   .wrapCount              1x1      double   -      Counter wraps repaired.
-%   .wrap                   1xW      struct   -      One entry per wrap, with
-%                                                    fields gyroId, sampleIndex,
-%                                                    observedJump (deg),
-%                                                    substitutedIncrement (deg)
-%                                                    and impliedSpan (deg).
-%   .gyroFourResidual       1x1      struct   -      .available, and when true
-%                                                    .rms and .largest, rad.
-%   .triadConditionNumber   1x1      double   -      Noise amplification of the
-%                                                    three-axis solve.
+%   Name                        Size     Type     Units  Description
+%   ----                        ----     ----     -----  -----------
+%   deltaTheta                  3x(N-1)  double   rad    Integral of the body
+%                                                        angular velocity over each
+%                                                        interval, resolved in the
+%                                                        Satellite Frame.
+%   epoch                       1x1      struct   -      Common grid, N entries,
+%                                                        GPS scale.
+%   info                        1x1      struct   -      Diagnostics.
+%   .satellite                  1x1      string   -      "C" or "D".
+%   .gyroUsed                   1x3      double   -      Always [1 2 3]; see
+%                                                        METHOD, gyro 4.
+%   .gyroPresent                1xG      double   -      What the file held.
+%   .alignmentSource            1x1      string   -      Citation of the tables.
+%   .interpolationMethod        1x1      string   -      Method that ran.
+%   .largestInterpolationShift  1x1      double   s      Largest distance any gyro
+%                                                        sample was moved.
+%   .largestGap                 1x1      double   s      Largest grid spacing.
+%   .wrapCount                  1x1      double   -      Counter wraps repaired.
+%   .wrap                       1xW      struct   -      One entry per wrap, with
+%                                                        fields gyroId, sampleIndex,
+%                                                        observedJump (deg),
+%                                                        substitutedIncrement (deg)
+%                                                        and impliedSpan (deg).
+%   .gyroFourResidual           1x1      struct   -      .available, and when true
+%                                                        .rms and .largest, rad.
+%   .triadConditionNumber       1x1      double   -      Noise amplification of the
+%                                                        three-axis solve.
 %
 % METHOD
 %   FIVE THINGS HAPPEN, IN THIS ORDER, AND THE ORDER IS THE DESIGN.
@@ -185,6 +185,11 @@ function [deltaTheta, epoch, info] = graceFoImuIncrements(imu, options)
 %   referenceSystem:graceFoImuIncrements:missingGyro
 %   referenceSystem:graceFoImuIncrements:missingField
 %   referenceSystem:graceFoImuIncrements:tooFewSamples
+%       A gyro has fewer than two samples, or the common grid fewer than two
+%       epochs.
+%   referenceSystem:graceFoImuIncrements:allIncrementsWrapped
+%       Every increment of a gyro exceeds WrapThreshold, so no unwrapped
+%       neighbour exists to continue from.
 %   referenceSystem:graceFoImuIncrements:unsortedEpoch
 %   referenceSystem:graceFoImuIncrements:gapTooLarge
 %   referenceSystem:graceFoImuIncrements:epochOutOfRange
@@ -224,7 +229,7 @@ function [deltaTheta, epoch, info] = graceFoImuIncrements(imu, options)
             ["pchip", "spline", "linear"])} = "pchip"
         options.Epoch = []
         options.WrapThreshold (1,1) double {mustBeReal, mustBePositive} = 180
-        options.MaxGap (1,1) double {mustBeReal, mustBePositive} = 1
+        options.MaximumGap (1,1) double {mustBeReal, mustBePositive} = 1
         options.Alignment = []
     end
 
@@ -256,7 +261,7 @@ function [deltaTheta, epoch, info] = graceFoImuIncrements(imu, options)
         imu, recordTime, [triad, 4], options.WrapThreshold);
 
     [gridTime, epoch] = localGrid(baseEpoch, gyroTime, triad, options);
-    localCheckGrid(gridTime, gyroTime, triad, options.MaxGap);
+    localCheckGrid(gridTime, gyroTime, triad, options.MaximumGap);
 
     % Interpolate the CONTINUOUS angle, then difference, so the increments
     % telescope exactly to the total angle turned over the grid.
@@ -361,7 +366,7 @@ function [continuous, wrap] = localUnwrap(t, raw, threshold, gyroId)
         'substitutedIncrement', {}, 'impliedSpan', {});
     if any(wrapped)
         if all(wrapped)
-            error('referenceSystem:graceFoImuIncrements:tooFewSamples', ...
+            error('referenceSystem:graceFoImuIncrements:allIncrementsWrapped', ...
                 ['Every increment of gyro %d exceeds the wrap threshold of ' ...
                  '%g deg, so there is no unwrapped neighbour to continue ' ...
                  'from.'], gyroId, threshold);
@@ -416,7 +421,7 @@ function repeated = localRepeatEpoch(baseEpoch, count)
 end
 
 % -------------------------------------------------------------------------
-function localCheckGrid(gridTime, gyroTime, triad, maxGap)
+function localCheckGrid(gridTime, gyroTime, triad, maximumGap)
     if numel(gridTime) < 2
         error('referenceSystem:graceFoImuIncrements:tooFewSamples', ...
             ['The common grid holds %d epoch(s). At least two are needed to ' ...
@@ -428,12 +433,12 @@ function localCheckGrid(gridTime, gyroTime, triad, maxGap)
             'The common grid is not strictly increasing.');
     end
     largest = max(diff(gridTime));
-    if largest > maxGap
+    if largest > maximumGap
         error('referenceSystem:graceFoImuIncrements:gapTooLarge', ...
-            ['The grid has a spacing of %g s against a MaxGap of %g s. ' ...
+            ['The grid has a spacing of %g s against a MaximumGap of %g s. ' ...
              'Interpolating across it would report the spacecraft''s motion ' ...
-             'over the gap as a measurement of it. Raise MaxGap knowingly or ' ...
-             'split the arc.'], largest, maxGap);
+             'over the gap as a measurement of it. Raise MaximumGap knowingly ' ...
+             'or split the arc.'], largest, maximumGap);
     end
     for k = 1:numel(triad)
         t = gyroTime{triad(k)};
@@ -476,7 +481,7 @@ function info = localDiagnostics(imu, alignment, triad, present, wrap, ...
         'gyroPresent', present, ...
         'alignmentSource', alignment.source, ...
         'interpolationMethod', options.Method, ...
-        'maxInterpolationShift', shift, ...
+        'largestInterpolationShift', shift, ...
         'largestGap', max(diff(gridTime)), ...
         'wrapCount', numel(wrap), ...
         'wrap', wrap, ...

@@ -247,7 +247,8 @@ for.</p>
         <code>iauPlan94</code>). <b>Kilometres, not millimetres</b>, and
         <code>info.positionError</code> carries the figure on every call so it
         is never inferred.</td></tr>
-<tr><td><b>Ephemeris tier <code>"mice"</code></b> (DE440 through SPICE)</td>
+<tr><td><b>Ephemeris tier: the <code>readEphemeris</code> struct</b> (DE440
+        through SPICE)</td>
     <td>metres; checked against a HORIZONS fixture at four bodies and three
         epochs</td>
     <td>The residual measured there is the <b>DE440-minus-DE441</b> difference,
@@ -296,7 +297,7 @@ for.</p>
         U and V enter only through 1/c&sup2;, so the bundled provider's
         2.8&nbsp;mm/s on the Earth's velocity moves the result by
         4.8e-9&nbsp;m.</td></tr>
-<tr><td><code>Scale</code> choice, <code>"none"</code> vs
+<tr><td><code>Scale</code> choice, <code>"tcbCompatible"</code> vs
         <code>"tdbCompatible"</code></td>
     <td>differ by <b>9.5&nbsp;cm</b> at a mid-latitude station</td>
     <td>Ninety-five times the formula's own 1&nbsp;mm and invisible in the
@@ -309,7 +310,7 @@ for.</p>
 <tr><td><code>geocentricBodyState</code> is a coordinate difference</td>
     <td>omitted GCRS term ~6&nbsp;m at the Moon, ~2.2&nbsp;km at the Sun</td>
     <td>Invisible under <code>"sofa"</code> (6&nbsp;m against 10&nbsp;700&nbsp;m);
-        <b>dominant under <code>"mice"</code></b>. Stated on the function rather
+        <b>dominant for the kernels</b>. Stated on the function rather
         than hidden behind a <code>'Frame'</code> option that would be applied
         outside its domain.</td></tr>
 </table>
@@ -334,12 +335,13 @@ for.</p>
     <td><b>2e-6 in matrix elements &asymp; 0.4&nbsp;arcsec</b>, all nine
         bodies</td>
     <td>Table 1 is now bounded twice, by two unrelated authorities.</td></tr>
-<tr><td><b>Domain of <code>Source = "iau"</code></b></td>
+<tr><td><b>Domain of <code>Ephemeris = "iau"</code></b></td>
     <td><b>Table 1 only</b>: the Sun and eight planets</td>
-    <td>Satellites, dwarf and minor planets route through
-        <code>Source = "pck"</code>. Tables&nbsp;2&ndash;3 are deliberately not
+    <td>Satellites, dwarf and minor planets route through the furnished PCK,
+        selected by passing the <code>readEphemeris</code> struct as
+        <code>Ephemeris</code>. Tables&nbsp;2&ndash;3 are deliberately not
         transcribed &mdash; section&nbsp;6 of the report uses the
-        <i>opposite</i> pole convention for them (D100). <b>The two sources
+        <i>opposite</i> pole convention for them (D100). <b>The two providers
         differ in domain, not only in accuracy.</b></td></tr>
 </table>
 
@@ -391,7 +393,7 @@ is eleven times cheaper than that rotation.</p>
 <li><b>IAU 2000B</b> as a fast nutation alternative: 1&nbsp;mas &asymp; 3&nbsp;cm
 is an order worse than the EOP error floor, so it is unusable here (D16).</li>
 <li><b>A bundled geoid grid</b>, for licensing and size reasons (risk R8).</li>
-<li><b>WGCCRE Tables 2 and 3</b> under <code>Source = "iau"</code>; they carry a
+<li><b>WGCCRE Tables 2 and 3</b> under <code>Ephemeris = "iau"</code>; they carry a
 different pole convention and route through the PCK instead (D100).</li>
 <li><b>Partials of R&#775;&#775;</b> with respect to the EOP (D105).</li>
 <li><b>A GCRS frame option on <code>geocentricBodyState</code></b>; the

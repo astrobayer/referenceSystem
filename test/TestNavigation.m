@@ -1,7 +1,7 @@
 classdef TestNavigation < matlab.unittest.TestCase
 %TESTNAVIGATION Layer L5 test suite — navigation frames and strapdown kinematics.
 %
-%   Covers P26: rotationNavToBody, angularVelocityToRotationRate,
+%   Covers P26: rotationNavigationToBody, angularVelocityToRotationRate,
 %   angularVelocityFromRotationRate, integrateAttitude and
 %   wanderAzimuthRotation.
 %
@@ -29,36 +29,36 @@ classdef TestNavigation < matlab.unittest.TestCase
 
     methods (Test, TestTags = {'contract'})
 
-        function rotationNavToBody_contract_requiresTheConvention(testCase)
+        function rotationNavigationToBody_contract_requiresTheConvention(testCase)
             % Decision D36 and the P26 instruction: ENU and NED give the same
             % three angles two different meanings and both produce a valid
             % rotation, so there is nothing at runtime to catch a wrong
             % default. The option therefore has none.
-            testCase.verifyError(@() referenceSystem.rotationNavToBody( ...
+            testCase.verifyError(@() referenceSystem.rotationNavigationToBody( ...
                 [0.1; 0.2; 0.3]), ...
-                'referenceSystem:rotationNavToBody:conventionRequired');
+                'referenceSystem:rotationNavigationToBody:conventionRequired');
         end
 
-        function rotationNavToBody_contract_refusesAnAbsentLocalFrame(testCase)
+        function rotationNavigationToBody_contract_refusesAnAbsentLocalFrame(testCase)
             convention = referenceSystem.attitudeConvention();
             convention.localFrame = "none";
-            testCase.verifyError(@() referenceSystem.rotationNavToBody( ...
+            testCase.verifyError(@() referenceSystem.rotationNavigationToBody( ...
                 [0.1; 0.2; 0.3], 'Convention', convention), ...
-                'referenceSystem:rotationNavToBody:localFrameRequired');
+                'referenceSystem:rotationNavigationToBody:localFrameRequired');
         end
 
-        function rotationNavToBody_contract_namesTheFramesItJoins(testCase)
-            [R, info] = referenceSystem.rotationNavToBody([0.1; 0.2; 0.3], ...
+        function rotationNavigationToBody_contract_namesTheFramesItJoins(testCase)
+            [R, info] = referenceSystem.rotationNavigationToBody([0.1; 0.2; 0.3], ...
                 'Convention', referenceSystem.attitudeConvention("geodetic"));
 
             testCase.verifySize(R, [3 3 1]);
-            testCase.verifyEqual(info.fromFrame, "NAV");
-            testCase.verifyEqual(info.toFrame, "BODY");
+            testCase.verifyEqual(info.fromFrame, "navigation");
+            testCase.verifyEqual(info.toFrame, "body");
             testCase.verifyEqual(info.localFrame, "ENU");
             testCase.verifyEqual(info.angleOrder, ["roll", "pitch", "yaw"]);
         end
 
-        function rotationNavToBody_contract_enuAndNedDifferOnceReferred(testCase)
+        function rotationNavigationToBody_contract_enuAndNedDifferOnceReferred(testCase)
             % RUN 2 CORRECTED THIS TEST, NOT THE CODE. It previously asserted
             % that the two conventions return different MATRICES, and a change
             % made to satisfy it broke the hand-computed ENU literal below -
@@ -73,9 +73,9 @@ classdef TestNavigation < matlab.unittest.TestCase
             angles = [0.1; 0.2; 0.3];
             origin = [0.9075712110370513 0.22689280275926285 100];
 
-            enu = referenceSystem.rotationNavToBody(angles, 'Convention', ...
+            enu = referenceSystem.rotationNavigationToBody(angles, 'Convention', ...
                 referenceSystem.attitudeConvention("geodetic"));
-            ned = referenceSystem.rotationNavToBody(angles, 'Convention', ...
+            ned = referenceSystem.rotationNavigationToBody(angles, 'Convention', ...
                 referenceSystem.attitudeConvention("aerospace"));
 
             testCase.verifyEqual(enu, ned, 'AbsTol', 0, ...
@@ -158,7 +158,7 @@ classdef TestNavigation < matlab.unittest.TestCase
 
     methods (Test, TestTags = {'reference'})
 
-        function rotationNavToBody_reference_matchesTheHandComputedCase(testCase)
+        function rotationNavigationToBody_reference_matchesTheHandComputedCase(testCase)
             % Roll 10, pitch 20, yaw 30 degrees, intrinsic ZYX, frame sense.
             % Literal computed in Python as Rx(roll)*Ry(pitch)*Rz(yaw) with the
             % elementary matrices written out, never through this toolbox.
@@ -167,7 +167,7 @@ classdef TestNavigation < matlab.unittest.TestCase
                 -0.44096961052988237, 0.8825641192593856, 0.16317591116653482; ...
                 0.37852230636979245, 0.018028311236297258, 0.92541657839832336];
 
-            R = referenceSystem.rotationNavToBody([10; 20; 30], ...
+            R = referenceSystem.rotationNavigationToBody([10; 20; 30], ...
                 'AngleUnit', "deg", 'Convention', ...
                 referenceSystem.attitudeConvention("geodetic"));
 
@@ -294,7 +294,7 @@ classdef TestNavigation < matlab.unittest.TestCase
             R = referenceSystem.rotationFromQuaternion(q);
             omega = (rand(3, n) - 0.5)*0.2;
 
-            for resolution = ["body", "reference"]
+            for resolution = ["body", "navigation"]
                 Rdot = referenceSystem.angularVelocityToRotationRate(R, ...
                     omega, 'Resolution', resolution);
                 recovered = referenceSystem.angularVelocityFromRotationRate( ...
@@ -320,7 +320,7 @@ classdef TestNavigation < matlab.unittest.TestCase
             R = referenceSystem.rotationFromQuaternion(randn(4, n));
             omega = (rand(3, n) - 0.5)*0.2;
 
-            for resolution = ["body", "reference"]
+            for resolution = ["body", "navigation"]
                 Rdot = referenceSystem.angularVelocityToRotationRate(R, ...
                     omega, 'Resolution', resolution);
                 residual = TestPerformance.rotationRateSkewResidual(R, Rdot);
@@ -399,7 +399,7 @@ classdef TestNavigation < matlab.unittest.TestCase
             rotationVector = referenceSystem.integrateAttitude(truth(:, 1), ...
                 omega, epoch, 'Method', "rotationVector");
             rungeKutta = referenceSystem.integrateAttitude(truth(:, 1), ...
-                omega, epoch, 'Method', "quaternionRk4");
+                omega, epoch, 'Method', "rungeKutta4");
 
             separation = TestNavigation.angleBetween(rotationVector(:, end), ...
                 rungeKutta(:, end));
@@ -671,7 +671,7 @@ classdef TestNavigation < matlab.unittest.TestCase
 
     methods (Test, TestTags = {'precision'})
 
-        function rotationNavToBody_precision_roundTripsThroughRollPitchYaw(testCase)
+        function rotationNavigationToBody_precision_roundTripsThroughRollPitchYaw(testCase)
             % The matrix must give its own angles back. Driven over a spread
             % that stays clear of pitch = +-pi/2, where the ZYX sequence is
             % singular and roll and yaw are not separately defined - that is a
@@ -683,7 +683,7 @@ classdef TestNavigation < matlab.unittest.TestCase
             yaw = linspace(-3.0, 3.0, 25);
             rollPitchYaw = [roll; pitch; yaw];
 
-            R = referenceSystem.rotationNavToBody(rollPitchYaw, ...
+            R = referenceSystem.rotationNavigationToBody(rollPitchYaw, ...
                 'Convention', convention);
             back = referenceSystem.rollPitchYawFromRotation(R, ...
                 'Convention', convention);
@@ -721,7 +721,7 @@ classdef TestNavigation < matlab.unittest.TestCase
             testCase.verifyEqual(numel(imu.gyroId), info.recordCount);
             testCase.verifyEqual(numel(imu.filteredAngle), info.recordCount);
             testCase.verifyEqual(numel(imu.epoch.day), info.recordCount);
-            testCase.verifyEqual(info.gyroIdPresent, [1 2 3], ...
+            testCase.verifyEqual(info.gyroPresent, [1 2 3], ...
                 'The shipped product carries three gyros and no fourth.');
             testCase.verifyEqual(info.recordsPerGyro, [961 960 960]);
         end
@@ -795,13 +795,26 @@ classdef TestNavigation < matlab.unittest.TestCase
                 'referenceSystem:graceFoImuIncrements:alignmentMismatch');
         end
 
-        function graceFoImuIncrements_contract_refusesAGapLargerThanMaxGap(testCase)
+        function graceFoImuIncrements_contract_refusesAGapLargerThanMaximumGap(testCase)
             % Interpolating across a gap reports the spacecraft's motion over it
             % as a measurement of it, so the default refuses beyond one second.
             imu = referenceSystem.readImu1b(testCase.imuFixture());
             testCase.verifyError(@() referenceSystem.graceFoImuIncrements(imu, ...
-                'MaxGap', 0.05), ...
+                'MaximumGap', 0.05), ...
                 'referenceSystem:graceFoImuIncrements:gapTooLarge');
+        end
+
+        function graceFoImuIncrements_contract_allIncrementsWrappedIsNamed(testCase)
+            % 7.0.0: a gyro whose every increment exceeds WrapThreshold has no
+            % unwrapped neighbour to continue from. That is not too few
+            % samples - the synthetic reading holds 41 per gyro - so it has
+            % its own identifier. Fails on the old code, which raised
+            % tooFewSamples here.
+            imu = TestNavigation.syntheticReading([0.01; 0.02; 0.03], ...
+                false, false);
+            testCase.verifyError(@() referenceSystem.graceFoImuIncrements(imu, ...
+                'WrapThreshold', 1e-9), ...
+                'referenceSystem:graceFoImuIncrements:allIncrementsWrapped');
         end
 
         function graceFoImuIncrements_contract_oneFewerIncrementThanEpoch(testCase)
@@ -1127,7 +1140,7 @@ classdef TestNavigation < matlab.unittest.TestCase
             testCase.verifyError(@() ...
                 referenceSystem.integrateAttitudeIncrements([1; 0; 0; 0], ...
                 deltaTheta, epoch), ...
-                'referenceSystem:integrateAttitudeIncrements:samplesNotIncreasing');
+                'referenceSystem:integrateAttitudeIncrements:epochsNotIncreasing');
         end
 
         function integrateAttitudeIncrements_contract_honoursScalarLastLayout(testCase)
@@ -1513,7 +1526,7 @@ classdef TestNavigation < matlab.unittest.TestCase
                 'qualityFlag', repmat("00000000", numel(gyroId), 1), ...
                 'satellite', "C", ...
                 'meta', struct('file', "synthetic", 'product', "IMU1B", ...
-                    'timeReference', "G", 'angleUnit', "degrees", ...
+                    'timeReference', "G", 'angleUnit', "deg", ...
                     'declaredRecordCount', numel(gyroId)));
         end
 

@@ -20,7 +20,7 @@ function [position, velocity, info] = bodyState(body, epoch, options, ...
 %   ----           ----   ----      -----  -----------
 %   body           1x1    string    -      Body name, any case. Validated here.
 %   epoch          1x1    struct    -      Epoch struct, N entries. Validated here.
-%   options        1x1    struct    -      Source and Ephemeris, from the caller's
+%   options        1x1    struct    -      Ephemeris, from the caller's
 %                                          arguments block.
 %   origin         1x1    string    -      "barycentre" or "geocentre".
 %   functionName   1x1    string    -      Public caller, for the identifiers.
@@ -49,7 +49,8 @@ function [position, velocity, info] = bodyState(body, epoch, options, ...
 %   referenceSystem:<caller>:unknownBody
 %   referenceSystem:<caller>:wrongScale
 %   referenceSystem:<caller>:gatewayMissing
-%   referenceSystem:<caller>:providerNotAvailable
+%   referenceSystem:<caller>:miceUnavailable
+%   referenceSystem:<caller>:ephemerisRequired
 %
 % REFERENCES
 %   Handover sections C.2 (identifiers), C.5 rule 2 (private helpers), C.6.
@@ -68,15 +69,22 @@ function [position, velocity, info] = bodyState(body, epoch, options, ...
 % Created: 2026-07-28 10:40 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
-    registry = referenceSystem.ephemerisBodies(Source = options.Source, ...
-        Ephemeris = options.Ephemeris);
+    % ephemerisBodies validates the Ephemeris value, so past this line it is
+    % either "sofa" or a readEphemeris struct.
+    registry = referenceSystem.ephemerisBodies(Ephemeris = options.Ephemeris);
+    useKernels = isstruct(options.Ephemeris);
+    if useKernels
+        source = "mice";
+    else
+        source = "sofa";
+    end
 
     row = find(strcmpi(registry.Body, body), 1);
     if isempty(row)
         error(sprintf('referenceSystem:%s:unknownBody', functionName), ...
             ['Body "%s" is not supplied by source "%s". Supported: %s. ', ...
             'ephemerisBodies lists them with their accuracy.'], ...
-            body, options.Source, strjoin(registry.Body, ", "));
+            body, source, strjoin(registry.Body, ", "));
     end
     entry = registry(row, :);
 
@@ -93,20 +101,16 @@ function [position, velocity, info] = bodyState(body, epoch, options, ...
 
     originIndex = double(origin == "geocentre");
 
-    switch lower(options.Source)
-        case "sofa"
-            [state, status] = localSofaState(tdb, entry.BodyIndex, ...
-                originIndex, functionName);
-            frameBiasApplied = false;
-        case "mice"
-            [state, status] = localMiceState(tdb, entry, originIndex, ...
-                options.Ephemeris, functionName);
-            frameBiasApplied = true;
-        otherwise
-            % Unreachable: ephemerisBodies has already rejected it above. Kept
-            % so that a source added there without an arm here fails loudly.
-            error(sprintf('referenceSystem:%s:providerNotAvailable', ...
-                functionName), 'Source "%s" has no arm here.', options.Source);
+    if useKernels
+        [state, status] = localMiceState(tdb, entry, originIndex, ...
+            options.Ephemeris, functionName);
+        % SPICE 'J2000' is realised as the ICRF: aligned, with no bias applied.
+        icrfAligned = true;
+    else
+        [state, status] = localSofaState(tdb, entry.BodyIndex, ...
+            originIndex, functionName);
+        % iauPlan94 is on the J2000 mean equator and no bias is applied.
+        icrfAligned = false;
     end
 
     position = state(1:3, :);
@@ -114,25 +118,26 @@ function [position, velocity, info] = bodyState(body, epoch, options, ...
 
     localReportStatus(status, functionName);
 
+    % The frame is the BCRS in both cases; the origin is what differs, and
+    % geocentricBodyState's ACCURACY says why that is not a GCRS state.
+    frameName = "BCRS";
     if origin == "geocentre"
-        frameName = "BCRS coordinate difference from the geocentre";
         originName = "Earth centre of mass";
     else
-        frameName = "BCRS";
         originName = "solar system barycentre";
     end
 
     info = struct( ...
         'body', entry.Body, ...
         'naifId', entry.NaifId, ...
-        'source', lower(options.Source), ...
+        'source', source, ...
         'model', entry.Model, ...
         'frame', frameName, ...
         'origin', originName, ...
         'epochScale', "TDB", ...
         'positionError', entry.PositionError, ...
         'velocityError', entry.VelocityError, ...
-        'frameBiasApplied', frameBiasApplied);
+        'icrfAligned', icrfAligned);
 end
 
 % =========================== local functions ===========================
@@ -166,17 +171,20 @@ function [state, status] = localMiceState(tdb, entry, originIndex, ...
 %   why this function converts in MATLAB and hands over a number.
 
     if isempty(ephemeris)
-        error(sprintf('referenceSystem:%s:providerNotAvailable', functionName), ...
-            ['Source "mice" needs a furnished kernel set. Call ', ...
+        % Unreachable: ephemerisBodies has already refused an empty struct.
+        % Kept so that a caller reaching here another way fails loudly.
+        error(sprintf('referenceSystem:%s:ephemerisRequired', functionName), ...
+            ['The kernel path needs a furnished kernel set. Call ', ...
             'readEphemeris first and pass its result as Ephemeris.']);
     end
     if exist('cspice_spkezr', 'file') ~= 2 && exist('cspice_spkezr', 'file') ~= 3
-        error(sprintf('referenceSystem:%s:providerNotAvailable', functionName), ...
-            ['Source "mice" needs the NAIF MICE toolkit on the MATLAB path ', ...
-            'and cspice_spkezr was not found. MICE is free and is at ', ...
+        error(sprintf('referenceSystem:%s:miceUnavailable', functionName), ...
+            ['An Ephemeris struct selects the furnished kernels, which need ', ...
+            'the NAIF MICE toolkit on the MATLAB path, and cspice_spkezr was ', ...
+            'not found. MICE is free and is at ', ...
             'https://naif.jpl.nasa.gov/naif/toolkit_MATLAB.html . The ', ...
-            'bundled Source "sofa" needs nothing and works out of the box, ', ...
-            'at the accuracy ephemerisBodies tabulates.']);
+            'bundled Ephemeris "sofa" needs nothing and works out of the ', ...
+            'box, at the accuracy ephemerisBodies tabulates.']);
     end
     requireFurnished(ephemeris, functionName);
 

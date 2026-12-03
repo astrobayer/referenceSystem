@@ -178,8 +178,8 @@ function [y, info] = convertCoordinates(x, fromFrame, toFrame, options)
 %   parameter, and its only edge would run from GCRS, which is excluded above -
 %   so as a node it would be permanently unreachable and every request for it
 %   would return :noPath, which says nothing useful. It raises
-%   :useRotationFunction naming rotationGcrsToRsw instead. A good error beats a
-%   dead node.
+%   :useRotationFunction naming rotationGcrsToOrbitFrame instead. A good error
+%   beats a dead node.
 %
 %   UTM IS LOSSY AND SAYS SO. The projection carries no height, so
 %   utmToGeodetic returns two columns and a path leaving UTM cannot continue to
@@ -491,7 +491,7 @@ function canonical = canonicalNode(name, adjacency)
             'graph: the same point has a different orbit frame for every ', ...
             'satellite that sees it. Its one edge would run from the GCRS, ', ...
             'which is excluded above. Use:\n', ...
-            '    R = referenceSystem.rotationGcrsToRsw(r, v, ''Frame'', "%s");\n', ...
+            '    R = referenceSystem.rotationGcrsToOrbitFrame(r, v, ''Frame'', "%s");\n', ...
             '    y = referenceSystem.applyRotation(R, x.'').'';\n', ...
             'applyRotation takes one point per COLUMN; this function takes ', ...
             'one per row.'], name, rswFrameName(requested));
@@ -734,9 +734,10 @@ function [y, velocity, zone, hemisphere, latitudeBand] = applyEdge(edge, x, ...
 end
 
 function frameName = rswFrameName(requested)
-%RSWFRAMENAME The rotationGcrsToRsw Frame value for a refused orbit frame.
-%   RTN is the same frame as RSW under another name, and rotationGcrsToRsw
-%   accepts only RSW, LVLH and NTW, so the recipe must not name RTN.
+%RSWFRAMENAME The rotationGcrsToOrbitFrame Frame value for a refused orbit frame.
+%   RTN is the same frame as RSW under another name, and
+%   rotationGcrsToOrbitFrame accepts only RSW, LVLH and NTW, so the recipe must
+%   not name RTN.
 
     frameName = requested;
     if strcmp(requested, "RTN")

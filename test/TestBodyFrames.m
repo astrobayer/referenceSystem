@@ -114,39 +114,43 @@ classdef TestBodyFrames < matlab.unittest.TestCase
         function bodyRotationElements_contract_pckStillRefusesTheEarthAndMoon(testCase)
             % THE REFUSAL FOLLOWS THE BODY INTO THE KERNEL PROVIDER. pck00011
             % still carries IAU_EARTH and IAU_MOON, both the low-precision
-            % models the 2015 report removed, so letting Source "pck" answer
-            % for them would reintroduce through a second door exactly what
-            % Source "iau" refuses at the first.
+            % models the 2015 report removed, so letting the PCK answer for
+            % them would reintroduce through a second door exactly what
+            % Ephemeris "iau" refuses at the first. The refusal comes before
+            % any kernel is read, so a stand-in struct with the meta field of
+            % a readEphemeris result reaches it without MICE.
+            standIn = struct('meta', struct());
             testCase.verifyError( ...
                 @() referenceSystem.bodyRotationElements("moon", ...
-                testCase.sampleEpoch(1), Source = "pck"), ...
+                testCase.sampleEpoch(1), Ephemeris = standIn), ...
                 'referenceSystem:bodyRotationElements:moonNotTabulated');
             testCase.verifyError( ...
                 @() referenceSystem.bodyRotationElements("earth", ...
-                testCase.sampleEpoch(1), Source = "pck"), ...
+                testCase.sampleEpoch(1), Ephemeris = standIn), ...
                 'referenceSystem:bodyRotationElements:earthNotTabulated');
         end
 
         function bodyRotationElements_contract_pckWithoutKernelsIsRefusedClearly(testCase)
             % The seam must refuse with a message that names what is missing,
-            % on a machine that has neither MICE nor the kernels.
-            try
-                referenceSystem.bodyRotationElements("phobos", ...
-                    testCase.sampleEpoch(1), Source = "pck");
-                testCase.verifyFail('Source "pck" needs an Ephemeris.');
-            catch failure
-                testCase.verifyTrue(ismember(failure.identifier, ...
-                    {'referenceSystem:bodyRotationElements:ephemerisRequired', ...
-                    'referenceSystem:bodyRotationElements:miceUnavailable'}), ...
-                    ['Unexpected identifier ' failure.identifier]);
-            end
+            % on a machine that has neither MICE nor the kernels: an empty
+            % struct is not a furnished kernel set.
+            testCase.verifyError( ...
+                @() referenceSystem.bodyRotationElements("phobos", ...
+                testCase.sampleEpoch(1), Ephemeris = struct([])), ...
+                'referenceSystem:bodyRotationElements:ephemerisRequired');
         end
 
-        function bodyRotationElements_contract_unknownSourceIsRefused(testCase)
-            testCase.verifyError( ...
-                @() referenceSystem.bodyRotationElements("mars", ...
-                testCase.sampleEpoch(1), Source = "spice"), ...
-                'referenceSystem:bodyRotationElements:unknownSource');
+        function bodyRotationElements_contract_unknownEphemerisIsRefused(testCase)
+            % 7.0.0: one Ephemeris option, "iau" or a readEphemeris struct.
+            % The pre-7.0.0 provider name "pck" is refused rather than read
+            % as a request for the kernels, which only the struct can make.
+            for value = ["spice", "pck", "sofa"]
+                testCase.verifyError( ...
+                    @() referenceSystem.bodyRotationElements("mars", ...
+                    testCase.sampleEpoch(1), Ephemeris = value), ...
+                    'referenceSystem:bodyRotationElements:unknownEphemeris', ...
+                    sprintf('Ephemeris = "%s" must be refused.', value));
+            end
         end
 
         function bodyRotationElements_contract_shapeAndInfoFields(testCase)
@@ -229,8 +233,9 @@ classdef TestBodyFrames < matlab.unittest.TestCase
                 % meanings behind one output. The message must say so.
                 testCase.verifySubstring(failure.message, 'RIGHT-HAND-RULE');
                 % And it must name the way out: Phobos resolves under the
-                % kernel provider.
-                testCase.verifySubstring(failure.message, 'Source = "pck"');
+                % kernel provider, selected by a readEphemeris struct.
+                testCase.verifySubstring(failure.message, ...
+                    'Ephemeris set to the struct readEphemeris returns');
             end
         end
 
@@ -553,7 +558,7 @@ classdef TestBodyFrames < matlab.unittest.TestCase
             % by NAIF from the report independently of this toolbox's
             % transcription. For the Table 1 bodies BOTH providers exist, so
             % they can be compared - and they travel in opposite directions:
-            % "iau" assembles a rotation from transcribed angles, "pck" derives
+            % "iau" assembles a rotation from transcribed angles, the PCK derives
             % angles from a rotation SPICE built. A mistyped digit anywhere in
             % Table 1 fails here.
             %
@@ -566,7 +571,7 @@ classdef TestBodyFrames < matlab.unittest.TestCase
             for name = ["sun", testCase.orbitingBody]
                 bundled = referenceSystem.rotationIcrfToBodyFixed(name, epoch);
                 fromKernel = referenceSystem.rotationIcrfToBodyFixed(name, ...
-                    epoch, Source = "pck", Ephemeris = ephemeris);
+                    epoch, Ephemeris = ephemeris);
 
                 % AbsTol 2e-6 on matrix elements is about 0.4 arcsec, which
                 % bounds the LAST TABULATED DIGIT of the report rather than any
@@ -588,7 +593,7 @@ classdef TestBodyFrames < matlab.unittest.TestCase
 
             for name = ["phobos", "io", "titan", "ceres", "vesta"]
                 rotation = referenceSystem.rotationIcrfToBodyFixed(name, ...
-                    epoch, Source = "pck", Ephemeris = ephemeris);
+                    epoch, Ephemeris = ephemeris);
                 % AbsTol 1e-12: SPICE returns an orthonormal matrix and this
                 % bounds its roundoff, not any model.
                 testCase.verifyEqual(rotation*rotation.', eye(3), ...

@@ -7,7 +7,7 @@ function [q, info, convention] = integrateAttitude(initialQuaternion, omega, ...
 %   frame relative to the NAVIGATION frame, RESOLVED IN THE BODY FRAME, tagged
 %   by the N epochs, and returns the 4xN attitude at each of them.
 %
-%   q = integrateAttitude(..., 'Method', "quaternionRk4") integrates the
+%   q = integrateAttitude(..., 'Method', "rungeKutta4") integrates the
 %   quaternion differential equation instead of exponentiating a rotation
 %   vector. See ACCURACY: on a sampled rate series the two agree closely, and
 %   the reason is worth reading before choosing.
@@ -33,7 +33,7 @@ function [q, info, convention] = integrateAttitude(initialQuaternion, omega, ...
 %   Name              Size   Type            Default            Description
 %   ----              ----   ----            -------            -----------
 %   Method            1x1    string          "rotationVector"   "rotationVector"
-%                                                               or "quaternionRk4".
+%                                                               or "rungeKutta4".
 %   Convention        1x1    string|struct   "geodetic"         .quaternionOrder is
 %                                                               read; see METHOD.
 %   ConingCorrection  1x1    logical         true               Include the coning
@@ -120,7 +120,7 @@ function [q, info, convention] = integrateAttitude(initialQuaternion, omega, ...
 %       method                          error [rad]   drift [arcsec/h]
 %       ------                          -----------   ----------------
 %       rotationVector                  8.85e-06      65.7
-%       quaternionRk4                   8.85e-06      65.7
+%       rungeKutta4                     8.85e-06      65.7
 %       rotationVector, coning dropped  1.77e-05      131.4
 %
 %   THE HEADLINE FIGURE IS NOT THE INTERESTING ONE, AND QUOTING IT ALONE WOULD
@@ -164,7 +164,7 @@ function [q, info, convention] = integrateAttitude(initialQuaternion, omega, ...
 %   referenceSystem:integrateAttitude:wrongVelocitySize
 %   referenceSystem:integrateAttitude:sizeMismatch
 %   referenceSystem:integrateAttitude:tooFewSamples
-%   referenceSystem:integrateAttitude:samplesNotIncreasing
+%   referenceSystem:integrateAttitude:epochsNotIncreasing
 %   referenceSystem:addSeconds:leapSecondCrossed
 %       Raised on this function's behalf for a leap-bearing scale whose span
 %       crosses a leap second.
@@ -187,7 +187,7 @@ function [q, info, convention] = integrateAttitude(initialQuaternion, omega, ...
 %   strapdown, attitude, gyro, coning, rotation vector, quaternion, IMU,
 %   inertial navigation, propagation
 %
-% See also ANGULARVELOCITYTOROTATIONRATE, INTERPOLATEQUATERNIONS, ROTATIONNAVTOBODY.
+% See also ANGULARVELOCITYTOROTATIONRATE, INTERPOLATEQUATERNIONS, ROTATIONNAVIGATIONTOBODY.
 %
 % -------------------------------------------------------------------------
 % referenceSystem v7.0
@@ -200,7 +200,7 @@ function [q, info, convention] = integrateAttitude(initialQuaternion, omega, ...
         omega double {mustBeReal, mustBeFinite}
         epoch (1,1) struct
         options.Method (1,1) string {mustBeMember(options.Method, ...
-            ["rotationVector", "quaternionRk4"])} = "rotationVector"
+            ["rotationVector", "rungeKutta4"])} = "rotationVector"
         options.Convention = "geodetic"
         options.ConingCorrection (1,1) logical = true
         options.RenormalizeEvery (1,1) double {mustBeInteger, ...

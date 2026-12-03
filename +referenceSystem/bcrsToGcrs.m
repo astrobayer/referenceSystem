@@ -23,17 +23,20 @@ function [rGcrs, vGcrs, info] = bcrsToGcrs(rBcrs, vBcrs, epoch, options)
 %   epoch   1x1    struct    -      Epoch struct, N entries, any scale but UT1.
 %
 % OPTIONAL NAME-VALUE ARGUMENTS
-%   Name         Size   Type     Default     Description
-%   ----         ----   ----     -------     -----------
-%   Scale        1x1    string   required    "tdbCompatible" (GCRS in
-%                                            TT-compatible and BCRS in
-%                                            TDB-compatible units) or "none"
-%                                            (GCRS in TCG-compatible and BCRS
-%                                            in TCB-compatible units, no L_C
-%                                            scaling). See ERRORS.
-%   Source       1x1    string   "sofa"      Ephemeris provider for U, V and
-%                                            A; see gcrsToBcrs.
-%   Ephemeris    1x1    struct   struct([])  Kernels, for Source "mice".
+%   Name         Size   Type            Default    Description
+%   ----         ----   ----            -------    -----------
+%   Scale        1x1    string          required   "tdbCompatible" (GCRS in
+%                                                  TT-compatible and BCRS in
+%                                                  TDB-compatible units) or
+%                                                  "tcbCompatible" (GCRS in
+%                                                  TCG-compatible and BCRS
+%                                                  in TCB-compatible units,
+%                                                  no L_C scaling). See
+%                                                  ERRORS.
+%   Ephemeris    1x1    string|struct   "sofa"     Provider for U, V and A:
+%                                                  "sofa", or the struct
+%                                                  readEphemeris returns; see
+%                                                  gcrsToBcrs.
 %
 % OUTPUT ARGUMENTS
 %   Name    Size   Type     Units  Description
@@ -58,9 +61,9 @@ function [rGcrs, vGcrs, info] = bcrsToGcrs(rBcrs, vBcrs, epoch, options)
 %   is divided by the GCRS time elapsed between the two events, formed from
 %   the time part of Resolution B1.3 - 2h less the integral of
 %   |V|^2/2 + U and the change in V.r, over c^2. Measured on a 7.6 km/s
-%   trajectory at h = 50 s: 1.8e-10 m/s under "none" and 1.9e-10 m/s under
-%   "tdbCompatible". Without the dT/dt factor the velocity missed the same
-%   oracle by 1.3e-4 m/s and 2.0e-5 m/s.
+%   trajectory at h = 50 s: 1.8e-10 m/s under "tcbCompatible" and 1.9e-10 m/s
+%   under "tdbCompatible". Without the dT/dt factor the velocity missed the
+%   same oracle by 1.3e-4 m/s and 2.0e-5 m/s.
 %
 % ERRORS
 %   referenceSystem:bcrsToGcrs:scaleRequired
@@ -69,12 +72,12 @@ function [rGcrs, vGcrs, info] = bcrsToGcrs(rBcrs, vBcrs, epoch, options)
 %   referenceSystem:barycentricBodyState:wrongScale
 %       Raised for a UT1 epoch.
 %   referenceSystem:barycentricBodyState:gatewayMissing
-%   referenceSystem:barycentricBodyState:providerNotAvailable
+%   referenceSystem:barycentricBodyState:miceUnavailable
 %   referenceSystem:barycentricBodyState:staleEphemeris
 %   referenceSystem:geocentricBodyState:gatewayMissing
-%   referenceSystem:geocentricBodyState:providerNotAvailable
+%   referenceSystem:geocentricBodyState:miceUnavailable
 %   referenceSystem:geocentricBodyState:staleEphemeris
-%   referenceSystem:ephemerisBodies:unknownSource
+%   referenceSystem:ephemerisBodies:unknownEphemeris
 %   referenceSystem:ephemerisBodies:ephemerisRequired
 %       From the Earth, Sun and Moon states that supply U, V and A; see
 %       barycentricBodyState for when each is raised.
@@ -114,8 +117,7 @@ function [rGcrs, vGcrs, info] = bcrsToGcrs(rBcrs, vBcrs, epoch, options)
         vBcrs (:,:) double {mustBeReal, mustBeFinite}
         epoch (1,1) struct
         options.Scale (1,1) string = ""
-        options.Source (1,1) string = "sofa"
-        options.Ephemeris struct = struct([])
+        options.Ephemeris = "sofa"
     end
 
     % vBcrs IS REQUIRED AND ITS SIZE IS CHECKED HERE. It cannot have a

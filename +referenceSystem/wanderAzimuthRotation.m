@@ -187,7 +187,7 @@ function [R, rates, info] = wanderAzimuthRotation(origin, wanderAngle, options)
 %   wander azimuth, free azimuth, local level, transport rate, earth rate,
 %   strapdown, inertial navigation, polar, ENU, NED, ECEF, ITRS
 %
-% See also ROTATIONITRSTOENU, ROTATIONITRSTONED, ROTATIONNAVTOBODY,
+% See also ROTATIONITRSTOENU, ROTATIONITRSTONED, ROTATIONNAVIGATIONTOBODY,
 %   INTEGRATEATTITUDE, IERSCONSTANTS.
 %
 % -------------------------------------------------------------------------

@@ -5,9 +5,8 @@ function [omega, info, convention] = angularVelocityFromRotationRate(R, Rdot, op
 %   velocity of the BODY frame relative to the NAVIGATION frame, RESOLVED IN
 %   THE BODY FRAME, that produces the given rate of the 3x3xN rotation R.
 %
-%   omega = angularVelocityFromRotationRate(R, Rdot, 'Resolution', "reference")
-%   resolves it in the navigation frame instead; "reference" names the frame
-%   R maps FROM, which is the navigation frame.
+%   omega = angularVelocityFromRotationRate(R, Rdot, 'Resolution', "navigation")
+%   resolves it in the navigation frame instead, the frame R maps FROM.
 %
 %   [omega, info] = angularVelocityFromRotationRate(R, Rdot) also returns how
 %   far the supplied pair was from a consistent rotation and rate.
@@ -25,9 +24,9 @@ function [omega, info, convention] = angularVelocityFromRotationRate(R, Rdot, op
 % OPTIONAL NAME-VALUE ARGUMENTS
 %   Name         Size   Type            Default      Description
 %   ----         ----   ----            -------      -----------
-%   Resolution   1x1    string          "body"       "body" or "reference"
-%                                                    (the navigation
-%                                                    frame).
+%   Resolution   1x1    string          "body"       "body" or "navigation":
+%                                                    the frame omega is
+%                                                    resolved in.
 %   Convention   1x1    string|struct   "geodetic"   .sense is read.
 %
 % OUTPUT ARGUMENTS
@@ -52,7 +51,7 @@ function [omega, info, convention] = angularVelocityFromRotationRate(R, Rdot, op
 %       resolution   from            Omega recovered as
 %       ----------   ----            ------------------
 %       body         Rdot = -Omega R  -Rdot * R'
-%       reference    Rdot = -R Omega  -R' * Rdot
+%       navigation   Rdot = -R Omega  -R' * Rdot
 %
 %   and omega is read out of the skew matrix as [S(3,2); S(1,3); S(2,1)].
 %
@@ -94,7 +93,7 @@ function [omega, info, convention] = angularVelocityFromRotationRate(R, Rdot, op
 %
 % EXAMPLE
 %   convention = referenceSystem.attitudeConvention("aerospace");
-%   R = referenceSystem.rotationNavToBody([0.01; 0.02; 0.03], ...
+%   R = referenceSystem.rotationNavigationToBody([0.01; 0.02; 0.03], ...
 %       'Convention', convention);
 %   Rdot = referenceSystem.angularVelocityToRotationRate(R, [0.1; 0; 0], ...
 %       'Convention', convention);
@@ -117,7 +116,7 @@ function [omega, info, convention] = angularVelocityFromRotationRate(R, Rdot, op
         R double {mustBeReal, mustBeFinite}
         Rdot double {mustBeReal, mustBeFinite}
         options.Resolution (1,1) string {mustBeMember(options.Resolution, ...
-            ["body", "reference"])} = "body"
+            ["body", "navigation"])} = "body"
         options.Convention = "geodetic"
     end
 

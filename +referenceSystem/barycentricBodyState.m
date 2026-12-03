@@ -16,11 +16,12 @@ function [position, velocity, info] = barycentricBodyState(body, epoch, options)
 %                                          except UT1 (see ERRORS).
 %
 % OPTIONAL NAME-VALUE ARGUMENTS
-%   Name         Size   Type     Default     Description
-%   ----         ----   ----     -------     -----------
-%   Source       1x1    string   "sofa"      Provider: "sofa" or "mice".
-%   Ephemeris    1x1    struct   struct([])  Furnished kernels from
-%                                            readEphemeris; required for "mice".
+%   Name         Size   Type            Default   Description
+%   ----         ----   ----            -------   -----------
+%   Ephemeris    1x1    string|struct   "sofa"    Provider: "sofa" for the
+%                                                 bundled models, or the
+%                                                 struct readEphemeris returns
+%                                                 for the furnished kernels.
 %
 % OUTPUT ARGUMENTS
 %   Name                Size   Type     Units  Description
@@ -30,7 +31,9 @@ function [position, velocity, info] = barycentricBodyState(body, epoch, options)
 %   info                1x1    struct   -      Fields listed below.
 %   .body               1x1    string   -      Canonical body name resolved.
 %   .naifId             1x1    double   -      NAIF identifier of that body.
-%   .source             1x1    string   -      Provider actually used.
+%   .source             1x1    string   -      Provider actually used: "sofa",
+%                                              or "mice" for an Ephemeris
+%                                              struct.
 %   .model              1x1    string   -      What produced the numbers.
 %   .frame              1x1    string   -      "BCRS".
 %   .origin             1x1    string   -      "solar system barycentre".
@@ -39,7 +42,7 @@ function [position, velocity, info] = barycentricBodyState(body, epoch, options)
 %                                              NaN for "mice".
 %   .velocityError      1x1    double   m/s    RMS bound, from ephemerisBodies.
 %                                              NaN for "mice".
-%   .frameBiasApplied   1x1    logical  -      True when the output is
+%   .icrfAligned        1x1    logical  -      True when the output is
 %                                              ICRF-aligned: always for
 %                                              "mice", whose kernels are
 %                                              ICRF already, so no bias
@@ -58,7 +61,7 @@ function [position, velocity, info] = barycentricBodyState(body, epoch, options)
 %   caller may pass TT, TAI, UTC, GPS or any other supported scale and get the
 %   same instant. TT differs from TDB by at most 1.7 ms, which is 51 m of Earth
 %   motion - three orders below the SOFA provider's error and one order ABOVE
-%   the MICE provider's, which is why the conversion is done rather than waved
+%   the furnished kernels', which is why the conversion is done rather than waved
 %   away.
 %
 %   Outputs are 3xN with one column per epoch, matching applyRotation and
@@ -78,10 +81,10 @@ function [position, velocity, info] = barycentricBodyState(body, epoch, options)
 %   500 km at Neptune against 158000 km - between one and three orders inside
 %   the model error for every planet. Applying the rotation would imply a
 %   precision the theory does not have while introducing a sign that nothing
-%   available here could check. The MICE provider evaluates in the SPICE
-%   'J2000' frame, which SPICE realises as the ICRF, so its output is already
-%   ICRF-aligned: frameBiasApplied is true there although no bias rotation is
-%   performed.
+%   available here could check. The furnished kernels are evaluated in the
+%   SPICE 'J2000' frame, which SPICE realises as the ICRF, so that output is
+%   already ICRF-aligned: icrfAligned is true there although no bias rotation
+%   is performed.
 %
 %   The velocity is per second of TDB. TDB is by construction a linear scaling
 %   of TCB chosen to track TT, so its second is an SI second at the geoid to
@@ -97,15 +100,16 @@ function [position, velocity, info] = barycentricBodyState(body, epoch, options)
 %       error of up to 0.9 s - 27 km of Earth motion, five times the provider's
 %       own error. Convert deliberately with convertTimeScale first.
 %   referenceSystem:barycentricBodyState:gatewayMissing
-%   referenceSystem:barycentricBodyState:providerNotAvailable
-%       Source "mice" with MICE (cspice_spkezr) not on the path.
+%   referenceSystem:barycentricBodyState:miceUnavailable
+%       An Ephemeris struct with MICE (cspice_spkezr) not on the path.
 %   referenceSystem:barycentricBodyState:staleEphemeris
-%       Source "mice": the SPICE pool does not hold exactly the kernels the
-%       Ephemeris struct names - a later readEphemeris replaced them, or other
-%       code loaded an SPK beside them. Call readEphemeris again.
-%   referenceSystem:ephemerisBodies:unknownSource
+%       An Ephemeris struct: the SPICE pool does not hold exactly the kernels
+%       the struct names - a later readEphemeris replaced them, or other code
+%       loaded an SPK beside them. Call readEphemeris again.
+%   referenceSystem:ephemerisBodies:unknownEphemeris
+%       Ephemeris is neither "sofa" nor a struct.
 %   referenceSystem:ephemerisBodies:ephemerisRequired
-%       Source "mice" without an Ephemeris struct.
+%       Ephemeris is an empty struct or not a readEphemeris result.
 %
 % WARNINGS
 %   referenceSystem:barycentricBodyState:outsideModelRange
@@ -137,8 +141,7 @@ function [position, velocity, info] = barycentricBodyState(body, epoch, options)
     arguments
         body (1,1) string
         epoch (1,1) struct
-        options.Source (1,1) string = "sofa"
-        options.Ephemeris struct = struct([])
+        options.Ephemeris = "sofa"
     end
 
     % The origin is the ONLY difference between this function and

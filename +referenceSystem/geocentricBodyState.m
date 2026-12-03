@@ -17,11 +17,12 @@ function [position, velocity, info] = geocentricBodyState(body, epoch, options)
 %                                          except UT1.
 %
 % OPTIONAL NAME-VALUE ARGUMENTS
-%   Name         Size   Type     Default     Description
-%   ----         ----   ----     -------     -----------
-%   Source       1x1    string   "sofa"      Provider: "sofa" or "mice".
-%   Ephemeris    1x1    struct   struct([])  Furnished kernels from
-%                                            readEphemeris; required for "mice".
+%   Name         Size   Type            Default   Description
+%   ----         ----   ----            -------   -----------
+%   Ephemeris    1x1    string|struct   "sofa"    Provider: "sofa" for the
+%                                                 bundled models, or the
+%                                                 struct readEphemeris returns
+%                                                 for the furnished kernels.
 %
 % OUTPUT ARGUMENTS
 %   Name                Size   Type     Units  Description
@@ -29,8 +30,10 @@ function [position, velocity, info] = geocentricBodyState(body, epoch, options)
 %   position            3xN    double   m      Body minus Earth, one column per epoch.
 %   velocity            3xN    double   m/s    Its time derivative.
 %   info                1x1    struct   -      As barycentricBodyState, with
-%                                              .frame naming the caveat below
-%                                              and .positionError and
+%                                              .origin "Earth centre of
+%                                              mass", .frame "BCRS" (see the
+%                                              caveat below) and
+%                                              .positionError and
 %                                              .velocityError NaN for
 %                                              "mice".
 %
@@ -56,7 +59,7 @@ function [position, velocity, info] = geocentricBodyState(body, epoch, options)
 %
 %   For the "sofa" provider every one of those is far below the model error
 %   tabulated by ephemerisBodies - 6 m against 10700 m for the Moon - so the
-%   distinction cannot be observed. UNDER THE "mice" PROVIDER IT IS THE
+%   distinction cannot be observed. FOR THE FURNISHED KERNELS IT IS THE
 %   DOMINANT ERROR, and 6 m on the Moon is well above the 1 m tier the toolbox
 %   adopts as its design target.
 %
@@ -76,15 +79,16 @@ function [position, velocity, info] = geocentricBodyState(body, epoch, options)
 %   referenceSystem:geocentricBodyState:unknownBody
 %   referenceSystem:geocentricBodyState:wrongScale
 %   referenceSystem:geocentricBodyState:gatewayMissing
-%   referenceSystem:geocentricBodyState:providerNotAvailable
-%       Source "mice" with MICE (cspice_spkezr) not on the path.
+%   referenceSystem:geocentricBodyState:miceUnavailable
+%       An Ephemeris struct with MICE (cspice_spkezr) not on the path.
 %   referenceSystem:geocentricBodyState:staleEphemeris
-%       Source "mice": the SPICE pool does not hold exactly the kernels the
-%       Ephemeris struct names - a later readEphemeris replaced them, or other
-%       code loaded an SPK beside them. Call readEphemeris again.
-%   referenceSystem:ephemerisBodies:unknownSource
+%       An Ephemeris struct: the SPICE pool does not hold exactly the kernels
+%       the struct names - a later readEphemeris replaced them, or other code
+%       loaded an SPK beside them. Call readEphemeris again.
+%   referenceSystem:ephemerisBodies:unknownEphemeris
+%       Ephemeris is neither "sofa" nor a struct.
 %   referenceSystem:ephemerisBodies:ephemerisRequired
-%       Source "mice" without an Ephemeris struct.
+%       Ephemeris is an empty struct or not a readEphemeris result.
 %
 % WARNINGS
 %   referenceSystem:geocentricBodyState:outsideModelRange
@@ -114,8 +118,7 @@ function [position, velocity, info] = geocentricBodyState(body, epoch, options)
     arguments
         body (1,1) string
         epoch (1,1) struct
-        options.Source (1,1) string = "sofa"
-        options.Ephemeris struct = struct([])
+        options.Ephemeris = "sofa"
     end
 
     [position, velocity, info] = bodyState(body, epoch, options, ...

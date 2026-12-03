@@ -1766,13 +1766,15 @@ classdef TestDispatch < matlab.unittest.TestCase
             testCase.verifyEqual(failure.identifier, ...
                 'referenceSystem:convertCoordinates:useRotationFunction');
 
-            testCase.verifyTrue(contains(failure.message, "rotationGcrsToRsw"), ...
-                "The message must name rotationGcrsToRsw: " + failure.message);
+            testCase.verifyTrue(contains(failure.message, ...
+                "rotationGcrsToOrbitFrame"), ...
+                "The message must name rotationGcrsToOrbitFrame: " + ...
+                failure.message);
         end
 
         function convertCoordinates_diagnostics_rtnRecipeNamesAnAcceptedFrame(testCase)
             % RTN is refused by name, and the recipe in the message used to
-            % pass "RTN" on as rotationGcrsToRsw's Frame, which accepts only
+            % pass "RTN" on as rotationGcrsToOrbitFrame's Frame, which accepts only
             % RSW, LVLH and NTW: the cure itself failed when copied.
             failure = MException.empty;
             try
@@ -1783,7 +1785,7 @@ classdef TestDispatch < matlab.unittest.TestCase
             end
             testCase.assertNotEmpty(failure, 'No error was raised at all.');
             testCase.verifyTrue(contains(failure.message, "'Frame', ""RSW"""), ...
-                "The recipe must name a Frame rotationGcrsToRsw accepts: " + ...
+                "The recipe must name a Frame rotationGcrsToOrbitFrame accepts: " + ...
                 failure.message);
         end
 

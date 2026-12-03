@@ -157,7 +157,7 @@ function [q, info, convention] = integrateAttitudeIncrements(initialQuaternion, 
 %   referenceSystem:integrateAttitudeIncrements:wrongIncrementSize
 %   referenceSystem:integrateAttitudeIncrements:tooFewEpochs
 %   referenceSystem:integrateAttitudeIncrements:sizeMismatch
-%   referenceSystem:integrateAttitudeIncrements:samplesNotIncreasing
+%   referenceSystem:integrateAttitudeIncrements:epochsNotIncreasing
 %   referenceSystem:addSeconds:leapSecondCrossed
 %       Raised on this function's behalf for a leap-bearing scale whose span
 %       crosses a leap second.

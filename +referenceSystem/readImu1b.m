@@ -29,11 +29,11 @@ function [imu, info] = readImu1b(fileName)
 %   .meta.file          1x1    string   -      Absolute path read.
 %   .meta.product       1x1    string   -      "IMU1B".
 %   .meta.timeReference 1x1    string   -      "G", the value of column 3.
-%   .meta.angleUnit     1x1    string   -      "degrees".
+%   .meta.angleUnit     1x1    string   -      "deg", as the AngleUnit options.
 %   .meta.declaredRecordCount 1x1 double -     num_records from the header.
 %   info                1x1    struct   -      Diagnostics.
 %   .recordCount        1x1    double   -      Records read.
-%   .gyroIdPresent      1xG    double   -      Sorted gyro numbers found.
+%   .gyroPresent        1xG    double   -      Sorted gyro numbers found.
 %   .recordsPerGyro     1xG    double   -      Count for each of them.
 %   .sampleIntervalMedian 1x1  double   s      Median, over the gyros, of each
 %                                              gyro series' median spacing.
@@ -187,7 +187,7 @@ function [imu, info] = readImu1b(fileName)
             'file', string(resolved), ...
             'product', "IMU1B", ...
             'timeReference', timeReference, ...
-            'angleUnit', "degrees", ...
+            'angleUnit', "deg", ...
             'declaredRecordCount', declaredCount));
 
     info = localSummarize(imu, integerSecond, microsecond, recordCount);
@@ -272,13 +272,13 @@ function info = localSummarize(imu, integerSecond, microsecond, recordCount)
     % tag is ever held in one double.
     secondsFromFirst = (integerSecond - integerSecond(1)) ...
         + (microsecond - microsecond(1))*1e-6;
-    gyroIdPresent = unique(imu.gyroId(:))';
-    recordsPerGyro = zeros(1, numel(gyroIdPresent));
-    intervalMedian = NaN(1, numel(gyroIdPresent));
+    gyroPresent = unique(imu.gyroId(:))';
+    recordsPerGyro = zeros(1, numel(gyroPresent));
+    intervalMedian = NaN(1, numel(gyroPresent));
     smallest = Inf;
     largest = 0;
-    for k = 1:numel(gyroIdPresent)
-        selected = sort(secondsFromFirst(imu.gyroId == gyroIdPresent(k)));
+    for k = 1:numel(gyroPresent)
+        selected = sort(secondsFromFirst(imu.gyroId == gyroPresent(k)));
         recordsPerGyro(k) = numel(selected);
         spacing = diff(selected);
         if ~isempty(spacing)
@@ -293,7 +293,7 @@ function info = localSummarize(imu, integerSecond, microsecond, recordCount)
     end
     info = struct( ...
         'recordCount', recordCount, ...
-        'gyroIdPresent', gyroIdPresent, ...
+        'gyroPresent', gyroPresent, ...
         'recordsPerGyro', recordsPerGyro, ...
         'sampleIntervalMedian', median(intervalMedian, 'omitnan'), ...
         'sampleIntervalRange', [smallest, largest], ...

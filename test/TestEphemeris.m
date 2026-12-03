@@ -412,18 +412,26 @@ classdef TestEphemeris < matlab.unittest.TestCase
                     'Body names must be unique; they are the lookup key.');
             end
 
-            function ephemerisBodies_contract_unknownSourceIsRefused(testCase)
-                testCase.verifyError( ...
-                    @() referenceSystem.ephemerisBodies(Source = "de440"), ...
-                    'referenceSystem:ephemerisBodies:unknownSource');
+            function ephemerisBodies_contract_unknownEphemerisIsRefused(testCase)
+                % 7.0.0: one Ephemeris option, "sofa" or a readEphemeris
+                % struct. The pre-7.0.0 provider name "mice" is refused rather
+                % than read as a request for the kernels, which only the
+                % struct can make.
+                for value = ["de440", "mice", "iau"]
+                    testCase.verifyError( ...
+                        @() referenceSystem.ephemerisBodies(Ephemeris = value), ...
+                        'referenceSystem:ephemerisBodies:unknownEphemeris', ...
+                        sprintf('Ephemeris = "%s" must be refused.', value));
+                end
             end
 
-            function ephemerisBodies_contract_miceNeedsAFurnishedKernelSet(testCase)
-                % There is no fixed MICE body list, and answering from a table
-                % rather than from the kernel is how a body gets reported that
-                % cannot be evaluated.
+            function ephemerisBodies_contract_kernelPathNeedsAFurnishedKernelSet(testCase)
+                % There is no fixed kernel body list, and answering from a
+                % table rather than from the kernel is how a body gets
+                % reported that cannot be evaluated. An empty struct names no
+                % furnished set.
                 testCase.verifyError( ...
-                    @() referenceSystem.ephemerisBodies(Source = "mice"), ...
+                    @() referenceSystem.ephemerisBodies(Ephemeris = struct([])), ...
                     'referenceSystem:ephemerisBodies:ephemerisRequired');
             end
 
@@ -439,12 +447,12 @@ classdef TestEphemeris < matlab.unittest.TestCase
                 testCase.verifyEqual(sort(string(fieldnames(info))), ...
                     sort(["body"; "naifId"; "source"; "model"; "frame"; "origin"; ...
                     "epochScale"; "positionError"; "velocityError"; ...
-                    "frameBiasApplied"]));
+                    "icrfAligned"]));
                 testCase.verifyEqual(info.body, "mars", ...
                     'The body name is resolved case-insensitively and returned canonical.');
                 testCase.verifyEqual(info.epochScale, "TDB");
                 testCase.verifyEqual(info.frame, "BCRS");
-                testCase.verifyFalse(info.frameBiasApplied, ...
+                testCase.verifyFalse(info.icrfAligned, ...
                     'The SOFA provider does not rotate iauPlan94 into the ICRS.');
             end
 
@@ -473,11 +481,13 @@ classdef TestEphemeris < matlab.unittest.TestCase
                     testCase.sampleEpoch(1));
 
                 % The field must not read "GCRS": it is a BCRS coordinate
-                % difference and the ~6 m that separates the two is above the MICE
-                % provider's accuracy tier.
+                % difference and the ~6 m that separates the two is above the
+                % kernel provider's accuracy tier. The frame is a plain frame
+                % name and the origin says where the difference is taken from.
                 testCase.verifyFalse(strcmp(info.frame, "GCRS"), ...
                     'A coordinate difference must not be labelled a GCRS state.');
-                testCase.verifySubstring(char(info.frame), 'coordinate difference');
+                testCase.verifyEqual(info.frame, "BCRS");
+                testCase.verifyEqual(info.origin, "Earth centre of mass");
             end
 
             function readEphemeris_contract_leapSecondKernelIsRefused(testCase)
@@ -523,11 +533,12 @@ classdef TestEphemeris < matlab.unittest.TestCase
 
 
             function gcrsToBcrs_contract_scaleHasNoDefault(testCase)
-                % Decision D67's rule, applied a third time. "none" and
-                % "tdbCompatible" differ by L_C*|r| = 9.5 cm at the Earth's
-                % surface, ninety-five times the 1 mm uncertainty the Conventions
-                % state for the formula, and neither choice is visible in the
-                % result.
+                % Decision D67's rule, applied a third time. "tcbCompatible"
+                % and "tdbCompatible" differ by L_C*|r| = 9.5 cm at the Earth's
+                % surface, ninety-five times the 1 mm uncertainty the
+                % Conventions state for the formula, and neither choice is
+                % visible in the result. "none", the pre-7.0.0 name of
+                % "tcbCompatible", is refused rather than kept as an alias.
                 testCase.requireGateway();
                 station = [4517590; 837897; 4442892];
 
@@ -539,7 +550,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
                     'referenceSystem:bcrsToGcrs:scaleRequired');
                 testCase.verifyError( ...
                     @() referenceSystem.gcrsToBcrs(station, [], testCase.sampleEpoch(1), ...
-                    Scale = "tcbCompatible"), ...
+                    Scale = "none"), ...
                     'referenceSystem:gcrsToBcrs:unknownScale');
             end
 
@@ -570,7 +581,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
                 testCase.requireGateway();
                 testCase.verifyError( ...
                     @() referenceSystem.gcrsToBcrs(zeros(3, 2), [], ...
-                    testCase.sampleEpoch(5), Scale = "none"), ...
+                    testCase.sampleEpoch(5), Scale = "tcbCompatible"), ...
                     'referenceSystem:gcrsToBcrs:sizeMismatch');
             end
 
@@ -975,7 +986,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
 
             single = referenceSystem.daySecondToEpoch([base 43200], "TDB");
             [~, analytic] = referenceSystem.gcrsToBcrs(place(0), move(0), ...
-                single, Scale = "none");
+                single, Scale = "tcbCompatible");
 
             step = [100, 50, 25];
             residual = zeros(size(step));
@@ -984,7 +995,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
                 epochs = referenceSystem.daySecondToEpoch( ...
                     [repmat(base, 2, 1), 43200 + [-h; h]], "TDB");
                 position = referenceSystem.gcrsToBcrs( ...
-                    [place(-h), place(h)], [], epochs, Scale = "none");
+                    [place(-h), place(h)], [], epochs, Scale = "tcbCompatible");
                 difference = (position(:, 2) - position(:, 1))/(2*h);
                 residual(k) = norm(difference - analytic);
             end
@@ -1059,7 +1070,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
             rate = 7.6e3 * (cos(0.3) * along + sin(0.3) * cross(across, along));
             place = start + rate * [-h, 0, h];
 
-            scale = ["none", "tdbCompatible"];
+            scale = ["tcbCompatible", "tdbCompatible"];
             residual = zeros(1, 2);
             factor = zeros(1, 2);
             for k = 1:2
@@ -1081,7 +1092,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
                 factor(k) = norm(oracle - (gcrs(:, 3) - gcrs(:, 1)) / (2 * h));
             end
             testCase.log(1, sprintf(['bcrsToGcrs velocity against the time part: ', ...
-                '%.3g m/s (none), %.3g m/s (tdbCompatible); the time factor is ', ...
+                '%.3g m/s (tcbCompatible), %.3g m/s (tdbCompatible); the time factor is ', ...
                 '%.3g and %.3g m/s'], residual, factor));
             testCase.verifyLessThan(residual, [1e-8, 1e-8], ...
                 'The velocity does not follow the resolution''s time transformation.');
@@ -1303,7 +1314,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
                 withScale = referenceSystem.gcrsToBcrs(station, [], epoch, ...
                     Scale = "tdbCompatible");
                 withoutScale = referenceSystem.gcrsToBcrs(station, [], epoch, ...
-                    Scale = "none");
+                    Scale = "tcbCompatible");
 
                 % The difference between the two settings is exactly L_C * r.
                 % RelTol 1e-6, AND THE FIRST VALUE HERE WAS 1e-12, WHICH THIS
@@ -1508,7 +1519,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
                 epoch = testCase.sampleEpoch(4);
                 station = [4517590; 837897; 4442892];
 
-                for scale = ["none", "tdbCompatible"]
+                for scale = ["tcbCompatible", "tdbCompatible"]
                     forward = referenceSystem.gcrsToBcrs(station, [], epoch, ...
                         Scale = scale);
                     back = referenceSystem.bcrsToGcrs(forward, [], epoch, Scale = scale);
@@ -1613,7 +1624,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
 
             referenceSystem.barycentricBodyState("earth", epoch);
             referenceSystem.geocentricBodyState("sun", epoch);
-            referenceSystem.gcrsToBcrs(station, [], epoch, Scale = "none");
+            referenceSystem.gcrsToBcrs(station, [], epoch, Scale = "tcbCompatible");
 
             barycentricTime = zeros(5, 1);
             geocentricTime = zeros(5, 1);
@@ -1628,11 +1639,11 @@ classdef TestEphemeris < matlab.unittest.TestCase
                 geocentricTime(k) = toc(start);
                 start = tic;
                 barycentric = referenceSystem.gcrsToBcrs(station, [], epoch, ...
-                    Scale = "none");
+                    Scale = "tcbCompatible");
                 forwardTime(k) = toc(start);
                 start = tic;
                 referenceSystem.bcrsToGcrs(barycentric, [], epoch, ...
-                    Scale = "none");
+                    Scale = "tcbCompatible");
                 inverseTime(k) = toc(start);
             end
 
@@ -1810,7 +1821,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
             other = [other(named), other(~named)];
             epoch = referenceSystem.daySecondToEpoch([60000 0], "TDB");
             moon = @(ephemeris) referenceSystem.geocentricBodyState("moon", ...
-                epoch, Source = "mice", Ephemeris = ephemeris);
+                epoch, Ephemeris = ephemeris);
 
             live = referenceSystem.readEphemeris(planetary, 'Digest', false);
             reference = moon(live);
@@ -2087,7 +2098,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
                     % "orientation" kernel set, so its rows cannot be checked
                     % here - but a fixture row that is quietly stepped over is
                     % indistinguishable in the report from one that passed,
-                    % and the small-body path through Source = "mice" has
+                    % and the small-body path through the kernels has
                     % therefore never been executed against an external
                     % authority without anything saying so. Obligation O17: a
                     % gap that reaches only the loop body reaches nobody.
@@ -2107,8 +2118,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
                 epoch = referenceSystem.mjdToEpoch(fixture(k).julianDate - ...
                     referenceSystem.iersConstants().julianDateOffset, "TDB");
                 [position, velocity] = referenceSystem.barycentricBodyState( ...
-                    name(char(fixture(k).body)), epoch, Source = "mice", ...
-                    Ephemeris = ephemeris);
+                    name(char(fixture(k).body)), epoch, Ephemeris = ephemeris);
 
                 % THE RESIDUALS ARE KEPT BY BODY CLASS, NOT POOLED, AND RUN 74
                 % IS WHY. Pooling them put Ceres's 8021.9 m against a bound

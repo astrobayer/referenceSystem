@@ -104,10 +104,10 @@
 %   normalizeQuaternion  - Unit norm and a consistent sign for a quaternion series.
 %
 % L5 — Orbit, attitude and navigation
-%   rotationGcrsToRsw    - Inertial to orbit frame rotation from a satellite state.
+%   rotationGcrsToOrbitFrame - Inertial to orbit frame rotation from a satellite state.
 %   orbitSunGeometry     - Solar beta angle and argument of latitude of a satellite.
 %   interpolateQuaternions - Interpolate an attitude series to a vector of epochs.
-%   rotationNavToBody    - Navigation-frame to body-frame rotation from roll, pitch and yaw.
+%   rotationNavigationToBody - Navigation-frame to body-frame rotation from roll, pitch and yaw.
 %   angularVelocityToRotationRate - Rotation rate from an angular velocity.
 %   angularVelocityFromRotationRate - Angular velocity from a rotation rate.
 %   integrateAttitude    - Propagate attitude over a gyro rate series.
