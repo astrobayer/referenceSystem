@@ -79,11 +79,20 @@ end
 function stage_probes(root, out)
     addpath(fullfile(root, 'test'));
     here = fileparts(mfilename('fullpath'));
-    r = runtests(fullfile(here, 'NumericsReviewProbes.m'), 'OutputDetail', 3);
-    T = table(string({r.Name}).', [r.Passed].', [r.Failed].', [r.Incomplete].', ...
-        'VariableNames', ["Name" "Passed" "Failed" "Incomplete"]);
-    writetable(T, fullfile(out, 'probes.csv'));
-    disp(T);
+    classes = ["TimeProbes" "RotReviewProbes" "ProbesCoord" "EopProbes"];
+    for c = classes
+        f = fullfile(here, c + ".m");
+        if ~isfile(f), continue, end
+        fprintf('\n--- PROBE CLASS %s ---\n', c);
+        try
+            r = runtests(f, 'OutputDetail', 3);
+            for k = 1:numel(r)
+                fprintf('PROBERESULT %s passed=%d failed=%d incomplete=%d\n', r(k).Name, r(k).Passed, r(k).Failed, r(k).Incomplete);
+            end
+        catch e
+            fprintf('PROBE CLASS %s ERROR %s: %s\n', c, e.identifier, e.message);
+        end
+    end
 end
 
 function stage_measure(root, out) %#ok<INUSD>

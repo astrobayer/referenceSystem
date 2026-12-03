@@ -1,0 +1,42 @@
+F00	applyHelmert7.m	sanity	arcsecond = pi/180/3600;	arcsecond = pi/180/3600;	TestFrames,TestCoordinates,TestEop,TestTime,TestRotationAlgebra,TestNavigation,TestOrbit
+H1	applyHelmert7.m	sign	R = [1, -rotation(3), rotation(2); ...	R = [1, rotation(3), rotation(2); ...	TestFrames
+H2	applyHelmert7.m	const	rotationScale = pi/180/3600*1e-3;	rotationScale = pi/180/3600*1e-3*(1+1e-6);	TestFrames
+H4	applyHelmert7.m	swap	cartesian = (cartesian - translation)/M.';	cartesian = (cartesian - translation)/M;	TestFrames
+H5	applyHelmert7.m	drop	cartesian = translation + cartesian*M.';	cartesian = cartesian*M.';	TestFrames
+H6	applyHelmert7.m	unit	scaleScale = 1e-9;	scaleScale = 1e-6;	TestFrames
+G1	cartesianToGeodetic.m	sign	r = (p + q - e2^2)/6;	r = (p - q - e2^2)/6;	TestCoordinates,TestFrames
+G2	cartesianToGeodetic.m	const	r = (p + q - e2^2)/6;	r = (p + q - e2^2)/(6*(1+1e-6));	TestCoordinates,TestFrames
+G4	cartesianToGeodetic.m	swap	latitude = 2*atan2(Z, D + hypotenuse);	latitude = 2*atan2(D + hypotenuse, Z);	TestCoordinates,TestFrames
+G5	cartesianToGeodetic.m	drop	v = sqrt(u.^2 + e2^2*q);	v = sqrt(u.^2);	TestCoordinates,TestFrames
+G6	cartesianToGeodetic.m	unit	height = (k + e2 - 1)./k.*hypotenuse;	height = (k + e2 - 1)./k.*hypotenuse*1e3;	TestCoordinates,TestFrames
+I1	convertItrf.m	sign	elapsed = decimalYear - frameParameters.epoch;	elapsed = frameParameters.epoch - decimalYear;	TestFrames
+I5	convertItrf.m	drop	translation = frameParameters.translation + ...
+        frameParameters.translationRate*elapsed;	translation = frameParameters.translation;	TestFrames
+E1	interpolateEop.m	sign	ut1MinusTai(used) = ut1MinusTai(used) - rowTide.dut1;	ut1MinusTai(used) = ut1MinusTai(used) + rowTide.dut1;	TestEop,TestRotation
+E3	interpolateEop.m	index	first = min(max(interval - 1, 1), rowCount - 3);	first = min(max(interval, 1), rowCount - 3);	TestEop,TestRotation
+E4	interpolateEop.m	swap	weight = weight .* (q - x(:, b)) ./ (x(:, a) - x(:, b));	weight = weight .* (q - x(:, a)) ./ (x(:, b) - x(:, a));	TestEop,TestRotation
+E5	interpolateEop.m	drop	        eopAtEpoch.lod = eopAtEpoch.lod + queryTide.dlod;	        eopAtEpoch.lod = eopAtEpoch.lod;	TestEop,TestRotation
+Q1	quaternionFromRotation.m	sign	        q(3, take) = scale.*(r31(take) - r13(take));
+	        q(3, take) = scale.*(r13(take) - r31(take));
+	TestRotationAlgebra
+Q2	quaternionFromRotation.m	const	        pivot = 0.5*sqrt(candidate(1, take));	        pivot = 0.5*(1+1e-6)*sqrt(candidate(1, take));	TestRotationAlgebra
+A1	integrateAttitude.m	sign	coningTerm = (step.^2/12).*cross(rateBefore, rateAfter);	coningTerm = (step.^2/12).*cross(rateAfter, rateBefore);	TestNavigation
+A2	integrateAttitude.m	const	coningTerm = (step.^2/12).*cross(rateBefore, rateAfter);	coningTerm = (step.^2/12*(1+1e-6)).*cross(rateBefore, rateAfter);	TestNavigation
+A5	integrateAttitude.m	drop	            rotationVector = rotationVector + coningTerm;	            rotationVector = rotationVector;	TestNavigation
+A6	integrateAttitude.m	unit	rotationVector = step.*(rateBefore + rateAfter)/2;	rotationVector = step.*(rateBefore + rateAfter)/2*(pi/180);	TestNavigation
+S1	interpolateQuaternions.m	swap	weightFrom(~isClose) = sin((1-fraction(~isClose)).*halfAngle(~isClose))./ ...	weightFrom(~isClose) = sin((fraction(~isClose)).*halfAngle(~isClose))./ ...	TestOrbit
+S2	interpolateQuaternions.m	const	isClose = halfAngle < 1e-6;	isClose = halfAngle < 1e-6*(1+1e-6);	TestOrbit
+U1	eulerSequenceFromRotation.m	sign	        second = -paritySign*reshape(R(iAxis, kAxis, :), 1, nPage);	        second = paritySign*reshape(R(iAxis, kAxis, :), 1, nPage);	TestRotationAlgebra
+U5	eulerSequenceFromRotation.m	drop	            angles(3, atLock) = 0;
+        end
+        return	            angles(3, atLock) = angles(3, atLock);
+        end
+        return	TestRotationAlgebra
+T1	geodeticToUtm.m	sign	        eta = eta + alphaCoefficient(term)*cos(2*term*xiPrime).* ...	        eta = eta - alphaCoefficient(term)*cos(2*term*xiPrime).* ...	TestCoordinates
+T2	geodeticToUtm.m	const	scaleFactor = 0.9996;	scaleFactor = 0.9996*(1+1e-6);	TestCoordinates
+T3	geodeticToUtm.m	index	    for term = 1:3
+        xi = xi	    for term = 1:2
+        xi = xi	TestCoordinates
+T5	geodeticToUtm.m	drop	    rectifyingRadius = ellipsoid.a/(1 + n)*(1 + n^2/4 + n^4/64);	    rectifyingRadius = ellipsoid.a/(1 + n)*(1 + n^2/4);	TestCoordinates
+C3	private/carryEpoch.m	index	    carry = floor(sec/secondsPerDay);	    carry = ceil(sec/secondsPerDay) - 1;	TestTime,TestEop
+C1	convertTimeScale.m	sign	            tai = localShift(epoch, -constants.ttMinusTai, "TAI");	            tai = localShift(epoch, constants.ttMinusTai, "TAI");	TestTime
