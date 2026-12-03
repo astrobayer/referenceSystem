@@ -156,6 +156,27 @@ classdef TestRotationAlgebra < matlab.unittest.TestCase
                 'referenceSystem:quaternionFromRotation:wrongMatrixSize');
         end
 
+        function quaternionFromRotation_contract_halfTurnSignMatchesNormalize(testCase)
+            % An exact half turn about n = [0.6; -0.8; 0] gives a symmetric R
+            % whose (3,1) and (1,3) entries are exactly zero, so Shepperd's
+            % third branch returns q0 EXACTLY zero and the sign rule needs its
+            % tie-break. The pivot q2 = +0.8 is positive, which leaves
+            % q1 = -0.6 as the first nonzero component. Before the rule was
+            % shared, quaternionFromRotation returned [0; -0.6; 0.8; 0] and
+            % normalizeQuaternion its negative; both must give [0; 0.6; -0.8; 0].
+            n = [0.6; -0.8; 0];
+            R = 2*(n*n') - eye(3);
+
+            q = referenceSystem.quaternionFromRotation(R);
+
+            testCase.verifyEqual(q(1), 0, ...
+                'The case needs an exactly zero scalar part.');
+            testCase.verifyGreaterThan(q(2), 0, ...
+                'At q0 = 0 the first nonzero of q1, q2, q3 must be positive.');
+            testCase.verifyEqual(q, referenceSystem.normalizeQuaternion(q), ...
+                'AbsTol', 1e-15);
+        end
+
         function rotationFromQuaternion_contract_rejectsAZeroQuaternion(testCase)
             testCase.verifyError(@() ...
                 referenceSystem.rotationFromQuaternion(zeros(4, 1)), ...

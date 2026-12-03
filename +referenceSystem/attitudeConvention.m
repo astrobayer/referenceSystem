@@ -5,13 +5,14 @@ function convention = attitudeConvention(specification)
 %   Hamilton quaternions, ENU local frame, frame (passive) rotations and the
 %   intrinsic ZYX Euler sequence.
 %
-%   convention = attitudeConvention(presetName) returns a named preset,
-%   "geodetic" or "aerospace".
+%   convention = attitudeConvention(specification), with specification a
+%   preset name, returns that preset: "geodetic" or "aerospace".
 %
-%   convention = attitudeConvention(userStruct) validates a struct the caller
-%   built and returns it in canonical form. Any unknown field, any missing
-%   field and any unknown value is an error; nothing is silently ignored and
-%   nothing is silently filled in.
+%   convention = attitudeConvention(specification), with specification a struct
+%   the caller built, validates it and returns it in canonical form. Any
+%   unknown field, any unknown value and any missing field other than .source
+%   is an error; nothing is silently ignored. The one field filled in when
+%   absent is .source, the free-text provenance, which becomes "user struct".
 %
 % INPUT ARGUMENTS
 %   Name            Size   Type            Units  Description
@@ -19,7 +20,8 @@ function convention = attitudeConvention(specification)
 %   specification   1x1    string|struct   -      Preset name or a convention
 %                                                 struct to validate. A char row
 %                                                 vector is accepted for the
-%                                                 name and converted.
+%                                                 name and converted. Optional;
+%                                                 default "geodetic".
 %
 % OUTPUT ARGUMENTS
 %   Name             Size   Type     Units  Description
@@ -36,16 +38,17 @@ function convention = attitudeConvention(specification)
 %                                           "scalarLast" [q1 q2 q3 q0].
 %   .product         1x1    string   -      "hamilton" or "shuster".
 %   .localFrame      1x1    string   -      "ENU", "NED" or "none".
-%   .source          1x1    string   -      Provenance, free text.
+%   .source          1x1    string   -      Provenance, free text. The only
+%                                           optional field of a user struct;
+%                                           "user struct" when absent.
 %
 % METHOD
 %   Navigation and geodesy disagree on every line of that table, and every
 %   wrong combination produces a matrix that is still orthogonal, still of unit
 %   determinant, and still round trips through its own inverse. There is no
 %   runtime symptom. The error appears only when the result meets somebody
-%   else's data, which is finding C-2's failure mode exactly, and it is why the
-%   convention is a struct carried with the data rather than ten name-value
-%   flags spread over the call sites.
+%   else's data, and that is why the convention is a struct carried with the
+%   data rather than ten name-value flags spread over the call sites.
 %
 %   The two presets:
 %
@@ -64,10 +67,14 @@ function convention = attitudeConvention(specification)
 %   choice wherever roll, pitch and yaw are meant, and naming a sequence at all
 %   is meaningless without one.
 %
-%   THE DEFAULT IS A DEFAULT, NEVER AN ASSUMPTION. Every function that returns
-%   a rotation object records the convention it used; every function that
-%   consumes one reads it. Functions taking two rotation objects compare their
-%   conventions and error on a mismatch rather than composing across it.
+%   THE DEFAULT IS A DEFAULT, NEVER AN ASSUMPTION. Every function that
+%   consumes a rotation object reads the convention it is given rather than
+%   assuming one. The quaternion, axis-angle and Euler-extraction functions
+%   also return the convention they used, so that it can travel with the
+%   result; the elementary and Euler-sequence builders return only the matrix,
+%   whose convention is the one the caller passed in. multiplyQuaternions, the
+%   function that takes two rotation objects, compares their conventions and
+%   errors on a mismatch rather than composing across it.
 %
 %   Validation is exhaustive in MATLAB. The scan for unknown fields uses
 %   fieldnames and is therefore guarded by coder.target, so it is eliminated
@@ -97,6 +104,7 @@ function convention = attitudeConvention(specification)
 %
 % EXAMPLE
 %   c = referenceSystem.attitudeConvention();
+%   R = referenceSystem.rotationZ(deg2rad(30));
 %   q = referenceSystem.quaternionFromRotation(R, 'Convention', c);
 %   navigationConvention = referenceSystem.attitudeConvention("aerospace");
 %

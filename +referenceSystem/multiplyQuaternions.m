@@ -4,7 +4,11 @@ function [q, convention] = multiplyQuaternions(first, second, options)
 %   q = multiplyQuaternions(first, second) returns the 4xN quaternion product.
 %   Each operand is either a 4xN array or a tagged struct with fields
 %   .quaternion and .convention; when both carry a convention the two are
-%   compared and a mismatch is an error, never a silent composition.
+%   compared and a mismatch is an error, never a silent composition. Note the
+%   two meanings of the word: the tagged operand's .quaternion is the 4xN
+%   array, while .convention.quaternion is the row-order name "scalarFirst" or
+%   "scalarLast". The product is returned as a bare array; tag it again with
+%   the second output to keep the convention with it.
 %
 %   [q, convention] = multiplyQuaternions(first, second) also returns the
 %   convention the product is expressed in.
@@ -57,9 +61,13 @@ function [q, convention] = multiplyQuaternions(first, second, options)
 %   caller who wanted the other order: every one of the four is a valid rotation
 %   and none is distinguishable from the result.
 %
-%   CONVENTION COMPARISON IS THE STRUCTURAL PROTECTION (decision D35), not the
-%   flag. The fields compared are .quaternion, .product, .sense and .localFrame,
-%   which are the four that change the answer. The .sequence and .rotationType
+%   The product is then passed through normalizeQuaternion: rescaled to unit
+%   norm and given the canonical sign q0 >= 0. It may therefore be the negative
+%   of the formula above, which is the same rotation.
+%
+%   CONVENTION COMPARISON IS THE STRUCTURAL PROTECTION, not the flag. The
+%   fields compared are .quaternion, .product, .sense and .localFrame, which
+%   are the four that change the answer. The .sequence and .rotationType
 %   fields are deliberately NOT compared: they do not enter a quaternion product
 %   at all, and two quaternions legitimately derived through different Euler
 %   sequences are the same kind of object.
@@ -75,6 +83,9 @@ function [q, convention] = multiplyQuaternions(first, second, options)
 %   referenceSystem:multiplyQuaternions:sizeMismatch
 %   referenceSystem:multiplyQuaternions:conventionMismatch
 %   referenceSystem:multiplyQuaternions:malformedOperand
+%   referenceSystem:normalizeQuaternion:zeroQuaternion
+%   referenceSystem:attitudeConvention:<reason>
+%       Any of attitudeConvention's identifiers, for an invalid 'Convention'.
 %
 % REFERENCES
 %   M. D. Shuster (1993), A Survey of Attitude Representations, JAS 41(4).
@@ -82,10 +93,16 @@ function [q, convention] = multiplyQuaternions(first, second, options)
 %   arXiv:1711.02508, Sect. 1.4 on the Hamilton and JPL conventions.
 %
 % EXAMPLE
+%   qa = [cos(0.2); 0; 0; sin(0.2)];           % 0.4 rad about z
+%   qb = [cos(0.1); sin(0.1); 0; 0];           % 0.2 rad about x
 %   q = referenceSystem.multiplyQuaternions(qa, qb);
 %
+%   Ra = referenceSystem.rotationZ(0.4);
 %   [qa, ca] = referenceSystem.quaternionFromRotation(Ra);
 %   taggedA = struct('quaternion', qa, 'convention', ca);
+%   [qb, cb] = referenceSystem.quaternionFromRotation( ...
+%       referenceSystem.rotationX(0.2));
+%   taggedB = struct('quaternion', qb, 'convention', cb);
 %   q = referenceSystem.multiplyQuaternions(taggedA, taggedB);
 %
 % KEYWORDS
@@ -100,36 +117,21 @@ function [q, convention] = multiplyQuaternions(first, second, options)
 % Created: 2026-07-26 03:25 (CEST, UTC+02:00) - session S4, prompt P25
 % -------------------------------------------------------------------------
 
+% Not marked %#codegen: the convention handling below grows a cell array of
+% structs, which is MATLAB only.
+
     arguments
         first
         second
-        options.Convention (1,1) struct = struct('source', "not supplied")
+        % No default: an omitted 'Convention' is absent from options, which
+        % is how "not supplied" is told apart from the default convention.
+        options.Convention (1,1) struct
     end
-
-    supplied = ~(isscalar(fieldnames(options.Convention)) && ...
-        isfield(options.Convention, 'source') && ...
-        strcmp(options.Convention.source, "not supplied"));
 
     [qFirst, conventionFirst, taggedFirst] = unpackOperand(first, "first");
     [qSecond, conventionSecond, taggedSecond] = unpackOperand(second, "second");
-
-    convention = referenceSystem.attitudeConvention();
-    stated = {};
-    if supplied
-        stated{end+1} = referenceSystem.attitudeConvention(options.Convention);
-    end
-    if taggedFirst
-        stated{end+1} = conventionFirst;
-    end
-    if taggedSecond
-        stated{end+1} = conventionSecond;
-    end
-    if ~isempty(stated)
-        convention = stated{1};
-        for k = 2:numel(stated)
-            requireAgreement(convention, stated{k});
-        end
-    end
+    convention = resolveConvention(options, conventionFirst, taggedFirst, ...
+        conventionSecond, taggedSecond);
 
     nFirst = size(qFirst, 2);
     nSecond = size(qSecond, 2);
@@ -202,6 +204,32 @@ function [q, convention, tagged] = unpackOperand(operand, name)
         error('referenceSystem:multiplyQuaternions:wrongQuaternionSize', ...
             ['Operand %s must be a real finite 4xN array of quaternions; ', ...
             'it is %s.'], name, mat2str(size(q)));
+    end
+end
+
+function convention = resolveConvention(options, conventionFirst, ...
+        taggedFirst, conventionSecond, taggedSecond)
+%RESOLVECONVENTION The convention every stated source agrees on.
+%   The sources are the 'Convention' option and the tagged operands, in that
+%   order; all that are present must agree. With none, the default
+%   attitudeConvention() is used.
+
+    convention = referenceSystem.attitudeConvention();
+    stated = {};
+    if isfield(options, 'Convention')
+        stated{end+1} = referenceSystem.attitudeConvention(options.Convention);
+    end
+    if taggedFirst
+        stated{end+1} = conventionFirst;
+    end
+    if taggedSecond
+        stated{end+1} = conventionSecond;
+    end
+    if ~isempty(stated)
+        convention = stated{1};
+        for k = 2:numel(stated)
+            requireAgreement(convention, stated{k});
+        end
     end
 end
 

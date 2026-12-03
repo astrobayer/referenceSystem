@@ -44,12 +44,11 @@ function [R, convention] = rotationFromAxisAngle(axis, angle, options)
 %   value of 5e-13, that is three digits, while 2 sin(t/2)^2 is correctly
 %   rounded.
 %
-%   The handover asked for a series expansion below a threshold. It is not used,
-%   and the reason is recorded here rather than in a commit message: the
-%   half-angle identity is exact over the whole range, so it needs no threshold,
-%   no branch and no tuning, and a threshold that must be chosen is a parameter
-%   that can be chosen wrong. The series and the identity agree to 1e-16 for
-%   t below 1e-3 rad, which is the region the series was proposed for.
+%   A series expansion below a threshold is the usual alternative. It is not
+%   used, because the half-angle identity is exact over the whole range, so it
+%   needs no threshold, no branch and no tuning, and a threshold that must be
+%   chosen is a parameter that can be chosen wrong. The series and the identity
+%   agree to 1e-16 for t below 1e-3 rad, the region a series would serve.
 %
 % ACCURACY
 %   Orthogonality residual max|R'R - I| measured 1.8e-15 over random axes and
@@ -65,6 +64,8 @@ function [R, convention] = rotationFromAxisAngle(axis, angle, options)
 %   referenceSystem:rotationFromAxisAngle:wrongAxisSize
 %   referenceSystem:rotationFromAxisAngle:sizeMismatch
 %   referenceSystem:rotationFromAxisAngle:zeroAxis
+%   referenceSystem:attitudeConvention:<reason>
+%       Any of attitudeConvention's identifiers, for an invalid 'Convention'.
 %
 % REFERENCES
 %   O. Rodrigues (1840), Des lois geometriques qui regissent les deplacements
@@ -73,8 +74,9 @@ function [R, convention] = rotationFromAxisAngle(axis, angle, options)
 %
 % EXAMPLE
 %   R = referenceSystem.rotationFromAxisAngle([0; 0; 1], deg2rad(30));
-%   R = referenceSystem.rotationFromAxisAngle(rotationVector./vecnorm(rotationVector), ...
-%       vecnorm(rotationVector));
+%   rotationVector = [1e-3; -2e-3; 5e-4];      % rad
+%   R = referenceSystem.rotationFromAxisAngle(rotationVector, ...
+%       vecnorm(rotationVector));             % axis is normalised internally
 %
 % KEYWORDS
 %   axis angle, Rodrigues, rotation vector, exponential map, attitude,
@@ -114,9 +116,12 @@ function [R, convention] = rotationFromAxisAngle(axis, angle, options)
             'counts must agree.'], nAxis, nAngle);
     end
 
+    % Below this norm the components are rounding noise and the direction
+    % means nothing.
+    zeroNorm = 1e-12;
     norms = sqrt(sum(axis.^2, 1));
-    if any(norms < 1e-12)
-        bad = find(norms < 1e-12, 1);
+    if any(norms < zeroNorm)
+        bad = find(norms < zeroNorm, 1);
         error('referenceSystem:rotationFromAxisAngle:zeroAxis', ...
             ['Axis %d has norm %.3e and defines no rotation. Use the ', ...
             'identity explicitly if that is what is meant.'], bad, norms(bad));

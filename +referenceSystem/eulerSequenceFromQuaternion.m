@@ -11,7 +11,9 @@ function [angles, info] = eulerSequenceFromQuaternion(q, options)
 %   Name   Size   Type     Units  Description
 %   ----   ----   ----     -----  -----------
 %   q      4xN    double   -      Quaternions, one column each, in the row order
-%                                 named by the convention.
+%                                 named by the convention. Normalised on entry
+%                                 by rotationFromQuaternion, so the norm need
+%                                 not be exactly one.
 %
 % OPTIONAL NAME-VALUE ARGUMENTS
 %   Name            Size   Type     Default                Description
@@ -20,7 +22,11 @@ function [angles, info] = eulerSequenceFromQuaternion(q, options)
 %   Convention      1x1    struct   attitudeConvention()   .sequence,
 %                                                          .rotationType, .sense,
 %                                                          .quaternion.
-%   LockTolerance   1x1    double   1e-7                   Gimbal-lock threshold.
+%   LockTolerance   1x1    double   1e-7                   Gimbal-lock threshold,
+%                                                          dimensionless; as
+%                                                          eulerSequenceFromRotation.
+%                                                          Not an angle; AngleUnit
+%                                                          does not apply to it.
 %
 % OUTPUT ARGUMENTS
 %   Name     Size   Type     Units    Description
@@ -40,7 +46,7 @@ function [angles, info] = eulerSequenceFromQuaternion(q, options)
 %   logic, and that logic is the part of this family that is hard to get right:
 %   the Python cross-check written before this code found a sign error in one
 %   branch of it. A second copy would be a second place for that error to live,
-%   which is the two-sources-of-truth pattern (findings M-2, C-2, decision D27).
+%   which is the two-sources-of-truth pattern this toolbox avoids throughout.
 %   The nine multiplications saved are not worth it. quaternionFromEulerSequence
 %   does take the direct path in the other direction, because building is short
 %   and shares no logic with the extraction.
@@ -53,6 +59,9 @@ function [angles, info] = eulerSequenceFromQuaternion(q, options)
 % ERRORS
 %   referenceSystem:eulerSequenceFromQuaternion:wrongQuaternionSize
 %   referenceSystem:eulerSequenceFromQuaternion:sequenceRequired
+%   referenceSystem:rotationFromQuaternion:zeroQuaternion
+%   referenceSystem:attitudeConvention:<reason>
+%       Any of attitudeConvention's identifiers, for an invalid 'Convention'.
 %
 % WARNINGS
 %   referenceSystem:eulerSequenceFromRotation:gimbalLock
@@ -63,6 +72,7 @@ function [angles, info] = eulerSequenceFromQuaternion(q, options)
 %   J. Diebel (2006), Representing Attitude, Stanford University, Sect. 5.
 %
 % EXAMPLE
+%   q = referenceSystem.quaternionFromEulerSequence([0.3; 0.1; -0.05]);
 %   angles = referenceSystem.eulerSequenceFromQuaternion(q, 'AngleUnit', "deg");
 %
 % KEYWORDS

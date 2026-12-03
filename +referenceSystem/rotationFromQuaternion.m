@@ -37,6 +37,11 @@ function [R, convention] = rotationFromQuaternion(q, options)
 %   expression with the sign of the [v]x term reversed. Sign check: the
 %   quaternion [cos(t/2); 0; 0; sin(t/2)] gives exactly rotationZ(t).
 %
+%   .product IS NOT READ, and need not be: under both products a quaternion
+%   maps to its matrix by the formula above, for a given sense. Hamilton and
+%   Shuster differ only in how two quaternions compose, which is
+%   multiplyQuaternions' business.
+%
 %   THE QUATERNION IS NORMALISED ON ENTRY rather than assumed unit. Quaternions
 %   arriving from a file or from an integrator are typically unit to about
 %   1e-9, and a quaternion of norm 1+e produces a matrix scaled by (1+e)^2,
@@ -54,6 +59,8 @@ function [R, convention] = rotationFromQuaternion(q, options)
 % ERRORS
 %   referenceSystem:rotationFromQuaternion:wrongQuaternionSize
 %   referenceSystem:rotationFromQuaternion:zeroQuaternion
+%   referenceSystem:attitudeConvention:<reason>
+%       Any of attitudeConvention's identifiers, for an invalid 'Convention'.
 %
 % REFERENCES
 %   M. D. Shuster (1993), A Survey of Attitude Representations, JAS 41(4).
@@ -61,7 +68,9 @@ function [R, convention] = rotationFromQuaternion(q, options)
 %   arXiv:1711.02508, Sect. 2.
 %
 % EXAMPLE
+%   q = [cos(0.25); 0; 0; sin(0.25)];          % 0.5 rad about z
 %   R = referenceSystem.rotationFromQuaternion(q);
+%   qJpl = q([2 3 4 1]);                       % the same, scalar last
 %   Raerospace = referenceSystem.rotationFromQuaternion(qJpl, ...
 %       'Convention', referenceSystem.attitudeConvention("aerospace"));
 %
@@ -95,9 +104,12 @@ function [R, convention] = rotationFromQuaternion(q, options)
         q = q([4 1 2 3], :);
     end
 
+    % Below this norm the four components are rounding noise and their
+    % direction means nothing; it is far below any real attitude record.
+    zeroNorm = 1e-12;
     norms = sqrt(sum(q.^2, 1));
-    if any(norms < 1e-12)
-        bad = find(norms < 1e-12, 1);
+    if any(norms < zeroNorm)
+        bad = find(norms < zeroNorm, 1);
         error('referenceSystem:rotationFromQuaternion:zeroQuaternion', ...
             ['Quaternion %d has norm %.3e and does not define a rotation. ', ...
             'A quaternion of zero norm usually means an uninitialised or a ', ...

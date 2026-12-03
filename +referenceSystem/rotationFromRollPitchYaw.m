@@ -17,9 +17,11 @@ function R = rotationFromRollPitchYaw(rollPitchYaw, options)
 %   Name         Size   Type     Default                Description
 %   ----         ----   ----     -------                -----------
 %   AngleUnit    1x1    string   "rad"                  "rad" or "deg".
-%   Convention   1x1    struct   attitudeConvention()   .sense is read; the
-%                                                       sequence must be ZYX
-%                                                       intrinsic or empty.
+%   Convention   1x1    struct   attitudeConvention()   .sense is read.
+%                                                       .sequence must be "ZYX"
+%                                                       or "", and
+%                                                       .rotationType must be
+%                                                       "intrinsic".
 %
 % OUTPUT ARGUMENTS
 %   Name   Size     Type     Units  Description
@@ -53,6 +55,8 @@ function R = rotationFromRollPitchYaw(rollPitchYaw, options)
 % ERRORS
 %   referenceSystem:rotationFromRollPitchYaw:wrongAngleSize
 %   referenceSystem:rotationFromRollPitchYaw:conventionMismatch
+%   referenceSystem:attitudeConvention:<reason>
+%       Any of attitudeConvention's identifiers, for an invalid 'Convention'.
 %
 % REFERENCES
 %   P. D. Groves (2013), Principles of GNSS, Inertial and Multisensor
@@ -61,6 +65,7 @@ function R = rotationFromRollPitchYaw(rollPitchYaw, options)
 %
 % EXAMPLE
 %   R = referenceSystem.rotationFromRollPitchYaw([0.01; -0.02; 1.57]);
+%   rpy = deg2rad([2; -1; 135]);              % roll, pitch, yaw
 %   Rned = referenceSystem.rotationFromRollPitchYaw(rpy, ...
 %       'Convention', referenceSystem.attitudeConvention("aerospace"));
 %

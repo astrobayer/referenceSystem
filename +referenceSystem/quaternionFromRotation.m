@@ -2,7 +2,8 @@ function [q, convention] = quaternionFromRotation(R, options)
 %QUATERNIONFROMROTATION Unit quaternion of a rotation, by Shepperd's method.
 %
 %   q = quaternionFromRotation(R) returns the 4xN unit quaternions of the 3x3xN
-%   rotation, scalar first and with a non-negative scalar part.
+%   rotation, in the row order of the convention (scalar first by default) and
+%   with a non-negative scalar part.
 %
 %   [q, convention] = quaternionFromRotation(R) also returns the convention the
 %   quaternions are expressed in, so that it can travel with them.
@@ -25,7 +26,8 @@ function [q, convention] = quaternionFromRotation(R, options)
 %                                       [q0; q1; q2; q3] for the scalarFirst
 %                                       convention and [q1; q2; q3; q0] for
 %                                       scalarLast. The sign is fixed by
-%                                       q0 >= 0.
+%                                       q0 >= 0, with the tie at q0 = 0 broken
+%                                       as in normalizeQuaternion.
 %   convention   1x1    struct   -      The convention used, for tagging.
 %
 % METHOD
@@ -49,12 +51,16 @@ function [q, convention] = quaternionFromRotation(R, options)
 %   the symmetric 4*q1*q2 = R12 + R21, 4*q2*q3 = R23 + R32, 4*q3*q1 = R31 + R13.
 %   For the "vector" (active) sense the antisymmetric group changes sign, which
 %   is handled by transposing the input first: one set of formulae, one place to
-%   be wrong.
+%   be wrong. Sign check: rotationZ(t) gives [cos(t/2); 0; 0; sin(t/2)].
+%   .product is not read: under both products a quaternion and its matrix are
+%   related by the same formulae for a given sense (see rotationFromQuaternion).
 %
 %   THE SIGN IS FIXED, because q and -q are the same rotation but not the same
 %   number, and an unmanaged flip in the middle of a series destroys any
-%   interpolation through it. The rule is q0 >= 0, applied here and by
-%   normalizeQuaternion.
+%   interpolation through it. The rule is q0 >= 0 and, for an exact 180 degree
+%   rotation where q0 = 0, the first nonzero of q1, q2, q3 positive. It is the
+%   same rule normalizeQuaternion applies, held in one package-private helper
+%   that both call, so the two cannot disagree.
 %
 % ACCURACY
 %   Round trip R -> q -> R to a few units in the last place at every angle:
@@ -65,6 +71,8 @@ function [q, convention] = quaternionFromRotation(R, options)
 %
 % ERRORS
 %   referenceSystem:quaternionFromRotation:wrongMatrixSize
+%   referenceSystem:attitudeConvention:<reason>
+%       Any of attitudeConvention's identifiers, for an invalid 'Convention'.
 %
 % REFERENCES
 %   S. W. Shepperd (1978), Quaternion from rotation matrix, Journal of Guidance
@@ -72,6 +80,7 @@ function [q, convention] = quaternionFromRotation(R, options)
 %   M. D. Shuster (1993), A Survey of Attitude Representations, JAS 41(4).
 %
 % EXAMPLE
+%   R = referenceSystem.rotationFromEulerSequence([0.3; 0.1; -0.05]);
 %   [q, c] = referenceSystem.quaternionFromRotation(R);
 %   tagged = struct('quaternion', q, 'convention', c);
 %
@@ -115,9 +124,9 @@ function [q, convention] = quaternionFromRotation(R, options)
     r23 = element(8, :);
     r33 = element(9, :);
 
-    trace = r11 + r22 + r33;
-    candidate = [1 + trace; 1 + 2*r11 - trace; 1 + 2*r22 - trace; ...
-        1 + 2*r33 - trace];
+    traceR = r11 + r22 + r33;
+    candidate = [1 + traceR; 1 + 2*r11 - traceR; 1 + 2*r22 - traceR; ...
+        1 + 2*r33 - traceR];
     [~, branch] = max(candidate, [], 1);
 
     q = zeros(4, nPage);
@@ -162,8 +171,9 @@ function [q, convention] = quaternionFromRotation(R, options)
         q(3, take) = scale.*(r23(take) + r32(take));
     end
 
-    flip = q(1, :) < 0;
-    q(:, flip) = -q(:, flip);
+    % The q0 >= 0 rule with its tie-break, applied while q is still scalar
+    % first; the same helper serves normalizeQuaternion.
+    q = applyQuaternionSignRule(q, 1, [2 3 4]);
 
     if strcmp(convention.quaternion, "scalarLast")
         q = q([2 3 4 1], :);

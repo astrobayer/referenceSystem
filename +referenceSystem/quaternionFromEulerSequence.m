@@ -35,12 +35,15 @@ function [q, convention] = quaternionFromEulerSequence(angles, options)
 %   rotation matrix is built, so the cost is three sines, three cosines and two
 %   quaternion products instead of three 3x3 matrices and two page products.
 %
-%   The composition order follows from the frame sense: with the Hamilton
-%   product a frame rotation composes as R(a*b) = R(b) R(a), so an extrinsic
-%   sequence (i,j,k) whose matrix is A_i A_j A_k is the quaternion
-%   q_k * q_j * q_i. The intrinsic case reverses the sequence and the angles, as
-%   in rotationFromEulerSequence, so the two functions cannot disagree about
-%   what a sequence means.
+%   The composition order depends on the product and NOT on the sense: the
+%   Hamilton product accumulates on the left, the Shuster product on the right.
+%   With the default frame sense and Hamilton, R(a*b) = R(b) R(a), so an
+%   extrinsic sequence (i,j,k) whose matrix is A_i A_j A_k is the quaternion
+%   q_k * q_j * q_i; under Shuster it is q_i * q_j * q_k. Changing the sense
+%   reverses both the composition order of the product and the side the next
+%   factor joins on, and the two reversals cancel. The intrinsic case reverses
+%   the sequence and the angles, as in rotationFromEulerSequence, so the two
+%   functions cannot disagree about what a sequence means.
 %
 %   The elementary quaternions are built here and composed through the sibling
 %   product, which is why the four combinations of sense and product need no
@@ -56,12 +59,15 @@ function [q, convention] = quaternionFromEulerSequence(angles, options)
 % ERRORS
 %   referenceSystem:quaternionFromEulerSequence:wrongAngleSize
 %   referenceSystem:quaternionFromEulerSequence:sequenceRequired
+%   referenceSystem:attitudeConvention:<reason>
+%       Any of attitudeConvention's identifiers, for an invalid 'Convention'.
 %
 % REFERENCES
 %   J. Diebel (2006), Representing Attitude, Stanford University, Sect. 5.
 %   M. D. Shuster (1993), A Survey of Attitude Representations, JAS 41(4).
 %
 % EXAMPLE
+%   yaw = 0.3; pitch = 0.1; roll = -0.05;            % rad
 %   q = referenceSystem.quaternionFromEulerSequence([yaw; pitch; roll]);
 %
 % KEYWORDS
@@ -75,6 +81,9 @@ function [q, convention] = quaternionFromEulerSequence(angles, options)
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 03:55 (CEST, UTC+02:00) - session S4, prompt P25
 % -------------------------------------------------------------------------
+
+% Not marked %#codegen: it composes through multiplyQuaternions, whose
+% convention handling (fieldnames, a growing cell array) is MATLAB only.
 
     arguments
         angles double {mustBeReal, mustBeFinite}

@@ -62,17 +62,10 @@ function [axis, angle, convention] = axisAngleFromRotation(R, options)
 %   documented here and asserted in a contract test; a caller who needs to know
 %   should test the angle, which is the quantity that carries the information.
 %
-%   THE any(turning) GUARD IS NOT DEFENSIVE PADDING. When no page is turning -
-%   the single-page identity being the obvious case - the logical index selects
-%   a 3x0 numerator and an empty denominator whose shapes do not conform, and
-%   the elementwise division raises rather than returning an empty result. The
-%   S4 run found this through axisAngleFromRotation(eye(3)), which is about as
-%   reachable a call as exists in this file. Note that it CANNOT occur when any
-%   page turns, so a mixed array hides it completely: the failing case is the
-%   uniform one, which is the reverse of the usual expectation.
-%
 % ERRORS
 %   referenceSystem:axisAngleFromRotation:wrongMatrixSize
+%   referenceSystem:attitudeConvention:<reason>
+%       Any of attitudeConvention's identifiers, for an invalid 'Convention'.
 %
 % REFERENCES
 %   S. W. Shepperd (1978), Quaternion from rotation matrix, J. Guidance and
@@ -80,6 +73,7 @@ function [axis, angle, convention] = axisAngleFromRotation(R, options)
 %   J. Diebel (2006), Representing Attitude, Stanford University, Sect. 4.
 %
 % EXAMPLE
+%   R = referenceSystem.rotationFromAxisAngle([1; 2; 2], 0.4);
 %   [axis, angle] = referenceSystem.axisAngleFromRotation(R);
 %   rotationVector = axis.*angle;
 %
@@ -120,6 +114,12 @@ function [axis, angle, convention] = axisAngleFromRotation(R, options)
 
     axis = repmat([0; 0; 1], 1, size(q, 2));
     turning = vectorNorm > 0;
+    % THE any(turning) GUARD IS NOT DEFENSIVE PADDING. When no page is
+    % turning - the single-page identity being the obvious case - the logical
+    % index selects a 3x0 numerator and an empty denominator whose shapes do
+    % not conform, and the elementwise division raises rather than returning
+    % an empty result; axisAngleFromRotation(eye(3)) is the reachable call. It
+    % CANNOT occur when any page turns, so a mixed array hides it completely.
     if any(turning)
         axis(:, turning) = q(2:4, turning)./vectorNorm(turning);
     end

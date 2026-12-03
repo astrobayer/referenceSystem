@@ -73,6 +73,8 @@ function R = rotationFromEulerSequence(angles, options)
 % ERRORS
 %   referenceSystem:rotationFromEulerSequence:wrongAngleSize
 %   referenceSystem:rotationFromEulerSequence:sequenceRequired
+%   referenceSystem:attitudeConvention:<reason>
+%       Any of attitudeConvention's identifiers, for an invalid 'Convention'.
 %
 % REFERENCES
 %   J. Diebel (2006), Representing Attitude: Euler Angles, Unit Quaternions,
@@ -80,12 +82,15 @@ function R = rotationFromEulerSequence(angles, options)
 %   M. D. Shuster (1993), A Survey of Attitude Representations, JAS 41(4).
 %
 % EXAMPLE
+%   yaw = 0.3; pitch = 0.1; roll = -0.05;            % rad
 %   R = referenceSystem.rotationFromEulerSequence([yaw; pitch; roll]);
 %
 %   c = referenceSystem.attitudeConvention();
 %   c.sequence = "ZXZ";
 %   c.source = "classical Euler angles";
-%   R = referenceSystem.rotationFromEulerSequence(angles, 'Convention', c);
+%   angles = [40; 30; -60];                          % deg, one set
+%   R = referenceSystem.rotationFromEulerSequence(angles, 'Convention', c, ...
+%       'AngleUnit', "deg");
 %
 % KEYWORDS
 %   Euler angles, sequence, intrinsic, extrinsic, Tait-Bryan, rotation matrix,
@@ -145,12 +150,14 @@ end
 
 function A = elementary(axis, angle)
 %ELEMENTARY One elementary frame rotation, dispatched on the axis letter.
-%   Held local rather than calling the sibling rotationX/Y/Z so that the
-%   convention is applied once, at the end, to the assembled product instead of
-%   three times to the factors - which would transpose the factors without
-%   reversing their order and silently give the wrong matrix for the "vector"
-%   sense. The arithmetic is identical to the siblings and the agreement is a
-%   reference test.
+%   Held local rather than calling the sibling rotationX/Y/Z. Passing the
+%   caller's convention to the siblings would apply the sense to each factor,
+%   transposing the factors without reversing their order - the wrong matrix
+%   for the "vector" sense - so the sense is applied once, to the product. The
+%   siblings could be called with their default frame sense instead, but each
+%   call would validate a convention again; this helper avoids three such
+%   validations per call. The arithmetic is identical to the siblings and the
+%   agreement is a reference test.
 
     nAngle = numel(angle);
     cosAngle = reshape(cos(angle), 1, 1, nAngle);

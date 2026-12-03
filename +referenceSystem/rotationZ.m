@@ -36,29 +36,35 @@ function R = rotationZ(angle, options)
 %   which rotates the reference frame, not the vector: it is the matrix that
 %   takes the components of a fixed vector in the old axes to its components in
 %   the new ones. This is the sense of SOFA iauRz and of every rotation in
-%   this toolbox, so the elementary rotations compose directly with the L2
-%   Earth-rotation matrices. With 'Convention' set to the "vector" sense the
-%   transpose is returned, which rotates the vector and leaves the axes fixed.
+%   this toolbox, so the elementary rotations compose directly with the
+%   Earth-rotation matrices such as rotationItrsToGcrs. With 'Convention' set
+%   to the "vector" sense the transpose is returned, which rotates the vector
+%   and leaves the axes fixed.
 %
 %   The whole matrix is built by page assignment rather than by a loop, so N
 %   angles cost one sine, one cosine and one allocation.
 %
 % ACCURACY
-%   Exact to machine precision: the four nonzero off-diagonal entries are the
-%   sine and cosine of the argument, each correctly rounded, so the product
-%   R'*R differs from the identity by at most a few units in the last place
-%   (measured 2.2e-16 over the test sweep). Orthogonality does not degrade with
+%   Exact to machine precision: the four entries other than the 1 are the
+%   cosine and plus or minus the sine of the argument, each correctly rounded,
+%   so the product R'*R differs from the identity by at most a few units in
+%   the last place (measured 2.2e-16 over the test sweep). Orthogonality does not degrade with
 %   the size of the angle, and no angle is out of range.
 %
 % ERRORS
 %   referenceSystem:rotationZ:wrongAngleSize
+%   referenceSystem:attitudeConvention:<reason>
+%       Any of attitudeConvention's identifiers, for an invalid 'Convention'.
 %
 % REFERENCES
 %   IERS Conventions (2010), IERS Technical Note 36, Ch. 5.4.
 %   IAU SOFA release 20231011, routine iauRz.
 %
 % EXAMPLE
+%   era = 1.75;                          % Earth rotation angle, rad
 %   R = referenceSystem.rotationZ(era);
+%   lat = deg2rad(48.1);                 % geodetic latitude, rad
+%   lon = deg2rad(11.6);                 % longitude, rad
 %   Renu = referenceSystem.rotationX(pi/2 - lat)*referenceSystem.rotationZ(lon + pi/2);
 %
 % KEYWORDS

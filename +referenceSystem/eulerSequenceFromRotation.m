@@ -20,9 +20,14 @@ function [angles, info] = eulerSequenceFromRotation(R, options)
 %   AngleUnit       1x1    string   "rad"                  Unit of the output.
 %   Convention      1x1    struct   attitudeConvention()   .sequence,
 %                                                          .rotationType, .sense.
-%   LockTolerance   1x1    double   1e-7                   Gimbal-lock threshold
-%                                                          on the sine or cosine
-%                                                          of the second angle.
+%   LockTolerance   1x1    double   1e-7                   Gimbal-lock threshold,
+%                                                          dimensionless: compared
+%                                                          with the cosine
+%                                                          (Tait-Bryan) or sine
+%                                                          (proper Euler) of the
+%                                                          second angle. Not an
+%                                                          angle; AngleUnit does
+%                                                          not apply to it.
 %
 % OUTPUT ARGUMENTS
 %   Name            Size   Type      Units    Description
@@ -32,27 +37,38 @@ function [angles, info] = eulerSequenceFromRotation(R, options)
 %                                             lies in [-pi/2, pi/2] for a
 %                                             Tait-Bryan sequence and in [0, pi]
 %                                             for a proper Euler sequence; the
-%                                             other two lie in (-pi, pi].
+%                                             other two lie in (-pi, pi]. With
+%                                             AngleUnit "deg" the ranges are
+%                                             [-90, 90], [0, 180] and
+%                                             (-180, 180].
 %   info            1x1    struct    -        Diagnostics.
 %   .convention     1x1    struct    -        The convention actually used.
 %   .gimbalLock     1xN    logical   -        True where the page was singular.
 %   .lockCount      1x1    double    -        Number of pages at gimbal lock.
-%   .lockTolerance  1x1    double    -        Threshold that was applied.
+%   .lockTolerance  1x1    double    -        Threshold that was applied,
+%                                             dimensionless as LockTolerance.
 %
 % METHOD
 %   ONE ALGORITHM COVERS ALL TWELVE SEQUENCES, driven by three integers: the
-%   axis indices i and j of the first two rotations, and the parity eps of the
-%   permutation (i,j,k), which is +1 when (i,j,k) is a cyclic permutation of
-%   (1,2,3) and -1 otherwise. Writing the extrinsic case, R = A_i(a1) A_j(a2)
-%   A_k(a3), the extraction is
+%   axis indices i and j of the first two rotations (iAxis and jAxis in the
+%   code), and the parity p of the permutation (i,j,k) (paritySign in the
+%   code), which is +1 when (i,j,k) is a cyclic permutation of (1,2,3) and -1
+%   otherwise. Writing the extrinsic case, R = A_i(a1) A_j(a2) A_k(a3), the
+%   extraction is
 %
 %     Tait-Bryan (i,j,k all different)      proper Euler (i,j,i)
-%       a2 = atan2(-eps*R(i,k), c)            a2 = atan2(s, R(i,i))
-%       a1 = atan2( eps*R(j,k), R(k,k))       a1 = atan2(R(j,i),  eps*R(k,i))
-%       a3 = atan2( eps*R(i,j), R(i,i))       a3 = atan2(R(i,j), -eps*R(i,k))
+%       a2 = atan2(-p*R(i,k), c)              a2 = atan2(s, R(i,i))
+%       a1 = atan2( p*R(j,k), R(k,k))         a1 = atan2(R(j,i),  p*R(k,i))
+%       a3 = atan2( p*R(i,j), R(i,i))         a3 = atan2(R(i,j), -p*R(i,k))
 %       c  = hypot(R(j,k), R(k,k))            s  = hypot(R(j,i), R(k,i))
 %
-%   with k the remaining axis in the proper-Euler case. The intrinsic case is
+%   with k the remaining axis in the proper-Euler case. At gimbal lock, c or s
+%   at or below LockTolerance, a3 is set to zero and a1 is replaced by
+%
+%       a1 = atan2(b*R(j,i), R(j,j))          a1 = atan2(p*b*R(j,k), R(j,j))
+%
+%   where b is the sign of sin(a2) (Tait-Bryan) or of cos(a2) (proper Euler),
+%   taken as +1 where that is exactly zero. The intrinsic case is
 %   the same extraction on the reversed sequence with the angles reversed, which
 %   is the exact identity used by rotationFromEulerSequence. Both branches and
 %   both parities were verified against an independent Python implementation
@@ -64,13 +80,16 @@ function [angles, info] = eulerSequenceFromRotation(R, options)
 %   GIMBAL LOCK IS DETECTED, NOT SMOOTHED OVER. At the singular second angle -
 %   plus or minus 90 degrees for a Tait-Bryan sequence, 0 or 180 degrees for a
 %   proper Euler one - the first and third rotation axes coincide and only their
-%   sum or difference is determined by R. The conventional resolution is applied:
-%   the third angle is set to zero and the whole of the determined combination
-%   is assigned to the first. The rebuilt matrix is then exactly the input, so a
-%   round trip through this function is still correct; what is lost is only the
-%   split, and the loss is reported rather than hidden. One warning is raised
-%   per call, never one per page (section C.6 rule 2), naming how many pages
-%   were affected and the first of them.
+%   sum or difference is determined by R. The conventional resolution is
+%   applied in the extrinsic order above: a3 is set to zero and the whole of the
+%   determined combination is assigned to a1. FOR AN INTRINSIC SEQUENCE, THE
+%   DEFAULT, THE ANGLES ARE THEN REVERSED, so it is the FIRST returned angle
+%   that is zero and the third that carries the combination; for intrinsic ZYX
+%   that is yaw = 0 with the combination in roll. The rebuilt matrix is exactly
+%   the input either way, so a round trip through this function is still
+%   correct; what is lost is only the split, and the loss is reported rather
+%   than hidden. One warning is raised per call, never one per page, naming how
+%   many pages were affected and the first of them.
 %
 %   Orthogonality is assumed. Every atan2 pair is scale-free, so a matrix that
 %   is nearly a rotation yields nearly the right angles and one that is not a
@@ -93,6 +112,8 @@ function [angles, info] = eulerSequenceFromRotation(R, options)
 % ERRORS
 %   referenceSystem:eulerSequenceFromRotation:wrongMatrixSize
 %   referenceSystem:eulerSequenceFromRotation:sequenceRequired
+%   referenceSystem:attitudeConvention:<reason>
+%       Any of attitudeConvention's identifiers, for an invalid 'Convention'.
 %
 % WARNINGS
 %   referenceSystem:eulerSequenceFromRotation:gimbalLock
@@ -104,10 +125,13 @@ function [angles, info] = eulerSequenceFromRotation(R, options)
 %   a direct, general and computationally efficient method, PLoS ONE 17(11).
 %
 % EXAMPLE
+%   R = referenceSystem.rotationFromEulerSequence([0.3; 0.1; -0.05]);
 %   angles = referenceSystem.eulerSequenceFromRotation(R);
-%   [angles, info] = referenceSystem.eulerSequenceFromRotation(R);
+%
+%   Rlock = referenceSystem.rotationFromEulerSequence([0.3; pi/2; -0.05]);
+%   [angles, info] = referenceSystem.eulerSequenceFromRotation(Rlock);
 %   if info.lockCount > 0
-%       fprintf('%d epochs at gimbal lock\n', info.lockCount);
+%       fprintf('%d pages at gimbal lock\n', info.lockCount);
 %   end
 %
 % KEYWORDS
@@ -190,61 +214,61 @@ function [angles, atLock] = extractExtrinsic(R, sequence, lockTolerance)
 %EXTRACTEXTRINSIC The one algorithm, for the extrinsic sequence given.
 
     axisIndex = double(sequence) - double('W');   % 'X'->1, 'Y'->2, 'Z'->3
-    i = axisIndex(1);
-    j = axisIndex(2);
+    iAxis = axisIndex(1);
+    jAxis = axisIndex(2);
     proper = sequence(1) == sequence(3);
     if proper
-        k = 6 - i - j;
+        kAxis = 6 - iAxis - jAxis;
     else
-        k = axisIndex(3);
+        kAxis = axisIndex(3);
     end
-    signum = 1;
-    if mod(j - i, 3) ~= 1 || mod(k - j, 3) ~= 1
-        signum = -1;
+    paritySign = 1;
+    if mod(jAxis - iAxis, 3) ~= 1 || mod(kAxis - jAxis, 3) ~= 1
+        paritySign = -1;
     end
 
     nPage = size(R, 3);
     angles = zeros(3, nPage);
 
     if ~proper
-        second = -signum*reshape(R(i, k, :), 1, nPage);
-        cosSecond = hypot(reshape(R(j, k, :), 1, nPage), ...
-            reshape(R(k, k, :), 1, nPage));
+        second = -paritySign*reshape(R(iAxis, kAxis, :), 1, nPage);
+        cosSecond = hypot(reshape(R(jAxis, kAxis, :), 1, nPage), ...
+            reshape(R(kAxis, kAxis, :), 1, nPage));
         angles(2, :) = atan2(second, cosSecond);
         atLock = cosSecond <= lockTolerance;
 
-        angles(1, :) = atan2(signum*reshape(R(j, k, :), 1, nPage), ...
-            reshape(R(k, k, :), 1, nPage));
-        angles(3, :) = atan2(signum*reshape(R(i, j, :), 1, nPage), ...
-            reshape(R(i, i, :), 1, nPage));
+        angles(1, :) = atan2(paritySign*reshape(R(jAxis, kAxis, :), 1, nPage), ...
+            reshape(R(kAxis, kAxis, :), 1, nPage));
+        angles(3, :) = atan2(paritySign*reshape(R(iAxis, jAxis, :), 1, nPage), ...
+            reshape(R(iAxis, iAxis, :), 1, nPage));
 
         if any(atLock)
             branch = sign(second(atLock));
             branch(branch == 0) = 1;
-            angles(1, atLock) = atan2(branch.*reshape(R(j, i, atLock), 1, []), ...
-                reshape(R(j, j, atLock), 1, []));
+            angles(1, atLock) = atan2(branch.*reshape(R(jAxis, iAxis, atLock), 1, []), ...
+                reshape(R(jAxis, jAxis, atLock), 1, []));
             angles(3, atLock) = 0;
         end
         return
     end
 
-    cosSecond = reshape(R(i, i, :), 1, nPage);
-    sinSecond = hypot(reshape(R(j, i, :), 1, nPage), ...
-        reshape(R(k, i, :), 1, nPage));
+    cosSecond = reshape(R(iAxis, iAxis, :), 1, nPage);
+    sinSecond = hypot(reshape(R(jAxis, iAxis, :), 1, nPage), ...
+        reshape(R(kAxis, iAxis, :), 1, nPage));
     angles(2, :) = atan2(sinSecond, cosSecond);
     atLock = sinSecond <= lockTolerance;
 
-    angles(1, :) = atan2(reshape(R(j, i, :), 1, nPage), ...
-        signum*reshape(R(k, i, :), 1, nPage));
-    angles(3, :) = atan2(reshape(R(i, j, :), 1, nPage), ...
-        -signum*reshape(R(i, k, :), 1, nPage));
+    angles(1, :) = atan2(reshape(R(jAxis, iAxis, :), 1, nPage), ...
+        paritySign*reshape(R(kAxis, iAxis, :), 1, nPage));
+    angles(3, :) = atan2(reshape(R(iAxis, jAxis, :), 1, nPage), ...
+        -paritySign*reshape(R(iAxis, kAxis, :), 1, nPage));
 
     if any(atLock)
         branch = sign(cosSecond(atLock));
         branch(branch == 0) = 1;
         angles(1, atLock) = atan2( ...
-            signum*branch.*reshape(R(j, k, atLock), 1, []), ...
-            reshape(R(j, j, atLock), 1, []));
+            paritySign*branch.*reshape(R(jAxis, kAxis, atLock), 1, []), ...
+            reshape(R(jAxis, jAxis, atLock), 1, []));
         angles(3, atLock) = 0;
     end
 end
