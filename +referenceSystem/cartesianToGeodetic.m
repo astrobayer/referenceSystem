@@ -67,16 +67,19 @@ function geodetic = cartesianToGeodetic(cartesian, options)
 %   Row layout as geodeticToCartesian: one point per row, Nx3.
 %
 % ACCURACY
-%   Exact to machine precision. Round trip against geodeticToCartesian over
-%   latitudes -90 to 90 degrees and heights from -10 km to 40000 km reproduces
-%   the latitude to 1.1e-16 rad (0.7 mm at the surface would be 1.1e-10 rad, so
-%   this is six orders inside it), the longitude to 2.2e-16 rad and the height
-%   to 4.1e-10 m. The worst height error over that sweep is at the highest
-%   altitude, where the ellipsoid is least relevant.
+%   Exact to a few units in the last place. Round trip against
+%   geodeticToCartesian over latitudes -90 to 90 degrees and heights from
+%   -10 km to 40000 km, measured on the CI runner (MATLAB R2026a, 2026-12-03):
+%   latitude and longitude to 4.4e-16 rad (0.7 mm at the surface would be
+%   1.1e-10 rad, so this is five orders inside it) and height to 2.2e-8 m,
+%   the worst at 40000 km, where 2.2e-8 m is about 0.5 ulp of the 4.6e7 m
+%   radius. The algorithm itself agrees with a quad-precision evaluation to
+%   3.1e-16 rad; the rest is the rounding of the Cartesian input. Figures
+%   quoted before 7.1.0 (1.1e-16 rad, 4.1e-10 m) were not reproducible.
 %
 %   At the exact pole the height is exact and the latitude is exactly pi/2. At
 %   a height of -6000 km, well inside the ellipsoid but outside the degenerate
-%   region, the round trip still holds to 1e-9 m.
+%   region, the round trip holds to 3.7e-9 m.
 %
 % ERRORS
 %   referenceSystem:cartesianToGeodetic:wrongPointSize
@@ -102,7 +105,7 @@ function geodetic = cartesianToGeodetic(cartesian, options)
 % See also GEODETICTOCARTESIAN, CARTESIANTOSPHERICAL, ELLIPSOIDPARAMETERS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.0
+% referenceSystem v7.1
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 04:35 (CEST, UTC+02:00) - session S4, prompt P12
 % -------------------------------------------------------------------------

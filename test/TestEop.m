@@ -28,7 +28,7 @@ classdef TestEop < matlab.unittest.TestCase
 %   explicitly; it must never import the package (handover section C.5 rule 4).
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.0
+% referenceSystem v7.1
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-25 13:10 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -484,6 +484,38 @@ classdef TestEop < matlab.unittest.TestCase
     end
 
     methods (Test, TestTags = {'precision'})
+
+        function interpolateEop_precision_stencilEpochPutsTheShouldersOnOneCubic(testCase)
+            % 7.1.0. Around a table row each epoch normally reads its own
+            % cubic, so the second difference (f(t+h) - 2f(t) + f(t-h))/h^2 at
+            % 0h averages two slopes and depends on h: for xp at MJD 57791 it
+            % is about twice as large at h = 100 s as at h = 200 s. With the
+            % centre as StencilEpoch all three samples are on one cubic, whose
+            % second difference is its exact second derivative for every h.
+            % Tolerance 1e-24 rad/s^2: the rounding of three values near
+            % 1e-6 rad over h^2 = 1e4 s^2 is below 1e-25.
+            testCase.assumeTrue(referenceSystem.mexInfo().built, ...
+                'The MEX gateway is not built.');
+            eop = referenceSystem.readEop(testCase.fixture('eop20c04.txt'));
+            curvature = zeros(2, 1);
+            for k = 1:2
+                h = 100*k;
+                sample = referenceSystem.daySecondToEpoch( ...
+                    [57791 -h; 57791 0; 57791 h], "UTC");
+                centre = referenceSystem.daySecondToEpoch(repmat([57791 0], 3, 1), "UTC");
+                shared = referenceSystem.interpolateEop(eop, sample, ...
+                    'StencilEpoch', centre);
+                curvature(k) = (shared.xp(3) - 2*shared.xp(2) + shared.xp(1))/h^2;
+                own = referenceSystem.interpolateEop(eop, sample);
+                testCase.verifyEqual(shared.xp(2), own.xp(2), ...
+                    'The centre value must not move.');
+            end
+            testCase.verifyEqual(curvature(1), curvature(2), 'AbsTol', 1e-24);
+
+            testCase.verifyError(@() referenceSystem.interpolateEop(eop, sample, ...
+                'StencilEpoch', referenceSystem.daySecondToEpoch([57791 0], "UTC")), ...
+                'referenceSystem:interpolateEop:stencilEpochMismatch');
+        end
 
         function interpolateEop_precision_leapSecondBoundary(testCase)
             % Seam contract S2 item 4, and the single most likely defect in

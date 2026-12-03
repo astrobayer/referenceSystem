@@ -11,7 +11,7 @@ classdef TestOrbit < matlab.unittest.TestCase
 %   explicitly; it must never import the package (handover section C.5 rule 4).
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.0
+% referenceSystem v7.1
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 23:05 (CEST, UTC+02:00) - session S5, prompt P14
 % -------------------------------------------------------------------------
@@ -219,6 +219,39 @@ classdef TestOrbit < matlab.unittest.TestCase
     end
 
     methods (Test, TestTags = {'precision'})
+
+        function rotationGcrsToOrbitFrame_precision_nearlyRadialStatesStayOrthonormal(testCase)
+            % 7.0.1 accepted states down to sin(r, v) = 1e-12 and returned
+            % max|R*R' - I| = 6.9e-7 at sin = 1e-10: the rounding of r x v
+            % leans the unit normal towards r by eps/sin. 500 random states at
+            % sin = 1e-10, every frame; the same 1e-14 as the test above. The
+            % normal's direction is checked against the exact construction to
+            % 1e-5 rad (eps/sin = 2.2e-6 is the state's own conditioning).
+            rngState = rng;
+            restoreRng = onCleanup(@() rng(rngState));
+            rng(20261203, 'twister');
+            sine = 1e-10;
+            n = 500;
+            radialDirection = randn(3, n);
+            radialDirection = radialDirection./vecnorm(radialDirection);
+            inPlane = randn(3, n);
+            inPlane = inPlane - sum(inPlane.*radialDirection, 1).*radialDirection;
+            inPlane = inPlane./vecnorm(inPlane);
+            r = 6.9e6*radialDirection;
+            v = 7.5e3*(sqrt(1 - sine^2)*radialDirection + sine*inPlane);
+            normal = cross(radialDirection, inPlane, 1);
+
+            for frame = ["RSW", "LVLH", "NTW"]
+                R = referenceSystem.rotationGcrsToOrbitFrame(r, v, 'Frame', frame);
+                residual = pagemtimes(R, 'none', R, 'transpose') - eye(3);
+                testCase.verifyLessThan(max(abs(residual), [], 'all'), 1e-14, ...
+                    "Orthogonality of " + frame + " at sin = 1e-10");
+            end
+
+            R = referenceSystem.rotationGcrsToOrbitFrame(r, v, 'Frame', "RSW");
+            crossTrack = reshape(R(3, :, :), 3, n);
+            testCase.verifyLessThan(max(vecnorm(crossTrack - normal)), 1e-5);
+        end
 
         function rotationGcrsToOrbitFrame_precision_everyFrameIsOrthonormal(testCase)
             rng(541);

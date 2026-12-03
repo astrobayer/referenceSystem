@@ -17,7 +17,7 @@ classdef TestRotation < matlab.unittest.TestCase
 %   explicitly; it must never import the package (handover section C.5 rule 4).
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.0
+% referenceSystem v7.1
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 12:20 (CEST, UTC+02:00)
 % Populated: 2026-07-25 23:05 (CEST, UTC+02:00) by prompts P8 and P9
@@ -767,6 +767,33 @@ classdef TestRotation < matlab.unittest.TestCase
 
     methods (Test, TestTags = {'precision'})
 
+        function rotationItrsToGcrs_precision_rddotHasNoSpikeAtATableRow(testCase)
+            % The interpolated EOP are only continuous at a daily row (0h
+            % UTC). Until 7.1.0 the difference shoulders t-h and t+h read the
+            % cubics on either side of the row, and Rddot carried
+            % slope jump / h: at 7000 km, |Rddot(h=100 s) - Rddot(h=200 s)|
+            % was 1.49e-9 m/s^2 at MJD 58963 0h on the full C04 series and
+            % 6.8e-10 m/s^2 from UT1 alone at MJD 57791 0h of this fixture
+            % (derived in numpy from the fixture's rows). The shoulders now
+            % read the centre's cubic. Oracle: invariance of Rddot under h,
+            % which the help claims for every step from 5 s to 1800 s;
+            % tolerance the help's 1e-10 m/s^2 budget. 23:59:00 puts the
+            % t + 200 s shoulder past the next row.
+            testCase.assumeTrue(referenceSystem.mexInfo().built, ...
+                'The MEX gateway is not built.');
+            eop = referenceSystem.readEop(fullfile(testCase.toolboxRoot(), ...
+                'test', 'fixtures', 'eop20c04.txt'));
+            utc = referenceSystem.daySecondToEpoch( ...
+                [57791 0; 57791 21600; 57791 86340], "UTC");
+            [~, ~, rddot100] = referenceSystem.rotationItrsToGcrs(utc, ...
+                'Eop', eop, 'Derivatives', 2, 'DifferenceStep', 100);
+            [~, ~, rddot200] = referenceSystem.rotationItrsToGcrs(utc, ...
+                'Eop', eop, 'Derivatives', 2, 'DifferenceStep', 200);
+            spread = reshape(max(abs(rddot100 - rddot200), [], [1 2]), [], 1)* ...
+                TestRotation.OrbitRadius;
+            testCase.verifyLessThan(spread, 1e-10*ones(3, 1));
+        end
+
         function rotationItrsToGcrsPartials_precision_dut1OracleSweep(testCase)
             % OPEN ITEM A1, AND THE INSTRUMENT THAT SETTLES IT RATHER THAN AN
             % ASSERTION THAT HIDES IT. Run 67 reported dR/dDeltaUT1 agreeing
@@ -1232,6 +1259,25 @@ classdef TestRotation < matlab.unittest.TestCase
     end
 
     methods (Test, TestTags = {'diagnostics'})
+
+        function rotationItrsToGcrs_diagnostics_warnsOfASmallStepForRddot(testCase)
+            % 7.1.0. The help claimed every DifferenceStep from 1 s meets the
+            % 1e-10 m/s^2 budget; the roundoff of the second difference grows
+            % as eps/h^2 and reached 1.16e-9 m/s^2 at h = 1 s on the CI runner.
+            % Below 5 s Rddot now warns; Rdot alone, and 5 s, do not.
+            testCase.assumeTrue(referenceSystem.mexInfo().built, ...
+                'The MEX gateway is not built.');
+            consumeWarning = onCleanup(@() lastwarn('', ''));
+            eop = testCase.cookbookEop();
+            utc = referenceSystem.daySecondToEpoch([57791 43200], "UTC");
+            id = 'referenceSystem:rotationItrsToGcrs:smallDifferenceStep';
+            testCase.verifyWarning(@() referenceSystem.rotationItrsToGcrs(utc, ...
+                'Eop', eop, 'Derivatives', 2, 'DifferenceStep', 1), id);
+            testCase.verifyWarningFree(@() referenceSystem.rotationItrsToGcrs(utc, ...
+                'Eop', eop, 'Derivatives', 1, 'DifferenceStep', 1));
+            testCase.verifyWarningFree(@() referenceSystem.rotationItrsToGcrs(utc, ...
+                'Eop', eop, 'Derivatives', 2, 'DifferenceStep', 5));
+        end
 
         function rotationItrsToGcrs_diagnostics_warnsOnceBeyondTheTable(testCase)
             % THIS TEST ASSERTS A WARNING, SO IT CONSUMES IT. The report lists

@@ -48,23 +48,27 @@ function [eastingNorthing, zone, hemisphere, latitudeBand] = ...
 %   10000000 m in the south. The series is truncated at n^3.
 %
 %   THE SERIES STAYS AT n^3 AND IS NOT RAISED TO n^6, which is a measured
-%   decision rather than a preference. Compared against PROJ 9.5.1, which uses
-%   a higher-order formulation, over latitudes -79.5 to 83.5 the n^3
-%   truncation costs
+%   decision rather than a preference. Compared against the n^6 series on
+%   GRS80 (Karney 2011, eq. 35, the order PROJ's etmerc evaluates), over
+%   latitudes -79.5 to 83.5 the n^3 truncation costs
 %
 %       offset from CM      easting        northing
 %       --------------      -------        --------
-%         0 deg             0.0e+00 m      1.71e-04 m
-%         1 deg             3.6e-06 m      1.71e-04 m
-%         3 deg             1.1e-05 m      1.72e-04 m
-%         6 deg             2.2e-05 m      1.75e-04 m
-%        20 deg             8.8e-05 m      2.27e-04 m
+%         0 deg             0.0e+00 m      6.2e-05 m
+%         1 deg             2.9e-06 m      6.2e-05 m
+%         3 deg             8.8e-06 m      6.2e-05 m
+%         6 deg             1.8e-05 m      6.3e-05 m
+%        20 deg             8.7e-05 m      1.1e-04 m
+%
+%   (Re-measured for 7.1.0: the figures before it, 1.71e-04 m of northing,
+%   were taken against PROJ values computed on WGS84, which differ from GRS80
+%   by 1.2e-04 m there.)
 %
 %   THE TWO COLUMNS ARE DIFFERENT ERRORS. The easting error is the transverse
 %   part and grows with the offset from the central meridian, which is the
 %   behaviour one expects and looks for. The northing error is the MERIDIAN
 %   ARC series and is essentially independent of the offset - it is
-%   1.71e-04 m even ON the central meridian, where the easting error is
+%   6.2e-05 m even ON the central meridian, where the easting error is
 %   exactly zero, so it is the dominant term.
 %
 %   Both are still well inside a millimetre, so the verdict is unchanged and n^6
@@ -86,10 +90,11 @@ function [eastingNorthing, zone, hemisphere, latitudeBand] = ...
 %   across a boundary. The truncation figures above show what that costs.
 %
 % ACCURACY
-%   Against PROJ 9.5.1 on GRS80, at 49.144969 N 12.877940 E in its standard
-%   zone 33: easting agrees to 3.0e-06 m and northing to 1.7e-04 m. In zone 56
-%   south, at 33.858611 S 151.214167 E: easting to 3.3e-06 m and northing to
-%   1.3e-04 m.
+%   Against the n^6 series on GRS80, at 49.144969 N 12.877940 E in its
+%   standard zone 33: easting agrees to 1.5e-06 m and northing to 4.9e-05 m.
+%   In zone 56 south, at 33.858611 S 151.214167 E, where the PROJ 9.5.1 value
+%   on GRS80 agrees with that series to 1e-9 m: easting to 4.2e-06 m and
+%   northing to 2.3e-05 m.
 %
 %   THE ROUND TRIP THROUGH utmToGeodetic DOES NOT CLOSE AT MACHINE PRECISION.
 %   Measured: 6.0e-04 m of ground distance at the station above, 3.0e-04 m at
@@ -97,8 +102,8 @@ function [eastingNorthing, zone, hemisphere, latitudeBand] = ...
 %   +-55. The forward alpha
 %   series and the inverse beta series are inverse to O(n^3) only; they are two
 %   independently truncated series and not exact inverses of one another, so
-%   their errors add rather than cancel. The residual decomposes as 1.7e-04 m
-%   from this function and 5.9e-04 m from the inverse, which means the inverse
+%   their errors add rather than cancel. The residual decomposes as 6.2e-05 m
+%   from this function and 7.1e-04 m from the inverse, which means the inverse
 %   conformal-latitude series is the dominant term in the pair and is where an
 %   extra order would pay if one is ever wanted.
 %
@@ -135,7 +140,7 @@ function [eastingNorthing, zone, hemisphere, latitudeBand] = ...
 % See also UTMTOGEODETIC, GEODETICTOCARTESIAN, ELLIPSOIDPARAMETERS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.0
+% referenceSystem v7.1
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 07:00 (CEST, UTC+02:00) - session S4, prompt P13
 % -------------------------------------------------------------------------

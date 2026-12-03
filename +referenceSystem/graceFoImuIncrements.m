@@ -35,7 +35,9 @@ function [deltaTheta, epoch, info] = graceFoImuIncrements(imu, options)
 %                                              above which a sample is a
 %                                              counter wrap and not motion.
 %   MaximumGap       1x1    double   1         Largest spacing, seconds, that
-%                                              may be interpolated across.
+%                                              may be interpolated across,
+%                                              in the grid and in each
+%                                              source gyro's tags.
 %   Alignment        1x1    struct   []        Override for
 %                                              graceFoImuAlignment. Its
 %                                              .satellite must match the data.
@@ -218,7 +220,7 @@ function [deltaTheta, epoch, info] = graceFoImuIncrements(imu, options)
 %          INTEGRATEATTITUDE.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.0
+% referenceSystem v7.1
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-27 21:40 (CEST, UTC+02:00) - session S9, prompt P27
 % -------------------------------------------------------------------------
@@ -449,6 +451,25 @@ function localCheckGrid(gridTime, gyroTime, triad, maximumGap)
                  'counter returns a plausible angle that was never ' ...
                  'measured.'], gridTime(1), gridTime(end), triad(k), ...
                 t(1), t(end));
+        end
+    end
+    % EVERY SOURCE GYRO, NOT ONLY THE GRID. The default grid is the first
+    % gyro's tags, so a dropout in gyro 2 or 3 left the grid spacing intact
+    % and pchip bridged it silently: a 5.25 s gap in gyro 2 was interpolated
+    % while largestGap reported 0.128 s (fixed in 7.1.0). Checked over the
+    % tags that bracket the grid span, which are the ones interpolated from.
+    for k = 1:numel(triad)
+        t = gyroTime{triad(k)};
+        firstUsed = find(t <= gridTime(1), 1, 'last');
+        lastUsed = find(t >= gridTime(end), 1, 'first');
+        sourceGap = max(diff(t(firstUsed:lastUsed)));
+        if sourceGap > maximumGap
+            error('referenceSystem:graceFoImuIncrements:gapTooLarge', ...
+                ['Gyro %d has a gap of %g s inside the grid span against a ', ...
+                 'MaximumGap of %g s. Interpolating across it would report ', ...
+                 'the spacecraft''s motion over the gap as a measurement of ', ...
+                 'it. Raise MaximumGap knowingly or split the arc.'], ...
+                triad(k), sourceGap, maximumGap);
         end
     end
 end

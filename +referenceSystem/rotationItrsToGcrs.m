@@ -82,7 +82,10 @@ function [R, Rdot, Rddot, info] = rotationItrsToGcrs(epoch, options)
 %   DifferenceStep         1x1   double    200            Central-difference
 %                                                         step in seconds. The
 %                                                         default is measured;
-%                                                         see ACCURACY.
+%                                                         5 s to 1800 s meet
+%                                                         the budgets; below
+%                                                         5 s Rddot warns. See
+%                                                         ACCURACY.
 %
 % OUTPUT ARGUMENTS
 %   Name    Size            Type     Units    Description
@@ -195,14 +198,26 @@ function [R, Rdot, Rddot, info] = rotationItrsToGcrs(epoch, options)
 %   The O(h^2) region runs from 3000 s to about 200 s and the roundoff plateau
 %   of the CIP series (4.5e-18 rad rms in X, 5.2e-17 in Y) begins below 150 s.
 %   THE DEFAULT IS h = 200 s, the minimum of the combined error against 1 nm/s
-%   and 1e-10 m/s^2; every step from 1 s to 1800 s meets both budgets.
+%   and 1e-10 m/s^2; every step from 5 s to 1800 s meets both budgets. Below
+%   that the roundoff of the second difference, which grows as eps/h^2, takes
+%   Rddot past 1e-10 m/s^2 (1.16e-9 m/s^2 at h = 1 s, 3.1e-11 m/s^2 at 5 s,
+%   measured on the CI runner), so a step below 5 s with Rddot requested raises
+%   smallDifferenceStep. Until 7.1.0 this paragraph claimed 1 s to 1800 s,
+%   which the table above already contradicted.
 %
 %   Rdot against the motion of R itself, logm(R(t-h)' R(t+h))/2h at
 %   h = 200 s, at hourly epochs over a day and clear of midnight: 1.1e-16 1/s
 %   (7.7e-10 m/s at 7000 km) with the sub-daily tides and 1.05e-16 without,
 %   which is that oracle's own floor. Near midnight, within h of a table row,
 %   the interpolated pole and UT1 change slope, and the 200 s difference
-%   averages across it.
+%   averages across it. Since 7.1.0 the shoulders are read from the
+%   centre's own cubic (interpolateEop StencilEpoch), so Rdot and Rddot are
+%   the derivatives of that cubic and carry no spike at the row; a test holds
+%   Rddot(h = 100 s) - Rddot(h = 200 s) to 1e-10 m/s^2 at 7000 km at 0h, 6h
+%   and 23h59m of MJD 58963. At a row itself the
+%   interpolated series has a kink, Rdot is the one-sided derivative of the
+%   cubic that starts there, and that choice, not h, sets it. On the
+%   Interpolant path the shoulders still read their own Chebyshev panel.
 %
 %   Reproduction of the SOFA cookbook worked example of 2007-04-05
 %   (sofa_pn_c.pdf section 5.5), worst matrix element: 2.6e-15.
@@ -236,6 +251,8 @@ function [R, Rdot, Rddot, info] = rotationItrsToGcrs(epoch, options)
 % WARNINGS
 %   referenceSystem:rotationItrsToGcrs:dubiousYear   One per call, when epochs
 %       lie beyond the coverage of the leap-second table.
+%   referenceSystem:rotationItrsToGcrs:smallDifferenceStep   One per call, when
+%       Rddot is computed with a DifferenceStep below 5 s (since 7.1.0).
 %
 % REFERENCES
 %   IERS Conventions (2010), IERS Technical Note 36, Ch. 5.
@@ -263,7 +280,7 @@ function [R, Rdot, Rddot, info] = rotationItrsToGcrs(epoch, options)
 %   INTERPOLATEEOP, READEOP, EARTHORIENTATIONINTERPOLANT.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.0
+% referenceSystem v7.1
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-25 22:50 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -311,7 +328,16 @@ function [R, Rdot, Rddot, info] = rotationItrsToGcrs(epoch, options)
         error('referenceSystem:rotationItrsToGcrs:badDifferenceStep', ...
             ['DifferenceStep must be a positive finite number of seconds; ', ...
             'it is %g. The measured optimum is 200 s and every step from ', ...
-            '1 s to 1800 s meets the error budget.'], step);
+            '5 s to 1800 s meets the error budget.'], step);
+    end
+    smallestStepForRddot = 5;
+    if derivativeOrder == 2 && step < smallestStepForRddot
+        warning('referenceSystem:rotationItrsToGcrs:smallDifferenceStep', ...
+            ['DifferenceStep %g s is below %g s: the roundoff of the second ', ...
+            'difference grows as eps/h^2 and takes Rddot past 1e-10 m/s^2 at ', ...
+            '7000 km (1.2e-9 m/s^2 at 1 s). R and Rdot are unaffected. Use ', ...
+            'the default 200 s unless a shorter step is needed.'], step, ...
+            smallestStepForRddot);
     end
 
     if ~useInterpolant
@@ -339,7 +365,11 @@ function [R, Rdot, Rddot, info] = rotationItrsToGcrs(epoch, options)
             options.Interpolant, sampleUtc);
         cipModelName = string(options.Interpolant.meta.cipModel);
     else
-        [sampled, cipModelName] = localSampleSeries(eop, sampleUtc, options);
+        centreUtc = referenceSystem.daySecondToEpoch( ...
+            [repmat(epochUtc.day, sampleCount, 1), ...
+             repmat(epochUtc.sec, sampleCount, 1)], "UTC");
+        [sampled, cipModelName] = localSampleSeries(eop, sampleUtc, ...
+            centreUtc, options);
     end
     cipModel = localCipModelNumber(cipModelName);
 
@@ -374,13 +404,22 @@ end
 
 % -------------------------------------------------------------------------
 
-function [sampled, cipModelName] = localSampleSeries(eop, sampleUtc, options)
+function [sampled, cipModelName] = localSampleSeries(eop, sampleUtc, ...
+        centreUtc, options)
 %LOCALSAMPLESERIES The direct path: the series interpolated at every sample.
 %   interpolateEop with its defaults, or the caller's InterpolationMethod,
 %   plus the sub-daily terms when ApplySubdailyCorrection is true. The CIP model
 %   is the caller's override, else the series' own.
+%
+%   EVERY SAMPLE READS THE STENCIL OF ITS CENTRE EPOCH (StencilEpoch). The
+%   interpolated series is only continuous at a table row, so shoulders on
+%   either side of 0h UTC used to come from two cubics, and the difference of
+%   their slopes entered Rddot as a spike that depended on h: 1.49e-9 m/s^2
+%   at 7000 km between h = 100 s and 200 s at MJD 58963 0h, fifteen times the
+%   1e-10 m/s^2 budget (fixed in 7.1.0). On one cubic the differences are
+%   its derivatives at the centre, and the centre value is unchanged.
 
-    interpolation = {};
+    interpolation = {'StencilEpoch', centreUtc};
     if options.InterpolationMethod ~= ""
         interpolation = {'InterpolationMethod', options.InterpolationMethod};
     end

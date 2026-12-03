@@ -60,14 +60,24 @@ assert <i>algorithmic</i> agreement and never EOP-level agreement.</p>
         <code>sense</code> tag and <code>interpolateEop</code> <b>refuses</b> it
         without an explicit opt-in, because turning UT1 into UT1R unintentionally
         is invisible and costs tens of metres.</td></tr>
-<tr><td>12</td><td>UTC fed to the tidal routines</td><td>&lt; 0.1&nbsp;&micro;as</td>
-    <td>Justified. Each routine's own header specifies its scale and the toolbox
-        refuses the other one.</td></tr>
+<tr><td>12</td><td>UTC fed to the tidal routines</td><td>up to 5.3&nbsp;&micro;as
+        in the pole and 0.36&nbsp;&micro;s in UT1 (about 0.16&nbsp;mm) if the models
+        are TT-defined; the earlier &lt; 0.1&nbsp;&micro;as was an arithmetic
+        error</td>
+    <td>Open. The routines' headers say only &ldquo;MJD&rdquo;; which scale they
+        intend is to be settled from IERS Conventions (2010) Chapter 8. The
+        bound is about 1&nbsp;% of the models' amplitude and below their own
+        accuracy.</td></tr>
 <tr><td>16</td><td>Central differences for <code>Rdot</code>/<code>Rddot</code></td>
     <td><b>Measured optimum h = 200&nbsp;s.</b> Order 2.14 confirmed
         600&rarr;300&nbsp;s; roundoff plateau below ~150&nbsp;s.
-        <b>Every step from 1&nbsp;s to 1800&nbsp;s meets a 1&nbsp;nm/s velocity and
-        1e-10&nbsp;m/s&sup2; acceleration budget</b>; only 3000&nbsp;s fails, by 1.3x.</td>
+        <b>Every step from 5&nbsp;s to 1800&nbsp;s meets a 1&nbsp;nm/s velocity and
+        1e-10&nbsp;m/s&sup2; acceleration budget</b>; 3000&nbsp;s fails by 1.3x, and
+        below 5&nbsp;s the roundoff of the second difference takes
+        <code>Rddot</code> past the budget (1.16e-9&nbsp;m/s&sup2; at 1&nbsp;s), so
+        <code>rotationItrsToGcrs</code> warns there (7.1.0). Since 7.1.0 the
+        difference shoulders read the centre's EOP cubic, so a step that
+        straddles a 0h&nbsp;UTC table row no longer adds a spike.</td>
     <td>Justified, and the choice is <i>not</i> critical &mdash; the opposite of
         what the earlier unmeasured figure implied. Analytic differentiation
         would mean duplicating SOFA's tables.</td></tr>
@@ -177,11 +187,13 @@ ITRF93's rotations 1e-9&nbsp;m.</p>
 <tr><td>13</td><td>Vermeille (2002) closed form for Cartesian&rarr;geodetic</td>
     <td>~1e-9&nbsp;m</td><td>Best in class. No iteration limit to tune.</td></tr>
 <tr><td>14</td><td>Kr&uuml;ger n-series to n&sup3; for UTM</td>
-    <td>forward easting 0.0&nbsp;m on the central meridian, 1.1e-5&nbsp;m at 3&deg;,
-        8.8e-5&nbsp;m at 20&deg;; forward <b>northing 1.71e-4&nbsp;m and
-        essentially independent of the offset</b>, because it is the meridian arc
-        series; <b>inverse 5.9e-4&nbsp;m</b>; <b>round trip 7.4e-4&nbsp;m</b>,
-        worst near &plusmn;55&deg;</td>
+    <td>against the n&#8310; series on GRS80: forward easting 0.0&nbsp;m on the
+        central meridian, 8.8e-6&nbsp;m at 3&deg;, 8.7e-5&nbsp;m at 20&deg;;
+        forward <b>northing 6.2e-5&nbsp;m and essentially independent of the
+        offset</b>, because it is the meridian arc series; <b>inverse
+        7.1e-4&nbsp;m</b>; <b>round trip 7.4e-4&nbsp;m</b>, worst near
+        &plusmn;55&deg; (re-measured in 7.1.0; the earlier 1.71e-4&nbsp;m and
+        5.9e-4&nbsp;m were taken against PROJ values on WGS84)</td>
     <td>Justified; n&#8310; withdrawn as buying nothing a UTM coordinate can use.
         <b>The useful fact is which series dominates: the inverse &delta;
         series</b>, so a future order increase should go there and nowhere

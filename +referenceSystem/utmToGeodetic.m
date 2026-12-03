@@ -54,11 +54,14 @@ function geodetic = utmToGeodetic(eastingNorthing, zone, hemisphere, options)
 %   for exactly this reason: carry it with the coordinates.
 %
 % ACCURACY
-%   MEASURED: feeding this function a grid computed by PROJ 9.5.1 reproduces the
-%   geodetic coordinates to 5.9e-04 m of ground distance over latitudes -79.5 to
-%   83.5, essentially independent of the offset from the central meridian. That
-%   is the inverse truncation on its own, and it is the LARGER HALF of the pair:
-%   the forward series contributes 1.7e-04 m. The full round trip against
+%   MEASURED: feeding this function a grid computed by the n^6 forward series
+%   on GRS80 (Karney 2011, eq. 35) reproduces the geodetic coordinates to
+%   7.1e-04 m of ground distance over latitudes -79.5 to 83.5, essentially
+%   independent of the offset from the central meridian and worst near -55.5
+%   degrees. That is the inverse truncation on its own, and it is by far the
+%   LARGER PART of the pair: the forward series contributes 6.2e-05 m. (Before
+%   7.1.0 this read 5.9e-04 m and 1.7e-04 m, figures taken against PROJ grid
+%   values on WGS84 rather than GRS80.) The full round trip against
 %   geodeticToUtm therefore closes to 7.4e-04 m worst case, peaking near +-55
 %   degrees latitude, and not at machine precision.
 %
@@ -99,7 +102,7 @@ function geodetic = utmToGeodetic(eastingNorthing, zone, hemisphere, options)
 % See also GEODETICTOUTM, CARTESIANTOGEODETIC, ELLIPSOIDPARAMETERS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.0
+% referenceSystem v7.1
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 07:15 (CEST, UTC+02:00) - session S4, prompt P13
 % -------------------------------------------------------------------------

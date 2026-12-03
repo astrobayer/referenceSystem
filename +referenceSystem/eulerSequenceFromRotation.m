@@ -62,8 +62,8 @@ function [angles, info] = eulerSequenceFromRotation(R, options)
 %       a3 = atan2( p*R(i,j), R(i,i))         a3 = atan2(R(i,j), -p*R(i,k))
 %       c  = hypot(R(j,k), R(k,k))            s  = hypot(R(j,i), R(k,i))
 %
-%   with k the remaining axis in the proper-Euler case. At gimbal lock, c or s
-%   at or below LockTolerance, a3 is set to zero and a1 is replaced by
+%   with k the remaining axis in the proper-Euler case. At gimbal lock to
+%   rounding, c or s at or below 4*eps, a3 is set to zero and a1 is replaced by
 %
 %       a1 = atan2(b*R(j,i), R(j,j))          a1 = atan2(p*b*R(j,k), R(j,j))
 %
@@ -80,11 +80,16 @@ function [angles, info] = eulerSequenceFromRotation(R, options)
 %   GIMBAL LOCK IS DETECTED, NOT SMOOTHED OVER. At the singular second angle -
 %   plus or minus 90 degrees for a Tait-Bryan sequence, 0 or 180 degrees for a
 %   proper Euler one - the first and third rotation axes coincide and only their
-%   sum or difference is determined by R. The conventional resolution is
-%   applied in the extrinsic order above: a3 is set to zero and the whole of the
-%   determined combination is assigned to a1. FOR AN INTRINSIC SEQUENCE, THE
-%   DEFAULT, THE ANGLES ARE THEN REVERSED, so it is the FIRST returned angle
-%   that is zero and the third that carries the combination; for intrinsic ZYX
+%   sum or difference is determined by R. Where c or s is zero to rounding
+%   (at or below 4*eps) the conventional resolution is applied in the
+%   extrinsic order above: a3 is set to zero and the whole of the determined
+%   combination is assigned to a1. Between that and LockTolerance the page is
+%   flagged and warned about but keeps the generic angles, whose split is
+%   ill-determined (sensitive as eps/c) and whose rebuild is exact; until 7.1.0
+%   it took the zero assignment there too, which rebuilt R only to 2*c. FOR AN
+%   INTRINSIC SEQUENCE, THE DEFAULT, THE ANGLES ARE THEN REVERSED, so it is the
+%   FIRST returned angle that is zero and the third that carries the
+%   combination; for intrinsic ZYX
 %   that is yaw = 0 with the combination in roll. The rebuilt matrix is exactly
 %   the input either way, so a round trip through this function is still
 %   correct; what is lost is only the split, and the loss is reported rather
@@ -141,7 +146,7 @@ function [angles, info] = eulerSequenceFromRotation(R, options)
 % See also ROTATIONFROMEULERSEQUENCE, ROLLPITCHYAWFROMROTATION, ATTITUDECONVENTION.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.0
+% referenceSystem v7.1
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 02:30 (CEST, UTC+02:00) - session S4, prompt P25
 % -------------------------------------------------------------------------
@@ -202,9 +207,11 @@ function [angles, info] = eulerSequenceFromRotation(R, options)
         warning('referenceSystem:eulerSequenceFromRotation:gimbalLock', ...
             ['%d of %d rotations are at gimbal lock for the %s %s sequence, ', ...
             'first at page %d. The first and third angles are not separately ', ...
-            'determined there; the %s is reported as zero and their whole ', ...
-            'combination is carried by the %s, so the matrix rebuilt from ', ...
-            'these angles is still exact.'], lockCount, size(R, 3), ...
+            'well determined there: only their combination is. Where the ', ...
+            'second angle is singular to rounding the %s is reported as zero ', ...
+            'and the combination is carried by the %s; elsewhere both keep ', ...
+            'their extracted values. Either way the matrix rebuilt from these ', ...
+            'angles reproduces the input to rounding.'], lockCount, size(R, 3), ...
             convention.rotationType, convention.sequence, firstLock, ...
             zeroAngle, carryingAngle);
     end
@@ -239,6 +246,15 @@ function [angles, atLock] = extractExtrinsic(R, sequence, lockTolerance)
 
     nPage = size(R, 3);
     angles = zeros(3, nPage);
+    % THE LOCK ASSIGNMENT IS FOR THE DEGENERATE CASE ONLY. The generic atan2
+    % pairs rebuild R to rounding even 1e-14 from the singularity, because
+    % the rounding of the two small elements of each pair is correlated with
+    % the matrix they rebuild; they fail only where both elements are zero.
+    % Setting a3 = 0 at any other lock-flagged page costs 2*c in the rebuild
+    % (1.87e-7 at c = 9.9e-8 before 7.1.0). So the conventional assignment is
+    % made only where c (or s) is within four ulp of zero, and a page between
+    % that and LockTolerance is flagged but keeps its generic angles.
+    degenerateCosine = 4*eps;
 
     if ~proper
         second = -paritySign*reshape(R(iAxis, kAxis, :), 1, nPage);
@@ -252,12 +268,14 @@ function [angles, atLock] = extractExtrinsic(R, sequence, lockTolerance)
         angles(3, :) = atan2(paritySign*reshape(R(iAxis, jAxis, :), 1, nPage), ...
             reshape(R(iAxis, iAxis, :), 1, nPage));
 
-        if any(atLock)
-            branch = sign(second(atLock));
+        degenerate = cosSecond <= degenerateCosine;
+        if any(degenerate)
+            branch = sign(second(degenerate));
             branch(branch == 0) = 1;
-            angles(1, atLock) = atan2(branch.*reshape(R(jAxis, iAxis, atLock), 1, []), ...
-                reshape(R(jAxis, jAxis, atLock), 1, []));
-            angles(3, atLock) = 0;
+            angles(1, degenerate) = atan2( ...
+                branch.*reshape(R(jAxis, iAxis, degenerate), 1, []), ...
+                reshape(R(jAxis, jAxis, degenerate), 1, []));
+            angles(3, degenerate) = 0;
         end
         return
     end
@@ -273,12 +291,13 @@ function [angles, atLock] = extractExtrinsic(R, sequence, lockTolerance)
     angles(3, :) = atan2(reshape(R(iAxis, jAxis, :), 1, nPage), ...
         -paritySign*reshape(R(iAxis, kAxis, :), 1, nPage));
 
-    if any(atLock)
-        branch = sign(cosSecond(atLock));
+    degenerate = sinSecond <= degenerateCosine;
+    if any(degenerate)
+        branch = sign(cosSecond(degenerate));
         branch(branch == 0) = 1;
-        angles(1, atLock) = atan2( ...
-            paritySign*branch.*reshape(R(jAxis, kAxis, atLock), 1, []), ...
-            reshape(R(jAxis, jAxis, atLock), 1, []));
-        angles(3, atLock) = 0;
+        angles(1, degenerate) = atan2( ...
+            paritySign*branch.*reshape(R(jAxis, kAxis, degenerate), 1, []), ...
+            reshape(R(jAxis, jAxis, degenerate), 1, []));
+        angles(3, degenerate) = 0;
     end
 end

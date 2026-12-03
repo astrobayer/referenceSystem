@@ -11,7 +11,7 @@ classdef TestTime < matlab.unittest.TestCase
 %   out of the namespace, which is exactly what these tests exist to catch.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.0
+% referenceSystem v7.1
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 11:05 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -684,6 +684,39 @@ classdef TestTime < matlab.unittest.TestCase
             glonassB = referenceSystem.daySecondToEpoch([57754 10860], "GLONASS");
             testCase.verifyError(@() referenceSystem.secondsBetween( ...
                 glonassA, glonassB), 'referenceSystem:secondsBetween:leapSecondCrossed');
+        end
+
+        function secondsBetween_contract_anEndpointInsideTheLeapSecondCrosses(testCase)
+            % 7.0.1 returned 0 s from 2016-12-31 23:59:60.5 to 2017-01-01
+            % 00:00:00.5 UTC, and 0 s for the reverse: the shared rule placed
+            % the leap-second epoch on the next day, saw no crossing, and the
+            % label difference dropped the second that elapsed (TAI oracle:
+            % +1 s and -1 s). Every interval from or to inside the leap second
+            % that reaches another day is now refused.
+            testCase.assumeTrue(referenceSystem.mexInfo().built, ...
+                'The MEX gateway is not built.');
+            id = 'referenceSystem:secondsBetween:leapSecondCrossed';
+            inLeap = referenceSystem.daySecondToEpoch([57753 86400.5], "UTC");
+            after = referenceSystem.daySecondToEpoch([57754 0.5], "UTC");
+            later = referenceSystem.daySecondToEpoch([57755 0], "UTC");
+            testCase.verifyError(@() referenceSystem.secondsBetween(inLeap, after), id);
+            testCase.verifyError(@() referenceSystem.secondsBetween(after, inLeap), id);
+            testCase.verifyError(@() referenceSystem.secondsBetween(inLeap, later), id);
+
+            % Both endpoints inside the leap second: the labels ARE the
+            % elapsed time, so the interval is answered and agrees with the
+            % TAI difference. (Entering the leap second from the same day,
+            % 86399.5 -> 86400.5, stays refused by the shared rule.)
+            first = referenceSystem.daySecondToEpoch([57753 86400.2], "UTC");
+            second = referenceSystem.daySecondToEpoch([57753 86400.7], "UTC");
+            oracle = referenceSystem.secondsBetween( ...
+                referenceSystem.convertTimeScale(first, "TAI"), ...
+                referenceSystem.convertTimeScale(second, "TAI"));
+            testCase.verifyEqual(oracle, 0.5, 'AbsTol', 1e-9);
+            testCase.verifyEqual(referenceSystem.secondsBetween(first, second), ...
+                oracle, 'AbsTol', 1e-9);
+            testCase.verifyEqual(referenceSystem.secondsBetween(second, first), ...
+                -oracle, 'AbsTol', 1e-9);
         end
 
         function convertTimeScale_contract_rejectsUnknownScale(testCase)
@@ -1820,6 +1853,31 @@ classdef TestTime < matlab.unittest.TestCase
                 'Normalising twice moved the day number.');
             testCase.verifyEqual(twice.sec, once.sec, 'AbsTol', 0, ...
                 'Normalising twice moved the second of day.');
+        end
+
+        function normalizeEpoch_precision_aTinyNegativeSecondStaysInRange(testCase)
+            % 7.0.x: for sec in (-7.3e-12, 0) the uniform carry took one day
+            % off and sec + 86400 rounded to exactly 86400, outside
+            % [0, 86400); a second call moved it to the next day, so the
+            % normaliser was not idempotent. -1e-12 s is the start of day
+            % 60000 to within half an ulp of 86400.
+            once = referenceSystem.normalizeEpoch(struct('day', [60000; 60000], ...
+                'sec', [-1e-12; 0.3 - (0.1 + 0.2)], 'scale', "TT", 'source', "test"));
+            testCase.verifyLessThan(once.sec, [86400; 86400]);
+            testCase.verifyGreaterThanOrEqual(once.sec, [0; 0]);
+            twice = referenceSystem.normalizeEpoch(once);
+            testCase.verifyEqual([twice.day twice.sec], [once.day once.sec], 'AbsTol', 0);
+            testCase.verifyEqual((once.day - 60000)*86400 + once.sec, ...
+                [-1e-12; 0.3 - (0.1 + 0.2)], 'AbsTol', 7.3e-12);
+
+            % The path the review found it on: TT 32.184 s - eps to TAI, then
+            % to datetime, which refused a TT epoch at 86400 as a leap second.
+            testCase.assumeTrue(referenceSystem.mexInfo().built, ...
+                'The MEX gateway is not built.');
+            tt = referenceSystem.daySecondToEpoch([60000 32.184 - eps(32.184)], "TT");
+            tai = referenceSystem.convertTimeScale(tt, "TAI");
+            testCase.verifyLessThan(tai.sec, 86400);
+            testCase.verifyClass(referenceSystem.epochTo(tai, "datetime"), 'datetime');
         end
 
     end

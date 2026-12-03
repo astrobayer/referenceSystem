@@ -16,7 +16,7 @@ classdef TestNavigation < matlab.unittest.TestCase
 %   explicitly; it must never import the package (handover section C.5 rule 4).
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.0
+% referenceSystem v7.1
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 23:20 (CEST, UTC+02:00) - session S5, prompt P26
 % -------------------------------------------------------------------------
@@ -138,6 +138,31 @@ classdef TestNavigation < matlab.unittest.TestCase
             % mechanisation rather than a claim about it.
             testCase.verifyGreaterThan(abs(info.northSlavedVertical(2)), 0.1, ...
                 'The north-slaved term must be shown to be large here.');
+        end
+
+        function wanderAzimuthRotation_contract_wanderAngleRateIsNaNAtThePole(testCase)
+            % 7.0.1 returned -2.55e11 rad/s at 90 degrees with 100 m/s east:
+            % tan of the rounded pi/2 is 1.6e16, and the help said nothing
+            % diverges. North and east do not exist at the pole, so the rate
+            % is undefined there with a nonzero east velocity (NaN, like any
+            % undefined angle here) and 0 without one. The rotation and the
+            % frame rates at the same origins stay finite.
+            origin = [90 0 0; -90 0 0; 90 0 0; 89.999 0 0];
+            velocity = [100 0; 100 0; 0 50; 100 0];
+            [R, rates, info] = referenceSystem.wanderAzimuthRotation( ...
+                origin, 30, 'Velocity', velocity, 'AngleUnit', "deg");
+            testCase.verifyTrue(all(isnan(rates.wanderAngleRate(1:2))));
+            testCase.verifyEqual(rates.wanderAngleRate(3), 0);
+            testCase.verifyTrue(isfinite(rates.wanderAngleRate(4)), ...
+                'Off the pole the rate is large but defined.');
+            testCase.verifyTrue(all(isnan(info.northSlavedVertical(1:2))));
+            testCase.verifyTrue(all(isfinite(R), 'all'));
+            testCase.verifyTrue(all(isfinite(rates.total), 'all'));
+
+            [~, nedRates] = referenceSystem.wanderAzimuthRotation( ...
+                [90 0 0], 30, 'Velocity', [0 100], 'AngleUnit', "deg", ...
+                'Convention', "aerospace");
+            testCase.verifyTrue(isnan(nedRates.wanderAngleRate));
         end
 
         function wanderAzimuthRotation_contract_refusesAnAbsentLocalFrame(testCase)
@@ -802,6 +827,27 @@ classdef TestNavigation < matlab.unittest.TestCase
             testCase.verifyError(@() referenceSystem.graceFoImuIncrements(imu, ...
                 'MaximumGap', 0.05), ...
                 'referenceSystem:graceFoImuIncrements:gapTooLarge');
+        end
+
+        function graceFoImuIncrements_contract_refusesAGapInOneSourceGyro(testCase)
+            % 7.0.x checked MaximumGap on the common grid only, which is gyro
+            % 1's tags: 41 records (about 5 s) taken out of gyro 2 were bridged
+            % by pchip without notice while info.largestGap read 0.128 s.
+            % Every source gyro is now held to MaximumGap over the grid span.
+            imu = referenceSystem.readImu1b(testCase.imuFixture());
+            index2 = find(imu.gyroId == 2);
+            keep = true(numel(imu.gyroId), 1);
+            keep(index2(400:440)) = false;
+            imu.gyroId = imu.gyroId(keep);
+            imu.filteredAngle = imu.filteredAngle(keep);
+            imu.qualityFlag = imu.qualityFlag(keep);
+            imu.epoch.day = imu.epoch.day(keep);
+            imu.epoch.sec = imu.epoch.sec(keep);
+            testCase.verifyError(@() referenceSystem.graceFoImuIncrements(imu), ...
+                'referenceSystem:graceFoImuIncrements:gapTooLarge');
+            % The same reading is accepted when the gap is allowed knowingly.
+            deltaTheta = referenceSystem.graceFoImuIncrements(imu, 'MaximumGap', 10);
+            testCase.verifyTrue(all(isfinite(deltaTheta), 'all'));
         end
 
         function graceFoImuIncrements_contract_allIncrementsWrappedIsNamed(testCase)

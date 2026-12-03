@@ -82,12 +82,18 @@ function correction = subdailyEopCorrection(epoch)
 %   the size of the error made by omitting this correction, which is why the
 %   workflow defaults it on.
 %
-%   Feeding UTC where the models nominally expect UT1 or TT (finding m-8)
-%   displaces the argument by at most about 70 seconds. Against periods of half
-%   a day and amplitudes of tens of microarcseconds this is below 0.1 uas, that
-%   is under 0.003 mm at the surface, four orders of magnitude below the models'
-%   own accuracy. It is stated because it is an undocumented approximation in
-%   v1, not because it is significant.
+%   THE TIME SCALE OF THE ARGUMENT IS NOT SETTLED. The epoch is fed to the
+%   models as UTC. The headers of ORTHO_EOP and PMSDNUT2 say only "MJD", and if
+%   the models are defined in TT the argument is displaced by TT - UTC, 69.184 s
+%   since 2017. That is not negligible against a semidiurnal term of about
+%   0.5 mas, whose rate is 2*pi/43200 s times its amplitude: shifting the
+%   argument by 69.184 s moves the result by up to 5.3 uas in the pole and
+%   0.36 us in UT1 over MJD 60300-60302, about 0.16 mm at the surface,
+%   measured on the CI runner. Before 7.1.0 this paragraph put the effect below
+%   0.1 uas, which that arithmetic refutes. The figure is a bound on the
+%   possible error, about 1 per cent of the models' amplitude and below their
+%   own accuracy, not a measured error: which scale the models intend has not
+%   yet been settled from IERS Conventions (2010) Chapter 8.
 %
 %   The models themselves are conventional: they carry the accuracy of IERS
 %   Conventions (2010) Chapter 8, of order 10 per cent of their own amplitude in
@@ -123,7 +129,7 @@ function correction = subdailyEopCorrection(epoch)
 % See also INTERPOLATEEOP, ZONALTIDEEOPCORRECTION, READEOP.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.0
+% referenceSystem v7.1
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-25 12:15 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------

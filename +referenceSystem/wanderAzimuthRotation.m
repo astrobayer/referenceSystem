@@ -66,7 +66,9 @@ function [R, rates, info] = wanderAzimuthRotation(origin, wanderAngle, options)
 %                                                EXACTLY ZERO, by definition of
 %                                                the mechanisation.
 %   .wanderAngleRate  1xN      double   rad/s    d(wanderAngle)/dt, which the
-%                                                caller must integrate.
+%                                                caller must integrate. NaN at
+%                                                the pole with a nonzero east
+%                                                velocity (see METHOD).
 %   .total            3xN      double   rad/s    omega_iw = earth + transport,
 %                                                what a gyro senses when the
 %                                                platform is stationary in the
@@ -125,11 +127,18 @@ function [R, rates, info] = wanderAzimuthRotation(origin, wanderAngle, options)
 %       d(wanderAngle)/dt = +vE*tan(lat)/(R_N + h)          (NED)
 %
 %   the sign following the vertical axis, which points Up in ENU and Down in
-%   NED, and which the caller integrates alongside the attitude. Nothing is lost and
-%   nothing diverges: the singular quantity has been moved from a frame
-%   definition, where it is unavoidable, into a scalar the user may propagate
-%   or reset at will. The horizontal components are unchanged and are simply
-%   rotated into the wander frame.
+%   NED, and which the caller integrates alongside the attitude. The frame and
+%   its rates stay finite at the pole; the singular quantity has been moved
+%   from the frame definition into this one scalar, which the user may
+%   propagate or reset at will. THE SCALAR ITSELF STILL GROWS AS tan(lat): the
+%   wander angle is measured from north, which does not exist at the pole, and
+%   an east velocity there is not defined either. At a latitude that is pi/2
+%   to double precision (90 degrees exactly) with a nonzero east velocity,
+%   wanderAngleRate and info.northSlavedVertical are therefore NaN, not the
+%   1.6e16*vE/(R_N + h) that tan of the rounded pi/2 would give (-2.6e11 rad/s
+%   at 100 m/s before 7.0.2); with zero east velocity they are 0. The
+%   horizontal components are unchanged and are simply rotated into the
+%   wander frame.
 %
 %   info.northSlavedVertical reports the term that was removed, so the benefit
 %   of the mechanisation is visible rather than asserted.
@@ -191,7 +200,7 @@ function [R, rates, info] = wanderAzimuthRotation(origin, wanderAngle, options)
 %   INTEGRATEATTITUDE, IERSCONSTANTS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.0
+% referenceSystem v7.1
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 22:40 (CEST, UTC+02:00) - session S5, prompt P26
 % -------------------------------------------------------------------------
@@ -370,6 +379,13 @@ function [earthLocal, transportLocal, northSlavedVertical] = localLevelRates( ..
 
     omegaEarth = referenceSystem.iersConstants().earthRotationRate;
     northSlavedVertical = eastVelocity.*tan(latitude)./primeVerticalRadius;
+    % At the pole north and east are undefined, so a nonzero east velocity has
+    % no wander-angle rate; tan of the rounded pi/2 is 1.6e16 and would return
+    % a finite number of about 1e11 rad/s with no sign of the problem. NaN, as
+    % for any undefined angle in this toolbox, and not an error: the rotation
+    % and the frame rates at the same origin are valid.
+    atPole = abs(latitude) >= pi/2 & eastVelocity ~= 0;
+    northSlavedVertical(atPole) = NaN;
 
     if isNed
         % NED order is (North, East, Down); the vertical axis points DOWN, so

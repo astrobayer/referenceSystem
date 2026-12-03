@@ -101,7 +101,7 @@ function [day, sec] = carryEpoch(day, sec, hasLeapSecondDays)
 % See also NORMALIZEEPOCH, CONVERTTIMESCALE, LEAPSECONDTABLE.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.0
+% referenceSystem v7.1
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-28 11:20 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -116,6 +116,13 @@ function [day, sec] = carryEpoch(day, sec, hasLeapSecondDays)
     carry = floor(sec/secondsPerDay);
     sec = sec - carry*secondsPerDay;
     day = day + carry;
+    % A sec in (-7.3e-12, 0) carries to -1 and then rounds to exactly 86400,
+    % half an ulp of 86400 being 7.3e-12: outside [0, 86400), and a second
+    % normalisation would move it again (fixed in 7.1.0). Such a value is the
+    % start of the next day to within that half ulp.
+    wrap = sec >= secondsPerDay;
+    sec(wrap) = sec(wrap) - secondsPerDay;
+    day(wrap) = day(wrap) + 1;
 end
 
 % =========================== local functions ===========================
