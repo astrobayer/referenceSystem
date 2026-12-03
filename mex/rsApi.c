@@ -71,9 +71,10 @@ int rsApiPanelIndex(const rsApiInterpolant *interpolant, double mjdUtc)
  * Every fitted quantity at one epoch inside a known panel. The rotation reads
  * the first six; a seventh channel, the excess length of day of older files,
  * is read to keep the stride and is not used. value must hold
- * RS_API_MAX_QUANTITIES doubles. */
+ * RS_API_MAX_QUANTITIES doubles. reach (MJD days) continues the panel past
+ * its ends, through rsChebEvalReach (7.1.1); zero is the panel alone. */
 static int rsApiSample(const rsApiInterpolant *ip, int panel, double mjdUtc,
-                       double *value)
+                       double reach, double *value)
 {
     double panelStart = ip->firstPanelMjd + (double)panel * ip->panelSpan;
     int stride = ip->degree + 1;
@@ -83,8 +84,8 @@ static int rsApiSample(const rsApiInterpolant *ip, int panel, double mjdUtc,
     for (q = 0; q < channels && q < RS_API_MAX_QUANTITIES; q++) {
         const double *c = ip->coefficient +
             (size_t)((panel * channels) + q) * (size_t)stride;
-        int status = rsChebEval(c, ip->degree, panelStart, ip->panelSpan,
-                                mjdUtc, &value[q]);
+        int status = rsChebEvalReach(c, ip->degree, panelStart,
+                                     ip->panelSpan, reach, mjdUtc, &value[q]);
         if (status != RS_CHEB_OK) {
             return RS_API_OUT_OF_RANGE;
         }
@@ -279,11 +280,28 @@ static int rsApiRotationCore(const rsApiInterpolant *ip, const double *sampleMjd
         return RS_API_OUT_OF_RANGE;
     }
     for (sample = 0; sample < 3; sample++) {
+        /* EVERY SAMPLE READS THE CENTRE'S PANEL (7.1.1), continued past its
+         * end where a shoulder lies beyond it, as rotationItrsToGcrs does: the
+         * next panel lies on another segment of the C0 EOP interpolation, and
+         * reading it put the slope jump into the rate. The shoulder's label is
+         * moved into the centre day's convention, which across a leap second
+         * counts the inserted second: by the change in TAI - UTC. The panel
+         * the label falls in must still exist. */
         int panel = rsApiPanelIndex(ip, sampleMjd[sample]);
+        double centreStart, abscissa, reach;
         if (panel < 0) {
             return RS_API_OUT_OF_RANGE;
         }
-        status = rsApiSample(ip, panel, sampleMjd[sample], value);
+        centreStart = ip->firstPanelMjd + (double)centrePanel * ip->panelSpan;
+        abscissa = sampleMjd[sample]
+            + (ip->taiMinusUtc[panel] - ip->taiMinusUtc[centrePanel]) / 86400.0;
+        reach = 0.0;
+        if (abscissa < centreStart) {
+            reach = centreStart - abscissa;
+        } else if (abscissa > centreStart + ip->panelSpan) {
+            reach = abscissa - (centreStart + ip->panelSpan);
+        }
+        status = rsApiSample(ip, centrePanel, abscissa, reach, value);
         if (status != RS_API_OK) {
             return status;
         }
@@ -296,11 +314,11 @@ static int rsApiRotationCore(const rsApiInterpolant *ip, const double *sampleMjd
          * sampled dX and dY again would be a few hundred microarcseconds. */
         dX[sample] = 0.0;
         dY[sample] = 0.0;
-        /* UT1 - TAI of the sample, with the TAI - UTC of the sample's own
-         * panel, so a shoulder across a leap second sees no step. The core
-         * forms the Earth rotation rate and its change from these three, as
-         * it does for MATLAB (decision D128). */
-        ut1MinusTai[sample] = value[5] - ip->taiMinusUtc[panel];
+        /* UT1 - TAI of the sample. The value is the centre panel's, so its
+         * UT1 - UTC is in the centre day's convention, and a shoulder across
+         * a leap second sees no step. The core forms the Earth rotation rate
+         * and its change from these three, as it does for MATLAB (D128). */
+        ut1MinusTai[sample] = value[5] - ip->taiMinusUtc[centrePanel];
         if (sample == 1) {
             ttSec[0] = utcSec + ip->taiMinusUtc[centrePanel] + RS_API_TT_MINUS_TAI;
             ttDay[0] = utcDay;

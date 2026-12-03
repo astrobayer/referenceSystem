@@ -131,8 +131,14 @@ int rsApiRotation(const rsApiInterpolant *interpolant, double mjdUtc,
  * RDOT IS THE TIME DERIVATIVE OF R (decision D128). The Earth rotation rate is
  * the ERA slope times 1 + d(UT1 - TAI)/dt, the derivative taken as the central
  * difference of the dut1 panels at the same three samples as the CIP and the
- * pole, each less the TAI - UTC of its own panel, which is what
+ * pole, less the centre's TAI - UTC, which is what
  * referenceSystem.rotationItrsToGcrs does with the same panels.
+ *
+ * EVERY SAMPLE IS READ ON THE CENTRE'S PANEL (7.1.1, 7.1.2), continued past
+ * its end where a shoulder lies beyond it (rsChebEvalReach), and placed in
+ * the centre day's convention across a leap second. The neighbouring panel
+ * lies on another segment of the C0 EOP interpolation; reading the shoulder
+ * there put the slope jump into Rdot, up to 7e-14 1/s in the rate fixtures.
  *
  * LEAP SECONDS (rev. 1.226). The shoulders are step SI seconds either side, so
  * a shoulder beyond a change in taiMinusUtc is taken at the label that instant

@@ -770,15 +770,23 @@ function [cipX, cipY, cipS, sampled] = localSampleInterpolant(interpolant, ...
     % The centre is one of the samples whenever a shoulder is, so it is
     % inside the interpolant once every sample is.
     centrePanel = discretize(centreMjd, edge);
+    % A shoulder read from its centre's panel across a leap second is placed
+    % in the centre day's convention, which counts the inserted second, and
+    % its UT1 - UTC is then the centre day's: both move by the step in
+    % TAI - UTC. Without the move the continued channels are read one second
+    % off (X and Y by 3e-12 rad, Rdot by 1e-14 1/s).
+    leapShift = interpolant.taiMinusUtc(panelIndex) - ...
+        interpolant.taiMinusUtc(centrePanel);
+    abscissa = mjd + leapShift / 86400;
     value = zeros(numel(mjd), numel(interpolant.quantity));
     for k = unique(centrePanel)'
         inPanel = centrePanel == k;
         panelStart = interpolant.panelStartMjd(k);
-        reach = max([0; panelStart - mjd(inPanel); ...
-            mjd(inPanel) - (panelStart + interpolant.panelSpan)]);
+        reach = max([0; panelStart - abscissa(inPanel); ...
+            abscissa(inPanel) - (panelStart + interpolant.panelSpan)]);
         value(inPanel, :) = mexGateway('chebeval', ...
             interpolant.coefficient(:, :, k), panelStart, ...
-            interpolant.panelSpan, mjd(inPanel), reach);
+            interpolant.panelSpan, abscissa(inPanel), reach);
     end
 
     % Channels are selected by name, never by position: .quantity is the one
@@ -786,19 +794,13 @@ function [cipX, cipY, cipS, sampled] = localSampleInterpolant(interpolant, ...
     quantityName = string(interpolant.quantity(:)).';
     column = @(name) localNamedColumn(value, quantityName, name);
 
-    % A shoulder read from its centre's panel across a leap second carries
-    % UT1 - UTC in the centre day's convention; its own day's differs by the
-    % step in TAI - UTC.
-    dut1Shift = interpolant.taiMinusUtc(panelIndex) - ...
-        interpolant.taiMinusUtc(centrePanel);
-
     cipX = column("X");
     cipY = column("Y");
     cipS = column("s");
     sampled = struct( ...
         'xp', column("xp"), ...
         'yp', column("yp"), ...
-        'dut1', column("dut1") + dut1Shift(:), ...
+        'dut1', column("dut1") + leapShift(:), ...
         'dX', zeros(numel(mjd), 1), ...
         'dY', zeros(numel(mjd), 1));
 end
