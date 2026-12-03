@@ -686,6 +686,39 @@ classdef TestTime < matlab.unittest.TestCase
                 glonassA, glonassB), 'referenceSystem:secondsBetween:leapSecondCrossed');
         end
 
+        function secondsBetween_contract_anEndpointInsideTheLeapSecondCrosses(testCase)
+            % 7.0.1 returned 0 s from 2016-12-31 23:59:60.5 to 2017-01-01
+            % 00:00:00.5 UTC, and 0 s for the reverse: the shared rule placed
+            % the leap-second epoch on the next day, saw no crossing, and the
+            % label difference dropped the second that elapsed (TAI oracle:
+            % +1 s and -1 s). Every interval from or to inside the leap second
+            % that reaches another day is now refused.
+            testCase.assumeTrue(referenceSystem.mexInfo().built, ...
+                'The MEX gateway is not built.');
+            id = 'referenceSystem:secondsBetween:leapSecondCrossed';
+            inLeap = referenceSystem.daySecondToEpoch([57753 86400.5], "UTC");
+            after = referenceSystem.daySecondToEpoch([57754 0.5], "UTC");
+            later = referenceSystem.daySecondToEpoch([57755 0], "UTC");
+            testCase.verifyError(@() referenceSystem.secondsBetween(inLeap, after), id);
+            testCase.verifyError(@() referenceSystem.secondsBetween(after, inLeap), id);
+            testCase.verifyError(@() referenceSystem.secondsBetween(inLeap, later), id);
+
+            % Both endpoints inside the leap second: the labels ARE the
+            % elapsed time, so the interval is answered and agrees with the
+            % TAI difference. (Entering the leap second from the same day,
+            % 86399.5 -> 86400.5, stays refused by the shared rule.)
+            first = referenceSystem.daySecondToEpoch([57753 86400.2], "UTC");
+            second = referenceSystem.daySecondToEpoch([57753 86400.7], "UTC");
+            oracle = referenceSystem.secondsBetween( ...
+                referenceSystem.convertTimeScale(first, "TAI"), ...
+                referenceSystem.convertTimeScale(second, "TAI"));
+            testCase.verifyEqual(oracle, 0.5, 'AbsTol', 1e-9);
+            testCase.verifyEqual(referenceSystem.secondsBetween(first, second), ...
+                oracle, 'AbsTol', 1e-9);
+            testCase.verifyEqual(referenceSystem.secondsBetween(second, first), ...
+                -oracle, 'AbsTol', 1e-9);
+        end
+
         function convertTimeScale_contract_rejectsUnknownScale(testCase)
             epoch = referenceSystem.daySecondToEpoch([60310 0], "TAI");
             testCase.verifyError(@() referenceSystem.convertTimeScale(epoch, "GAL"), ...

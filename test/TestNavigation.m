@@ -140,6 +140,31 @@ classdef TestNavigation < matlab.unittest.TestCase
                 'The north-slaved term must be shown to be large here.');
         end
 
+        function wanderAzimuthRotation_contract_wanderAngleRateIsNaNAtThePole(testCase)
+            % 7.0.1 returned -2.55e11 rad/s at 90 degrees with 100 m/s east:
+            % tan of the rounded pi/2 is 1.6e16, and the help said nothing
+            % diverges. North and east do not exist at the pole, so the rate
+            % is undefined there with a nonzero east velocity (NaN, like any
+            % undefined angle here) and 0 without one. The rotation and the
+            % frame rates at the same origins stay finite.
+            origin = [90 0 0; -90 0 0; 90 0 0; 89.999 0 0];
+            velocity = [100 0; 100 0; 0 50; 100 0];
+            [R, rates, info] = referenceSystem.wanderAzimuthRotation( ...
+                origin, 30, 'Velocity', velocity, 'AngleUnit', "deg");
+            testCase.verifyTrue(all(isnan(rates.wanderAngleRate(1:2))));
+            testCase.verifyEqual(rates.wanderAngleRate(3), 0);
+            testCase.verifyTrue(isfinite(rates.wanderAngleRate(4)), ...
+                'Off the pole the rate is large but defined.');
+            testCase.verifyTrue(all(isnan(info.northSlavedVertical(1:2))));
+            testCase.verifyTrue(all(isfinite(R), 'all'));
+            testCase.verifyTrue(all(isfinite(rates.total), 'all'));
+
+            [~, nedRates] = referenceSystem.wanderAzimuthRotation( ...
+                [90 0 0], 30, 'Velocity', [0 100], 'AngleUnit', "deg", ...
+                'Convention', "aerospace");
+            testCase.verifyTrue(isnan(nedRates.wanderAngleRate));
+        end
+
         function wanderAzimuthRotation_contract_refusesAnAbsentLocalFrame(testCase)
             convention = referenceSystem.attitudeConvention();
             convention.localFrame = "none";

@@ -32,9 +32,13 @@ function interval = secondsBetween(fromEpoch, toEpoch)
 %   32.184 s error that no test of the result would reveal, so it is refused
 %   rather than computed. As in addSeconds, an interval that spans a leap
 %   second is refused on UTC and GLONASS, because the count of seconds of day
-%   between two such epochs is not the elapsed proper time. An interval of any
-%   length that crosses no leap second is answered, on UTC as on any other
-%   scale.
+%   between two such epochs is not the elapsed proper time. An endpoint INSIDE
+%   a leap second (UTC sec >= 86400) counts as crossing whenever the other
+%   endpoint lies on another day: from 23:59:60.5 to 00:00:00.5 the labels
+%   differ by 0 s and 1 s has elapsed, which 7.0.1 returned as 0 s. Between
+%   two instants inside the same leap second the labels are the elapsed time
+%   and the interval is answered. An interval of any length that crosses no leap second is
+%   answered, on UTC as on any other scale.
 %
 % ACCURACY
 %   Exact to about 1.5e-11 s for intervals within a day. A longer interval is
@@ -109,6 +113,23 @@ function interval = secondsBetween(fromEpoch, toEpoch)
         % would also carry the advanced epoch, and on UTC that carry refuses
         % any offset beyond one day, which is not a rule about intervals.
         % The identifier names this function, the one the caller called.
+        %
+        % AN ENDPOINT INSIDE THE LEAP SECOND IS A CROSSING ON ITS OWN. The
+        % shared rule places such an epoch on the following day (its sec is
+        % 86400 or more), so an interval from inside the leap second to the
+        % next day looked like one that crossed nothing, and the label
+        % difference dropped the rest of the leap second.
+        inLeapSecond = (fromEpoch.sec >= secondsPerDay | ...
+            toEpoch.sec >= secondsPerDay) & fromEpoch.day ~= toEpoch.day;
+        if any(inLeapSecond)
+            error('referenceSystem:secondsBetween:leapSecondCrossed', ...
+                ['%d of %d intervals start or end inside a leap second and ', ...
+                'reach another day, so seconds of %s are not seconds of ', ...
+                'proper time across them; index %d is the first. Convert ', ...
+                'to TAI with convertTimeScale and difference there.'], ...
+                sum(inLeapSecond), numel(inLeapSecond), fromEpoch.scale, ...
+                find(inLeapSecond, 1));
+        end
         anchor = fromEpoch;
         if isscalar(anchor.day) && numel(interval) > 1
             anchor.day = repmat(anchor.day, size(interval));
