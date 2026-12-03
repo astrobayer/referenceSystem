@@ -21,20 +21,21 @@ touches only `review/` and `.github/workflows/numerics-review.yml`.
 - **Correctness:** the core chains are sound. ITRS↔GCRS composition, the time-scale hub, Vermeille,
   Helmert/ITRF, Molodensky, the integrators and the BCRS transform are confirmed against independent
   oracles. Inverse problems and edge cases are not sound. There are 8 silent wrong results inside
-  the documented domain, all with rare triggers, plus one with an always-on trigger (N-005).
+  the documented domain (Critical). Two have frequent triggers: N-005 fires on every call and
+  N-008 every day near 0h UTC. The other six have rare triggers.
 - **Robustness:** errors are mostly clear. The exceptions:
   - 0x0 input gives MATLAB-internal errors in 17 of the swept functions.
   - Complex output comes back silently from an ellipsoid struct that is not validated.
   - One misleading refusal at grid edges given in radians.
 - **Reliability:** results are bit-identical across repeat calls and across `maxNumCompThreads` 1
-  versus 8. Fault injection left 6 of 35 injected faults undetected. Several accuracy claims are
+  versus 8. Fault injection left 6 of 33 injected faults undetected (2 that matter). Several accuracy claims are
   guarded by no test, or by a test tolerance far above the claim.
 - **Speed:** no finding. Scaling is linear. 85 % of the time in the Earth-rotation chain is MEX
   self time. Python-level overhead is below 5 %.
 - **Most important findings:**
   - **N-005:** `datetimeToEpoch` loses 0.24 µs on every call; the claim is about 1 ns.
   - **N-001:** GLONASS→UTC is 1 s late for 3 h before each leap second.
-  - **N-008:** Rddot spikes at every EOP table row (see section 7a).
+  - **N-008:** Rddot spikes at every EOP table row: 1.5e-9 m/s², 15× the 1e-10 m/s² budget.
 
 ## 2. Scope, context and baseline
 
@@ -98,7 +99,132 @@ Scores 0–2 per factor:
 - **CovGap:** line coverage below 90 % scores 1; below 50 % scores 2.
 - **Reach:** callers inside the package.
 
-@@RISKMAP@@
+| Function | Sens | Patt | Cplx | CovGap | Reach | Total | line cov | max cyc | done |
+|---|---|---|---|---|---|---|---|---|---|
+| leapSecondTable | 2 | 2 | 2 | 1 | 2 | 9 | 70 % | 16 | read, probed (dubiousYear) |
+| cipCoordinates | 2 | 1 | 2 | 1 | 2 | 8 | 85 % | 14 | read (C), probed via chain |
+| rotationItrsToGcrs | 2 | 2 | 2 | 0 | 2 | 8 | 92 % | 15 | read, probed (EOP group), timed, profiled |
+| angularVelocityToRotationRate | 2 | 1 | 2 | 1 | 1 | 7 | 79 % | 20 | read (signs derived); not probed |
+| convertCoordinates | 2 | 2 | 2 | 0 | 1 | 7 | 95 % | 15 | read (dispatch only); not probed |
+| convertTimeScale | 2 | 1 | 1 | 1 | 2 | 7 | 88 % | 12 | read, probed, fault-injected, timed |
+| geoidUndulation | 2 | 1 | 2 | 1 | 1 | 7 | 79 % | 16 | read, probed (boundary) |
+| interpolateEop | 2 | 2 | 1 | 0 | 2 | 7 | 94 % | 12 | read, probed, fault-injected, timed |
+| normalizeEpoch | 2 | 1 | 2 | 0 | 2 | 7 | 96 % | 21 | read, probed |
+| readEop | 2 | 2 | 0 | 1 | 2 | 7 | 88 % | 7 | read, probed (EOP group) |
+| rotationGcrsToOrbitFrame | 2 | 2 | 2 | 0 | 1 | 7 | 97 % | 18 | read, probed |
+| utmToGeodetic | 2 | 1 | 2 | 1 | 1 | 7 | 81 % | 14 | read, probed |
+| angularVelocityFromRotationRate | 2 | 1 | 2 | 1 | 0 | 6 | 76 % | 17 | read (signs derived); not probed |
+| bodyFrameFromPck | 1 | 1 | 1 | 2 | 1 | 6 | 0 % | 8 | not reached (needs SPICE kernels) |
+| bodyRotationElements | 2 | 1 | 1 | 1 | 1 | 6 | 85 % | 11 | read, spot-checked from recollection |
+| buildMex | 0 | 2 | 2 | 2 | 0 | 6 | 0 % | 14 | plumbing; not reached |
+| downloadData | 0 | 2 | 1 | 1 | 2 | 6 | 84 % | 9 | plumbing; not reached |
+| earthOrientationInterpolant | 2 | 2 | 1 | 0 | 1 | 6 | 100 % | 12 | read, probed (12 h series) |
+| geodeticToUtm | 2 | 1 | 1 | 1 | 1 | 6 | 89 % | 11 | read, probed, fault-injected |
+| graceFoImuIncrements | 2 | 2 | 0 | 1 | 1 | 6 | 81 % | 7 | read, probed (gap) |
+| multiplyQuaternions | 2 | 1 | 1 | 1 | 1 | 6 | 82 % | 12 | read (derived) |
+| orbitSunGeometry | 2 | 2 | 2 | 0 | 0 | 6 | 95 % | 14 | read (derived) |
+| quaternionFromRotation | 2 | 1 | 1 | 0 | 2 | 6 | 98 % | 10 | read, probed, fault-injected |
+| readEphemeris | 1 | 2 | 1 | 1 | 1 | 6 | 53 % | 12 | not reached (needs SPICE) |
+| readImu1b | 1 | 2 | 1 | 1 | 1 | 6 | 85 % | 10 | read; fixture used by probe |
+| wanderAzimuthRotation | 2 | 1 | 2 | 1 | 0 | 6 | 85 % | 15 | read, probed (pole) |
+| applyRotation | 1 | 1 | 1 | 0 | 2 | 5 | 95 % | 11 | read (derived) |
+| convertItrf | 2 | 1 | 1 | 0 | 1 | 5 | 93 % | 13 | read, probed, fault-injected |
+| earthRotationAngleRate | 2 | 0 | 0 | 1 | 2 | 5 | 61 % | 4 | read, probed |
+| eulerSequenceFromRotation | 2 | 1 | 1 | 0 | 1 | 5 | 92 % | 12 | read, probed, fault-injected |
+| iersConstants | 1 | 0 | 0 | 2 | 2 | 5 | 12 % | 2 | read (constants checked) |
+| integrateAttitude | 2 | 2 | 1 | 0 | 0 | 5 | 91 % | 12 | read, probed (order), fault-injected |
+| interpolateQuaternions | 2 | 2 | 1 | 0 | 0 | 5 | 96 % | 13 | read, probed (order), fault-injected |
+| rotationFromAxisAngle | 1 | 1 | 1 | 1 | 1 | 5 | 84 % | 11 | read (derived) |
+| runTestSuite | 0 | 2 | 1 | 2 | 0 | 5 | 45 % | 11 | plumbing; not reached |
+| secondsBetween | 2 | 0 | 1 | 1 | 1 | 5 | 75 % | 8 | read, probed |
+| subdailyEopCorrection | 2 | 0 | 0 | 1 | 2 | 5 | 67 % | 4 | read (C), probed |
+| addSeconds | 2 | 0 | 0 | 1 | 1 | 4 | 82 % | 4 | read (emulated) |
+| applyBcrsToGcrs | 2 | 1 | 0 | 0 | 1 | 4 | 100 % | 2 | read, probed |
+| attitudeConvention | 1 | 0 | 0 | 1 | 2 | 4 | 86 % | 7 | not reached |
+| bodyState | 1 | 1 | 0 | 1 | 1 | 4 | 58 % | 6 | not reached |
+| buildDocumentation | 0 | 2 | 1 | 1 | 0 | 4 | 82 % | 11 | not reached |
+| carryEpoch | 2 | 0 | 1 | 0 | 1 | 4 | 100 % | 8 | read, probed, fault-injected |
+| cartesianToGeodetic | 2 | 1 | 0 | 0 | 1 | 4 | 91 % | 6 | read, probed, fault-injected, timed |
+| cartesianToSpherical | 2 | 1 | 0 | 0 | 1 | 4 | 100 % | 5 | read, probed |
+| composeRotationVectors | 2 | 1 | 0 | 0 | 1 | 4 | 94 % | 4 | not reached |
+| datetimeToEpoch | 2 | 0 | 0 | 0 | 2 | 4 | 100 % | 3 | read, probed |
+| enuToAzimuthElevation | 2 | 1 | 0 | 0 | 1 | 4 | 100 % | 5 | read, probed |
+| epochTo | 2 | 1 | 0 | 0 | 1 | 4 | 100 % | 7 | read, probed |
+| fundamentalArguments | 1 | 1 | 1 | 1 | 0 | 4 | 69 % | 8 | not reached |
+| gcrsToBcrs | 2 | 0 | 0 | 1 | 1 | 4 | 86 % | 4 | probed |
+| integrateAttitudeIncrements | 2 | 1 | 1 | 0 | 0 | 4 | 96 % | 9 | read, probed (order) |
+| itrfParameters | 1 | 0 | 2 | 0 | 1 | 4 | 97 % | 14 | probed (IGN table, recollection) |
+| normalizeQuaternion | 1 | 1 | 0 | 0 | 2 | 4 | 100 % | 5 | not reached |
+| quaternionFromEulerSequence | 1 | 0 | 1 | 1 | 1 | 4 | 79 % | 8 | not reached |
+| rejectLeapCrossing | 2 | 1 | 0 | 0 | 1 | 4 | 100 % | 4 | read, probed |
+| rotationNavigationToBody | 1 | 0 | 1 | 1 | 1 | 4 | 88 % | 8 | not reached |
+| rotationX | 1 | 0 | 0 | 1 | 2 | 4 | 86 % | 5 | not reached |
+| zonalTideEopCorrection | 2 | 0 | 0 | 1 | 1 | 4 | 65 % | 4 | not reached |
+| applyGcrsToBcrs | 2 | 0 | 0 | 0 | 1 | 3 | 100 % | 3 | read, probed |
+| applyHelmert7 | 2 | 0 | 1 | 0 | 0 | 3 | 95 % | 9 | read, probed, fault-injected |
+| applyMolodensky | 2 | 0 | 0 | 1 | 0 | 3 | 89 % | 7 | probed |
+| applyQuaternionSignRule | 1 | 1 | 0 | 0 | 1 | 3 | 100 % | 3 | not reached |
+| axisAngleFromRotation | 2 | 0 | 0 | 1 | 0 | 3 | 84 % | 6 | not reached |
+| bcrsToGcrs | 2 | 0 | 0 | 1 | 0 | 3 | 86 % | 4 | read |
+| bcrsTransform | 2 | 0 | 0 | 0 | 1 | 3 | 100 % | 4 | read, probed via gcrsToBcrs |
+| cartesianToEnu | 1 | 0 | 0 | 1 | 1 | 3 | 85 % | 5 | probed (sweep) |
+| dataFolder | 0 | 1 | 1 | 0 | 1 | 3 | 95 % | 13 | not reached |
+| daySecondToEpoch | 1 | 0 | 0 | 0 | 2 | 3 | 100 % | 2 | not reached |
+| earthOrientationPartials | 2 | 0 | 1 | 0 | 0 | 3 | 94 % | 8 | not reached |
+| earthRotationAngle | 1 | 0 | 0 | 1 | 1 | 3 | 67 % | 7 | not reached |
+| enuToCartesian | 1 | 0 | 0 | 1 | 1 | 3 | 89 % | 5 | probed (sweep) |
+| ephemerisBodies | 1 | 0 | 0 | 1 | 1 | 3 | 89 % | 2 | not reached |
+| geodeticToCartesian | 1 | 0 | 0 | 0 | 2 | 3 | 100 % | 6 | not reached |
+| greenwichSiderealTime | 1 | 1 | 0 | 1 | 0 | 3 | 77 % | 6 | not reached |
+| invertQuaternion | 1 | 1 | 0 | 0 | 1 | 3 | 95 % | 5 | not reached |
+| j2000NanosecondSpan | 1 | 1 | 0 | 0 | 1 | 3 | 100 % | 1 | not reached |
+| mexInfo | 0 | 1 | 0 | 1 | 1 | 3 | 77 % | 7 | not reached |
+| requireFurnished | 0 | 0 | 0 | 2 | 1 | 3 | 0 % | 3 | not reached |
+| resolveEllipsoid | 1 | 0 | 0 | 0 | 2 | 3 | 100 % | 6 | not reached |
+| rotationFromEulerSequence | 1 | 1 | 0 | 0 | 1 | 3 | 100 % | 7 | not reached |
+| rotationFromQuaternion | 1 | 1 | 0 | 0 | 1 | 3 | 91 % | 6 | not reached |
+| rotationFromRollPitchYaw | 1 | 0 | 0 | 1 | 1 | 3 | 86 % | 6 | not reached |
+| rotationGcrsToCirs | 1 | 0 | 0 | 1 | 1 | 3 | 65 % | 3 | not reached |
+| rotationIcrfToBodyFixed | 1 | 0 | 0 | 1 | 1 | 3 | 79 % | 2 | not reached |
+| rotationItrsToEnu | 1 | 0 | 0 | 1 | 1 | 3 | 63 % | 6 | not reached |
+| rotationItrsToGcrsPartials | 2 | 0 | 1 | 0 | 0 | 3 | 94 % | 8 | not reached |
+| rotationItrsToNed | 1 | 0 | 0 | 1 | 1 | 3 | 63 % | 6 | not reached |
+| rotationZ | 1 | 0 | 0 | 0 | 2 | 3 | 95 % | 5 | not reached |
+| splitDecimalMjd | 1 | 0 | 0 | 0 | 2 | 3 | 100 % | 1 | not reached |
+| teardownReferenceSystem | 0 | 1 | 1 | 1 | 0 | 3 | 63 % | 9 | not reached |
+| timeScale | 1 | 0 | 0 | 0 | 2 | 3 | 100 % | 3 | not reached |
+| azimuthElevationToEnu | 1 | 0 | 0 | 0 | 1 | 2 | 100 % | 5 | not reached |
+| barycentricBodyState | 1 | 0 | 0 | 0 | 1 | 2 | 100 % | 1 | not reached |
+| broadcastVectors | 1 | 0 | 0 | 0 | 1 | 2 | 100 % | 3 | not reached |
+| ellipsoidParameters | 1 | 0 | 0 | 0 | 1 | 2 | 94 % | 6 | probed |
+| enuToNed | 1 | 0 | 0 | 0 | 1 | 2 | 100 % | 4 | not reached |
+| eulerSequenceFromQuaternion | 1 | 0 | 0 | 1 | 0 | 2 | 83 % | 4 | not reached |
+| evaluateInterpolant | 1 | 0 | 0 | 0 | 1 | 2 | 96 % | 4 | not reached |
+| geocentricBodyState | 1 | 0 | 0 | 0 | 1 | 2 | 100 % | 1 | not reached |
+| gpsWeekToEpoch | 1 | 1 | 0 | 0 | 0 | 2 | 91 % | 7 | not reached |
+| graceFoImuAlignment | 1 | 0 | 0 | 0 | 1 | 2 | 100 % | 4 | not reached |
+| j2000NanosecondsToEpoch | 1 | 0 | 0 | 0 | 1 | 2 | 100 % | 2 | not reached |
+| j2000SecondsToEpoch | 1 | 0 | 0 | 0 | 1 | 2 | 100 % | 2 | not reached |
+| mexSourceDigest | 0 | 1 | 0 | 0 | 1 | 2 | 93 % | 6 | not reached |
+| modifiedJulianDateOrigin | 1 | 0 | 0 | 0 | 1 | 2 | 100 % | 1 | not reached |
+| nedToEnu | 1 | 0 | 0 | 0 | 1 | 2 | 100 % | 4 | not reached |
+| prepareAttitudePropagation | 1 | 0 | 0 | 0 | 1 | 2 | 100 % | 3 | not reached |
+| readInterpolant | 1 | 1 | 0 | 0 | 0 | 2 | 96 % | 7 | not reached |
+| resolveEphemeris | 0 | 0 | 1 | 0 | 1 | 2 | 95 % | 11 | not reached |
+| resolveLocalOrigin | 1 | 0 | 0 | 0 | 1 | 2 | 90 % | 6 | not reached |
+| rollPitchYawFromRotation | 1 | 0 | 0 | 1 | 0 | 2 | 74 % | 7 | not reached |
+| rotationGcrsToTrueOfDate | 1 | 0 | 0 | 1 | 0 | 2 | 53 % | 4 | not reached |
+| rotationTirsToItrs | 1 | 0 | 0 | 1 | 0 | 2 | 65 % | 3 | not reached |
+| rotationY | 1 | 0 | 0 | 0 | 1 | 2 | 95 % | 5 | not reached |
+| sphericalToCartesian | 1 | 0 | 0 | 0 | 1 | 2 | 100 % | 5 | not reached |
+| dataCatalogue | 0 | 0 | 0 | 0 | 1 | 1 | 100 % | 1 | not reached |
+| ellipsoidalToOrthometric | 1 | 0 | 0 | 0 | 0 | 1 | 100 % | 4 | not reached |
+| fileSha256 | 0 | 0 | 0 | 0 | 1 | 1 | 100 % | 3 | not reached |
+| invertRotation | 1 | 0 | 0 | 0 | 0 | 1 | 97 % | 5 | not reached |
+| mjdToEpoch | 1 | 0 | 0 | 0 | 0 | 1 | 100 % | 1 | not reached |
+| orthometricToEllipsoidal | 1 | 0 | 0 | 0 | 0 | 1 | 100 % | 4 | not reached |
+| toolboxVersion | 0 | 0 | 0 | 0 | 1 | 1 | 100 % | 1 | not reached |
+| writeInterpolant | 1 | 0 | 0 | 0 | 0 | 1 | 94 % | 7 | not reached |
 
 ## 4. Findings
 
@@ -112,37 +238,45 @@ Probe names refer to the classes in `review/numerics/*.m`.
 |---|---|---|---|---|---|---|---|---|---|
 | N-001 | Critical | measured | N | `convertTimeScale.m:273`, `private/carryEpoch.m:163-168` | GLONASS→TAI goes through `localShift(...,"UTC")`, so the UTC carry adds the leap second when GLONASS 00:00–03:00 is mapped to the previous UTC day. The forward path TAI→GLONASS (`:319`) uses a uniform carry. | +1.000 s on every conversion out of GLONASS. The round trip TAI→GLONASS→TAI is off by +1.000 s (measured at 3 epochs). | GLONASS epochs 00:00–03:00 on the day after each of the 27 leap seconds; historic GNSS data | `TimeProbes/N_time_glonassToUtcOnLeapEve` | For GLONASS use `[d,s] = carryEpoch(day, sec-10800, false)`, relabel to UTC, then apply `localUtcToTai`. Add the probe as a test over all step days. |
 | N-002 | Critical | measured | N (or G) | `secondsBetween.m:100,117`; `private/rejectLeapCrossing.m:71-72` | The interval is formed from labels. The leap-crossing check computes the anchor day as `day + floor(sec/86400)`, which for `sec ≥ 86400` is already the step day, so the step is never inside (low, high]. | (57753, 86400.5)→(57754, 0.5) returns 0 s; the TAI oracle gives 1 s. The reverse returns 0; the oracle gives −1 s. | an endpoint inside a leap second (UTC) | `TimeProbes/N_time_secondsBetweenFromInsideLeapSecond` | Difference UTC epochs via TAI. Or, as a guard, refuse when either endpoint has `sec ≥ 86400` and the days differ (`referenceSystem:secondsBetween:leapSecondCrossed`). |
-| N-005 | Critical | measured | N | `datetimeToEpoch.m:95,100` | `instant - origin` is a `duration` of about 5.2e12 ms in one double, whose spacing is 2^-10 ms ≈ 0.98 µs. The help (`:44`) claims about 1 ns. | 2.42e-7 s on 2024-01-01 00:00:00.123456789. The same error appears in the daySecond→datetime→epoch round trip. | **every call**, error up to about 0.5 µs | `TimeProbes/N_time_datetimeToEpochResolution` | `day = floor(days(instant - origin)); sec = seconds(instant - (origin + days(day)))`: subtract the whole days as datetime before forming the duration. Tighten `TestTime` (1 µs tolerance, dyadic inputs) to 1 ns with a non-dyadic fraction. |
 | N-003 | Critical | measured | N | `cartesianToSpherical.m:95` | `asin(z/r)` near the polar axis: the rounding of `z/r` near 1 is magnified by 1/√(1−x²). The help (`:49`) claims machine precision. | At 0.05 m from the axis (z = 6.4e6 m): latitude error 7.81e-9 rad, round trip loses the full 5.0 cm. At 1 m: 2.2e-4 m. At 10 m: 5.1e-4 m. At 100 m: 1.7e-5 m. | points within about 100 m of the polar axis; rare | `ProbesCoord/N_coord_sphericalLatitudeNearAxis` | `latitude = atan2(z, hypot(x, y))`. NaN at the origin is unchanged. |
 | N-004 | Critical | measured | N | `enuToAzimuthElevation.m:102` | Same `asin` pattern near the zenith. The help (`:50,62`) says "elevation stays exact". | 5.0e-9 rad at 5 mm off zenith at 1e6 m slant range (round trip 5.0 mm). Worst over 1e-9…1e-3 rad off zenith: 1.35e-8 rad (1.35 cm at 1000 km). | targets within about 1e-3 rad of the zenith (station overpasses) | `ProbesCoord/N_coord_elevationNearZenith` | `elevation = atan2(u, hypot(e, n))`. |
+| N-005 | Critical | measured | N | `datetimeToEpoch.m:95,100` | `instant - origin` is a `duration` of about 5.2e12 ms in one double, whose spacing is 2^-10 ms ≈ 0.98 µs. The help (`:44`) claims about 1 ns. | 2.42e-7 s on 2024-01-01 00:00:00.123456789. The same error appears in the daySecond→datetime→epoch round trip. | **every call**, error up to about 0.5 µs | `TimeProbes/N_time_datetimeToEpochResolution` | `day = floor(days(instant - origin)); sec = seconds(instant - (origin + days(day)))`: subtract the whole days as datetime before forming the duration. Tighten `TestTime` (1 µs tolerance, dyadic inputs) to 1 ns with a non-dyadic fraction. |
 | N-006 | Critical | measured | G or N | `rotationGcrsToOrbitFrame.m:198,210-211` | States are accepted down to sin(r,v) = 1e-12. The triad's rounding error grows as eps/sine. The help (`:94-96`) claims machine-precision orthonormality. | ‖RRᵀ−I‖ = 6.9e-7 at sine 1e-10 | nearly radial (rectilinear) states; very rare | `RotReviewProbes/N_rot_orbitFrameNearRadialOrthogonality` | Gram–Schmidt the cross-track axis against the radial axis and renormalise, or raise the threshold to about 1e-8 and document an accuracy of eps/sine. |
 | N-007 | Critical | measured | N | `wanderAzimuthRotation.m:287,372` | At latitude exactly ±90° with an east velocity, `wanderAngleRate` comes out as −2.55e11 rad/s without any notice. The help says it is "free of the polar singularity" and that "nothing diverges". | −2.552e11 rad/s at vE = 100 m/s | exactly at the pole; rare | `ProbesCoord/N_coord_wanderAngleRateAtPole` | Evaluate the rate in the singularity-free form (tan φ · vE / (R+h) is the singular term; use the wander-frame formulation) or return NaN with a warning. Add the pole case to `TestNavigation` for this output. |
+| N-008 | Critical | measured | N or I | `mex/rsCore.c:946-948, 998-1005` (central differences of Q, W and UT1 at ±h); `interpolateEop.m:471-478` (4-point Lagrange); claims `rotationItrsToGcrs.m:133-137, 198, 203-205`, accuracy items 16/17 | The interpolated EOP are only C0 at every daily table row (0h UTC): the Lagrange stencil changes there. A central difference that straddles a row averages two different slopes, so Rddot carries a spike, and Rdot a step, that depend on h. The help says Rdot/Rddot "are the derivatives of the R returned" and meet 1e-10 m/s². | \|Rddot(h=100 s) − Rddot(h=200 s)\| × 7000 km = **1.49e-9 m/s²** at MJD 58963 0h, against 1.5e-13 m/s² at 12h. The budget is 1e-10 m/s². C replica over C04: UT1 part median 1.1e-10, max 1.76e-9 m/s²; polar motion max 9.2e-10 m/s². | **every day**, epochs within ±h of 0h UTC (about 0.46 % of epochs at h = 200 s) | `ProbeEop/N_eop_rddotSpikeAtTableRow` | Differentiate a C¹ interpolant: Hermite, or a spline in the derivative path, or take the EOP rates from the derivative of the Lagrange polynomial evaluated on one stencil for all three samples. At minimum, document the spike and flag epochs within h of a row in `info`. |
 | N-009 | High | measured | N | `eulerSequenceFromRotation.m:248-261,269-283`; warning text `:202-207`; `rollPitchYawFromRotation.m:59` | The lock branch fires for c ≤ LockTolerance, not only at c = 0. It sets a3 = 0 and a1 from the c = 0 formula, but keeps the true a2. The warning says the rebuilt matrix "is still exact". | Rebuild error 1.87e-7 at c = 9.9e-8 (default LockTolerance 1e-7), versus 2.2e-16 on the generic branch at c = 2e-7. RPY near vertical: 2.96e-8 rad. Model result: 2c in general, so about 3e-4 rad at LockTolerance 1e-3. | second angle within LockTolerance of singular but not exactly on it; a warning is raised, but it misstates the accuracy | `RotReviewProbes/N_rot_eulerLockBranchRebuild`, `N_rot_rollPitchYawNearVertical` | Keep the generic formulas (they rebuild to 2e-16 even at c = 0) and use the lock assignment only when c ≤ a few eps. Or correct the warning to state an error of 2c. Add a test at c = 0.5 and 0.99 × tolerance with 1e-14. |
 | N-010 | High | measured | N | `private/carryEpoch.m:116-117` | For sec in (−7.3e-12, 0), `floor` gives −1 and `sec + 86400` rounds to exactly 86400. | `normalizeEpoch` returns (59999, 86400), outside the documented [0, 86400), and a second call gives (60000, 0), so it is not idempotent. TT `32.184−eps`→TAI gives sec = 86400. `epochTo(...,"datetime")` on a TT epoch then raises `epochTo:unrepresentableLeapSecond`. The instant itself is off by ≤ 7.3e-12 s. | tiny negative seconds from arithmetic such as `0.3-(0.1+0.2)`; uncommon | `TimeProbes/N_time_uniformCarryStaysBelow86400` | After line 117: `wrap = sec >= secondsPerDay; sec(wrap) = sec(wrap) - secondsPerDay; day(wrap) = day(wrap) + 1;` |
-| R-011 | High | measured | G | `graceFoImuIncrements.m:398,435` | `MaximumGap` is checked only on the common grid, which is gyro 1's tags. A gap in gyro 2 or 3 is bridged by pchip silently. The help promises `gapTooLarge`. | A 5.25 s gyro-2 gap is interpolated silently; `info.largestGap` reports 0.128 s. | L1B dropouts in a single gyro | `RotReviewProbes/R_rot_imuGapInOneGyro` | Check each source gyro's tag spacing over the grid span against `MaximumGap`, raising `referenceSystem:graceFoImuIncrements:gapTooLarge`. |
 | N-012 | High (refuted claim; effect negligible) | measured | I | `cartesianToGeodetic.m:72-79` | The round-trip figures in the help (latitude 1.1e-16 rad, height 4.1e-10 m; 1e-9 m at −6000 km) are not reachable. | max \|dφ\| = \|dλ\| = 4.44e-16 rad; max \|dh\| = 2.24e-8 m; at −6000 km 3.7e-9 m. The algorithm itself is within 3.1e-16 rad of a quad-precision oracle (replica). | documentation only | `ProbesCoord/CLAIM_coord_vermeilleRoundTrip` | State the measured figures. Tighten `TestCoordinates` (1e-6 m, 1e-12 deg) to about 5e-8 m and 1e-15 rad. |
 | N-013 | High (refuted claim; effect 0.1 mm) | measured | I + T | `geodeticToUtm.m`/`utmToGeodetic.m` help; accuracy page row 14; `TestCoordinates.m:50,52,287` | The UTM truncation figures were measured against fixtures labelled GRS80 that are in fact WGS84 (EPSG:32632) values. | Inverse-only ground error 7.12e-4 m (claim 5.9e-4). Central-meridian northing 6.2e-5 m (claim 1.71e-4). The fixtures match the WGS84 truth to 1e-9 m and are off the GRS80 truth by 1.2e-4 m. | documentation and test oracle | `ProbesCoord/CLAIM_coord_utmInverseTruncation`, `CLAIM_coord_utmProjFixtureEllipsoid` | Regenerate `StationUtmProj` and `StationUtmZone32Proj` for GRS80 (or pass `Ellipsoid="WGS84"`), then re-measure and restate the figures. The test tolerance 5e-4 m can then drop to about 1e-4 m. |
+| N-027 | High (refuted claim) | measured | G + I | `rotationItrsToGcrs.m:198, 313-314` | "Every DifferenceStep from 1 s to 1800 s meets 1e-10 m/s²" is false at the low end: roundoff of the second difference grows as eps/h². | Rddot error at 7000 km: 1.16e-9 m/s² at h = 1 s; 3.1e-11 m/s² at h = 5 s | a non-default `DifferenceStep` below about 3 s | `ProbeEop/CLAIM_eop_rddotSmallStepMeetsBudget` | Restrict the documented range to about 5–1800 s; warn below it when `Derivatives = 2`. |
+| N-028 | High (refuted claim; effect 0.16 mm) | measured | I (N if the models are TT-defined) | `subdailyEopCorrection.m:85-90`; accuracy item 12 | "UTC fed to the tidal routines costs < 0.1 µas". A 69.184 s shift (UTC→TT) changes the result by far more. Which scale ORTHO_EOP/PMSDNUT2 intend is not settled (headers say only "MJD"). | max 5.29 µas pole, 0.36 µs UT1 over MJD 60300–60302 (5.3 µas ≈ 0.16 mm at the surface) | always, if the models are TT-defined | `ProbeEop/CLAIM_eop_subdailyUtcVersusTtBelow01uas` | Settle the scale from IERS TN36 ch. 8; correct the documented figure either way. |
+| R-011 | High | measured | G | `graceFoImuIncrements.m:398,435` | `MaximumGap` is checked only on the common grid, which is gyro 1's tags. A gap in gyro 2 or 3 is bridged by pchip silently. The help promises `gapTooLarge`. | A 5.25 s gyro-2 gap is interpolated silently; `info.largestGap` reports 0.128 s. | L1B dropouts in a single gyro | `RotReviewProbes/R_rot_imuGapInOneGyro` | Check each source gyro's tag spacing over the grid span against `MaximumGap`, raising `referenceSystem:graceFoImuIncrements:gapTooLarge`. |
+| N-029 | Medium | measured | I | `subdailyEopCorrection.m:46, 80-82`; accuracy item 5 | The sub-daily amplitudes are understated. | Peak 732 µas pole and 63.9 µs UT1 in 3 days (MJD 60300–60302). C replica 2000–2030: 991 µas and 88.3 µs (31/41 mm). Claimed about 500 µas and 50 µs. | documentation | `ProbeEop/CLAIM_eop_subdailyAmplitude` | Restate the figures with their span. |
 | R-014 | Medium | measured | G | `enuToAzimuthElevation.m:101` | `mod(atan2(e,n), 2*pi)` returns exactly 2π for a tiny negative east component, outside the documented [0, 2π). | azimuth 6.2831853071795862 rad, i.e. 360° | tiny negative east component | `ProbesCoord/R_coord_azimuthRangeUpperBound` | `az(az >= 2*pi) = 0` after the `mod`. |
 | R-015 | Medium | measured | G | `geoidUndulation.m:172-205` | Radian input exactly on a regional grid edge is refused with `outsideGrid`, because `(180/pi)*((pi/180)*48)` is 48.000000000000007. | 2 of 3 edge queries refused. Affected edges: 3, 6, 12, 24, 29, 48, 57, 58 and 59°. | radian input on a grid edge | `ProbesCoord/R_coord_geoidRadianBoundaryRefused` | Compare with a tolerance of a few ulp of the bound, or snap to the edge. |
 | R-016 | Medium | measured | G | `private/resolveEllipsoid.m` | A custom ellipsoid struct is checked for field presence only. `e2 = 1.2` returns complex coordinates silently. | output `[0−2.67e6i, 0, 0+3.09e6i]` | user-supplied ellipsoid struct | `ProbesCoord/R_coord_ellipsoidStructNotValidated` | Validate `a > 0`, `0 ≤ e2 < 1` and finiteness in `resolveEllipsoid` (`referenceSystem:resolveEllipsoid:invalidEllipsoid`). |
 | R-017 | Medium | measured | G | `convertTimeScale.m:454-496` (`localTaiToUtc`); `leapSecondTable.m:323-337` | TAI, TT, GPS etc.→UTC/UT1/GLONASS beyond the end of the leap-second table (2028-12-31) raises no `dubiousYear` warning; UTC→TAI does. The accuracy page says "every epoch from 2029 onward raises a dubious-year warning". | No warning at MJD 62502 for TAI→UTC; a warning for UTC→TAI. | every epoch after 2028 converted to UTC | `TimeProbes/N_time_taiToUtcBeyondCoverageWarns` | In `localTaiToUtc`, compare the candidate day with `leapSecondTable("validThroughDay")` and raise the same aggregated warning. |
 | R-018 | Medium | measured | G | 17 public coordinate functions (see section 8) | A 0x0 `[]` input gives a MATLAB-internal error (`badsubscript`, `innerdim`, `sizeDimensionsMustMatch`) instead of the function's own `wrongPointSize`. 0xN is handled correctly. | misleading error | `[]` as "no points" | `ProbesCoord/R_coord_robustnessSweep` | Treat `isempty(x)` as 0x3, or extend the size check to 0x0. |
-@@EOPFINDINGS@@
-| L-020 | Medium | measured (fault injection) | T | `applyHelmert7.m:225-228` | The `"itrf"` unit path is guarded only by "differs from datum by more than 1 m" (`TestFrames.m:292-302`). Changing ppb→ppm (×1000) is undetected. @@H6B@@ | 1 of 1 unit fault undetected | — | fault H6 | Add a value test of `ParameterUnits="itrf"` against the IGN example (mm, mas, ppb) at 1e-10 m. |
-| L-021 | Medium | measured (fault injection) | T | `applyHelmert7.m:227` | `rotationScale` changed by 1e-6 relative is undetected. With ITRF rotations of mas size the effect is about 3e-11 m, below every claim, so this is not a finding on its own; it is listed because together with L-020 the itrf path has no value test. | — | — | fault H2 | covered by the L-020 test |
+| R-030 | Medium | measured | G or N | `earthOrientationInterpolant.m:271-273, 370-377` | Built with defaults from the supported 12 h-sampled dPsi/dEps C04 series, the interpolant fails `toleranceNotMet`. The noon kink lies inside every one-day panel. The advice "Raise Degree or shorten PanelSpan" cannot help. | 3.77 µas reached against a 0.5 µas tolerance; the reported worst residual is `NaN` | a supported input with defaults | `ProbeEop/R_eop_interpolantFrom12hSeries` | Align panel edges to `meta.samplingHour`, or refuse up front with a specific identifier and correct advice. Also fix the NaN "worst residual" in the message. |
+| R-032 | Medium | measured | G or I | `readEop.m:486-518` (I/P flags dropped); `interpolateEop.m:157-158` | finals2000A predictions are returned as if observed. The help says no extrapolation is performed under any policy, yet a Bulletin A prediction is the IERS's extrapolation. | MJD 61300, 49 d into the predictions: dut1 = −5.80 ms returned with no warning (the row σ is 5.12 ms) | any epoch after the last observed row of a finals file | `ProbeEop/R_eop_finalsPredictionsUnflagged` | Keep the I/P flags, store `meta.lastObservedMjd` per channel, and warn once per call. |
+| L-019 | Medium | measured (C fault injection by the EOP reader) + derived | T | `test/c/testRsCore.c:527-561`; no numeric Rddot test in the MATLAB suite | Qddot and Wddot are unguarded. Dropping Qddot, dropping Wddot or doubling Qddot in rsCore.c passes every C test (3 of 7 injections undetected), and the MATLAB suite only checks that Rddot is empty when not requested. | — | — | `ProbeEop/CLAIM_eop_rddotIsSecondDerivativeOfR` (passes: 2.9e-19 s⁻² = 2.1e-12 m/s² away from a row) | Adopt the probe as a test, with a 7-point oracle away from table rows. |
+| L-020 | Medium | measured (fault injection) | T | `applyHelmert7.m:225-228` | The `"itrf"` unit path is guarded only by "differs from datum by more than 1 m" (`TestFrames.m:292-302`). Changing ppb→ppm (×1000) is undetected. Changing mas→µas in the itrf rotation factor (fault H6b) is undetected as well. | 1 of 1 unit fault undetected | — | fault H6 | Add a value test of `ParameterUnits="itrf"` against the IGN example (mm, mas, ppb) at 1e-10 m. |
 | L-022 | Medium | derived + measured | T | `TestTime.m:1020-1023, 1121-1141, 667-687, 1746, 1254` | The tests do not reach N-001, N-002, N-005, N-010 or R-017: dyadic datetime fractions with a 1 µs tolerance against a 1 ns claim, one mid-day epoch for the every-scale round trip, no leap-second endpoint, idempotence at mid-day only, `dubiousYear` only through `deltaAt`. | — | — | the five `TimeProbes/N_*` | Adopt the probes as tests. |
 | L-023 | Medium | measured | T | `TestNavigation.m:238-286`; `TestOrbit.m` | The order claims (integrateAttitude O(dt²), increments O(dt³), SLERP O(h²), SQUAD O(h³)) are not tested as orders. The coning test uses one dt with a 36 % margin. Fault A2 (coning term ×(1+1e-6)) is undetected. | — | — | `RotReviewProbes/CLAIM_rot_integrateAttitudeOrder`, `CLAIM_rot_interpolationOrder` (both pass) | Adopt the two probes as tests. |
+| L-031 | Medium | measured + derived | T + I | `TestRotation.m:1053-1087`; `rotationGcrsToTrueOfDate.m:37-41`; `rotationItrsToGcrs.m:214-215` | The "independent" equinox-versus-CIO cross-check compares identical arithmetic. SOFA `iauXys06a` takes X, Y from the `iauPnm06a` matrix, and `iauGst06a` takes the equation of the origins from that same matrix. | `cipCoordinates` X, Y equal `npb(3,1:2)` to **0** rad over 12 epochs. An independent series (`iauXy06`) differs by 0.84/1.05 µas (C). | always | `ProbeEop/L_eop_equinoxCrossCheckIsCircular` | Compare against `iauXy06` + `iauS06` (needs a gateway command) at about 2 µas, or against several cookbook epochs; reword the help. |
 | N-024 | Low | measured | I | `interpolateQuaternions.m:255-273` | SQUAD is second order in the first and last interval: s₁ = q₁ and s_N = q_N. | First interval 8.85e-4 / 2.17e-4 / 5.39e-5 rad, against interior 2.09e-4 / 2.53e-5 / 3.14e-6 rad, at h = 0.5 / 0.25 / 0.125 s. | the end intervals of every arc | `CLAIM_rot_interpolationOrder` | Document it, or use one-sided control points at the ends. |
-| L-025 | Low | derived | T | `TestRotationAlgebra.m` (15 calls), `TestNavigation.m` (6), `TestOrbit.m` (2) | `rng(seed)` is called without saving and restoring the global stream. | — | — | — | `oldRng = rng(seed); c = onCleanup(@() rng(oldRng));` |
 | N-026 | Low | derived | N | `orbitSunGeometry.m:259` | β = `asin(h·s)` loses accuracy near \|β\| = 90°. | about 2e-8 rad worst case (replica), below the 5.5e-8 rad Sun-model term | \|β\| near 90° | — | `atan2(h·s, norm(cross(h,s)))` |
+| L-025 | Low | derived | T | `TestRotationAlgebra.m` (15 calls), `TestNavigation.m` (6), `TestOrbit.m` (2) | `rng(seed)` is called without saving and restoring the global stream. | — | — | — | `oldRng = rng(seed); c = onCleanup(@() rng(oldRng));` |
 
-Low findings are listed in full; there are only three.
+Low findings are listed in full; there are only three. Fault H2, whose effect is below every claim, is listed in section 11 and not as a finding.
 
 ## 5. Suspected findings
 
 | ID | Sev | Fix | file:line | What is suspected | Probe that would settle it | Why not run |
 |---|---|---|---|---|---|---|
-@@SUSPECTED@@
+| S-001 | Medium | N | `mex/rsCore.c` OpenMP loops | Thread count cannot change results, because every loop is `schedule(static)` over independent epochs with no reduction. This is the reverse of a suspicion, recorded so the open check is visible. | Start MATLAB with `OMP_NUM_THREADS=1`, compare against the 16-thread run bit for bit | In-process `setenv` plus `clear mex` did not re-initialise the OpenMP runtime; a second MATLAB start was not set up in CI |
+| S-002 | Medium | T | `interpolateEop` `Sigma` | σ is interpolated like a value (Lagrange on σ), which is not a propagation. Whether any consumer reads it as a propagated uncertainty is unknown. | Monte Carlo: perturb rows by their σ, compare the scatter at mid-interval with the returned σ | Monte Carlo of uncertainty outputs was not run in this pass |
+| S-003 | Low | G | `geodeticToUtm` at latitude ±90° | It returns a value where UTM is not defined (UPS above 84°N/80°S). The help may allow it; not checked. | Read the help's domain and probe 84.0001°N | Found in the robustness sweep; the help was not read for it |
 
 ## 6. Accuracy table
 
@@ -176,11 +310,33 @@ Low findings are listed in full; there are only three.
 | SLERP / SQUAD order | interpolateQuaternions help | O(h²) / O(h³) | n.s. | **none** | `CLAIM_rot_interpolationOrder` | 2 / 3 interior, 2 at the ends | confirmed, ends weaker (N-024) |
 | Shepperd near 180° | quaternionFromRotation help | 4.4e-16 | n.s. | TestRotationAlgebra | `CLAIM_rot_quaternionAndAxisAngleNear180` | 9.4e-16 R→q→R | confirmed |
 | BCRS↔GCRS scale and round trip | accuracy L5e | < 1 mm; round trip 9.3e-10 m | n.s. | TestEphemeris | `CLAIM_rot_bcrsScaleSignAndRoundTrip` | scale sign correct; round trip 0 m | confirmed (IERS ch. 11 not read) |
-@@EOPACCURACY@@
+| Rddot = d²R/dt² (away from rows) | rotationItrsToGcrs help; accuracy item 17 | logm oracle floor | 1e-10 m/s² (help) | **no numeric MATLAB test** | `CLAIM_eop_rddotIsSecondDerivativeOfR` | 2.9e-19 s⁻² = 2.1e-12 m/s² | confirmed away from table rows |
+| Rddot at table rows | same | same | 1e-10 m/s² | none | `N_eop_rddotSpikeAtTableRow` | 1.49e-9 m/s² | **refuted** (N-008) |
+| DifferenceStep 1–1800 s meets budget | rotationItrsToGcrs:198 | 1e-10 m/s² | same | none | `CLAIM_eop_rddotSmallStepMeetsBudget` | 1.16e-9 at 1 s; 3.1e-11 at 5 s | **refuted** at 1 s (N-027) |
+| UTC vs TT in the sub-daily models | accuracy item 12 | < 0.1 µas | n.s. | none | `CLAIM_eop_subdailyUtcVersusTtBelow01uas` | 5.29 µas / 0.36 µs | **refuted** (N-028) |
+| Sub-daily amplitude | accuracy item 5 | ~0.5 mas / 50 µs | n.s. | none | `CLAIM_eop_subdailyAmplitude` | 0.73 mas / 64 µs in 3 days | **refuted** (N-029) |
+| Lagrange edge stencils | interpolateEop help | as interp.f | n.s. | TestEop | `CLAIM_eop_lagrangeEdgeStencil` | 4.2e-22 rad against exact rationals | confirmed |
+| Zonal-tide interpolation error | interpolateEop:140-143 | 35.7 / 1.95 / 0 µs (2020) | n.s. | TestEop | `CLAIM_eop_zonalTideInterpolationError` | 23.5 / 1.18 / 1.1e-8 µs (fixture span MJD 57655–57852); C replica for 2020: 35.75 / 1.948 µs | confirmed |
+| finals2000A column map, Bulletin A | readEop help | exact | n.s. | TestEop (magnitudes) | `L_eop_finalsColumnMapByValue` | 2.0e-16 relative, 12 fields | confirmed |
+| finals2000A column map, Bulletin B | same | exact | n.s. | none by value | same | probe defective: row 57654 is not in the Bulletin B read, so the probe returned 0x5 | **not settled** |
+| CIP X, Y, full matrix against the cookbook | accuracy L2 | 9e-17 … 2.6e-15 | n.s. | TestRotation | (suite) | baseline green | confirmed by the suite |
+| Equinox route vs CIO route | accuracy L2 | 4.4e-16, "independent" | n.s. | TestRotation | `L_eop_equinoxCrossCheckIsCircular` | identical (0) | independence **refuted** (L-031) |
 
 ## 7. End-to-end result
 
-@@E2E@@
+Not run. The repo has no closed-loop processing chain of its own: no estimator or orbit
+determination. The natural chain is station → ITRF realization change → geodetic/Cartesian → GCRS
+with velocity via Rdot → BCRS. It has no independent oracle on the runner beyond the per-stage
+oracles already used: SOFA, the IERS routines and the cookbook. The hand-overs between the stages
+were checked by reading:
+- the epoch scale at every call (time group);
+- the ITRS→GCRS orientation, R maps ITRS to GCRS (EOP group);
+- ITRF frame and epoch propagation (coordinate group);
+- GCRS↔BCRS scale and units (rotation group).
+
+No unit, frame or scale mismatch was found at these hand-overs. A closed loop against an external
+authority, for example a GRACE-FO GNV1B orbit in ITRF and GCRS from the same source, is the
+recommended next step.
 
 ## 8. Robustness results
 
@@ -243,7 +399,42 @@ Runs 2 and 3 on the same machine agree within the stated spread, so there is no 
 the test classes that reach the kernel. The C core was not injected at MATLAB level; the EOP group
 injected rsCore.c against the standalone C suites (see L-019).
 
-@@FITABLE@@
+| Kernel | Fault (id: kind) | Result | Detected by (first) |
+|---|---|---|---|
+| applyHelmert7 | H1 sign of R(1,2) · H4 transpose in inverse · H5 drop translation | detected | TestFrames/applyHelmert7_reference_bothConventionsMatchPython, …_precision_inverseIsExactNotNegated |
+| applyHelmert7 | H2 itrf rotation factor ×(1+1e-6) | undetected; effect about 3e-11 m, below every claim | — |
+| applyHelmert7 | H6 itrf scale ppb→ppm · H6b itrf rotation mas→µas | **undetected** (L-020) | — |
+| cartesianToGeodetic | G1 sign · G2 const ×(1+1e-6) · G4 atan2 argument swap · G5 drop term · G6 unit ×1e3 | 5/5 detected | TestCoordinates/cartesianToGeodetic_precision_roundTripOverTheGlobe |
+| convertItrf | I1 sign of elapsed · I5 drop translation rate | 2/2 detected | TestFrames/convertItrf_reference_matchesPython |
+| interpolateEop | E1 zonal-tide sign · E3 stencil shift · E4 Lagrange weight swap · E5 drop LOD tide restore | 4/4 detected | TestEop/interpolateEop_reference_matchesAnIndependentLagrangeInterpolation |
+| quaternionFromRotation | Q1 sign · Q2 const | 2/2 detected | TestRotationAlgebra/axisAngleFromRotation_reference_matchesTheIndependentAxis |
+| integrateAttitude | A1 coning sign · A5 drop coning · A6 unit deg | detected | TestNavigation/integrateAttitude_reference_closedFormConing |
+| integrateAttitude | A2 coning term ×(1+1e-6) | undetected; effect about 1e-11 rad, below the claims | — |
+| interpolateQuaternions | S1 SLERP weight swap | detected | TestOrbit/interpolateQuaternions_precision_reproducesTheNodes |
+| interpolateQuaternions | S2 close-pair threshold ×(1+1e-6) | undetected; no effect on any output (dead change) | — |
+| eulerSequenceFromRotation | U1 sign of the second angle · U5 drop a3 = 0 at lock | 2/2 detected | TestRotationAlgebra/eulerSequenceFromRotation_reference_recoversTheAngles; …_diagnostics_lockedAnglesStillRebuildTheMatrix |
+| geodeticToUtm | T1 sign of the eta series · T2 k₀ ×(1+1e-6) · T3 series loop 1:3→1:2 | 3/3 detected | TestCoordinates/geodeticToUtm_reference_matchesPythonAndProj |
+| geodeticToUtm | T5 drop n⁴/64 in A | undetected; effect about 1.2e-6 m, below the 1.7e-4 m claim | — |
+| carryEpoch | C3 floor→ceil−1 (differs only at exact multiples of 86400) | detected | TestTime/j2000NanosecondsToEpoch_precision_resolvesOneNanosecond |
+| convertTimeScale | C1 sign of TT−TAI | detected | TestTime/convertTimeScale_precision_tcgOriginIsExact |
+| *(sanity)* | F00 no-op on the copy, 435 tests | clean in run 4 (the 1 failure in run 3 was the missing `mex/` in the copy) | — |
+
+**Detection score**, counting all applied faults:
+
+| Kernel | Score |
+|---|---|
+| applyHelmert7 | 3/6 = 0.50 |
+| integrateAttitude | 3/4 |
+| interpolateQuaternions | 1/2 |
+| geodeticToUtm | 3/4 |
+| all others | 1.0 |
+
+Without the changes whose effect is below every claim (H2, A2, S2, T5): applyHelmert7 3/5;
+all others 1.0. No kernel is below one half.
+
+**Totals:** 33 faults applied over 12 kernels. 6 were undetected: 2 matter (L-020), 4 are below
+every claim. Fault injection in rsCore.c was done by the EOP reader against the standalone C
+suites only: 3 of 7 Rddot faults were undetected (L-019).
 
 **Oracle and tolerance problems**:
 - UTM fixtures are on the wrong ellipsoid (N-013).
@@ -314,8 +505,8 @@ injected rsCore.c against the standalone C suites (see L-019).
 | Scaling | run (3 sizes, 6 calls) |
 | Repeat / threads | run (MATLAB threads); OpenMP not run (see section 9) |
 | Monte Carlo for uncertainty outputs | not run. `interpolateEop` `Sigma` interpolates σ linearly in place of propagation; not assessed |
-| End-to-end closed loop | @@E2ESTATUS@@ |
-| Fault injection, MATLAB kernels | run: 12 kernels, 35 faults |
+| End-to-end closed loop | not run (see section 7) |
+| Fault injection, MATLAB kernels | run: 12 kernels, 33 faults, in 3 batches |
 | Fault injection, C core | run by the EOP reader against the standalone C suites only |
 | Speed profile, timeit, scaling | run. Peak memory not run |
 | Independent refutation (deep) | not run (standard depth) |
@@ -355,3 +546,18 @@ For the readability review.
 - `eulerSequenceFromQuaternion` help: "nothing is lost" holds only away from the lock.
 - `interpolateQuaternions` `info.largestNodeAngle` uses `acos` and reads 0 below about 2e-8 rad.
 - The ellipsoid handling of NaN/Inf differs between the coordinate functions (section 8).
+
+## Deliverables
+
+The deliverables are on the review branch under `review/numerics/`:
+- **Probe classes:** `TimeProbes.m`, `RotReviewProbes.m`, `ProbesCoord.m` and `ProbeEop.m`
+  (51 methods). Each runs with `runtests` on a path that holds the repo.
+  - A probe for a defect fails now and passes once the defect is fixed.
+  - Probes named `CLAIM_*` that pass are candidates for adoption as tests.
+  - Known probe defect: `L_eop_finalsColumnMapByValue`, Bulletin B part (row 57654 is absent
+    from the Bulletin B read).
+- **Speed baseline:** `speedBaseline.json`.
+- **Driver:** `runReview.m`, `measureReview.m`, `faultInjection.m` with `faults.tsv`, and the
+  workflow `.github/workflows/numerics-review.yml`.
+- **CI runs on A8:** baseline 47136836801 and 47137521795; probes, measurement and fault injection
+  47140570428; EOP probes and fault batch 2 47142518907; fault batch 3 on head dd95132.
