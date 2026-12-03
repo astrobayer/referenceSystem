@@ -9,7 +9,7 @@ function orthometricHeight = ellipsoidalToOrthometric(ellipsoidalHeight, ...
 %   Name                Size   Type     Units  Description
 %   ----                ----   ----     -----  -----------
 %   ellipsoidalHeight   any    double   m      h, height above the ellipsoid.
-%   undulation     any    double   m      N, height of the geoid above the
+%   undulation          any    double   m      N, height of the geoid above the
 %                                              ellipsoid, positive where the
 %                                              geoid is above it. Same size as h,
 %                                              or scalar.
@@ -28,21 +28,26 @@ function orthometricHeight = ellipsoidalToOrthometric(ellipsoidalHeight, ...
 %   row of undulations cannot expand implicitly into a matrix of every
 %   combination.
 %
-%   THE ARGUMENT IS NAMED undulation AND NOT geoidUndulation, which reads worse
-%   and is nevertheless right: geoidUndulation is a sibling function in this
-%   namespace, and a local variable of that name is indistinguishable, to a
-%   reader and to the static namespace scan alike, from an unqualified call to
-%   it. The S4 run flagged exactly that. This is decision D54's rule - the one
-%   that renamed leapSeconds - applied to a variable rather than to a function.
-%
 %   That last one is a real hazard rather than a hypothetical: MATLAB's implicit
 %   expansion turns a 1000x1 and a 1x1000 into a 1000x1000 array without a word,
 %   and the result is plausible until it is plotted.
+%
+%   THE ARGUMENT IS NAMED undulation AND NOT geoidUndulation, which reads worse
+%   and is nevertheless right: geoidUndulation is a sibling function in this
+%   namespace, and a local variable of that name is indistinguishable, to a
+%   reader and to a static scan of the namespace alike, from an unqualified
+%   call to it.
 %
 %   The relation is a definition and not an approximation, but H is only as good
 %   as N. The two heights refer to different surfaces and to different physics -
 %   h is geometric, H is a levelled height along the plumb line - so the
 %   difference is the geoid model's error, not a rounding.
+%
+%   WITH A QUASIGEOID THE RESULT IS A NORMAL HEIGHT. If the second argument
+%   comes from a quasigeoid model (GCG2016, for example) it is the height
+%   anomaly zeta, not N, and h - zeta is the normal height H*, not the
+%   orthometric height H. The arithmetic is the same; the name of the result is
+%   not.
 %
 % ACCURACY
 %   Exact: one subtraction, error at most half an ulp, below 1e-12 m for any
@@ -50,9 +55,10 @@ function orthometricHeight = ellipsoidalToOrthometric(ellipsoidalHeight, ...
 %
 %   The accuracy of H is that of N. EGM2008 is quoted at about 0.1 m globally
 %   and better than 0.05 m over well surveyed regions; a regional quasigeoid
-%   such as GCG2016 reaches 0.01 m. Interpolating a grid adds the error stated
-%   in geoidUndulation. Nothing here can improve on that, and the millimetre
-%   claims made elsewhere in this toolbox do not extend to orthometric heights.
+%   such as GCG2016 reaches 0.01 m for the normal height. Interpolating a grid
+%   adds the error stated in geoidUndulation. Nothing here can improve on that,
+%   and the millimetre claims made elsewhere in this toolbox do not extend to
+%   orthometric heights.
 %
 % ERRORS
 %   referenceSystem:ellipsoidalToOrthometric:sizeMismatch
@@ -63,7 +69,11 @@ function orthometricHeight = ellipsoidalToOrthometric(ellipsoidalHeight, ...
 %   Journal of Geophysical Research 117, B04406.
 %
 % EXAMPLE
-%   N = referenceSystem.geoidUndulation(latLon, grid);
+%   geoidGrid = struct('latitude', 48:0.25:51, 'longitude', 10:0.25:16, ...
+%       'undulation', 47 + zeros(13, 25));      % stand-in for a loaded model
+%   latLon = [49.14 12.88];                     % degrees
+%   h = 665.0;                                  % metres above the ellipsoid
+%   N = referenceSystem.geoidUndulation(latLon, geoidGrid, 'AngleUnit', "deg");
 %   H = referenceSystem.ellipsoidalToOrthometric(h, N);
 %
 % KEYWORDS

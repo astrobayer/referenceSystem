@@ -11,17 +11,22 @@ function undulation = geoidUndulation(geodetic, geoidGrid, options)
 %   Name          Size   Type     Units    Description
 %   ----          ----   ----     -----    -----------
 %   geodetic      Nx2    double   rad|deg  Query points, column 1 latitude,
-%                                          column 2 longitude, one per ROW. A
-%                                          third column is accepted and ignored.
+%                                          column 2 longitude, one per ROW. An
+%                                          Nx3 array is accepted and its third
+%                                          column ignored.
 %   geoidGrid     1x1    struct   -        The grid; see below.
 %   .latitude     1xM    double   deg      Grid latitudes, strictly monotonic,
 %                                          ascending or descending.
 %   .longitude    1xK    double   deg      Grid longitudes, strictly ascending.
 %                                          Either convention, -180 to 180 or
 %                                          0 to 360; queries are wrapped into it.
+%                                          A global grid may stop one spacing
+%                                          short of closing the circle.
 %   .undulation   MxK    double   m        N on the grid, rows latitude, columns
 %                                          longitude, positive where the geoid is
-%                                          above the ellipsoid.
+%                                          above the ellipsoid. For a
+%                                          quasigeoid model this is the height
+%                                          anomaly instead; see METHOD.
 %
 % OPTIONAL NAME-VALUE ARGUMENTS
 %   Name        Size   Type     Default    Description
@@ -39,9 +44,15 @@ function undulation = geoidUndulation(geodetic, geoidGrid, options)
 % METHOD
 %   Bilinear interpolation of the grid by default, with the query longitudes
 %   wrapped into the grid's own range so that a grid on 0 to 360 and a query at
-%   -10 degrees meet correctly. The grid is not bundled with this toolbox and
-%   never will be: EGM96 is about 2 MB and EGM2008 at 1 arcminute is about
-%   2.6 GB, and a geoid model is a choice the user makes, not a constant.
+%   -10 degrees meet correctly. A GLOBAL grid that stops one spacing short of
+%   360 degrees, such as 0:0.25:359.75, is closed across the seam: a query
+%   between its last longitude and 360 degrees is interpolated between the
+%   last column and the first. A grid is treated as global when the gap from
+%   its last longitude round to its first is at most its largest spacing.
+%
+%   The grid is not bundled with this toolbox and never will be: EGM96 is about
+%   2 MB and EGM2008 at 1 arcminute is about 2.6 GB, and a geoid model is a
+%   choice the user makes, not a constant.
 %
 %   LOADING A GRID. Any source works as long as it becomes the struct above.
 %   For the NGA distributions the 15 arcminute EGM96 file and the 1 or
@@ -54,17 +65,22 @@ function undulation = geoidUndulation(geodetic, geoidGrid, options)
 %   A POINT OUTSIDE THE GRID IS AN ERROR, not a NaN. A regional grid is a common
 %   input and a query outside it is a mistake in the data or in the region, not
 %   an undefined geometry: returning NaN would put it into a height that looks
-%   like a number until it is differenced. The longitude cannot be outside, since
-%   it wraps; only the latitude range can be violated. This differs from the
-%   undefined-but-valid NaN of enuToAzimuthElevation, and the difference is
-%   exactly the one section C.6 rule 5 draws.
+%   like a number until it is differenced. On a global grid only the latitude
+%   range can be violated; on a regional grid the longitude range can too, and
+%   both are refused. This differs from the undefined-but-valid NaN of
+%   enuToAzimuthElevation, where the point itself is legitimate.
+%
+%   A QUASIGEOID GIVES NORMAL HEIGHTS. Many modern regional models (GCG2016,
+%   for example) are quasigeoids: their grid holds the height anomaly zeta,
+%   not the undulation N, and h - zeta is the normal height H*, not the
+%   orthometric height H. The interpolation is the same; the name of the
+%   result is not.
 %
 %   THE NAME IS geoidUndulation AND NOT geoidheight. N is the undulation, the
 %   separation between the geoid and the ellipsoid; "geoid height" is ambiguous
 %   with the orthometric height H, which is the height OF A POINT above the
-%   geoid. The v1 function also shadowed the Aerospace Toolbox function of that
-%   name with a different argument order, which the namespace already solves;
-%   the rename is on terminological merit.
+%   geoid. The name is chosen on terminological merit, not only to avoid the
+%   Aerospace Toolbox function geoidheight.
 %
 % ACCURACY
 %   The interpolation error, not the geoid model error. Bilinear interpolation
@@ -77,7 +93,8 @@ function undulation = geoidUndulation(geodetic, geoidGrid, options)
 %
 %   The model error dominates in every case: about 0.1 m globally for EGM2008,
 %   better than 0.05 m over well surveyed regions, and 0.01 m for a modern
-%   regional quasigeoid. No interpolation method improves on that.
+%   regional quasigeoid (whose values are height anomalies; see METHOD). No
+%   interpolation method improves on that.
 %
 % ERRORS
 %   referenceSystem:geoidUndulation:wrongPointSize
@@ -92,9 +109,10 @@ function undulation = geoidUndulation(geodetic, geoidGrid, options)
 %   W. Torge and J. Mueller (2012), Geodesy, 4th ed., de Gruyter, Sect. 6.
 %
 % EXAMPLE
-%   grid = struct('latitude', -90:0.25:90, 'longitude', 0:0.25:359.75, ...
-%       'undulation', N);
-%   n = referenceSystem.geoidUndulation([49.14 12.88], grid, ...
+%   undulationGrid = 47 + zeros(721, 1440);      % stand-in for a loaded model
+%   geoidGrid = struct('latitude', -90:0.25:90, 'longitude', 0:0.25:359.75, ...
+%       'undulation', undulationGrid);
+%   N = referenceSystem.geoidUndulation([49.14 12.88], geoidGrid, ...
 %       'AngleUnit', "deg");
 %
 % KEYWORDS
@@ -171,6 +189,45 @@ function undulation = geoidUndulation(geodetic, geoidGrid, options)
             latitudeLimit(1), latitudeLimit(2));
     end
 
+    % After the wrap a query can lie only beyond the last grid longitude. On a
+    % global grid that is the seam and is interpolated across it below; on a
+    % regional grid it is outside the grid and refused, as the latitude is.
+    inSeam = queryLongitude > gridLongitude(end);
+    if any(inSeam) && ~isGlobalGrid(gridLongitude)
+        bad = find(inSeam, 1);
+        error('referenceSystem:geoidUndulation:outsideGrid', ...
+            ['Point %d is at longitude %.6g deg (wrapped into the grid''s ', ...
+            'convention), outside the grid range %.6g to %.6g deg. A query ', ...
+            'outside a regional grid is a mistake ', ...
+            'in the data, not an undefined value, so it is refused rather ', ...
+            'than returned as NaN.'], bad, queryLongitude(bad), ...
+            gridLongitude(1), gridLongitude(end));
+    end
+
     undulation = interp2(gridLongitude, gridLatitude, gridUndulation, ...
         queryLongitude, queryLatitude, char(options.Method));
+
+    if any(inSeam)
+        % Close the circle with the first column repeated at +360 degrees,
+        % only for the seam queries, so every other result is unchanged.
+        undulation(inSeam) = interp2( ...
+            [gridLongitude, gridLongitude(1) + 360], gridLatitude, ...
+            [gridUndulation, gridUndulation(:, 1)], ...
+            queryLongitude(inSeam), queryLatitude(inSeam), char(options.Method));
+    end
+end
+
+% -------------------------------------------------------------------------
+
+function isGlobal = isGlobalGrid(gridLongitude)
+%ISGLOBALGRID True when the grid stops at most one spacing short of 360 deg.
+%   The relative 1e-9 absorbs the rounding of a spacing such as 1/60 degree
+%   accumulated over a full circle of grid longitudes.
+
+    if numel(gridLongitude) < 2
+        isGlobal = false;
+        return
+    end
+    seamGap = gridLongitude(1) + 360 - gridLongitude(end);
+    isGlobal = seamGap <= max(diff(gridLongitude))*(1 + 1e-9);
 end

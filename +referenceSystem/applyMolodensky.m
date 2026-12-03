@@ -8,6 +8,10 @@ function geodetic = applyMolodensky(geodetic, shift, options)
 %   geodeticToCartesian, applyHelmert7 and cartesianToGeodetic is exact and is
 %   what new work should use.
 %
+%   geodetic = applyMolodensky(geodetic, shift, 'Ellipsoid', e) names the
+%   SOURCE ellipsoid, the one the input coordinates are referred to; the
+%   target ellipsoid follows from the shift.
+%
 % INPUT ARGUMENTS
 %   Name                    Size   Type     Units      Description
 %   ----                    ----   ----     -----      -----------
@@ -32,11 +36,14 @@ function geodetic = applyMolodensky(geodetic, shift, options)
 % OUTPUT ARGUMENTS
 %   Name       Size   Type     Units      Description
 %   ----       ----   ----     -----      -----------
-%   geodetic   Nx3    double   rad|deg,m  Coordinates on the target datum.
+%   geodetic   Nx3    double   rad|deg,m  Coordinates on the target datum,
+%                                         longitude wrapped to (-pi, pi]
+%                                         (-180 to 180 degrees).
 %
 % METHOD
 %   The standard Molodensky formulas, with M the meridian and N the prime
-%   vertical radius of curvature on the SOURCE ellipsoid:
+%   vertical radius of curvature on the SOURCE ellipsoid (N here is not the
+%   geoid undulation), and dX, dY, dZ the three components of .translation:
 %
 %     dLat = [ -dX*sin(lat)*cos(lon) - dY*sin(lat)*sin(lon) + dZ*cos(lat)
 %              + N*e2*sin(lat)*cos(lat)*da/a
@@ -46,14 +53,16 @@ function geodetic = applyMolodensky(geodetic, shift, options)
 %            - (a/N)*da + N*(1-f)*sin(lat)^2*df
 %
 %   THIS IS THE STANDARD FORM, NOT THE ABRIDGED ONE, and the distinction is
-%   worth stating because the v1 function's own help text called it abridged and
-%   the handover inherited that name. It is not: the abridged form replaces the
-%   two ellipsoid terms with (a*df + f*da)*sin(2*lat) and drops the h from both
-%   denominators. The two were separated by transcribing the abridged formula
-%   independently and comparing against the PROJ 9.5.1 molodensky operator with
-%   +abridged, which it reproduces to 0.0 mm while this form differs from it by
-%   76 mm in latitude at a mid-latitude test point. The heading of the function
-%   now says what the code does.
+%   worth stating because the two are often confused: the abridged form
+%   replaces the two ellipsoid terms with (a*df + f*da)*sin(2*lat) and drops
+%   the h from both denominators. The two were separated by transcribing the
+%   abridged formula independently and comparing against the PROJ 9.5.1
+%   molodensky operator with +abridged, which it reproduces to 0.0 mm while
+%   this form differs from it by 76 mm in latitude at a mid-latitude test point.
+%
+%   The output longitude is wrapped to (-pi, pi], the range cartesianToGeodetic
+%   returns, so a point shifted across the antimeridian stays in range. A
+%   longitude already in that range is left untouched.
 %
 %   THE INVERSE IS BY NEGATION, which is the standard reverse-Molodensky
 %   convention: call again with the target coordinates, the negated
@@ -73,9 +82,8 @@ function geodetic = applyMolodensky(geodetic, shift, options)
 %
 %   The error grows with the size of the shift and with the ellipsoid
 %   difference, so it must be re-measured for any parameter set far from that
-%   one. Handover approximation #10 quotes decimetre level; that figure
-%   describes the abridged form, and this correction is recorded rather than
-%   quietly improved upon.
+%   one. The decimetre-level figure often quoted for Molodensky describes the
+%   abridged form.
 %
 %   For any work below a centimetre, use the Cartesian route. The reason this
 %   function exists at all is that many national parameter sets are published
@@ -91,6 +99,9 @@ function geodetic = applyMolodensky(geodetic, shift, options)
 %   referenceSystem:applyMolodensky:wrongPointSize
 %   referenceSystem:applyMolodensky:missingParameter
 %   referenceSystem:applyMolodensky:latitudeOutOfRange
+%   referenceSystem:applyMolodensky:invalidEllipsoid
+%       The Ellipsoid struct lacks a, f or e2, or the value is neither a name
+%       nor a struct.
 %
 % REFERENCES
 %   M. S. Molodensky, V. F. Eremeev, M. I. Yurkina (1962), Methods for Study of
@@ -101,6 +112,7 @@ function geodetic = applyMolodensky(geodetic, shift, options)
 %   IOGP Publication 373-7-2, Geomatics Guidance Note 7 part 2, Sect. 4.4.
 %
 % EXAMPLE
+%   ed50 = [52.5 6.5 45.0];                 % degrees, degrees, metres
 %   s = struct('translation', [89.5 93.8 123.1], ...
 %       'deltaSemiMajorAxis', -251.0, 'deltaFlattening', -1.41927022558e-05);
 %   wgs = referenceSystem.applyMolodensky(ed50, s, ...
@@ -137,11 +149,8 @@ function geodetic = applyMolodensky(geodetic, shift, options)
     requireShiftField(shift, "deltaSemiMajorAxis");
     requireShiftField(shift, "deltaFlattening");
 
-    if isstruct(options.Ellipsoid)
-        ellipsoid = options.Ellipsoid;
-    else
-        ellipsoid = referenceSystem.ellipsoidParameters(string(options.Ellipsoid));
-    end
+    ellipsoid = resolveEllipsoid(options.Ellipsoid, {'a', 'f', 'e2'}, ...
+        "applyMolodensky");
 
     latitude = geodetic(:, 1);
     longitude = geodetic(:, 2);
@@ -158,9 +167,9 @@ function geodetic = applyMolodensky(geodetic, shift, options)
     end
 
     translation = reshape(double(shift.translation), 1, 3);
-    dX = translation(1);
-    dY = translation(2);
-    dZ = translation(3);
+    translationX = translation(1);
+    translationY = translation(2);
+    translationZ = translation(3);
     da = double(shift.deltaSemiMajorAxis);
     df = double(shift.deltaFlattening);
 
@@ -176,22 +185,27 @@ function geodetic = applyMolodensky(geodetic, shift, options)
     meridian = a*(1 - e2)./(1 - e2*sinLatitude.^2).^1.5;
     primeVertical = a./sqrt(1 - e2*sinLatitude.^2);
 
-    deltaLatitude = (-dX*sinLatitude.*cosLongitude ...
-        - dY*sinLatitude.*sinLongitude + dZ*cosLatitude ...
+    deltaLatitude = (-translationX*sinLatitude.*cosLongitude ...
+        - translationY*sinLatitude.*sinLongitude + translationZ*cosLatitude ...
         + primeVertical*e2.*sinLatitude.*cosLatitude*da/a ...
         + sinLatitude.*cosLatitude.*(meridian/(1 - f) ...
         + primeVertical*(1 - f))*df)./(meridian + height);
 
-    deltaLongitude = (-dX*sinLongitude + dY*cosLongitude)./ ...
+    deltaLongitude = (-translationX*sinLongitude + translationY*cosLongitude)./ ...
         ((primeVertical + height).*cosLatitude);
 
-    deltaHeight = dX*cosLatitude.*cosLongitude ...
-        + dY*cosLatitude.*sinLongitude + dZ*sinLatitude ...
+    deltaHeight = translationX*cosLatitude.*cosLongitude ...
+        + translationY*cosLatitude.*sinLongitude + translationZ*sinLatitude ...
         - (a./primeVertical)*da + primeVertical*(1 - f).*sinLatitude.^2*df;
 
     latitude = latitude + deltaLatitude;
     longitude = longitude + deltaLongitude;
     height = height + deltaHeight;
+
+    % Wrap only what left (-pi, pi], so an in-range longitude keeps its bits.
+    outOfRange = longitude > pi | longitude <= -pi;
+    longitude(outOfRange) = longitude(outOfRange) - ...
+        2*pi*ceil((longitude(outOfRange) - pi)/(2*pi));
 
     if strcmp(options.AngleUnit, "deg")
         latitude = rad2deg(latitude);

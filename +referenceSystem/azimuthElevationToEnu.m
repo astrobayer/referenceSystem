@@ -1,20 +1,21 @@
-function enu = azimuthElevationToEnu(azimuthElevation, options)
+function enu = azimuthElevationToEnu(azimuthElevationRange, options)
 %AZIMUTHELEVATIONTOENU Azimuth, elevation and range to local East-North-Up.
 %
-%   enu = azimuthElevationToEnu(azimuthElevation) converts the Nx3 polar
+%   enu = azimuthElevationToEnu(azimuthElevationRange) converts the Nx3 polar
 %   coordinates [azimuth elevation range] to the Nx3 local East-North-Up
 %   coordinates.
 %
-%   enu = azimuthElevationToEnu(azimuthElevation, 'AngleUnit', "deg")
+%   enu = azimuthElevationToEnu(azimuthElevationRange, 'AngleUnit', "deg")
 %
 % INPUT ARGUMENTS
-%   Name               Size   Type     Units      Description
-%   ----               ----   ----     -----      -----------
-%   azimuthElevation   Nx3    double   rad|deg,m  Column 1 azimuth clockwise from
-%                                                 North, column 2 elevation above
-%                                                 the horizon, column 3 slant
-%                                                 range in metres. One point per
-%                                                 ROW.
+%   Name                    Size   Type     Units      Description
+%   ----                    ----   ----     -----      -----------
+%   azimuthElevationRange   Nx3    double   rad|deg,m  Column 1 azimuth clockwise
+%                                                      from North, column 2
+%                                                      elevation above the
+%                                                      horizon, column 3 slant
+%                                                      range in metres. One
+%                                                      point per ROW.
 %
 % OPTIONAL NAME-VALUE ARGUMENTS
 %   Name        Size   Type     Default   Description
@@ -72,27 +73,28 @@ function enu = azimuthElevationToEnu(azimuthElevation, options)
 %#codegen
 
     arguments
-        azimuthElevation double {mustBeReal, mustBeFinite}
+        azimuthElevationRange double {mustBeReal, mustBeFinite}
         options.AngleUnit (1,1) string {mustBeMember(options.AngleUnit, ...
             ["rad", "deg"])} = "rad"
     end
 
-    if ~ismatrix(azimuthElevation) || (size(azimuthElevation, 2) ~= 3 && ...
-            ~isempty(azimuthElevation))
+    if ~ismatrix(azimuthElevationRange) || (size(azimuthElevationRange, 2) ~= 3 ...
+            && ~isempty(azimuthElevationRange))
         error('referenceSystem:azimuthElevationToEnu:wrongPointSize', ...
-            'azimuthElevation must be Nx3, one point per row; it is %s.', ...
-            mat2str(size(azimuthElevation)));
+            ['azimuthElevationRange must be Nx3, one point per row as ', ...
+            '[azimuth elevation range]; it is %s.'], ...
+            mat2str(size(azimuthElevationRange)));
     end
 
-    azimuth = azimuthElevation(:, 1);
-    elevation = azimuthElevation(:, 2);
-    range = azimuthElevation(:, 3);
+    azimuth = azimuthElevationRange(:, 1);
+    elevation = azimuthElevationRange(:, 2);
+    slantRange = azimuthElevationRange(:, 3);
     if strcmp(options.AngleUnit, "deg")
         azimuth = deg2rad(azimuth);
         elevation = deg2rad(elevation);
     end
 
-    horizontal = range.*cos(elevation);
+    horizontal = slantRange.*cos(elevation);
     enu = [horizontal.*sin(azimuth), horizontal.*cos(azimuth), ...
-        range.*sin(elevation)];
+        slantRange.*sin(elevation)];
 end

@@ -11,20 +11,27 @@ function cartesian = applyHelmert7(cartesian, parameters, options)
 % INPUT ARGUMENTS
 %   Name          Size   Type     Units      Description
 %   ----          ----   ----     -----      -----------
-%   cartesian     Nx3    double   m          Positions, one point per ROW.
-%   parameters    1x1    struct   see Units  Transformation parameters.
+%   cartesian     Nx3    double   m          Positions, one point per ROW,
+%                                            always in metres whatever 'Units'
+%                                            says.
+%   parameters    1x1    struct   see Units  Transformation parameters. Any
+%                                            other field is ignored; rate fields
+%                                            such as those of itrfParameters are
+%                                            NOT applied - use convertItrf for
+%                                            time-dependent ITRF parameters.
 %   .translation  1x3    double   see Units  Tx, Ty, Tz.
 %   .rotation     1x3    double   see Units  Rx, Ry, Rz.
-%   .scale        1x1    double   see Units  Scale correction.
+%   .scale        1x1    double   see Units  Scale correction s (model 1 + s).
 %
 % OPTIONAL NAME-VALUE ARGUMENTS
 %   Name         Size   Type      Default    Description
 %   ----         ----   ----      -------    -----------
 %   Convention   1x1    string    REQUIRED   "positionVector" or
 %                                            "coordinateFrame".
-%   Units        1x1    string    REQUIRED   "si" (m, rad, 1), "itrf"
-%                                            (mm, mas, ppb) or "datum"
-%                                            (m, arcsec, ppm).
+%   Units        1x1    string    REQUIRED   Units of the PARAMETER fields,
+%                                            not of cartesian: "si" (m, rad,
+%                                            1), "itrf" (mm, mas, ppb) or
+%                                            "datum" (m, arcsec, ppm).
 %   Inverse      1x1    logical   false      Solve the transformation instead of
 %                                            applying it.
 %
@@ -47,8 +54,8 @@ function cartesian = applyHelmert7(cartesian, parameters, options)
 %   vector, while several national and legacy datum sets publish coordinate
 %   frame - and choosing the wrong one is a pure sign error on the rotations
 %   that leaves the result looking entirely plausible. For the ITRF93
-%   parameters, the only ITRF entry with arcsecond-level rotations, the two
-%   conventions differ by about 0.27 m at the surface. A default here would be a
+%   parameters, the ITRF entry with the largest rotations (up to 4.33 mas),
+%   the two conventions differ by about 0.27 m at the surface. A default here would be a
 %   silent 50 percent chance of that error, so there is none.
 %
 %   THE UNITS HAVE NO DEFAULT EITHER, for the same reason at a larger scale:
@@ -56,10 +63,11 @@ function cartesian = applyHelmert7(cartesian, parameters, options)
 %   depending on the publication, and mistaking mas for arcsec is a factor of
 %   1000 on the rotations.
 %
-%   THE INVERSE IS SOLVED EXACTLY, X = R'*(XS - T)/(1 + s), and NOT by negating
-%   the seven parameters (finding M-10). v1 carried two Helmert implementations
-%   that disagreed on this: one negated, one solved. Negation is a linearisation
-%   of the inverse and its error grows with the rotations and the scale. Measured
+%   THE INVERSE IS SOLVED EXACTLY, X = ((1 + s)*R)^-1*(XS - T), with the 3x3
+%   system solved by mrdivide - not R'*(XS - T)/(1 + s), because the linearised
+%   R is not orthogonal - and NOT by negating the seven parameters. Negation is
+%   a linearisation of the inverse and its error grows with the rotations and
+%   the scale. Measured
 %   on a 6.4e6 m position:
 %
 %       parameters                     exact solve   parameter negation
@@ -76,12 +84,13 @@ function cartesian = applyHelmert7(cartesian, parameters, options)
 %   to first order in the angles; at 100 arcseconds the departure from
 %   orthogonality is 1.2e-7 relative, which is 0.8 m at the Earth's surface.
 %   Above that the function errors rather than silently applying a matrix that
-%   is not a rotation. Use a rigorous rotation from L4b if genuinely large
-%   angles are meant.
+%   is not a rotation. Build a rigorous rotation with rotationX, rotationY and
+%   rotationZ and apply it with applyRotation if genuinely large angles are
+%   meant.
 %
-%   All N points share one matrix, so the whole array costs one matrix product;
-%   v1 reshaped three separate X, Y and Z arrays with no check that they had the
-%   same shape (finding m-4), which this signature makes impossible.
+%   All N points share one matrix, so the whole array costs one matrix product.
+%   The positions are one Nx3 array rather than three separate X, Y and Z
+%   arrays, so they cannot disagree in shape.
 %
 % ACCURACY
 %   Exact to machine precision given the parameters. Agreement with an
@@ -108,6 +117,7 @@ function cartesian = applyHelmert7(cartesian, parameters, options)
 %   IERS Conventions (2010), IERS Technical Note 36, Ch. 4.
 %
 % EXAMPLE
+%   x = [-4052051.7643 4212836.2017 -2545106.0245];
 %   p = struct('translation', [0.06155 -0.01087 -0.04019], ...
 %       'rotation', [-0.0394924 -0.0327221 -0.0328979], 'scale', -0.009994);
 %   x = referenceSystem.applyHelmert7(x, p, 'Convention', "positionVector", ...
@@ -170,7 +180,9 @@ function cartesian = applyHelmert7(cartesian, parameters, options)
             ['Rotation %.4g arcseconds exceeds the 100 arcsecond limit of ', ...
             'the linearised form, where the matrix departs from orthogonality ', ...
             'by more than 1.2e-7 relative, that is 0.8 m at the surface. Use ', ...
-            'a rigorous rotation instead.'], max(abs(rotation))/arcsecond);
+            'a rigorous rotation built with rotationX, rotationY and ', ...
+            'rotationZ and applied with applyRotation instead.'], ...
+            max(abs(rotation))/arcsecond);
     end
 
     R = [1, -rotation(3), rotation(2); ...

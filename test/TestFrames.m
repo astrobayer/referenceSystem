@@ -166,8 +166,8 @@ classdef TestFrames < matlab.unittest.TestCase
 
         function itrfParameters_reference_matchesThePublishedTable(testCase)
             % The published values ARE the transformation, so they are asserted
-            % to the last printed digit. ITRF93 is the row that matters: it is
-            % the only one with nonzero rotations, and the milliarcsecond to
+            % to the last printed digit. ITRF93 is the row that matters: it has
+            % the largest rotations (up to 4.33 mas), and the milliarcsecond to
             % radian conversion is the one that is easy to lose by 1000.
             p = referenceSystem.itrfParameters("ITRF93");
             mas = pi/180/3600*1e-3;
@@ -600,6 +600,28 @@ classdef TestFrames < matlab.unittest.TestCase
                 'translation', TestFrames.MolodenskyTranslation, ...
                 'deltaSemiMajorAxis', TestFrames.MolodenskyDeltaSemiMajorAxis, ...
                 'deltaFlattening', TestFrames.MolodenskyDeltaFlattening);
+        end
+
+    end
+
+    methods (Test, TestTags = {'contract'})
+
+        function applyMolodensky_contract_longitudeIsWrappedIntoRange(testCase)
+            % At longitude 180 the -Y axis points east, so a translation of
+            % -100 m in Y shifts the point east across the antimeridian by
+            % about 1.8e-5 rad. The output
+            % longitude range is (-pi, pi], as cartesianToGeodetic returns, so
+            % the result must equal the same point entered at -pi - 1e-9.
+            % Before the wrap the first call returned a longitude above pi.
+            shift = struct('translation', [0, -100, 0], ...
+                'deltaSemiMajorAxis', 0, 'deltaFlattening', 0);
+
+            east = referenceSystem.applyMolodensky([0.5, pi - 1e-9, 0], shift);
+            west = referenceSystem.applyMolodensky([0.5, -pi - 1e-9, 0], shift);
+
+            testCase.verifyLessThanOrEqual(east(2), pi);
+            testCase.verifyGreaterThan(east(2), -pi);
+            testCase.verifyEqual(east, west, 'AbsTol', 1e-12);
         end
 
     end

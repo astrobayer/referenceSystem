@@ -30,35 +30,39 @@ function cartesian = geodeticToCartesian(geodetic, options)
 %   cartesian   Nx3    double   m      One point per row: X, Y, Z.
 %
 % METHOD
-%   The exact closed form, with N the radius of curvature in the prime vertical:
+%   THIS FUNCTION IS FRAME-AGNOSTIC BY DESIGN. The terrestrial frame commonly
+%   called ECEF is the ITRS, realized by an ITRF; the inertial frame commonly
+%   called ECI is the GCRS. The relation below holds in any earth-fixed frame
+%   given an ellipsoid, so the function is named by coordinate representation
+%   and not by frame: it is the same arithmetic whether the Cartesian triple is
+%   in ITRF2020, in ITRF2014 or in a local realization, and a name such as
+%   ecef2geod would imply a frame commitment this function does not make.
+%   Changing between ITRF realizations is convertItrf, and ITRS to GCRS is
+%   rotationItrsToGcrs.
+%
+%   The exact closed form, with N here the radius of curvature in the prime
+%   vertical (not the geoid undulation N of geoidUndulation):
 %
 %       N = a/sqrt(1 - e2*sin(lat)^2)
 %       X = (N + h)*cos(lat)*cos(lon)
 %       Y = (N + h)*cos(lat)*sin(lon)
 %       Z = (N*(1 - e2) + h)*sin(lat)
 %
-%   THIS LAYER IS FRAME-AGNOSTIC BY DESIGN. The relation holds in any earth-
-%   fixed frame given an ellipsoid, so the function is named by coordinate
-%   representation and not by frame: it is the same arithmetic whether the
-%   Cartesian triple is in ITRF2020, in ITRF2014 or in a local realization, and
-%   naming it ecef2geod would imply a frame commitment L4 does not make. The
-%   terrestrial frame commonly called ECEF is the ITRS, realized by an ITRF; the
-%   inertial frame commonly called ECI is the GCRS. Changing between ITRF
-%   realizations is convertItrf, and ITRS to GCRS is rotationItrsToGcrs.
+%   ONE POINT PER ROW, NOT PER COLUMN. The coordinate functions (this one,
+%   cartesianToEnu, convertItrf and their partners) take Nx3 arrays, one row
+%   per station, which is how geodetic tables are written; rotations are
+%   3x3xN and applyRotation takes 3xN, one column per epoch, which is how
+%   rotations page-multiply. The boundary between the two is a transpose:
+%   pass cartesian.' to applyRotation and transpose its result back. A 3x3
+%   input is read as THREE POINTS, never as one transposed triple - the
+%   ambiguity of a square array is resolved by the documented rule and never
+%   by inspection.
 %
-%   ONE POINT PER ROW, NOT PER COLUMN. L3 and L4 take Nx3 arrays, one row per
-%   station, which is how geodetic tables are written; L2 takes 3xN, one column
-%   per epoch, which is how rotations page-multiply. The boundary between the
-%   two is a transpose and it is stated in both places. A 3x3 input is read as
-%   THREE POINTS, never as one transposed triple - the ambiguity of a square
-%   array is resolved by the documented rule and never by inspection, which is
-%   finding M-1's lesson applied to a different shape.
-%
-%   THE DEFAULT ELLIPSOID IS GRS80, not WGS84 as in the v1 toolbox. GRS80 is the
-%   ellipsoid of the ITRS and of every ITRF product this toolbox reads (IERS
-%   Conventions 2010, Table 1.2). The two share a and differ in flattening; see
-%   ACCURACY for what that costs. State the ellipsoid explicitly for any work
-%   below the millimetre.
+%   THE DEFAULT ELLIPSOID IS GRS80, not WGS84. GRS80 is the ellipsoid of the
+%   ITRS and of every ITRF product this toolbox reads (IERS Conventions 2010,
+%   Table 1.2). The two share a and differ in flattening; see ACCURACY for what
+%   that costs. State the ellipsoid explicitly for any work below the
+%   millimetre.
 %
 % ACCURACY
 %   Exact to machine precision: a few correctly rounded operations, no
@@ -71,13 +75,16 @@ function cartesian = geodeticToCartesian(geodetic, options)
 %   for the behaviour at the poles and near the geocentre.
 %
 %   GRS80 AGAINST WGS84 for the same geodetic triple: 3.8e-05 m in X, 8.8e-06 m
-%   in Y and 1.1e-04 m in Z at that station, growing to 1.05e-04 m in Z at the
-%   pole. That is above the sub-millimetre level this toolbox targets, so the
+%   in Y and 1.1e-04 m in Z at that station, and 1.05e-04 m in Z at the pole.
+%   That is above the sub-millimetre level this toolbox targets, so the
 %   ellipsoid is a choice and not a detail.
 %
 % ERRORS
 %   referenceSystem:geodeticToCartesian:wrongPointSize
 %   referenceSystem:geodeticToCartesian:latitudeOutOfRange
+%   referenceSystem:geodeticToCartesian:invalidEllipsoid
+%       The Ellipsoid struct lacks a or e2, or the value is neither a name
+%       nor a struct.
 %
 % REFERENCES
 %   IERS Conventions (2010), IERS Technical Note 36, Table 1.2.
@@ -86,11 +93,12 @@ function cartesian = geodeticToCartesian(geodetic, options)
 % EXAMPLE
 %   xyz = referenceSystem.geodeticToCartesian([49.144969 12.877940 665], ...
 %       'AngleUnit', "deg");
+%   latLonH = [deg2rad([49.144969 12.877940]), 665];     % rad, rad, m
 %   xyz = referenceSystem.geodeticToCartesian(latLonH, 'Ellipsoid', "WGS84");
 %
 % KEYWORDS
-%   geodetic, cartesian, ECEF, ITRS, ellipsoid, latitude, longitude, height,
-%   prime vertical
+%   geodetic, cartesian, ECEF, ECI, ITRS, ellipsoid, latitude, longitude,
+%   height, prime vertical
 %
 % See also CARTESIANTOGEODETIC, ELLIPSOIDPARAMETERS, CARTESIANTOENU.
 %
@@ -103,7 +111,7 @@ function cartesian = geodeticToCartesian(geodetic, options)
 %#codegen
 
     arguments
-        geodetic double {mustBeReal}
+        geodetic double {mustBeReal, mustBeFinite}
         options.Ellipsoid = "GRS80"
         options.AngleUnit (1,1) string {mustBeMember(options.AngleUnit, ...
             ["rad", "deg"])} = "rad"
@@ -116,7 +124,8 @@ function cartesian = geodeticToCartesian(geodetic, options)
             mat2str(size(geodetic)));
     end
 
-    ellipsoid = resolveEllipsoid(options.Ellipsoid);
+    ellipsoid = resolveEllipsoid(options.Ellipsoid, {'a', 'e2'}, ...
+        "geodeticToCartesian");
 
     latitude = geodetic(:, 1);
     longitude = geodetic(:, 2);
@@ -141,18 +150,4 @@ function cartesian = geodeticToCartesian(geodetic, options)
     cartesian = [(primeVertical + height).*cosLatitude.*cos(longitude), ...
         (primeVertical + height).*cosLatitude.*sin(longitude), ...
         (primeVertical*(1 - ellipsoid.e2) + height).*sinLatitude];
-end
-
-% -------------------------------------------------------------------------
-
-function ellipsoid = resolveEllipsoid(specification)
-%RESOLVEELLIPSOID Accept an ellipsoid name or the struct ellipsoidParameters
-%   returns, so that a caller may pass either without a second argument saying
-%   which it is.
-
-    if isstruct(specification)
-        ellipsoid = specification;
-        return
-    end
-    ellipsoid = referenceSystem.ellipsoidParameters(string(specification));
 end

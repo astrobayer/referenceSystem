@@ -26,6 +26,10 @@ function spherical = cartesianToSpherical(cartesian, options)
 %                                          (-pi, pi]; column 3 geocentric radius.
 %
 % METHOD
+%   Frame-agnostic: in the terrestrial frame commonly called ECEF (the ITRS)
+%   the result is earth-fixed, in the inertial frame commonly called ECI (the
+%   GCRS) it is celestial; the arithmetic is the same.
+%
 %       radius    = sqrt(X^2 + Y^2 + Z^2)
 %       latitude  = asin(Z/radius)
 %       longitude = atan2(Y, X)
@@ -38,10 +42,8 @@ function spherical = cartesianToSpherical(cartesian, options)
 %   identical in the two systems; the radius is not a height.
 %
 %   No ellipsoid enters and none is accepted: spherical coordinates are a
-%   representation of the Cartesian triple, so this function is frame-agnostic
-%   in the same sense as the rest of L4 and works unchanged in a body-fixed
-%   frame of any body. That is why the deferred planetary work (Part H) needs no
-%   spherical function of its own.
+%   representation of the Cartesian triple, so this function works unchanged
+%   in a body-fixed frame of any body and needs no planetary variant.
 %
 % ACCURACY
 %   Exact to machine precision. Round trip through sphericalToCartesian
@@ -49,9 +51,9 @@ function spherical = cartesianToSpherical(cartesian, options)
 %   1e12 m.
 %
 %   At the geocentre, radius 0, the latitude is NaN and the longitude 0. This is
-%   the documented undefined-but-valid case of section C.6 rule 5 rather than an
-%   error, since the origin is a legitimate point of the frame; the radius,
-%   which carries the information, is exactly 0.
+%   undefined but valid rather than an error, since the origin is a legitimate
+%   point of the frame; the radius, which carries the information, is exactly
+%   0.
 %
 % ERRORS
 %   referenceSystem:cartesianToSpherical:wrongPointSize
@@ -60,10 +62,12 @@ function spherical = cartesianToSpherical(cartesian, options)
 %   W. Torge and J. Mueller (2012), Geodesy, 4th ed., de Gruyter, Sect. 4.1.
 %
 % EXAMPLE
+%   xyz = [4075532.477 931770.219 4801623.421];
 %   sph = referenceSystem.cartesianToSpherical(xyz, 'AngleUnit', "deg");
 %
 % KEYWORDS
-%   spherical, geocentric latitude, radius, longitude, cartesian, ECEF, ITRS
+%   spherical, geocentric latitude, radius, longitude, cartesian, ECEF, ECI,
+%   ITRS
 %
 % See also SPHERICALTOCARTESIAN, CARTESIANTOGEODETIC, GEODETICTOCARTESIAN.
 %

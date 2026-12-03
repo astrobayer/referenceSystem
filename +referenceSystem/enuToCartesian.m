@@ -20,7 +20,9 @@ function cartesian = enuToCartesian(enu, origin, options)
 %   OriginFormat   1x1    string          "geodetic"   "geodetic" or "cartesian".
 %   Ellipsoid      1x1    string|struct   "GRS80"      Name or struct.
 %   AngleUnit      1x1    string          "rad"        Unit of the geodetic
-%                                                      origin angles.
+%                                                      origin angles; unused
+%                                                      for a "cartesian"
+%                                                      origin.
 %
 % OUTPUT ARGUMENTS
 %   Name        Size   Type     Units  Description
@@ -28,14 +30,14 @@ function cartesian = enuToCartesian(enu, origin, options)
 %   cartesian   Nx3    double   m      One point per row: X, Y, Z.
 %
 % METHOD
+%   The earth-fixed frame is the ITRS, commonly called ECEF; the inertial GCRS,
+%   commonly called ECI, is not involved.
+%
 %   x = x0 + R'*enu, the exact inverse of cartesianToEnu: R is orthogonal, so
 %   its transpose is its inverse and nothing is solved. The origin is supplied
 %   once and in a named format, for the reasons given in cartesianToEnu; the
-%   two functions share that argument handling so that a round trip cannot use
-%   two different origins.
-%
-%   The earth-fixed frame is the ITRS, commonly called ECEF; the inertial GCRS,
-%   commonly called ECI, is not involved.
+%   two functions call the same private origin handling, so that a round trip
+%   cannot interpret one origin in two ways.
 %
 % ACCURACY
 %   Exact to machine precision. Round trip through cartesianToEnu reproduces the
@@ -46,16 +48,20 @@ function cartesian = enuToCartesian(enu, origin, options)
 %   referenceSystem:enuToCartesian:wrongPointSize
 %   referenceSystem:enuToCartesian:wrongOriginSize
 %   referenceSystem:enuToCartesian:originCountMismatch
+%   referenceSystem:enuToCartesian:invalidEllipsoid
+%       The Ellipsoid struct lacks a field, or the value is neither a name nor
+%       a struct.
 %
 % REFERENCES
 %   W. Torge and J. Mueller (2012), Geodesy, 4th ed., de Gruyter, Sect. 4.1.
 %
 % EXAMPLE
+%   enu = [44606.56 95294.77 -333.11];
 %   xyz = referenceSystem.enuToCartesian(enu, [49.145 12.878 665], ...
 %       'AngleUnit', "deg");
 %
 % KEYWORDS
-%   ENU, East North Up, topocentric, local level, ECEF, ITRS, GCRS
+%   ENU, East North Up, topocentric, local level, ECEF, ECI, ITRS, GCRS
 %
 % See also CARTESIANTOENU, ROTATIONECEFTOENU, AZIMUTHELEVATIONTOENU.
 %
@@ -81,32 +87,10 @@ function cartesian = enuToCartesian(enu, origin, options)
         error('referenceSystem:enuToCartesian:wrongPointSize', ...
             'enu must be Nx3, one point per row; it is %s.', mat2str(size(enu)));
     end
-    if ~ismatrix(origin) || size(origin, 2) ~= 3
-        error('referenceSystem:enuToCartesian:wrongOriginSize', ...
-            'origin must be 1x3 or Nx3; it is %s.', mat2str(size(origin)));
-    end
     nPoint = size(enu, 1);
     nOrigin = size(origin, 1);
-    if nOrigin ~= 1 && nOrigin ~= nPoint
-        error('referenceSystem:enuToCartesian:originCountMismatch', ...
-            '%d origins for %d points: supply one origin or one per point.', ...
-            nOrigin, nPoint);
-    end
-
-    if strcmp(options.OriginFormat, "geodetic")
-        originGeodetic = origin;
-        originCartesian = referenceSystem.geodeticToCartesian(origin, ...
-            'Ellipsoid', options.Ellipsoid, 'AngleUnit', options.AngleUnit);
-        angleUnit = options.AngleUnit;
-    else
-        originCartesian = origin;
-        originGeodetic = referenceSystem.cartesianToGeodetic(origin, ...
-            'Ellipsoid', options.Ellipsoid);
-        angleUnit = "rad";
-    end
-
-    R = referenceSystem.rotationEcefToEnu(originGeodetic, ...
-        'AngleUnit', angleUnit);
+    [originCartesian, R] = resolveLocalOrigin(origin, nPoint, options, ...
+        "enuToCartesian");
 
     if nOrigin == 1
         cartesian = originCartesian + enu*R;

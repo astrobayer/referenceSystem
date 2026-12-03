@@ -15,10 +15,10 @@ function enu = nedToEnu(ned)
 %   enu    Nx3    double   any    East, North, Up, one point per row.
 %
 % METHOD
-%   enu = [e, n, -d], the same permutation and reflection as enuToNed, which is
-%   its own inverse. It is written as a separate file rather than as a direction
-%   flag because the frame belongs in the name (decision D36); see enuToNed for
-%   the full argument.
+%   enu = [e, n, -d], the same exchange and reversal as enuToNed, which is its
+%   own inverse. It is written as a separate file rather than as a direction
+%   flag because the frame belongs in the name; see enuToNed for the full
+%   argument.
 %
 % ACCURACY
 %   Exact. Indexing and one sign change. The round trip through enuToNed is
@@ -32,6 +32,7 @@ function enu = nedToEnu(ned)
 %   Integrated Navigation Systems, 2nd ed., Sect. 2.1.
 %
 % EXAMPLE
+%   ned = [95294.77 44606.56 333.11];
 %   enu = referenceSystem.nedToEnu(ned);
 %
 % KEYWORDS

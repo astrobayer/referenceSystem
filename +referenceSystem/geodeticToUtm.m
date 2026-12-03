@@ -47,10 +47,10 @@ function [eastingNorthing, zone, hemisphere, latitudeBand] = ...
 %   k0 = 0.9996, false easting 500000 m and false northing 0 in the north and
 %   10000000 m in the south. The series is truncated at n^3.
 %
-%   THE SERIES STAYS AT n^3 AND IS NOT RAISED TO n^6, which reverses an earlier
-%   instruction in the handover and is a measured decision rather than a
-%   preference. Compared against PROJ 9.5.1, which uses a higher-order
-%   formulation, over latitudes -79.5 to 83.5 the n^3 truncation costs
+%   THE SERIES STAYS AT n^3 AND IS NOT RAISED TO n^6, which is a measured
+%   decision rather than a preference. Compared against PROJ 9.5.1, which uses
+%   a higher-order formulation, over latitudes -79.5 to 83.5 the n^3
+%   truncation costs
 %
 %       offset from CM      easting        northing
 %       --------------      -------        --------
@@ -61,11 +61,11 @@ function [eastingNorthing, zone, hemisphere, latitudeBand] = ...
 %        20 deg             8.8e-05 m      2.27e-04 m
 %
 %   THE TWO COLUMNS ARE DIFFERENT ERRORS. The easting error is the transverse
-%   part and grows with
-%   the offset from the central meridian, which is the behaviour one expects and
-%   looks for. The northing error is the MERIDIAN ARC series and is essentially
-%   independent of the offset - it is 1.71e-04 m even ON the central meridian,
-%   where the easting error is exactly zero, so it is the dominant term.
+%   part and grows with the offset from the central meridian, which is the
+%   behaviour one expects and looks for. The northing error is the MERIDIAN
+%   ARC series and is essentially independent of the offset - it is
+%   1.71e-04 m even ON the central meridian, where the easting error is
+%   exactly zero, so it is the dominant term.
 %
 %   Both are still well inside a millimetre, so the verdict is unchanged and n^6
 %   would buy nothing a UTM coordinate can use. The figures also show that the
@@ -91,15 +91,15 @@ function [eastingNorthing, zone, hemisphere, latitudeBand] = ...
 %   south, at 33.858611 S 151.214167 E: easting to 3.3e-06 m and northing to
 %   1.3e-04 m.
 %
-%   THE ROUND TRIP THROUGH utmToGeodetic DOES NOT CLOSE AT MACHINE PRECISION,
-%   and an earlier revision of this block claimed it did. Measured: 6.0e-04 m of
-%   ground distance at the station above, 3.0e-04 m at Sydney, and 7.4e-04 m
-%   worst case over -79.5 to 83.5 degrees, peaking near +-55. The forward alpha
+%   THE ROUND TRIP THROUGH utmToGeodetic DOES NOT CLOSE AT MACHINE PRECISION.
+%   Measured: 6.0e-04 m of ground distance at the station above, 3.0e-04 m at
+%   Sydney, and 7.4e-04 m worst case over -79.5 to 83.5 degrees, peaking near
+%   +-55. The forward alpha
 %   series and the inverse beta series are inverse to O(n^3) only; they are two
 %   independently truncated series and not exact inverses of one another, so
 %   their errors add rather than cancel. The residual decomposes as 1.7e-04 m
 %   from this function and 5.9e-04 m from the inverse, which means the inverse
-%   rectifying-latitude series is the dominant term in the pair and is where an
+%   conformal-latitude series is the dominant term in the pair and is where an
 %   extra order would pay if one is ever wanted.
 %
 %   UTM is defined for latitudes -80 to 84 degrees. Outside that the projection
@@ -113,6 +113,9 @@ function [eastingNorthing, zone, hemisphere, latitudeBand] = ...
 %   referenceSystem:geodeticToUtm:latitudeOutOfRange
 %   referenceSystem:geodeticToUtm:zoneOutOfRange
 %   referenceSystem:geodeticToUtm:zoneCountMismatch
+%   referenceSystem:geodeticToUtm:invalidEllipsoid
+%       The Ellipsoid struct lacks a, e2 or n, or the value is neither a name
+%       nor a struct.
 %
 % REFERENCES
 %   L. Krueger (1912), Konforme Abbildung des Erdellipsoids in der Ebene,
@@ -155,11 +158,8 @@ function [eastingNorthing, zone, hemisphere, latitudeBand] = ...
             'or [lat lon h]; it is %s.'], mat2str(size(geodetic)));
     end
 
-    if isstruct(options.Ellipsoid)
-        ellipsoid = options.Ellipsoid;
-    else
-        ellipsoid = referenceSystem.ellipsoidParameters(string(options.Ellipsoid));
-    end
+    ellipsoid = resolveEllipsoid(options.Ellipsoid, {'a', 'e2', 'n'}, ...
+        "geodeticToUtm");
 
     latitude = geodetic(:, 1);
     longitude = geodetic(:, 2);
@@ -188,9 +188,13 @@ function [eastingNorthing, zone, hemisphere, latitudeBand] = ...
         if isscalar(zone)
             zone = repmat(zone, nPoint, 1);
         end
-        if any(zone < 1 | zone > 60 | mod(zone, 1) ~= 0)
+        badZone = zone < 1 | zone > 60 | mod(zone, 1) ~= 0;
+        if any(badZone)
+            bad = find(badZone, 1);
             error('referenceSystem:geodeticToUtm:zoneOutOfRange', ...
-                'Zone must be an integer from 1 to 60.');
+                ['Zone must be an integer from 1 to 60; entry %d is %g. ', ...
+                'Omit ''Zone'' to have it derived from the longitude.'], ...
+                bad, zone(bad));
         end
     end
 
@@ -208,6 +212,10 @@ end
 function eastingNorthing = krueger(latitude, deltaLongitude, ellipsoid, ...
         hemisphere)
 %KRUEGER The n^3 Krueger series, forward.
+%   Symbols as Karney (2011): psi the isometric latitude, chi the conformal
+%   latitude (tan(chi) = sinh(psi)), xi' and eta' the Gauss-Schreiber
+%   (spherical transverse Mercator) coordinates, alpha the forward series
+%   coefficients, and xi, eta the scaled northing and easting.
 
     n = ellipsoid.n;
     e = sqrt(ellipsoid.e2);
@@ -215,22 +223,23 @@ function eastingNorthing = krueger(latitude, deltaLongitude, ellipsoid, ...
     falseEasting = 500000;
 
     rectifyingRadius = ellipsoid.a/(1 + n)*(1 + n^2/4 + n^4/64);
-    alpha = [n/2 - 2/3*n^2 + 5/16*n^3, 13/48*n^2 - 3/5*n^3, 61/240*n^3];
+    alphaCoefficient = [n/2 - 2/3*n^2 + 5/16*n^3, 13/48*n^2 - 3/5*n^3, ...
+        61/240*n^3];
 
-    isometric = atanh(sin(latitude)) - e*atanh(e*sin(latitude));
-    tangent = sinh(isometric);
+    isometricLatitude = atanh(sin(latitude)) - e*atanh(e*sin(latitude));
+    tanConformalLatitude = sinh(isometricLatitude);
 
-    conformalLatitude = atan2(tangent, cos(deltaLongitude));
-    conformalLongitude = asinh(sin(deltaLongitude)./ ...
-        sqrt(tangent.^2 + cos(deltaLongitude).^2));
+    xiPrime = atan2(tanConformalLatitude, cos(deltaLongitude));
+    etaPrime = asinh(sin(deltaLongitude)./ ...
+        sqrt(tanConformalLatitude.^2 + cos(deltaLongitude).^2));
 
-    xi = conformalLatitude;
-    eta = conformalLongitude;
+    xi = xiPrime;
+    eta = etaPrime;
     for term = 1:3
-        xi = xi + alpha(term)*sin(2*term*conformalLatitude).* ...
-            cosh(2*term*conformalLongitude);
-        eta = eta + alpha(term)*cos(2*term*conformalLatitude).* ...
-            sinh(2*term*conformalLongitude);
+        xi = xi + alphaCoefficient(term)*sin(2*term*xiPrime).* ...
+            cosh(2*term*etaPrime);
+        eta = eta + alphaCoefficient(term)*cos(2*term*xiPrime).* ...
+            sinh(2*term*etaPrime);
     end
 
     falseNorthing = zeros(size(latitude));
