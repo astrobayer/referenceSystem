@@ -12,6 +12,9 @@ function [q, info, convention] = integrateAttitudeIncrements(initialQuaternion, 
 %   propagation did, including whether the first interval carried a coning
 %   correction, which it cannot.
 %
+%   [q, info, convention] = integrateAttitudeIncrements(...) also returns the
+%   convention used.
+%
 % INPUT ARGUMENTS
 %   Name                Size      Type     Units  Description
 %   ----                ----      ----     -----  -----------
@@ -31,7 +34,9 @@ function [q, info, convention] = integrateAttitudeIncrements(initialQuaternion, 
 % OPTIONAL NAME-VALUE ARGUMENTS
 %   Name              Size   Type     Default                Description
 %   ----              ----   ----     -------                -----------
-%   Convention        1x1    struct   attitudeConvention()   .quaternion is read.
+%   Convention        1x1    struct   attitudeConvention()   .quaternion is
+%                                                            read; see
+%                                                            integrateAttitude.
 %   ConingCorrection  1x1    logical  true                   Include the coning
 %                                                            term. False is for
 %                                                            demonstrating its
@@ -66,10 +71,10 @@ function [q, info, convention] = integrateAttitudeIncrements(initialQuaternion, 
 %
 % METHOD
 %   THIS IS NOT integrateAttitude WITH A DIFFERENT UNIT ON ITS SECOND ARGUMENT,
-%   AND THAT IS WHY IT IS A SEPARATE FUNCTION. Section C.7 rule 2 keeps meaning
-%   in the name rather than in a flag; an argument whose UNITS depend on an
-%   option is the decision D25 and risk R10 failure mode in a new place, where
-%   rad and rad/s differ by a factor no validator could catch. The coning term
+%   AND THAT IS WHY IT IS A SEPARATE FUNCTION. This toolbox keeps meaning in
+%   the name rather than in a flag; an argument whose UNITS depend on an
+%   option is a silent failure, because rad and rad/s differ by a factor no
+%   validator could catch. The coning term
 %   also has a different form here, so the two are not one algorithm with a
 %   switch.
 %
@@ -103,7 +108,10 @@ function [q, info, convention] = integrateAttitudeIncrements(initialQuaternion, 
 %   THE COMPOSITION IS NOT DUPLICATED. Once the rotation vectors exist, this
 %   function hands them to the package-private composeRotationVectors, the same
 %   authority integrateAttitude uses. The exponential map and the Hamilton
-%   product exist once in this toolbox.
+%   product exist once in this toolbox. The convention fixes the row order
+%   only: under the Shuster product of the "aerospace" preset the same
+%   composition is written exp(phi) (x) q, the numbers are identical, and a
+%   test asserts it against the rotation matrices.
 %
 %   THERE IS NO Method OPTION. Runge-Kutta integrates the quaternion
 %   differential equation and needs a RATE; recovering one by dividing the
@@ -141,8 +149,8 @@ function [q, info, convention] = integrateAttitudeIncrements(initialQuaternion, 
 %   increments and DO NOT TRANSFER to that input; this toolbox has not measured
 %   the gain on filtered data and quotes no figure for it.
 %
-%   Sign continuity and unit norm are properties of composeRotationVectors and
-%   are stated there.
+%   Sign continuity and unit norm hold by construction: the composition never
+%   flips a sign and renormalises at the RenormalizeEvery cadence.
 %
 % ERRORS
 %   referenceSystem:integrateAttitudeIncrements:wrongQuaternionSize
@@ -150,6 +158,9 @@ function [q, info, convention] = integrateAttitudeIncrements(initialQuaternion, 
 %   referenceSystem:integrateAttitudeIncrements:tooFewEpochs
 %   referenceSystem:integrateAttitudeIncrements:sizeMismatch
 %   referenceSystem:integrateAttitudeIncrements:samplesNotIncreasing
+%   referenceSystem:addSeconds:leapSecondCrossed
+%       Raised on this function's behalf for a leap-bearing scale whose span
+%       crosses a leap second.
 %
 % REFERENCES
 %   Bortz, J. E. (1971), A new mathematical formulation for strapdown inertial
@@ -158,7 +169,8 @@ function [q, info, convention] = integrateAttitudeIncrements(initialQuaternion, 
 %   design, part 1, J. Guidance Control Dyn. 21(1), 19-28.
 %
 % EXAMPLE
-%   fileName = fullfile("test", "fixtures", "imu1bGraceC.txt");
+%   root = fileparts(which("setupReferenceSystem"));
+%   fileName = fullfile(root, "test", "fixtures", "imu1bGraceC.txt");
 %   imu = referenceSystem.readImu1b(fileName);
 %   [deltaTheta, epoch] = referenceSystem.graceFoImuIncrements(imu);
 %   q = referenceSystem.integrateAttitudeIncrements([1; 0; 0; 0], ...
@@ -186,7 +198,6 @@ function [q, info, convention] = integrateAttitudeIncrements(initialQuaternion, 
     end
 
     convention = referenceSystem.attitudeConvention(options.Convention);
-    internalConvention = referenceSystem.attitudeConvention();
 
     if ~isequal(size(initialQuaternion), [4 1])
         error('referenceSystem:integrateAttitudeIncrements:wrongQuaternionSize', ...
@@ -214,23 +225,8 @@ function [q, info, convention] = integrateAttitudeIncrements(initialQuaternion, 
     end
     firstEpoch.day = firstEpoch.day(1);
     firstEpoch.sec = firstEpoch.sec(1);
-    sampleTime = reshape(referenceSystem.secondsBetween(firstEpoch, epoch), 1, []);
-
-    step = diff(sampleTime);
-    if any(step <= 0)
-        bad = find(step <= 0, 1);
-        error('referenceSystem:integrateAttitudeIncrements:samplesNotIncreasing', ...
-            ['Sample epochs must be strictly increasing; sample %d is ', ...
-            '%.9f s and sample %d is %.9f s after the first.'], bad, ...
-            sampleTime(bad), bad+1, sampleTime(bad+1));
-    end
-
-    startQuaternion = initialQuaternion;
-    if strcmp(convention.quaternion, "scalarLast")
-        startQuaternion = startQuaternion([4 1 2 3]);
-    end
-    startQuaternion = referenceSystem.normalizeQuaternion(startQuaternion, ...
-        'Convention', internalConvention);
+    [startQuaternion, step] = prepareAttitudePropagation(initialQuaternion, ...
+        epoch, firstEpoch, convention, "integrateAttitudeIncrements");
 
     coningAngle = zeros(1, stepCount);
     rotationVector = deltaTheta;

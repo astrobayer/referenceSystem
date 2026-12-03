@@ -228,6 +228,9 @@ classdef TestBodyFrames < matlab.unittest.TestCase
                 % bodies, so folding Tables 2 and 3 in would put two
                 % meanings behind one output. The message must say so.
                 testCase.verifySubstring(failure.message, 'RIGHT-HAND-RULE');
+                % And it must name the way out: Phobos resolves under the
+                % kernel provider.
+                testCase.verifySubstring(failure.message, 'Source = "pck"');
             end
         end
 

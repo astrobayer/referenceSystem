@@ -89,13 +89,17 @@ function [rotation, info] = rotationIcrfToBodyFixed(body, epoch, options)
 %   referenceSystem:bodyRotationElements:earthNotTabulated
 %   referenceSystem:bodyRotationElements:moonNotTabulated
 %   referenceSystem:bodyRotationElements:wrongScale
-%       All raised by bodyRotationElements, which resolves the body. The
-%       identifiers name that function because that is where the refusal is
-%       decided; section C.2 binds an identifier to the deciding function.
-%   referenceSystem:rotationIcrfToBodyFixed:staleEphemeris
-%       Source "pck": the SPICE pool does not hold exactly the kernels the
-%       Ephemeris struct names - a later readEphemeris replaced them, or other
-%       code loaded an SPK beside them. Call readEphemeris again.
+%   referenceSystem:bodyRotationElements:unknownSource
+%   referenceSystem:bodyRotationElements:staleEphemeris
+%   referenceSystem:bodyRotationElements:ephemerisRequired
+%   referenceSystem:bodyRotationElements:miceUnavailable
+%   referenceSystem:bodyRotationElements:frameNotFound
+%       All raised by bodyRotationElements, which resolves the body and, for
+%       Source "pck", checks the kernels before this function reads the
+%       rotation from them. The identifiers name that function because that
+%       is where the refusal is decided. The kernel check here runs on the
+%       same kernels a moment later and so cannot fail where that one passed;
+%       see bodyRotationElements for when each is raised.
 %
 % REFERENCES
 %   Archinal, B. A. et al., 2018, Celest. Mech. Dyn. Astron. 130, 22,
@@ -104,7 +108,9 @@ function [rotation, info] = rotationIcrfToBodyFixed(body, epoch, options)
 % EXAMPLE
 %   t = referenceSystem.datetimeToEpoch(datetime(2023, 3, 1), "TT");
 %   R = referenceSystem.rotationIcrfToBodyFixed("mars", t);
-%   rBodyFixed = R*rIcrf;          % and rIcrf = R.'*rBodyFixed
+%   rIcrf = [1; 0; 0];                               % ICRF x axis
+%   rBodyFixed = referenceSystem.applyRotation(R, rIcrf);
+%   back = referenceSystem.applyRotation(R, rBodyFixed, 'Inverse', true);
 %
 % KEYWORDS
 %   WGCCRE, IAU, body-fixed, planetocentric, rotation, ICRF, pole, prime meridian

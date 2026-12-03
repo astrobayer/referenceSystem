@@ -51,7 +51,8 @@ function [deltaTheta, epoch, info] = graceFoImuIncrements(imu, options)
 %                                                    GPS scale.
 %   info                    1x1      struct   -      Diagnostics.
 %   .satellite              1x1      string   -      "C" or "D".
-%   .gyroUsed               1x3      double   -      Always [1 2 3] (D83).
+%   .gyroUsed               1x3      double   -      Always [1 2 3]; see
+%                                                    METHOD, gyro 4.
 %   .gyroPresent            1xG      double   -      What the file held.
 %   .alignmentSource        1x1      string   -      Citation of the tables.
 %   .interpolationMethod    1x1      string   -      Method that ran.
@@ -73,8 +74,9 @@ function [deltaTheta, epoch, info] = graceFoImuIncrements(imu, options)
 %   FIVE THINGS HAPPEN, IN THIS ORDER, AND THE ORDER IS THE DESIGN.
 %
 %   (1) UNWRAP, PER GYRO, ON ITS OWN TIME TAGS. FiltAng is an accumulated
-%   counter, not an increment, and it rolls over. Handbook Table 23's field
-%   declares valid_range -5758,5758, and that is a declared bound and NOT the
+%   counter, not an increment, and it rolls over. The FiltAng entry of the
+%   product's own YAML header declares valid_range -5758,5758, and that is a
+%   declared bound and NOT the
 %   turning point: the shipped 2020-01-01 GRACE C product turns at +5757.074194
 %   and resumes at -5757.075213, a jump of -11514.149406 deg. Subtracting the
 %   declared 2*5758 = 11516 deg would leave 1.844 deg in one increment, which
@@ -108,10 +110,11 @@ function [deltaTheta, epoch, info] = graceFoImuIncrements(imu, options)
 %   WHAT THIS FUNCTION RETURNS IS NOT A ROTATION VECTOR. It is the integral of
 %   the angular velocity, which equals the rotation vector only when the axis
 %   does not move within the interval. The difference is the coning term and it
-%   belongs to the attitude integrator, not here; see integrateAttitude, whose
-%   rotation-vector method applies exactly that correction.
+%   belongs to the attitude integrator, not here; see
+%   integrateAttitudeIncrements, which takes these increments and applies
+%   exactly that correction.
 %
-%   GYRO 4 IS A DIAGNOSTIC AND NEVER A CONTRIBUTOR (DECISION D83). The solution
+%   GYRO 4 IS A DIAGNOSTIC AND NEVER A CONTRIBUTOR. The solution
 %   always uses the fixed triad 1, 2, 3. Where a fourth gyro is present its
 %   increment is compared against the triad's prediction and the residual is
 %   reported. A least-squares solution over whatever gyros are present at each
@@ -190,13 +193,15 @@ function [deltaTheta, epoch, info] = graceFoImuIncrements(imu, options)
 %
 % REFERENCES
 %   Wen, H. Y., et al. (2019), GRACE-FO Level-1 Data Product User Handbook,
-%   JPL D-56935, sections 3.2.1, 3.3.3 and 4.2.10, Tables 23 and 24.
+%   JPL D-56935, sections 3.2.1, 3.3.3 and 4.2.10, Tables 23 and 24 (the
+%   gyro axes and the IMU-to-Satellite-Frame rotation).
 %   Savage, P. G. (1998), Strapdown inertial navigation integration algorithm
 %   design, part 1, J. Guidance Control Dyn. 21(1), for the increment-versus-
 %   rate argument. Its coning error terms assume unfiltered increments.
 %
 % EXAMPLE
-%   fileName = fullfile("test", "fixtures", "imu1bGraceC.txt");
+%   root = fileparts(which("setupReferenceSystem"));
+%   fileName = fullfile(root, "test", "fixtures", "imu1bGraceC.txt");
 %   imu = referenceSystem.readImu1b(fileName);
 %   [deltaTheta, epoch, info] = referenceSystem.graceFoImuIncrements(imu);
 %   fprintf("%d wrap(s) repaired\n", info.wrapCount);
@@ -204,7 +209,8 @@ function [deltaTheta, epoch, info] = graceFoImuIncrements(imu, options)
 % KEYWORDS
 %   GRACE-FO, IMU1B, gyro, delta-theta, increment, coning, strapdown, attitude
 %
-% See also READIMU1B, GRACEFOIMUALIGNMENT, INTEGRATEATTITUDE.
+% See also READIMU1B, GRACEFOIMUALIGNMENT, INTEGRATEATTITUDEINCREMENTS,
+%          INTEGRATEATTITUDE.
 %
 % -------------------------------------------------------------------------
 % referenceSystem v6.0
@@ -228,7 +234,8 @@ function [deltaTheta, epoch, info] = graceFoImuIncrements(imu, options)
     alignment = localAlignment(imu, options.Alignment);
 
     % All time arithmetic is relative to the first record, so the two-part
-    % epoch is never collapsed into an absolute second count (decision D9).
+    % epoch is never collapsed into an absolute second count, which would
+    % round at 1.2e-7 s for a 2020 tag.
     baseEpoch = referenceSystem.daySecondToEpoch( ...
         [imu.epoch.day(1), imu.epoch.sec(1)], imu.epoch.scale);
     recordTime = referenceSystem.secondsBetween(baseEpoch, imu.epoch);
@@ -237,8 +244,8 @@ function [deltaTheta, epoch, info] = graceFoImuIncrements(imu, options)
     missing = setdiff(triad, present);
     if ~isempty(missing)
         error('referenceSystem:graceFoImuIncrements:missingGyro', ...
-            ['Gyro %s absent. The solution uses the fixed triad 1, 2, 3 ' ...
-             '(decision D83) and fewer than three axes cannot determine a ' ...
+            ['Gyro %s absent. The solution always uses the fixed triad ' ...
+             '1, 2, 3, and fewer than three axes cannot determine a ' ...
              'body rate: two axes give a plane, and a third component ' ...
              'assumed to complete it is a guess wearing the shape of a ' ...
              'measurement. Gyros present: %s.'], ...
@@ -248,7 +255,7 @@ function [deltaTheta, epoch, info] = graceFoImuIncrements(imu, options)
     [continuousAngle, gyroTime, wrap] = localUnwrapAll( ...
         imu, recordTime, [triad, 4], options.WrapThreshold);
 
-    [gridTime, epoch] = localGrid(imu, baseEpoch, gyroTime, triad, options);
+    [gridTime, epoch] = localGrid(baseEpoch, gyroTime, triad, options);
     localCheckGrid(gridTime, gyroTime, triad, options.MaxGap);
 
     % Interpolate the CONTINUOUS angle, then difference, so the increments
@@ -256,10 +263,10 @@ function [deltaTheta, epoch, info] = graceFoImuIncrements(imu, options)
     angleOnGrid = zeros(3, numel(gridTime));
     shift = 0;
     for k = 1:3
-        j = triad(k);
-        angleOnGrid(k, :) = interp1(gyroTime{j}, continuousAngle{j}, ...
-            gridTime, options.Method);
-        shift = max(shift, localLargestShift(gyroTime{j}, gridTime));
+        gyroNumber = triad(k);
+        angleOnGrid(k, :) = interp1(gyroTime{gyroNumber}, ...
+            continuousAngle{gyroNumber}, gridTime, options.Method);
+        shift = max(shift, localLargestShift(gyroTime{gyroNumber}, gridTime));
     end
     deltaGyro = deg2rad(diff(angleOnGrid, 1, 2));
 
@@ -314,8 +321,8 @@ function [continuousAngle, gyroTime, wrap] = localUnwrapAll(imu, ...
     gyroTime = cell(1, max(wanted));
     wrap = struct('gyroId', {}, 'sampleIndex', {}, 'observedJump', {}, ...
         'substitutedIncrement', {}, 'impliedSpan', {});
-    for j = wanted
-        selected = imu.gyroId == j;
+    for gyroNumber = wanted
+        selected = imu.gyroId == gyroNumber;
         if ~any(selected)
             continue
         end
@@ -325,17 +332,18 @@ function [continuousAngle, gyroTime, wrap] = localUnwrapAll(imu, ...
         if numel(t) < 2
             error('referenceSystem:graceFoImuIncrements:tooFewSamples', ...
                 ['Gyro %d has %d sample(s). At least two are needed to form ' ...
-                 'one increment.'], j, numel(t));
+                 'one increment.'], gyroNumber, numel(t));
         end
         if any(diff(t) <= 0)
             error('referenceSystem:graceFoImuIncrements:unsortedEpoch', ...
                 ['Gyro %d has repeated or non-increasing time tags after ' ...
                  'sorting, so two records share an epoch. Differencing them ' ...
-                 'would divide by zero or silently drop one.'], j);
+                 'would divide by zero or silently drop one.'], gyroNumber);
         end
-        [continuousAngle{j}, gyroWrap] = localUnwrap(t, raw, threshold, j);
+        [continuousAngle{gyroNumber}, gyroWrap] = localUnwrap(t, raw, ...
+            threshold, gyroNumber);
         wrap = [wrap, gyroWrap]; %#ok<AGROW>
-        gyroTime{j} = t;
+        gyroTime{gyroNumber} = t;
     end
 end
 
@@ -378,7 +386,7 @@ function [continuous, wrap] = localUnwrap(t, raw, threshold, gyroId)
 end
 
 % -------------------------------------------------------------------------
-function [gridTime, epoch] = localGrid(~, baseEpoch, gyroTime, triad, options)
+function [gridTime, epoch] = localGrid(baseEpoch, gyroTime, triad, options)
     if isempty(options.Epoch)
         first = max(cellfun(@(t) t(1), gyroTime(triad)));
         last = min(cellfun(@(t) t(end), gyroTime(triad)));

@@ -13,9 +13,9 @@ function [beta, u, info] = orbitSunGeometry(r, v, epoch, options)
 % INPUT ARGUMENTS
 %   Name    Size   Type     Units  Description
 %   ----    ----   ----     -----  -----------
-%   r       3xN    double   m      GCRS position, one state per COLUMN. The
-%                                  column layout is L2's and rotationGcrsToRsw's,
-%                                  not L4's row layout (decision D65).
+%   r       3xN    double   m      GCRS position, one state per COLUMN, as
+%                                  rotationGcrsToRsw takes it. A single column
+%                                  is applied to every state.
 %   v       3xN    double   m/s    GCRS velocity, one state per column. A
 %                                  single column is applied to every state.
 %   epoch   1x1    struct   -      Epoch struct, N entries or one, any scale
@@ -122,11 +122,26 @@ function [beta, u, info] = orbitSunGeometry(r, v, epoch, options)
 %   referenceSystem:orbitSunGeometry:sizeMismatch
 %   referenceSystem:orbitSunGeometry:wrongScale
 %   referenceSystem:orbitSunGeometry:undefinedNode
+%       undefinedNode is raised when |k x h| < 1e-12.
 %   referenceSystem:rotationGcrsToRsw:zeroState
 %   referenceSystem:rotationGcrsToRsw:degenerateOrbitPlane
 %       Raised on this function's behalf by the orbit frame it calls: a
 %       vanishing state, and a radial velocity for which the orbit normal
 %       itself does not exist.
+%   referenceSystem:geocentricBodyState:gatewayMissing
+%   referenceSystem:geocentricBodyState:providerNotAvailable
+%   referenceSystem:geocentricBodyState:staleEphemeris
+%   referenceSystem:ephemerisBodies:unknownSource
+%   referenceSystem:ephemerisBodies:ephemerisRequired
+%       Raised on this function's behalf by the Sun ephemeris it calls, for
+%       an unbuilt MEX gateway, an unknown Source, a "mice" Source without
+%       MICE or without an Ephemeris struct, and a stale kernel set.
+%
+% WARNINGS
+%   referenceSystem:geocentricBodyState:outsideModelRange
+%   referenceSystem:geocentricBodyState:seriesNotConverged
+%       Issued on this function's behalf by the Sun ephemeris; see
+%       geocentricBodyState.
 %
 % REFERENCES
 %   D. A. Vallado (2013), Fundamentals of Astrodynamics and Applications,
@@ -137,6 +152,8 @@ function [beta, u, info] = orbitSunGeometry(r, v, epoch, options)
 %   GRACE-FO Level-1 Data Product User Handbook, JPL D-56935.
 %
 % EXAMPLE
+%   rGcrs = [6878137; 0; 0];                  % near-polar 500 km orbit
+%   vGcrs = [0; 133; 7611];
 %   t = referenceSystem.datetimeToEpoch(datetime(2020, 1, 1), "GPS");
 %   [beta, u] = referenceSystem.orbitSunGeometry(rGcrs, vGcrs, t);
 %   fprintf('beta = %.2f deg\n', rad2deg(beta(1)));
@@ -166,9 +183,9 @@ function [beta, u, info] = orbitSunGeometry(r, v, epoch, options)
 
     if size(r, 1) ~= 3 || ~ismatrix(r)
         error('referenceSystem:orbitSunGeometry:wrongStateSize', ...
-            ['r must be 3xN, one state per column; it is %s. Layer L5 uses ', ...
-            'the column layout of L2 and rotationGcrsToRsw, not the row ', ...
-            'layout of L4 (decision D65).'], mat2str(size(r)));
+            ['r must be 3xN, one state per column; it is %s. A 3x3 array ', ...
+            'is three states. Transpose an Nx3 array of row vectors first.'], ...
+            mat2str(size(r)));
     end
     if size(v, 1) ~= 3 || ~ismatrix(v)
         error('referenceSystem:orbitSunGeometry:wrongStateSize', ...
@@ -215,8 +232,10 @@ function [beta, u, info] = orbitSunGeometry(r, v, epoch, options)
 
     nodeVector = cross(pole, orbitNormal, 1);
     sineOfNodeAngle = sqrt(sum(nodeVector.^2, 1));
-    if any(sineOfNodeAngle < 1e-12)
-        bad = find(sineOfNodeAngle < 1e-12, 1);
+    % Below this sine the node direction is rounding noise, not geometry.
+    degeneracyThreshold = 1e-12;
+    if any(sineOfNodeAngle < degeneracyThreshold)
+        bad = find(sineOfNodeAngle < degeneracyThreshold, 1);
         error('referenceSystem:orbitSunGeometry:undefinedNode', ...
             ['State %d has |k x h| = %.3e: the orbit lies in the %s ', ...
             'equator, so it has no ascending node and the argument of ', ...

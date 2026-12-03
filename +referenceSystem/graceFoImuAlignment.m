@@ -42,9 +42,9 @@ function alignment = graceFoImuAlignment(satellite)
 %   .gyroAxis are mutually separated by the tetrahedral angle acos(-1/3) =
 %   109.4712 deg; measured from the shipped table the twelve pairwise angles lie
 %   between 109.4341 and 109.5045 deg. Any three of them span the space, which
-%   is what makes the fourth redundant rather than necessary. Decision D83
-%   governs which three are used and what the fourth is used for; see
-%   graceFoImuIncrements.
+%   is what makes the fourth redundant rather than necessary.
+%   graceFoImuIncrements always solves with gyros 1, 2 and 3 and uses the
+%   fourth only as a diagnostic residual; see its METHOD.
 %
 %   .imuToSatelliteFrame is a proper rotation to the digits published: the
 %   worst element of R'*R - I is 7.2e-16 for satellite C and 6.3e-16 for
@@ -71,7 +71,8 @@ function alignment = graceFoImuAlignment(satellite)
 %   satellites' tables differ by a rotation of 214.5 arcsec, which is far too
 %   small to notice in a single epoch and large enough to matter: see the
 %   ACCURACY block of graceFoImuIncrements for what it costs over a day. A file
-%   carrying gyro 4 would discriminate them through the D83 residual.
+%   carrying gyro 4 would discriminate them through the gyro-4 residual of
+%   graceFoImuIncrements.
 %
 % ACCURACY
 %   The tables are reproduced to every digit published. They are ground

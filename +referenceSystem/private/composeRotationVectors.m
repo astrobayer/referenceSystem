@@ -51,9 +51,8 @@ function [q, stepAngle] = composeRotationVectors(startQuaternion, ...
 %   integrateAttitude_precision_localProductMatchesTheAuthority at 1e-15.
 %
 %   ONE NORM, NOT TWO. The step angle and the half-angle sine are both taken
-%   from sqrt(sum(v.^2)), where the loop this replaced computed the reported
-%   angle with norm() and the propagated angle with sqrt(sum()). The two agree
-%   to a unit in the last place and there was no reason for both to exist.
+%   from one sqrt(sum(v.^2)), so the reported angle and the propagated angle
+%   are the same number by construction.
 %
 % ACCURACY
 %   The composition itself is exact to rounding: 10^4 steps of a constant
@@ -95,7 +94,7 @@ function [q, stepAngle] = composeRotationVectors(startQuaternion, ...
     current = startQuaternion;
     for k = 1:stepCount
         current = hamiltonProduct(current, ...
-            exponentialQuaternion(rotationVector(:, k), stepAngle(k)));
+            quaternionFromRotationVector(rotationVector(:, k), stepAngle(k)));
         if mod(k, renormalizeEvery) == 0 || k == stepCount
             current = current/sqrt(sum(current.^2));
         end
@@ -115,12 +114,13 @@ end
 
 % -------------------------------------------------------------------------
 
-function q = exponentialQuaternion(rotationVector, angle)
-%EXPONENTIALQUATERNION Unit quaternion of a rotation vector, frame sense.
+function q = quaternionFromRotationVector(rotationVector, angle)
+%QUATERNIONFROMROTATIONVECTOR Unit quaternion of a rotation vector, frame sense.
 %   The angle is passed in rather than recomputed, so the value that scales the
 %   vector and the value the caller reports are the same number by
 %   construction and cannot drift apart.
 
+    % Below 1e-8 rad the two-term series is correctly rounded; see ACCURACY.
     if angle < 1e-8
         halfSinc = 0.5 - angle^2/48;
     else

@@ -25,8 +25,14 @@ function [rGcrs, vGcrs, info] = bcrsToGcrs(rBcrs, vBcrs, epoch, options)
 % OPTIONAL NAME-VALUE ARGUMENTS
 %   Name         Size   Type     Default     Description
 %   ----         ----   ----     -------     -----------
-%   Scale        1x1    string   NONE        Required; as gcrsToBcrs.
-%   Source       1x1    string   "sofa"      Ephemeris provider for U and V.
+%   Scale        1x1    string   required    "tdbCompatible" (GCRS in
+%                                            TT-compatible and BCRS in
+%                                            TDB-compatible units) or "none"
+%                                            (GCRS in TCG-compatible and BCRS
+%                                            in TCB-compatible units, no L_C
+%                                            scaling). See ERRORS.
+%   Source       1x1    string   "sofa"      Ephemeris provider for U, V and
+%                                            A; see gcrsToBcrs.
 %   Ephemeris    1x1    struct   struct([])  Kernels, for Source "mice".
 %
 % OUTPUT ARGUMENTS
@@ -51,7 +57,7 @@ function [rGcrs, vGcrs, info] = bcrsToGcrs(rBcrs, vBcrs, epoch, options)
 %   is mapped at t - h and t + h, and the difference of the two GCRS vectors
 %   is divided by the GCRS time elapsed between the two events, formed from
 %   the time part of Resolution B1.3 - 2h less the integral of
-%   |V|^2/2 + w and the change in V.r, over c^2. Measured on a 7.6 km/s
+%   |V|^2/2 + U and the change in V.r, over c^2. Measured on a 7.6 km/s
 %   trajectory at h = 50 s: 1.8e-10 m/s under "none" and 1.9e-10 m/s under
 %   "tdbCompatible". Without the dT/dt factor the velocity missed the same
 %   oracle by 1.3e-4 m/s and 2.0e-5 m/s.
@@ -61,6 +67,23 @@ function [rGcrs, vGcrs, info] = bcrsToGcrs(rBcrs, vBcrs, epoch, options)
 %   referenceSystem:bcrsToGcrs:unknownScale
 %   referenceSystem:bcrsToGcrs:sizeMismatch
 %   referenceSystem:barycentricBodyState:wrongScale
+%       Raised for a UT1 epoch.
+%   referenceSystem:barycentricBodyState:gatewayMissing
+%   referenceSystem:barycentricBodyState:providerNotAvailable
+%   referenceSystem:barycentricBodyState:staleEphemeris
+%   referenceSystem:geocentricBodyState:gatewayMissing
+%   referenceSystem:geocentricBodyState:providerNotAvailable
+%   referenceSystem:geocentricBodyState:staleEphemeris
+%   referenceSystem:ephemerisBodies:unknownSource
+%   referenceSystem:ephemerisBodies:ephemerisRequired
+%       From the Earth, Sun and Moon states that supply U, V and A; see
+%       barycentricBodyState for when each is raised.
+%
+% WARNINGS
+%   referenceSystem:barycentricBodyState:outsideModelRange
+%   referenceSystem:geocentricBodyState:outsideModelRange
+%   referenceSystem:geocentricBodyState:seriesNotConverged
+%       From the same body states.
 %
 % REFERENCES
 %   Soffel, M. et al., 2003, AJ 126, 2687, Appendix A (IAU 2000 Resolution
@@ -95,12 +118,10 @@ function [rGcrs, vGcrs, info] = bcrsToGcrs(rBcrs, vBcrs, epoch, options)
         options.Ephemeris struct = struct([])
     end
 
-    % REQUIRED, NOT OPTIONAL, AND THE SIZE IS CHECKED HERE INSTEAD.
-    % Giving this a default made it optional, and MATLAB forbids a
-    % REQUIRED argument (epoch) after an optional one - a hard
-    % arguments-block error that took out seven tests at once. It is
-    % now required and accepts [] for position only, which a (3,:)
-    % size constraint would reject because [] is 0-by-0.
+    % vBcrs IS REQUIRED AND ITS SIZE IS CHECKED HERE. It cannot have a
+    % default, because MATLAB forbids a required argument (epoch) after an
+    % optional one; it accepts [] for position only, which a (3,:) size
+    % constraint in the arguments block would reject as 0-by-0.
     if ~isempty(vBcrs) && size(vBcrs, 1) ~= 3
         error('referenceSystem:bcrsToGcrs:sizeMismatch', ...
             'vBcrs must have three rows or be empty; it has %d.', ...
@@ -109,10 +130,9 @@ function [rGcrs, vGcrs, info] = bcrsToGcrs(rBcrs, vBcrs, epoch, options)
 
     ingredient = bcrsTransform(epoch, options, options.Scale, "bcrsToGcrs");
 
-    % INFO IS THE DOCUMENTED OUTPUT AND THE INGREDIENTS ARE NOT. Returning
-    % bcrsTransform's struct directly leaked earthVelocity,
-    % earthAcceleration and cSquared into a field list the help does not
-    % list and a contract test does - which is the test doing its job.
+    % INFO CARRIES ONLY THE DOCUMENTED FIELDS. bcrsTransform's struct also
+    % holds earthVelocity, earthAcceleration and cSquared, which are
+    % internal ingredients and not part of the help's field list.
     info = struct( ...
         'scale', ingredient.scale, ...
         'scaleTerm', ingredient.scaleTerm, ...

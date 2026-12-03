@@ -2,7 +2,7 @@ function [R, rates, info] = wanderAzimuthRotation(origin, wanderAngle, options)
 %WANDERAZIMUTHROTATION Wander-azimuth local-level mechanisation, free of the polar singularity.
 %
 %   R = wanderAzimuthRotation(origin, wanderAngle) returns the 3x3xN rotation
-%   from the earth-fixed frame to the wander-azimuth local-level frame at each
+%   from the ITRS (earth-fixed) frame to the wander-azimuth local-level frame at each
 %   origin. The wander-azimuth frame exists for one reason: it is not slaved to
 %   north, so it has no singularity at the pole, where a north-slaved
 %   local-level frame must spin at a rate that diverges as tan(latitude).
@@ -36,18 +36,27 @@ function [R, rates, info] = wanderAzimuthRotation(origin, wanderAngle, options)
 %                                                                     LEVEL frame
 %                                                                     named by the
 %                                                                     convention,
-%                                                                     m/s.
+%                                                                     m/s. A third
+%                                                                     (vertical)
+%                                                                     column is
+%                                                                     accepted and
+%                                                                     not used.
 %   Ellipsoid    1x1           string|struct   "GRS80"                Name or
 %                                                                     struct.
 %   AngleUnit    1x1           string          "rad"                  Unit of the
 %                                                                     input angles.
 %   Convention   1x1           struct          attitudeConvention()   .localFrame
-%                                                                     is read.
+%                                                                     selects ENU
+%                                                                     or NED;
+%                                                                     .sense
+%                                                                     "vector"
+%                                                                     returns R
+%                                                                     transposed.
 %
 % OUTPUT ARGUMENTS
 %   Name              Size     Type     Units    Description
 %   ----              ----     ----     -----    -----------
-%   R                 3x3xN    double   -        Earth-fixed to wander-azimuth
+%   R                 3x3xN    double   -        ITRS to wander-azimuth
 %                                                rotation, one page per origin.
 %   rates             1x1      struct   -        Angular rates in the WANDER
 %                                                frame.
@@ -73,14 +82,19 @@ function [R, rates, info] = wanderAzimuthRotation(origin, wanderAngle, options)
 %   .meridianRadius   1xN      double   m        R_M + h.
 %
 % METHOD
+%   The ITRS is the terrestrial frame commonly called ECEF; the origin and
+%   R refer to whichever ITRF the caller's coordinates are in. The GCRS
+%   (commonly called ECI) is not involved: the earth rate below is the
+%   ITRS's rotation as seen from inertial space.
+%
 %   THE FRAME. The wander frame is the local-level frame rotated about the
 %   local vertical by the wander angle, so
 %
 %       R = rotationZ(wanderAngle) * rotationEcefToEnu(origin)      (ENU)
 %       R = rotationZ(wanderAngle) * rotationEcefToNed(origin)      (NED)
 %
-%   in the frame (passive) sense, and the elementary rotation comes from L4b
-%   rather than being written out. Under ENU the third axis is Up and a
+%   in the frame (passive) sense, and the elementary rotation comes from
+%   rotationZ rather than being written out. Under ENU the third axis is Up and a
 %   positive wander angle turns the first axis from East towards North; under
 %   NED the third axis is Down, so the same positive angle turns the first axis
 %   from North towards East. The vertical axis is unchanged either way, which
@@ -107,9 +121,11 @@ function [R, rates, info] = wanderAzimuthRotation(origin, wanderAngle, options)
 %   rotation that would have been applied to the frame is carried instead by
 %   the wander angle,
 %
-%       d(wanderAngle)/dt = -vE*tan(lat)/(R_N + h)
+%       d(wanderAngle)/dt = -vE*tan(lat)/(R_N + h)          (ENU)
+%       d(wanderAngle)/dt = +vE*tan(lat)/(R_N + h)          (NED)
 %
-%   which the caller integrates alongside the attitude. Nothing is lost and
+%   the sign following the vertical axis, which points Up in ENU and Down in
+%   NED, and which the caller integrates alongside the attitude. Nothing is lost and
 %   nothing diverges: the singular quantity has been moved from a frame
 %   definition, where it is unavoidable, into a scalar the user may propagate
 %   or reset at will. The horizontal components are unchanged and are simply
@@ -138,9 +154,9 @@ function [R, rates, info] = wanderAzimuthRotation(origin, wanderAngle, options)
 %   of unmodelled frame rotation, four orders below any inertial-grade gyro
 %   bias, so the nominal value is entirely adequate for inertial navigation. It
 %   is NOT adequate for geodetic rotation: a user needing the true rate must
-%   take it from the LOD-corrected ERA rate of rotationItrsToGcrs (P9, D20),
-%   where the same 2.5e-8 is 10 micrometres per second at the surface and the
-%   toolbox insists on modelling it.
+%   take it from the LOD-corrected ERA rate of rotationItrsToGcrs, where the
+%   same 2.5e-8 is 10 micrometres per second at the surface and the toolbox
+%   insists on modelling it.
 %
 %   The rate expressions assume the velocity is the ground velocity relative to
 %   the earth. A velocity given relative to the air or to an inertial frame is
@@ -153,6 +169,8 @@ function [R, rates, info] = wanderAzimuthRotation(origin, wanderAngle, options)
 %   referenceSystem:wanderAzimuthRotation:wrongVelocitySize
 %   referenceSystem:wanderAzimuthRotation:sizeMismatch
 %   referenceSystem:wanderAzimuthRotation:localFrameRequired
+%   referenceSystem:wanderAzimuthRotation:invalidEllipsoid
+%       Ellipsoid is neither a name nor a struct with fields a and e2.
 %
 % REFERENCES
 %   D. H. Titterton and J. L. Weston (2004), Strapdown Inertial Navigation
@@ -197,41 +215,8 @@ function [R, rates, info] = wanderAzimuthRotation(origin, wanderAngle, options)
     end
     isNed = strcmp(convention.localFrame, "NED");
 
-    if ~ismatrix(origin) || (size(origin, 2) ~= 2 && size(origin, 2) ~= 3)
-        error('referenceSystem:wanderAzimuthRotation:wrongOriginSize', ...
-            ['origin must be Nx2 or Nx3, one origin per row; it is %s. ', ...
-            'Layer L4 and L5 origins use the row layout (decision D65).'], ...
-            mat2str(size(origin)));
-    end
-    nOrigin = size(origin, 1);
-
-    wanderAngle = reshape(wanderAngle, [], 1);
-    if ~isscalar(wanderAngle) && numel(wanderAngle) ~= nOrigin
-        error('referenceSystem:wanderAzimuthRotation:wrongAngleSize', ...
-            ['wanderAngle must be scalar or hold one angle per origin; %d ', ...
-            'angles were given for %d origins.'], numel(wanderAngle), nOrigin);
-    end
-    if isscalar(wanderAngle) && nOrigin > 1
-        wanderAngle = repmat(wanderAngle, nOrigin, 1);
-    end
-
-    velocity = options.Velocity;
-    if isempty(velocity)
-        velocity = zeros(nOrigin, 2);
-    end
-    if ~ismatrix(velocity) || (size(velocity, 2) ~= 2 && size(velocity, 2) ~= 3)
-        error('referenceSystem:wanderAzimuthRotation:wrongVelocitySize', ...
-            ['Velocity must be Nx2 or Nx3, one velocity per row in the ', ...
-            'local level frame; it is %s.'], mat2str(size(velocity)));
-    end
-    if size(velocity, 1) == 1 && nOrigin > 1
-        velocity = repmat(velocity, nOrigin, 1);
-    end
-    if size(velocity, 1) ~= nOrigin
-        error('referenceSystem:wanderAzimuthRotation:sizeMismatch', ...
-            '%d origins and %d velocities; they must agree.', nOrigin, ...
-            size(velocity, 1));
-    end
+    [nOrigin, wanderAngle, velocity] = broadcastInputs(origin, wanderAngle, ...
+        options.Velocity);
 
     latitude = origin(:, 1);
     if strcmp(options.AngleUnit, "deg")
@@ -243,11 +228,8 @@ function [R, rates, info] = wanderAzimuthRotation(origin, wanderAngle, options)
         height = origin(:, 3);
     end
 
-    if isstruct(options.Ellipsoid)
-        ellipsoid = options.Ellipsoid;
-    else
-        ellipsoid = referenceSystem.ellipsoidParameters(string(options.Ellipsoid));
-    end
+    ellipsoid = resolveEllipsoid(options.Ellipsoid, {'a', 'e2'}, ...
+        "wanderAzimuthRotation");
     a = ellipsoid.a;
     e2 = ellipsoid.e2;
 
@@ -270,7 +252,7 @@ function [R, rates, info] = wanderAzimuthRotation(origin, wanderAngle, options)
 
     % THE COMPOSITION IS BUILT FRAME SENSE THROUGHOUT AND THE CALLER'S SENSE IS
     % APPLIED ONCE, TO THE RESULT. rotationEcefToEnu and rotationEcefToNed are
-    % frame-sense only - L4 offers no sense option - so driving rotationZ with
+    % frame-sense only - they offer no sense option - so driving rotationZ with
     % a vector-sense convention would multiply a transposed factor by an
     % untransposed one and yield a matrix that is still orthogonal, still unit
     % determinant, and not the rotation either convention asks for. That is the
@@ -288,24 +270,9 @@ function [R, rates, info] = wanderAzimuthRotation(origin, wanderAngle, options)
         return
     end
 
-    omegaEarth = referenceSystem.iersConstants().earthRotationRate;
-    northSlavedVertical = eastVelocity.*tan(latitude)./primeVerticalRadius;
-
-    if isNed
-        % NED order is (North, East, Down); the vertical axis points DOWN, so
-        % the earth rate's polar component and the transport rate's vertical
-        % component both change sign against the ENU form.
-        earthLocal = [omegaEarth*cos(latitude), zeros(nOrigin, 1), ...
-            -omegaEarth*sineLatitude].';
-        transportLocal = [eastVelocity./primeVerticalRadius, ...
-            -northVelocity./meridianRadius, zeros(nOrigin, 1)].';
-        northSlavedVertical = -northSlavedVertical;
-    else
-        earthLocal = [zeros(nOrigin, 1), omegaEarth*cos(latitude), ...
-            omegaEarth*sineLatitude].';
-        transportLocal = [-northVelocity./meridianRadius, ...
-            eastVelocity./primeVerticalRadius, zeros(nOrigin, 1)].';
-    end
+    [earthLocal, transportLocal, northSlavedVertical] = localLevelRates( ...
+        isNed, latitude, sineLatitude, eastVelocity, northVelocity, ...
+        primeVerticalRadius, meridianRadius, nOrigin);
 
     % The horizontal components are rotated into the wander frame; the vertical
     % one is zero before the rotation and stays zero after it, because the
@@ -345,4 +312,78 @@ function rotated = rotateAboutVertical(vector, angle)
     rotated = [cosineAngle.*vector(1, :) + sineAngle.*vector(2, :); ...
         -sineAngle.*vector(1, :) + cosineAngle.*vector(2, :); ...
         vector(3, :)];
+end
+
+% -------------------------------------------------------------------------
+
+function [nOrigin, wanderAngle, velocity] = broadcastInputs(origin, wanderAngle, ...
+        velocityOption)
+%BROADCASTINPUTS Validate the origin, angle and velocity sizes and broadcast.
+%   A scalar angle and a single velocity row apply to every origin; an empty
+%   velocity is zero ground speed.
+
+    if ~ismatrix(origin) || (size(origin, 2) ~= 2 && size(origin, 2) ~= 3)
+        error('referenceSystem:wanderAzimuthRotation:wrongOriginSize', ...
+            ['origin must be Nx2 or Nx3, one origin per row; it is %s. ', ...
+            'Columns are latitude, longitude and optionally height.'], ...
+            mat2str(size(origin)));
+    end
+    nOrigin = size(origin, 1);
+
+    wanderAngle = reshape(wanderAngle, [], 1);
+    if ~isscalar(wanderAngle) && numel(wanderAngle) ~= nOrigin
+        error('referenceSystem:wanderAzimuthRotation:wrongAngleSize', ...
+            ['wanderAngle must be scalar or hold one angle per origin; %d ', ...
+            'angles were given for %d origins.'], numel(wanderAngle), nOrigin);
+    end
+    if isscalar(wanderAngle) && nOrigin > 1
+        wanderAngle = repmat(wanderAngle, nOrigin, 1);
+    end
+
+    velocity = velocityOption;
+    if isempty(velocity)
+        velocity = zeros(nOrigin, 2);
+    end
+    if ~ismatrix(velocity) || (size(velocity, 2) ~= 2 && size(velocity, 2) ~= 3)
+        error('referenceSystem:wanderAzimuthRotation:wrongVelocitySize', ...
+            ['Velocity must be Nx2 or Nx3, one velocity per row in the ', ...
+            'local level frame; it is %s.'], mat2str(size(velocity)));
+    end
+    if size(velocity, 1) == 1 && nOrigin > 1
+        velocity = repmat(velocity, nOrigin, 1);
+    end
+    if size(velocity, 1) ~= nOrigin
+        error('referenceSystem:wanderAzimuthRotation:sizeMismatch', ...
+            '%d origins and %d velocities; they must agree.', nOrigin, ...
+            size(velocity, 1));
+    end
+end
+
+% -------------------------------------------------------------------------
+
+function [earthLocal, transportLocal, northSlavedVertical] = localLevelRates( ...
+        isNed, latitude, sineLatitude, eastVelocity, northVelocity, ...
+        primeVerticalRadius, meridianRadius, nOrigin)
+%LOCALLEVELRATES Earth rate and transport rate in the local-level frame.
+%   Columns are origins. northSlavedVertical is the vertical transport rate a
+%   north-slaved frame would need, in the sign of the convention's vertical.
+
+    omegaEarth = referenceSystem.iersConstants().earthRotationRate;
+    northSlavedVertical = eastVelocity.*tan(latitude)./primeVerticalRadius;
+
+    if isNed
+        % NED order is (North, East, Down); the vertical axis points DOWN, so
+        % the earth rate's polar component and the transport rate's vertical
+        % component both change sign against the ENU form.
+        earthLocal = [omegaEarth*cos(latitude), zeros(nOrigin, 1), ...
+            -omegaEarth*sineLatitude].';
+        transportLocal = [eastVelocity./primeVerticalRadius, ...
+            -northVelocity./meridianRadius, zeros(nOrigin, 1)].';
+        northSlavedVertical = -northSlavedVertical;
+    else
+        earthLocal = [zeros(nOrigin, 1), omegaEarth*cos(latitude), ...
+            omegaEarth*sineLatitude].';
+        transportLocal = [-northVelocity./meridianRadius, ...
+            eastVelocity./primeVerticalRadius, zeros(nOrigin, 1)].';
+    end
 end

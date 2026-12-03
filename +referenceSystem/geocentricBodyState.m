@@ -29,7 +29,10 @@ function [position, velocity, info] = geocentricBodyState(body, epoch, options)
 %   position            3xN    double   m      Body minus Earth, one column per epoch.
 %   velocity            3xN    double   m/s    Its time derivative.
 %   info                1x1    struct   -      As barycentricBodyState, with
-%                                              .frame naming the caveat below.
+%                                              .frame naming the caveat below
+%                                              and .positionError and
+%                                              .velocityError NaN for
+%                                              "mice".
 %
 % METHOD
 %   Both states are evaluated at the same TDB instant and differenced. For the
@@ -54,8 +57,8 @@ function [position, velocity, info] = geocentricBodyState(body, epoch, options)
 %   For the "sofa" provider every one of those is far below the model error
 %   tabulated by ephemerisBodies - 6 m against 10700 m for the Moon - so the
 %   distinction cannot be observed. UNDER THE "mice" PROVIDER IT IS THE
-%   DOMINANT ERROR, and 6 m on the Moon is well above the 1 m tier decision D13
-%   adopts as the design target.
+%   DOMINANT ERROR, and 6 m on the Moon is well above the 1 m tier the toolbox
+%   adopts as its design target.
 %
 %   NO 'Frame' OPTION IS OFFERED AND THAT IS A DECISION, NOT AN OMISSION. The
 %   BCRS-to-GCRS transformation of IERS Conventions Ch. 10 is an expansion in
@@ -74,10 +77,14 @@ function [position, velocity, info] = geocentricBodyState(body, epoch, options)
 %   referenceSystem:geocentricBodyState:wrongScale
 %   referenceSystem:geocentricBodyState:gatewayMissing
 %   referenceSystem:geocentricBodyState:providerNotAvailable
+%       Source "mice" with MICE (cspice_spkezr) not on the path.
 %   referenceSystem:geocentricBodyState:staleEphemeris
 %       Source "mice": the SPICE pool does not hold exactly the kernels the
 %       Ephemeris struct names - a later readEphemeris replaced them, or other
 %       code loaded an SPK beside them. Call readEphemeris again.
+%   referenceSystem:ephemerisBodies:unknownSource
+%   referenceSystem:ephemerisBodies:ephemerisRequired
+%       Source "mice" without an Ephemeris struct.
 %
 % WARNINGS
 %   referenceSystem:geocentricBodyState:outsideModelRange

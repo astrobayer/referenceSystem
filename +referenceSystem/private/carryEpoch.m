@@ -59,8 +59,9 @@ function [day, sec] = carryEpoch(day, sec, hasLeapSecondDays)
 %   normalizeEpoch after the registry lookup it already made, convertTimeScale
 %   at a site where the scale is a literal in the source. Passing it in rather
 %   than looking it up is the whole point: the registry lookup was 2.84 us of
-%   an 8.13 us normalizeEpoch call, made seventeen times per single-epoch rotation, and twelve of those seventeen
-%   were re-deriving what the caller already knew (prompt P28b).
+%   an 8.13 us normalizeEpoch call, made seventeen times per single-epoch
+%   rotation, and twelve of those seventeen were re-deriving what the caller
+%   already knew (prompt P28b).
 %
 %   GLONASS is UTC advanced by three hours, so a leap second falls in the middle
 %   of a GLONASS day rather than at its end and has no distinct representation

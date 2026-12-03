@@ -3,13 +3,9 @@ function [position, velocity] = applyBcrsToGcrs(ingredient, position, velocity)
 %
 %   [position, velocity] = applyBcrsToGcrs(ingredient, position, velocity)
 %
-%   PACKAGE-PRIVATE, AND ITS OWN FILE FOR A REASON. Both appliers were first
-%   written as LOCAL functions at the end of bcrsTransform.m, where they were
-%   invisible to gcrsToBcrs and bcrsToGcrs and every call raised
-%   MATLAB:UndefinedFunction - eight tests at once. A private FILE is shared
-%   across the whole package; a local function is scoped to the file that holds
-%   it. Section C.5 rule 2 says a helper used by more than one public function
-%   is a private file, and this is why.
+%   PACKAGE-PRIVATE, AND A FILE RATHER THAN A LOCAL FUNCTION, because both
+%   gcrsToBcrs and bcrsToGcrs call it: a local function is visible only inside
+%   the file that holds it, and a private file is shared across the package.
 %
 % INPUT ARGUMENTS
 %   Name         Size   Type      Units  Description
@@ -56,10 +52,10 @@ function [position, velocity] = applyBcrsToGcrs(ingredient, position, velocity)
 % Created: 2026-08-02 09:20 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
-    v = ingredient.earthVelocity;
-    a = ingredient.earthAcceleration;
-    % PLUS, NOT MINUS, AND THE SIGN WAS WRONG AS FIRST WRITTEN. This is the
-    % FORWARD direction, BCRS to GCRS, so it must invert IERS Eq. (11.19),
+    earthVelocity = ingredient.earthVelocity;
+    earthAcceleration = ingredient.earthAcceleration;
+    % PLUS, NOT MINUS. This is the FORWARD direction, BCRS to GCRS, so it
+    % must invert IERS Eq. (11.19),
     % r_TDB = r_TT (1 - U/c^2 - L_C) - ... : a TDB-compatible barycentric
     % vector is SHORTER than the TT-compatible geocentric one, so coming
     % back lengthens it. Checked against Eq. (11.19) numerically rather
@@ -68,23 +64,24 @@ function [position, velocity] = applyBcrsToGcrs(ingredient, position, velocity)
     w = ingredient.externalPotential + ingredient.scaleTerm*ingredient.cSquared;
     cSquared = ingredient.cSquared;
 
-    vDotR = sum(v.*position, 1);
-    aDotR = sum(a.*position, 1);
+    vDotR = sum(earthVelocity.*position, 1);
+    aDotR = sum(earthAcceleration.*position, 1);
 
     if ~isempty(velocity)
         % dX/dt, then divided by dT/dt = 1 - rateOfTime/c^2. The potential
         % enters without the L_C scale term: TT and TDB rescale lengths and
         % times alike, so a velocity carries no L_C.
         potential = ingredient.externalPotential;
-        vDotRdot = sum(v.*velocity, 1);
-        aDotRdot = sum(a.*velocity, 1);
+        vDotRdot = sum(earthVelocity.*velocity, 1);
+        aDotRdot = sum(earthAcceleration.*velocity, 1);
         rDotRdot = sum(position.*velocity, 1);
-        rateOfTime = 0.5*sum(v.^2, 1) + potential + aDotR + vDotRdot;
-        velocity = velocity + (0.5*a.*vDotR + 0.5*v.*(aDotR + vDotRdot) + ...
+        rateOfTime = 0.5*sum(earthVelocity.^2, 1) + potential + aDotR + vDotRdot;
+        velocity = velocity + (0.5*earthAcceleration.*vDotR + ...
+            0.5*earthVelocity.*(aDotR + vDotRdot) + ...
             potential.*velocity + velocity.*aDotR + position.*aDotRdot - ...
-            a.*rDotRdot + velocity.*rateOfTime)/cSquared;
+            earthAcceleration.*rDotRdot + velocity.*rateOfTime)/cSquared;
     end
 
-    position = position + (0.5*v.*vDotR + w.*position + position.*aDotR - ...
-        0.5*a.*sum(position.^2, 1))/cSquared;
+    position = position + (0.5*earthVelocity.*vDotR + w.*position + ...
+        position.*aDotR - 0.5*earthAcceleration.*sum(position.^2, 1))/cSquared;
 end

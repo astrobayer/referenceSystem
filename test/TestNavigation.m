@@ -549,6 +549,48 @@ classdef TestNavigation < matlab.unittest.TestCase
             testCase.verifyEqual(actual, expected, 'AbsTol', 1e-15);
         end
 
+        function integrateAttitude_precision_aerospaceComposesBodyIncrements(testCase)
+            % THE SHUSTER PRODUCT DOES NOT CHANGE THE COMPOSITION, AND THIS IS
+            % THE TEST integrateAttitude's METHOD NAMES. Under the aerospace
+            % preset a (x) b means the Hamilton b (x) a, so the loop's
+            % q(k+1) = q(k) (x)_H exp(phi) is exp(phi) (x)_S q(k): the body
+            % increment on the left, as Shuster writes it. The check is on the
+            % rotation matrices, which no product enters: a start at
+            % rotationX(0.3) turned about body z through 0.2 rad must be
+            % rotationZ(0.2)*rotationX(0.3). The wrong composition gives
+            % rotationX(0.3)*rotationZ(0.2), which differs by 0.06.
+            aerospace = referenceSystem.attitudeConvention("aerospace");
+            stepCount = 100;
+            interval = 0.01;
+            rate = 0.2;
+            epoch = referenceSystem.daySecondToEpoch( ...
+                [repmat(60000, stepCount+1, 1), (0:stepCount).'*interval], "TAI");
+            omega = repmat([0; 0; rate], 1, stepCount+1);
+            start = [sin(0.15); 0; 0; cos(0.15)];
+
+            q = referenceSystem.integrateAttitude(start, omega, epoch, ...
+                'Convention', aerospace);
+
+            % 1e-14 bounds the rounding of 100 constant-axis steps, each a few
+            % ulp on entries of order unity; the composition error is 0.06.
+            turned = rate*interval*stepCount;
+            R = referenceSystem.rotationFromQuaternion(q(:, end), ...
+                'Convention', aerospace);
+            testCase.verifyEqual(R, referenceSystem.rotationZ(turned) ...
+                *referenceSystem.rotationX(0.3), 'AbsTol', 1e-14, ...
+                'Under the Shuster product the body increment is not on the left.');
+
+            increment = [0; 0; sin(turned/2); cos(turned/2)];
+            composed = referenceSystem.multiplyQuaternions(increment, start, ...
+                'Convention', aerospace);
+            actual = q(:, end);
+            if actual.'*composed < 0
+                actual = -actual;
+            end
+            testCase.verifyEqual(actual, composed, 'AbsTol', 1e-14, ...
+                'The result is not exp(phi) (x)_S q0 under the aerospace preset.');
+        end
+
     end
 
     methods (Test, TestTags = {'reference'})
@@ -920,6 +962,22 @@ classdef TestNavigation < matlab.unittest.TestCase
                 'The epoch lost the microsecond the file states.');
         end
 
+        function readImu1b_precision_resolvesTheTagToTheNanosecond(testCase)
+            % THE TAG MUST SURVIVE BELOW THE MICROSECOND, NOT ONLY TO IT. The
+            % first three records read 631127294 s and 366082, 367214 and
+            % 368332 us. Summed as one double those land 47, 36 and 28 ns off
+            % (one ulp at 6.3e8 s is 1.2e-7 s), and the integer nanosecond
+            % count then comes back wrong. Built in int64 nanoseconds the
+            % round trip through the split epoch is exact, so the bound is 0.
+            imu = referenceSystem.readImu1b(testCase.imuFixture());
+            recovered = referenceSystem.epochTo(imu.epoch, "gpsNanoseconds");
+
+            expected = int64(631127294)*int64(1000000000) ...
+                + int64([366082; 367214; 368332])*int64(1000);
+            testCase.verifyEqual(recovered(1:3), expected, ...
+                'The time tag was collapsed into one double on the way in.');
+        end
+
         function graceFoImuAlignment_precision_theRotationIsProperOrthogonal(testCase)
             % 1e-15 bounds the orthogonality of a matrix given to fifteen
             % decimal digits: the products are three-term dot products of
@@ -1211,6 +1269,43 @@ classdef TestNavigation < matlab.unittest.TestCase
             testCase.verifyEqual(info.largestConingAngle, expected, ...
                 'RelTol', 1e-14, ...
                 'The uniform-grid coning weight is not 1/12.');
+        end
+
+        function integrateAttitudeIncrements_precision_aerospaceComposesBodyIncrements(testCase)
+            % THE SAME PROOF FOR THE INCREMENT PATH, which shares the loop's
+            % composition through composeRotationVectors. A constant body-z
+            % increment makes the coning term vanish, so the result must be
+            % rotationZ(0.2)*rotationX(0.3) under the aerospace preset; the
+            % wrong composition gives rotationX(0.3)*rotationZ(0.2).
+            aerospace = referenceSystem.attitudeConvention("aerospace");
+            stepCount = 100;
+            interval = 0.01;
+            rate = 0.2;
+            epoch = referenceSystem.daySecondToEpoch( ...
+                [repmat(60000, stepCount+1, 1), (0:stepCount).'*interval], "TAI");
+            deltaTheta = repmat([0; 0; rate*interval], 1, stepCount);
+            start = [sin(0.15); 0; 0; cos(0.15)];
+
+            q = referenceSystem.integrateAttitudeIncrements(start, deltaTheta, ...
+                epoch, 'Convention', aerospace);
+
+            % 1e-14: as in the rate-path test, 100 rounding-limited steps.
+            turned = rate*interval*stepCount;
+            R = referenceSystem.rotationFromQuaternion(q(:, end), ...
+                'Convention', aerospace);
+            testCase.verifyEqual(R, referenceSystem.rotationZ(turned) ...
+                *referenceSystem.rotationX(0.3), 'AbsTol', 1e-14, ...
+                'Under the Shuster product the body increment is not on the left.');
+
+            increment = [0; 0; sin(turned/2); cos(turned/2)];
+            composed = referenceSystem.multiplyQuaternions(increment, start, ...
+                'Convention', aerospace);
+            actual = q(:, end);
+            if actual.'*composed < 0
+                actual = -actual;
+            end
+            testCase.verifyEqual(actual, composed, 'AbsTol', 1e-14, ...
+                'The result is not exp(phi) (x)_S q0 under the aerospace preset.');
         end
 
     end

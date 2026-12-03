@@ -6,10 +6,14 @@ function [omega, info, convention] = angularVelocityFromRotationRate(R, Rdot, op
 %   THE BODY FRAME, that produces the given rate of the 3x3xN rotation R.
 %
 %   omega = angularVelocityFromRotationRate(R, Rdot, 'Resolution', "reference")
-%   resolves it in the navigation frame instead.
+%   resolves it in the navigation frame instead; "reference" names the frame
+%   R maps FROM, which is the navigation frame.
 %
 %   [omega, info] = angularVelocityFromRotationRate(R, Rdot) also returns how
 %   far the supplied pair was from a consistent rotation and rate.
+%
+%   [omega, info, convention] = angularVelocityFromRotationRate(...) also
+%   returns the convention used.
 %
 % INPUT ARGUMENTS
 %   Name   Size     Type     Units  Description
@@ -21,7 +25,9 @@ function [omega, info, convention] = angularVelocityFromRotationRate(R, Rdot, op
 % OPTIONAL NAME-VALUE ARGUMENTS
 %   Name         Size   Type     Default                Description
 %   ----         ----   ----     -------                -----------
-%   Resolution   1x1    string   "body"                 "body" or "reference".
+%   Resolution   1x1    string   "body"                 "body" or "reference"
+%                                                       (the navigation
+%                                                       frame).
 %   Convention   1x1    struct   attitudeConvention()   .sense is read.
 %
 % OUTPUT ARGUMENTS
@@ -32,7 +38,8 @@ function [omega, info, convention] = angularVelocityFromRotationRate(R, Rdot, op
 %   info                   1x1    struct   -        Diagnostics.
 %   .resolution            1x1    string   -        The frame omega is in.
 %   .symmetricResidual     1xN    double   1/s      Norm of the symmetric part
-%                                                   of Rdot*R', which is zero
+%                                                   of the recovered Omega
+%                                                   (see METHOD), which is zero
 %                                                   for a consistent pair and
 %                                                   is DISCARDED, not used.
 %   .orthogonalityResidual 1xN    double   -        max|R'R - I| per page.
@@ -62,11 +69,11 @@ function [omega, info, convention] = angularVelocityFromRotationRate(R, Rdot, op
 %   finite-differenced rate, and there is no threshold that is right for both
 %   an analytic rate and a differenced one.
 %
-%   THE INPUT IS NOT A PARTNER OPTION ON THE FORWARD FUNCTION. Section C.7
-%   rule 2 makes direction part of the name and admits no flag, and a shape
-%   test would not serve here either: a 3xN angular velocity and a 3x3xN rate
-%   are distinguishable only until N is 3, which is exactly the D65 ambiguity
-%   this toolbox refuses to resolve by inspection. Hence two files (D74).
+%   THE INPUT IS NOT A PARTNER OPTION ON THE FORWARD FUNCTION. In this
+%   toolbox direction is part of a function's name and never a flag, and a
+%   shape test would not serve here either: a 3xN angular velocity and a
+%   3x3xN rate are distinguishable only until N is 3, an ambiguity this
+%   toolbox refuses to resolve by inspection. Hence two files.
 %
 % ACCURACY
 %   Exact to machine precision for a consistent pair: one page product and a
@@ -86,8 +93,13 @@ function [omega, info, convention] = angularVelocityFromRotationRate(R, Rdot, op
 %   invariant applied to the terrestrial-to-celestial rotation.
 %
 % EXAMPLE
-%   [R, Rdot] = referenceSystem.rotationItrsToGcrs(t, 'Eop', eop);
-%   omega = referenceSystem.angularVelocityFromRotationRate(R, Rdot);
+%   convention = referenceSystem.attitudeConvention("aerospace");
+%   R = referenceSystem.rotationNavToBody([0.01; 0.02; 0.03], ...
+%       'Convention', convention);
+%   Rdot = referenceSystem.angularVelocityToRotationRate(R, [0.1; 0; 0], ...
+%       'Convention', convention);
+%   omega = referenceSystem.angularVelocityFromRotationRate(R, Rdot, ...
+%       'Convention', convention);          % [0.1; 0; 0], body resolved
 %
 % KEYWORDS
 %   strapdown, gyro, angular velocity, kinematics, attitude, rotation rate,

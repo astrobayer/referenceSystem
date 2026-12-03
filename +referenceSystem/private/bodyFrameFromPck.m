@@ -2,7 +2,8 @@ function [rotation, rightAscension, declination, primeMeridian] = ...
         bodyFrameFromPck(body, epoch, frameName, ephemeris, functionName)
 %BODYFRAMEFROMPCK Body-fixed frame from a furnished SPICE PCK.
 %
-%   [rotation, alpha0, delta0, w] = bodyFrameFromPck(body, epoch, frame, eph, name)
+%   [rotation, rightAscension, declination, primeMeridian] = ...
+%       bodyFrameFromPck(body, epoch, frameName, ephemeris, functionName)
 %
 %   PACKAGE-PRIVATE. The "pck" provider of bodyRotationElements and
 %   rotationIcrfToBodyFixed. It asks cspice_pxform for the rotation and derives

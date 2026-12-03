@@ -22,7 +22,8 @@ function [R, info] = rotationNavToBody(rollPitchYaw, options)
 % OPTIONAL NAME-VALUE ARGUMENTS
 %   Name         Size   Type     Default   Description
 %   ----         ----   ----     -------   -----------
-%   Convention   1x1    struct   none      REQUIRED. .localFrame, .sequence,
+%   Convention   1x1    struct   required  No default; see the calling form.
+%                                          .localFrame, .sequence,
 %                                          .rotationType and .sense are read.
 %   AngleUnit    1x1    string   "rad"     "rad" or "deg".
 %
@@ -45,22 +46,23 @@ function [R, info] = rotationNavToBody(rollPitchYaw, options)
 %   frames whose realization the caller supplies (a body frame is defined by
 %   its platform, a nav frame by its origin), so the toolbox validates the
 %   names and requires the defining parameters explicitly rather than
-%   defaulting them (section B.3).
+%   defaulting them.
 %
 %   WHY THE CONVENTION IS REQUIRED HERE AND OPTIONAL ELSEWHERE. Under ENU the
 %   third axis is Up and yaw increases from East towards North; under NED it is
 %   Down and yaw is the familiar heading clockwise from North. The two differ
 %   by more than a sign: the same three numbers describe two different
 %   attitudes, both orthogonal, both plausible, and nothing at runtime
-%   distinguishes them. That is decision D35's argument at its sharpest, so
-%   this is the one place the default is withdrawn. Pass
+%   distinguishes them. That is why this is the one place the default
+%   convention is withdrawn. Pass
 %   attitudeConvention("aerospace") for NED, attitudeConvention("geodetic")
 %   for ENU, and say which you mean.
 %
-%   The earth-fixed frame underlying the nav frame is whichever the caller
-%   supplied to rotationEcefToEnu or rotationEcefToNed - rigorously the ITRS if
-%   it came from rotationItrsToGcrs, and the GCRS is not involved at all. L4
-%   and L5 make no frame commitment of their own (section C.7).
+%   The navigation frame is the local-level frame of rotationEcefToEnu or
+%   rotationEcefToNed at the caller's origin, so its earth-fixed parent is the
+%   terrestrial frame the caller's coordinates are in - the ITRS for
+%   coordinates in an ITRF. The GCRS is not involved, and this function makes
+%   no frame commitment of its own.
 %
 % ACCURACY
 %   Exact to machine precision; the accuracy is that of rotationFromRollPitchYaw,

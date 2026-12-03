@@ -36,12 +36,21 @@ function [position, velocity, info] = barycentricBodyState(body, epoch, options)
 %   .origin             1x1    string   -      "solar system barycentre".
 %   .epochScale         1x1    string   -      "TDB", the scale evaluated.
 %   .positionError      1x1    double   m      RMS bound, from ephemerisBodies.
+%                                              NaN for "mice".
 %   .velocityError      1x1    double   m/s    RMS bound, from ephemerisBodies.
-%   .frameBiasApplied   1x1    logical  -      False for "sofa"; see ACCURACY.
+%                                              NaN for "mice".
+%   .frameBiasApplied   1x1    logical  -      True when the output is
+%                                              ICRF-aligned: always for
+%                                              "mice", whose kernels are
+%                                              ICRF already, so no bias
+%                                              rotation is applied. False for
+%                                              "sofa", where the planets are
+%                                              left on the J2000 mean
+%                                              equator. See ACCURACY.
 %
 % METHOD
 %   The function owns the frame and time-scale semantics and delegates the
-%   arithmetic, which is decision D26: TDB argument, BCRS orientation, SI units,
+%   arithmetic: TDB argument, BCRS orientation, SI units,
 %   epoch handling and the accuracy statement are the toolbox's competence; the
 %   evaluation of a planetary theory or an SPK segment is not.
 %
@@ -52,9 +61,9 @@ function [position, velocity, info] = barycentricBodyState(body, epoch, options)
 %   the MICE provider's, which is why the conversion is done rather than waved
 %   away.
 %
-%   Outputs are 3xN with one column per epoch, matching the L2 convention that
-%   applyRotation and rotationItrsToGcrs already use, NOT the Nx3 convention of
-%   L3 and L4 (decision D65). A body state is consumed next to a GCRS satellite
+%   Outputs are 3xN with one column per epoch, matching applyRotation and
+%   rotationItrsToGcrs, NOT the Nx3 rows of the coordinate conversions such
+%   as geodeticToCartesian. A body state is consumed next to a GCRS satellite
 %   vector, so it takes the shape of one.
 %
 % ACCURACY
@@ -69,8 +78,10 @@ function [position, velocity, info] = barycentricBodyState(body, epoch, options)
 %   500 km at Neptune against 158000 km - between one and three orders inside
 %   the model error for every planet. Applying the rotation would imply a
 %   precision the theory does not have while introducing a sign that nothing
-%   available here could check. The MICE provider returns ICRF directly and
-%   reports frameBiasApplied as true because the question does not arise.
+%   available here could check. The MICE provider evaluates in the SPICE
+%   'J2000' frame, which SPICE realises as the ICRF, so its output is already
+%   ICRF-aligned: frameBiasApplied is true there although no bias rotation is
+%   performed.
 %
 %   The velocity is per second of TDB. TDB is by construction a linear scaling
 %   of TCB chosen to track TT, so its second is an SI second at the geoid to
@@ -87,11 +98,14 @@ function [position, velocity, info] = barycentricBodyState(body, epoch, options)
 %       own error. Convert deliberately with convertTimeScale first.
 %   referenceSystem:barycentricBodyState:gatewayMissing
 %   referenceSystem:barycentricBodyState:providerNotAvailable
+%       Source "mice" with MICE (cspice_spkezr) not on the path.
 %   referenceSystem:barycentricBodyState:staleEphemeris
 %       Source "mice": the SPICE pool does not hold exactly the kernels the
 %       Ephemeris struct names - a later readEphemeris replaced them, or other
 %       code loaded an SPK beside them. Call readEphemeris again.
 %   referenceSystem:ephemerisBodies:unknownSource
+%   referenceSystem:ephemerisBodies:ephemerisRequired
+%       Source "mice" without an Ephemeris struct.
 %
 % WARNINGS
 %   referenceSystem:barycentricBodyState:outsideModelRange
@@ -128,8 +142,8 @@ function [position, velocity, info] = barycentricBodyState(body, epoch, options)
     end
 
     % The origin is the ONLY difference between this function and
-    % geocentricBodyState, and a second copy differing in one integer is what
-    % rev. 1.93 recorded going wrong three separate times in the C layer. The
+    % geocentricBodyState, and two copies differing in one integer is a
+    % pattern that went wrong three separate times in the C layer. The
     % two public files stay apart because their ACCURACY blocks make genuinely
     % different claims - a coordinate difference is not a barycentric state -
     % but the arithmetic is shared through the package-private helper.

@@ -28,11 +28,14 @@ function [rBcrs, vBcrs, info] = gcrsToBcrs(rGcrs, vGcrs, epoch, options)
 % OPTIONAL NAME-VALUE ARGUMENTS
 %   Name         Size   Type     Default     Description
 %   ----         ----   ----     -------     -----------
-%   Scale        1x1    string   NONE        Required. "tdbCompatible" (GCRS in
+%   Scale        1x1    string   required    "tdbCompatible" (GCRS in
 %                                            TT-compatible and BCRS in
 %                                            TDB-compatible units) or "none"
-%                                            (TCG and TCB). See ERRORS.
-%   Source       1x1    string   "sofa"      Ephemeris provider for U and V.
+%                                            (GCRS in TCG-compatible and BCRS
+%                                            in TCB-compatible units, no L_C
+%                                            scaling). See ERRORS.
+%   Source       1x1    string   "sofa"      Ephemeris provider for U, V and
+%                                            A.
 %   Ephemeris    1x1    struct   struct([])  Kernels, for Source "mice".
 %
 % OUTPUT ARGUMENTS
@@ -64,10 +67,11 @@ function [rBcrs, vBcrs, info] = gcrsToBcrs(rGcrs, vGcrs, epoch, options)
 %   THE FORWARD MAP IS THE RESOLUTION'S, AND THIS DIRECTION INVERTS IT. The
 %   resolution gives the GCRS vector X in terms of the BCRS separation r,
 %
-%       X = r + (1/c^2)[ (1/2) V (V.r) + w r + r (A.r) - (1/2) A |r|^2 ]
+%       X = r + (1/c^2)[ (1/2) V (V.r) + U r + r (A.r) - (1/2) A |r|^2 ]
 %
-%   with V and A the Earth's barycentric velocity and acceleration and w the
-%   external potential, plus L_C c^2 for "tdbCompatible". bcrsToGcrs applies it
+%   with V and A the Earth's barycentric velocity and acceleration and U the
+%   external potential at the geocentre (info.externalPotential), plus
+%   L_C c^2 for "tdbCompatible". bcrsToGcrs applies it
 %   in closed form; this function solves it by fixed-point iteration, because
 %   the acceleration terms are quadratic in r. The correction is 1.5e-8 of r,
 %   so two iterations leave roundoff.
@@ -75,14 +79,15 @@ function [rBcrs, vBcrs, info] = gcrsToBcrs(rGcrs, vGcrs, epoch, options)
 %   THE VELOCITY. Along a trajectory r(t), dX/dt follows from the map, and the
 %   GCRS rate is dX/dT = (dX/dt) / (dT/dt), with
 %
-%       dT/dt = 1 - (1/c^2)[ |V|^2/2 + w + A.r + V.rdot ]
+%       dT/dt = 1 - (1/c^2)[ |V|^2/2 + U + A.r + V.rdot ]
 %
 %   from the time part of the same resolution. Rates carry no L_C: the length
-%   and the time scalings cancel in a velocity. Terms in dw/dt and dA/dt are
+%   and the time scalings cancel in a velocity. Terms in dU/dt and dA/dt are
 %   dropped: 5.7e-28 m/s and 6.1e-13 m/s at GRACE altitude.
 %
-%   U and V come from barycentricBodyState and geocentricBodyState (Sun and
-%   Moon; the planets contribute at most 12 micrometres through U).
+%   V and A come from barycentricBodyState for the Earth, and U and A from
+%   geocentricBodyState for the Sun and Moon; the planets contribute at most
+%   12 micrometres through U.
 %
 % ACCURACY
 %   The Conventions state their own uncertainty for the position as below
@@ -110,6 +115,23 @@ function [rBcrs, vBcrs, info] = gcrsToBcrs(rGcrs, vGcrs, epoch, options)
 %   referenceSystem:gcrsToBcrs:unknownScale
 %   referenceSystem:gcrsToBcrs:sizeMismatch
 %   referenceSystem:barycentricBodyState:wrongScale
+%       Raised for a UT1 epoch.
+%   referenceSystem:barycentricBodyState:gatewayMissing
+%   referenceSystem:barycentricBodyState:providerNotAvailable
+%   referenceSystem:barycentricBodyState:staleEphemeris
+%   referenceSystem:geocentricBodyState:gatewayMissing
+%   referenceSystem:geocentricBodyState:providerNotAvailable
+%   referenceSystem:geocentricBodyState:staleEphemeris
+%   referenceSystem:ephemerisBodies:unknownSource
+%   referenceSystem:ephemerisBodies:ephemerisRequired
+%       From the Earth, Sun and Moon states that supply U, V and A; see
+%       barycentricBodyState for when each is raised.
+%
+% WARNINGS
+%   referenceSystem:barycentricBodyState:outsideModelRange
+%   referenceSystem:geocentricBodyState:outsideModelRange
+%   referenceSystem:geocentricBodyState:seriesNotConverged
+%       From the same body states.
 %
 % REFERENCES
 %   Soffel, M. et al., 2003, AJ 126, 2687, Appendix A (IAU 2000 Resolution
@@ -144,12 +166,10 @@ function [rBcrs, vBcrs, info] = gcrsToBcrs(rGcrs, vGcrs, epoch, options)
         options.Ephemeris struct = struct([])
     end
 
-    % REQUIRED, NOT OPTIONAL, AND THE SIZE IS CHECKED HERE INSTEAD.
-    % Giving this a default made it optional, and MATLAB forbids a
-    % REQUIRED argument (epoch) after an optional one - a hard
-    % arguments-block error that took out seven tests at once. It is
-    % now required and accepts [] for position only, which a (3,:)
-    % size constraint would reject because [] is 0-by-0.
+    % vGcrs IS REQUIRED AND ITS SIZE IS CHECKED HERE. It cannot have a
+    % default, because MATLAB forbids a required argument (epoch) after an
+    % optional one; it accepts [] for position only, which a (3,:) size
+    % constraint in the arguments block would reject as 0-by-0.
     if ~isempty(vGcrs) && size(vGcrs, 1) ~= 3
         error('referenceSystem:gcrsToBcrs:sizeMismatch', ...
             'vGcrs must have three rows or be empty; it has %d.', ...
@@ -158,10 +178,9 @@ function [rBcrs, vBcrs, info] = gcrsToBcrs(rGcrs, vGcrs, epoch, options)
 
     ingredient = bcrsTransform(epoch, options, options.Scale, "gcrsToBcrs");
 
-    % INFO IS THE DOCUMENTED OUTPUT AND THE INGREDIENTS ARE NOT. Returning
-    % bcrsTransform's struct directly leaked earthVelocity,
-    % earthAcceleration and cSquared into a field list the help does not
-    % list and a contract test does - which is the test doing its job.
+    % INFO CARRIES ONLY THE DOCUMENTED FIELDS. bcrsTransform's struct also
+    % holds earthVelocity, earthAcceleration and cSquared, which are
+    % internal ingredients and not part of the help's field list.
     info = struct( ...
         'scale', ingredient.scale, ...
         'scaleTerm', ingredient.scaleTerm, ...

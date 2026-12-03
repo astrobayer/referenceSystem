@@ -602,8 +602,17 @@ classdef TestEphemeris < matlab.unittest.TestCase
                     'The sets must accumulate: all includes orientation.');
                 testCase.verifyTrue(any(everything == "sb441-n16.bsp"), ...
                     '"all" must include the small bodies. It means all.');
-                testCase.verifyEqual(TestEphemeris.selectedKernels("smallBodies", "short"), ...
-                    everything, '"smallBodies" is a synonym of "all".');
+                % "smallBodies" is "all" without the legacy de421.bsp, which
+                % only "all" fetches (D134): the difference, at the same Span,
+                % is exactly that one file and nothing else.
+                smallBodies = TestEphemeris.selectedKernels("smallBodies", "short");
+                testCase.verifyTrue(any(smallBodies == "sb441-n16.bsp"), ...
+                    '"smallBodies" must include sb441-n16.bsp.');
+                testCase.verifyTrue(all(ismember(smallBodies, everything)), ...
+                    '"all" must include everything "smallBodies" fetches.');
+                onlyInAll = setdiff(everything, smallBodies);
+                testCase.verifyEqual(onlyInAll(:), "de421.bsp", ...
+                    '"all" minus "smallBodies" must be exactly de421.bsp.');
             end
 
             function downloadData_contract_spanSelectsOneIssueOrBothOnRequest(testCase)

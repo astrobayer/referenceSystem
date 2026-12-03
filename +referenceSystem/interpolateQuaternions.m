@@ -106,8 +106,8 @@ function [q, convention, info] = interpolateQuaternions(nodeQuaternion, ...
 %
 %   The exponential and logarithm of a unit quaternion are local functions here.
 %   They are the exponential map of the rotation group rather than quaternion
-%   algebra, they exist in no L4b function, and they are used by nothing but
-%   SQUAD (decision D73).
+%   algebra, no public function of this toolbox provides them, and nothing but
+%   SQUAD uses them.
 %
 %   TIME. The interval fractions come from secondsBetween, so the node and query
 %   epochs must share a time scale and the leap-second rule of that function
@@ -160,8 +160,12 @@ function [q, convention, info] = interpolateQuaternions(nodeQuaternion, ...
 %   star-camera attitude product this function is shaped for.
 %
 % EXAMPLE
-%   sca = referenceSystem.mjdToEpoch(mjdOfRecord, 'GPS');
-%   kbr = referenceSystem.mjdToEpoch(mjdOfSample, 'GPS');
+%   % Level-1B tags are integer GPS nanoseconds past 2000-01-01 12:00; build
+%   % the epochs from them, never from a fractional MJD, which loses 0.6 us.
+%   tag0 = int64(631152000)*int64(1000000000);          % 2020-01-01 12:00
+%   sca = referenceSystem.gpsNanosecondsToEpoch(tag0 + int64([0; 1; 2])*1e9);
+%   kbr = referenceSystem.gpsNanosecondsToEpoch(tag0 + int64([2e8; 1.5e9]));
+%   qSca1b = [1 0.99985 0.99939; 0 0.01745 0.03490; 0 0 0; 0 0 0];
 %   q = referenceSystem.interpolateQuaternions(qSca1b, sca, kbr, ...
 %       'Method', "squad");
 %
@@ -235,21 +239,12 @@ function [q, convention, info] = interpolateQuaternions(nodeQuaternion, ...
     if strcmp(convention.quaternion, "scalarLast")
         nodeQuaternion = nodeQuaternion([4 1 2 3], :);
     end
-    % THE CALLER'S SIGN IS RESTORED BEFORE THE CUMULATIVE PASS RUNS.
-    % normalizeQuaternion imposes the canonical q0 >= 0, and applying it
-    % first erased every sign flip the pass below exists to find: the pass
-    % was dead code and info.signFlipCount was structurally always zero.
-    % Run 1 of S5 caught it through TestOrbit. The hazard is the one this
-    % file already names for greatCircle - a second mechanism enforcing the
-    % same property - and it was upstream rather than downstream.
-    % Canonicalising is NOT equivalent to a cumulative pass: at q0 near zero
-    % it is a 180 degree rotation whose sign is a coin toss, which is
-    % precisely where continuity matters most.
-    normalized = referenceSystem.normalizeQuaternion(nodeQuaternion, ...
-        'Convention', internalConvention);
-    reversed = sum(normalized.*nodeQuaternion, 1) < 0;
-    normalized(:, reversed) = -normalized(:, reversed);
-    nodeQuaternion = normalized;
+    % THE CALLER'S SIGN IS KEPT THROUGH THE NORMALISATION. normalizeQuaternion
+    % imposes the canonical q0 >= 0, which would erase every sign flip the
+    % cumulative pass below exists to find. Canonicalising is NOT equivalent
+    % to that pass: at q0 near zero it is a 180 degree rotation whose sign is
+    % a coin toss, which is precisely where continuity matters most.
+    nodeQuaternion = normalizeKeepingSign(nodeQuaternion, internalConvention);
 
     pairDot = sum(nodeQuaternion(:, 2:end).*nodeQuaternion(:, 1:end-1), 1);
     stepSign = sign(pairDot);
@@ -290,11 +285,7 @@ function [q, convention, info] = interpolateQuaternions(nodeQuaternion, ...
         fallbackCount = fallbackCount + controlFallback + blendFallback;
     end
 
-    unsigned = referenceSystem.normalizeQuaternion(q, ...
-        'Convention', internalConvention);
-    reversed = sum(unsigned.*q, 1) < 0;
-    unsigned(:, reversed) = -unsigned(:, reversed);
-    q = unsigned;
+    q = normalizeKeepingSign(q, internalConvention);
 
     if strcmp(convention.quaternion, "scalarLast")
         q = q([2 3 4 1], :);
@@ -309,6 +300,19 @@ function [q, convention, info] = interpolateQuaternions(nodeQuaternion, ...
 end
 
 % -------------------------------------------------------------------------
+
+function q = normalizeKeepingSign(q, internalConvention)
+%NORMALIZEKEEPINGSIGN Unit norm from normalizeQuaternion, the caller's sign kept.
+%   normalizeQuaternion is the one implementation of the norm, and it also
+%   imposes q0 >= 0; that sign is undone column by column wherever it
+%   disagrees with the input, so the series stays continuous.
+
+    normalized = referenceSystem.normalizeQuaternion(q, ...
+        'Convention', internalConvention);
+    reversed = sum(normalized.*q, 1) < 0;
+    normalized(:, reversed) = -normalized(:, reversed);
+    q = normalized;
+end
 
 function [q, fallbackCount] = greatCircle(qFrom, qTo, fraction)
 %GREATCIRCLE Constant-rate interpolation along the shorter arc of two columns.
@@ -340,11 +344,13 @@ end
 function tangent = quaternionLogarithm(q)
 %QUATERNIONLOGARITHM Vector part of the logarithm of a scalar-first unit
 %   quaternion. Its norm is half the rotation angle, so the exponential below
-%   inverts it exactly. Used only by the SQUAD control points (D73).
+%   inverts it exactly. Used only by the SQUAD control points.
 
     vectorPart = q(2:4, :);
     vectorNorm = sqrt(sum(vectorPart.^2, 1));
     scale = zeros(size(vectorNorm));
+    % Below 1e-14 the rotation is the identity to rounding and the
+    % logarithm is taken as zero rather than 0/0.
     turning = vectorNorm > 1e-14;
     scale(turning) = atan2(vectorNorm(turning), q(1, turning))./ ...
         vectorNorm(turning);
@@ -357,6 +363,7 @@ function q = quaternionExponential(tangent)
 
     tangentNorm = sqrt(sum(tangent.^2, 1));
     scale = ones(size(tangentNorm));
+    % Below 1e-14, sin(x)/x is one to rounding; the limit avoids 0/0.
     turning = tangentNorm > 1e-14;
     scale(turning) = sin(tangentNorm(turning))./tangentNorm(turning);
     q = [cos(tangentNorm); tangent.*scale];

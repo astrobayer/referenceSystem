@@ -6,7 +6,8 @@ function bodies = ephemerisBodies(options)
 %
 %   This is the single authority for the mapping from a body NAME to the index
 %   the MEX gateway uses, to the NAIF identifier a kernel uses, and to the
-%   accuracy the provider achieves for that body (design principle 2).
+%   accuracy the provider achieves for that body. Keeping one authority
+%   means a body added or renumbered here is seen by every caller at once.
 %   barycentricBodyState and geocentricBodyState both resolve their body
 %   argument here rather than carrying a second copy of the list.
 %
@@ -19,7 +20,8 @@ function bodies = ephemerisBodies(options)
 %   Source       1x1     string    "sofa"    Provider: "sofa" or "mice".
 %   Ephemeris    1x1     struct    struct([]) Furnished kernel set from
 %                                            readEphemeris. Required for
-%                                            Source "mice", ignored otherwise.
+%                                            Source "mice"; with "sofa" it is
+%                                            not read and may be omitted.
 %
 % OUTPUT ARGUMENTS
 %   Name              Size   Type     Units  Description
@@ -29,7 +31,9 @@ function bodies = ephemerisBodies(options)
 %   .NaifId           Nx1    double   -      NAIF integer identifier of the body.
 %   .Model            Nx1    string   -      What actually produces the state.
 %   .PositionError    Nx1    double   m      Barycentric position error, RMS.
+%                                            NaN under "mice"; see ACCURACY.
 %   .VelocityError    Nx1    double   m/s    Barycentric velocity error, RMS.
+%                                            NaN under "mice".
 %   .BodyIndex        Nx1    double   -      Gateway index; do not use elsewhere.
 %
 % METHOD
@@ -58,9 +62,12 @@ function bodies = ephemerisBodies(options)
 %   defensible bound and a quadrature sum would be a flattering one.
 %
 % ACCURACY
-%   The figures are those published in the SOFA source headers, not estimates:
-%   iauEpv00 against DE405 over 1900-2100, iauPlan94 against DE200 over
-%   1960-2025, iauMoon98 against ELP/MPP02 over 1950-2100. Outside those
+%   Under "mice" PositionError and VelocityError are NaN: a kernel does not
+%   state its own accuracy, and readEphemeris does not invent one.
+%
+%   The SOFA figures are those published in the SOFA source headers, not
+%   estimates: iauEpv00 against DE405 over 1900-2100, iauPlan94 against DE200
+%   over 1960-2025, iauMoon98 against ELP/MPP02 over 1950-2100. Outside those
 %   intervals the errors grow and the gateway raises a status the calling
 %   function turns into a warning; iauEpv00 doubles by 1800 and 2200.
 %
@@ -78,12 +85,14 @@ function bodies = ephemerisBodies(options)
 %     ------------------  -------------------   ------------------   -------
 %     SOFA iauMoon98      ~10.7 km              1.0e-10 m/s2         inadequate
 %     JPL DE440, ~1 km    ~1 km                 9e-12 m/s2           adequate
-%     JPL DE440, ~1 m     ~1 m                  9e-15 m/s2           the target (D13)
+%     JPL DE440, ~1 m     ~1 m                  9e-15 m/s2           the target
 %
 %   The accelerometer noise floor is about 1e-10 m/s2/sqrt(Hz). The SOFA
-%   provider sits ON that floor and is supplied so that the toolbox works out
-%   of the box and for coarse, simulation and geometry work. Use the MICE
-%   provider for anything that will be compared against real observations.
+%   provider sits ON that floor and is supplied so that the toolbox works with
+%   no kernel download - it needs only the MEX gateway that
+%   setupReferenceSystem builds - and for coarse, simulation and geometry
+%   work. Use the MICE provider for anything that will be compared against
+%   real observations.
 %
 % ERRORS
 %   referenceSystem:ephemerisBodies:unknownSource

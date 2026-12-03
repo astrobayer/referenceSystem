@@ -14,9 +14,11 @@ function [R, info] = rotationGcrsToRsw(r, v, options)
 % INPUT ARGUMENTS
 %   Name   Size   Type     Units  Description
 %   ----   ----   ----     -----  -----------
-%   r      3xN    double   m      Inertial position, one state per COLUMN. The
-%                                 column layout is L2's and applyRotation's, not
-%                                 L4's row layout (decision D65).
+%   r      3xN    double   m      Inertial position, one state per COLUMN, as
+%                                 applyRotation takes it (the coordinate
+%                                 functions such as geodeticToCartesian take
+%                                 Nx3 rows instead). A single column is
+%                                 applied to every velocity.
 %   v      3xN    double   m/s    Inertial velocity, one state per column. A
 %                                 single column is applied to every position.
 %
@@ -55,10 +57,10 @@ function [R, info] = rotationGcrsToRsw(r, v, options)
 %
 %   ALONGTRACK IS NOT THE VELOCITY DIRECTION except on a circular orbit. It is
 %   the in-plane direction perpendicular to the radius, and it differs from the
-%   velocity by the flight path angle, which reaches 4.7 degrees at e = 0.1 and
-%   is zero only at apsis. Choosing RSW when NTW was meant is therefore a small,
-%   plausible and entirely silent error, which is why the two frames are named
-%   options and not a default.
+%   velocity by the flight path angle, whose largest value is asin(e), 5.74
+%   degrees at e = 0.1, and which is zero only at apsis. Choosing RSW when NTW
+%   was meant is therefore a small, plausible and entirely silent error, which
+%   is why the two frames are named options and not a default.
 %
 %   Row layout of the three frames:
 %
@@ -80,9 +82,10 @@ function [R, info] = rotationGcrsToRsw(r, v, options)
 %   DEGENERACY. r x v vanishes when the velocity is purely radial, which is a
 %   rectilinear trajectory rather than an orbit, and the cross-track direction
 %   is then undefined rather than merely ill conditioned. The function errors
-%   instead of returning a plausible triad built on rounding noise. The margin
-%   is reported in info.sineOfPlaneAngle so a caller integrating towards that
-%   condition can see it coming.
+%   instead of returning a plausible triad built on rounding noise, once
+%   |r x v| / (|r| |v|) falls below 1e-12. The margin is reported in
+%   info.sineOfPlaneAngle so a caller integrating towards that condition can
+%   see it coming.
 %
 % ACCURACY
 %   Exact to machine precision: three normalisations and two cross products, no
@@ -110,8 +113,10 @@ function [R, info] = rotationGcrsToRsw(r, v, options)
 %   line-of-sight and orbit frames used for the KBR and accelerometer products.
 %
 % EXAMPLE
+%   rGcrs = [6878137; 0; 0];                  % 500 km circular orbit
+%   vGcrs = [0; 5381; 5381];                  % 7.61 km/s, 45 deg inclination
 %   R = referenceSystem.rotationGcrsToRsw(rGcrs, vGcrs);
-%   residualRsw = referenceSystem.applyRotation(R, rGcrs - rReference);
+%   offsetRsw = referenceSystem.applyRotation(R, [10; 0; 0]);   % [10; 0; 0]
 %
 % KEYWORDS
 %   RSW, RTN, LVLH, NTW, orbit frame, radial, along-track, cross-track, nadir,
@@ -136,9 +141,9 @@ function [R, info] = rotationGcrsToRsw(r, v, options)
 
     if size(r, 1) ~= 3 || ~ismatrix(r)
         error('referenceSystem:rotationGcrsToRsw:wrongStateSize', ...
-            ['r must be 3xN, one state per column; it is %s. Layer L5 uses ', ...
-            'the column layout of L2 and applyRotation, not the row layout ', ...
-            'of L4 (decision D65).'], mat2str(size(r)));
+            ['r must be 3xN, one state per column; it is %s. A 3x3 array ', ...
+            'is three states. Transpose an Nx3 array of row vectors first.'], ...
+            mat2str(size(r)));
     end
     if size(v, 1) ~= 3 || ~ismatrix(v)
         error('referenceSystem:rotationGcrsToRsw:wrongStateSize', ...
@@ -172,8 +177,10 @@ function [R, info] = rotationGcrsToRsw(r, v, options)
     angularMomentum = cross(r, v, 1);
     momentumNorm = sqrt(sum(angularMomentum.^2, 1));
     sineOfPlaneAngle = momentumNorm./(positionNorm.*velocityNorm);
-    if any(sineOfPlaneAngle < 1e-12)
-        bad = find(sineOfPlaneAngle < 1e-12, 1);
+    % Below this sine the orbit normal is rounding noise, not geometry.
+    degeneracyThreshold = 1e-12;
+    if any(sineOfPlaneAngle < degeneracyThreshold)
+        bad = find(sineOfPlaneAngle < degeneracyThreshold, 1);
         error('referenceSystem:rotationGcrsToRsw:degenerateOrbitPlane', ...
             ['State %d has r x v within %.3e of zero relative to |r||v|: the ', ...
             'velocity is radial, the trajectory is rectilinear and the orbit ', ...
