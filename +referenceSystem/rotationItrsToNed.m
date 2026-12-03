@@ -1,11 +1,11 @@
-function R = rotationEcefToNed(origin, options)
-%ROTATIONECEFTONED Earth-fixed to local North-East-Down rotation.
+function R = rotationItrsToNed(origin, options)
+%ROTATIONITRSTONED ITRS (ECEF) to local North-East-Down rotation.
 %
-%   R = rotationEcefToNed(origin) returns the 3x3xN rotation from the earth-
-%   fixed frame to the local North-East-Down frame at each of the N geodetic
-%   origins.
+%   R = rotationItrsToNed(origin) returns the 3x3xN rotation from the ITRS,
+%   the earth-fixed frame commonly called ECEF, to the local North-East-Down
+%   frame at each of the N geodetic origins.
 %
-%   R = rotationEcefToNed(origin, 'AngleUnit', "deg")
+%   R = rotationItrsToNed(origin, 'AngleUnit', "deg")
 %
 % INPUT ARGUMENTS
 %   Name     Size          Type     Units    Description
@@ -30,7 +30,7 @@ function R = rotationEcefToNed(origin, options)
 %   The earth-fixed frame is the ITRS, commonly called ECEF; the inertial frame
 %   commonly called ECI is the GCRS and is not involved here.
 %
-%   Composed from elementary rotations, as rotationEcefToEnu:
+%   Composed from elementary rotations, as rotationItrsToEnu:
 %
 %       R = rotationY(-(latitude + pi/2)) * rotationZ(longitude)
 %
@@ -56,8 +56,8 @@ function R = rotationEcefToNed(origin, options)
 %   2.8e-16.
 %
 % ERRORS
-%   referenceSystem:rotationEcefToNed:wrongOriginSize
-%   referenceSystem:rotationEcefToNed:latitudeOutOfRange
+%   referenceSystem:rotationItrsToNed:wrongOriginSize
+%   referenceSystem:rotationItrsToNed:latitudeOutOfRange
 %
 % REFERENCES
 %   P. D. Groves (2013), Principles of GNSS, Inertial and Multisensor
@@ -65,14 +65,14 @@ function R = rotationEcefToNed(origin, options)
 %   W. Torge and J. Mueller (2012), Geodesy, 4th ed., Sect. 4.1.
 %
 % EXAMPLE
-%   R = referenceSystem.rotationEcefToNed([49.145 12.878], 'AngleUnit', "deg");
+%   R = referenceSystem.rotationItrsToNed([49.145 12.878], 'AngleUnit', "deg");
 %   ned = referenceSystem.applyRotation(R, [100; 0; 0]);
 %
 % KEYWORDS
 %   NED, North East Down, local level, navigation frame, ECEF, ECI, ITRS,
 %   GCRS, rotation
 %
-% See also ROTATIONECEFTOENU, ENUTONED, APPLYROTATION, ROTATIONY, ROTATIONZ.
+% See also ROTATIONITRSTOENU, ENUTONED, APPLYROTATION, ROTATIONY, ROTATIONZ.
 %
 % -------------------------------------------------------------------------
 % referenceSystem v7.0
@@ -89,7 +89,7 @@ function R = rotationEcefToNed(origin, options)
     end
 
     if ~ismatrix(origin) || (size(origin, 2) ~= 2 && size(origin, 2) ~= 3)
-        error('referenceSystem:rotationEcefToNed:wrongOriginSize', ...
+        error('referenceSystem:rotationItrsToNed:wrongOriginSize', ...
             ['origin must be Nx2 or Nx3, one origin per row as [lat lon] or ', ...
             '[lat lon h]; it is %s.'], mat2str(size(origin)));
     end
@@ -102,7 +102,7 @@ function R = rotationEcefToNed(origin, options)
     end
     if any(abs(latitude) > pi/2 + 1e-12)
         bad = find(abs(latitude) > pi/2 + 1e-12, 1);
-        error('referenceSystem:rotationEcefToNed:latitudeOutOfRange', ...
+        error('referenceSystem:rotationItrsToNed:latitudeOutOfRange', ...
             'Latitude of origin %d is %.6g rad, outside [-pi/2, pi/2].', ...
             bad, latitude(bad));
     end

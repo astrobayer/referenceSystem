@@ -13,9 +13,9 @@ function [q, convention] = invertQuaternion(q, options)
 %                                 named by the convention.
 %
 % OPTIONAL NAME-VALUE ARGUMENTS
-%   Name         Size   Type     Default                Description
-%   ----         ----   ----     -------                -----------
-%   Convention   1x1    struct   attitudeConvention()   .quaternion is read.
+%   Name         Size   Type            Default      Description
+%   ----         ----   ----            -------      -----------
+%   Convention   1x1    string|struct   "geodetic"   .quaternionOrder is read.
 %
 % OUTPUT ARGUMENTS
 %   Name         Size   Type     Units  Description
@@ -75,7 +75,7 @@ function [q, convention] = invertQuaternion(q, options)
 
     arguments
         q double {mustBeReal, mustBeFinite}
-        options.Convention (1,1) struct = referenceSystem.attitudeConvention()
+        options.Convention = "geodetic"
     end
 
     convention = referenceSystem.attitudeConvention(options.Convention);
@@ -96,7 +96,7 @@ function [q, convention] = invertQuaternion(q, options)
             'Quaternion %d has norm %.3e and has no inverse.', bad, norms(bad));
     end
 
-    if strcmp(convention.quaternion, "scalarLast")
+    if strcmp(convention.quaternionOrder, "scalarLast")
         vectorRow = [1 2 3];
     else
         vectorRow = [2 3 4];

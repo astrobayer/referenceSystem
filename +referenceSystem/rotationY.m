@@ -1,4 +1,4 @@
-function R = rotationY(angle, options)
+function [R, convention] = rotationY(angle, options)
 %ROTATIONY Elementary rotation about the y axis.
 %
 %   R = rotationY(angle) returns the 3x3xN frame rotation about the y axis
@@ -6,7 +6,10 @@ function R = rotationY(angle, options)
 %
 %   R = rotationY(angle, 'AngleUnit', "deg") takes the angles in degrees.
 %   R = rotationY(angle, 'Convention', c) selects the rotation sense from the
-%   convention struct; "vector" returns the transpose of "frame".
+%   convention, a preset name or struct; "vector" returns the transpose of
+%   "frame".
+%
+%   [R, convention] = rotationY(...) also returns the convention used.
 %
 % INPUT ARGUMENTS
 %   Name    Size   Type     Units    Description
@@ -16,15 +19,16 @@ function R = rotationY(angle, options)
 %                                    angles; the unit is set by 'AngleUnit'.
 %
 % OPTIONAL NAME-VALUE ARGUMENTS
-%   Name         Size   Type     Default                  Description
-%   ----         ----   ----     -------                  -----------
-%   AngleUnit    1x1    string   "rad"                    "rad" or "deg".
-%   Convention   1x1    struct   attitudeConvention()     Only .sense is read.
+%   Name         Size   Type            Default      Description
+%   ----         ----   ----            -------      -----------
+%   AngleUnit    1x1    string          "rad"        "rad" or "deg".
+%   Convention   1x1    string|struct   "geodetic"   Only .sense is read.
 %
 % OUTPUT ARGUMENTS
-%   Name   Size     Type     Units  Description
-%   ----   ----     ----     -----  -----------
-%   R      3x3xN    double   -      Rotation matrices, one page per angle.
+%   Name         Size     Type     Units  Description
+%   ----         ----     ----     -----  -----------
+%   R            3x3xN    double   -      Rotation matrices, one page per angle.
+%   convention   1x1      struct   -      The convention used.
 %
 % METHOD
 %   For the default frame (passive) sense the matrix is
@@ -84,7 +88,7 @@ function R = rotationY(angle, options)
         angle double {mustBeReal, mustBeFinite}
         options.AngleUnit (1,1) string {mustBeMember(options.AngleUnit, ...
             ["rad", "deg"])} = "rad"
-        options.Convention (1,1) struct = referenceSystem.attitudeConvention()
+        options.Convention = "geodetic"
     end
 
     if ~isempty(angle) && ~isvector(angle)

@@ -36,6 +36,10 @@ function status = teardownReferenceSystem(options)
 %                                                METHOD.
 %   .leftCurrentFolder   1x1    logical   -      Whether the current folder had
 %                                                to be changed.
+%   .previousFolder      1x1    string    -      The current folder when this
+%                                                function was called, whether
+%                                                or not it was left, so a
+%                                                caller can cd back to it.
 %   .removedFromPath     1xN    string    -      Path entries removed.
 %   .pathSaved           1x1    logical   -      True if savepath succeeded.
 %   .folderIsHeld        1x1    logical   -      Measured, see METHOD. Also
@@ -197,8 +201,9 @@ function status = teardownReferenceSystem(options)
     end
 
     % 2. a process cannot delete its own current directory on Windows
+    previousFolder = string(pwd);
     leftCurrentFolder = false;
-    if startsWith(string(pwd), toolboxRoot)
+    if startsWith(previousFolder, toolboxRoot)
         cd(fileparts(toolboxRoot));
         leftCurrentFolder = true;
     end
@@ -239,6 +244,7 @@ function status = teardownReferenceSystem(options)
         'mexStillLoaded', mexStillLoaded, ...
         'filesOpenInTree', filesOpenInTree, ...
         'leftCurrentFolder', leftCurrentFolder, ...
+        'previousFolder', previousFolder, ...
         'removedFromPath', removedFromPath, ...
         'pathSaved', pathSaved, ...
         'folderIsHeld', folderIsHeld, ...

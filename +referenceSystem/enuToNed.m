@@ -21,7 +21,7 @@ function ned = enuToNed(enu)
 %   P = [0 1 0; 1 0 0; 0 0 -1], which is its own inverse and has determinant +1:
 %   exchanging two axes contributes -1 and reversing the third another -1, so
 %   P is a proper rotation between two right-handed frames, and
-%   rotationEcefToNed = P*rotationEcefToEnu is proper as well.
+%   rotationItrsToNed = P*rotationItrsToEnu is proper as well.
 %
 %   ENU AND NED ARE DISTINCT FRAMES, NEVER A FLAG. This function and its
 %   partner nedToEnu exist as two names so that a call site says which frame
@@ -50,7 +50,7 @@ function ned = enuToNed(enu)
 % KEYWORDS
 %   ENU, NED, local level, navigation frame, axis exchange, topocentric
 %
-% See also NEDTOENU, ROTATIONECEFTONED, CARTESIANTOENU.
+% See also NEDTOENU, ROTATIONITRSTONED, CARTESIANTOENU.
 %
 % -------------------------------------------------------------------------
 % referenceSystem v7.0

@@ -15,19 +15,19 @@ function [angles, info] = eulerSequenceFromRotation(R, options)
 %                                   METHOD.
 %
 % OPTIONAL NAME-VALUE ARGUMENTS
-%   Name            Size   Type     Default                Description
-%   ----            ----   ----     -------                -----------
-%   AngleUnit       1x1    string   "rad"                  Unit of the output.
-%   Convention      1x1    struct   attitudeConvention()   .sequence,
-%                                                          .rotationType, .sense.
-%   LockTolerance   1x1    double   1e-7                   Gimbal-lock threshold,
-%                                                          dimensionless: compared
-%                                                          with the cosine
-%                                                          (Tait-Bryan) or sine
-%                                                          (proper Euler) of the
-%                                                          second angle. Not an
-%                                                          angle; AngleUnit does
-%                                                          not apply to it.
+%   Name            Size   Type            Default      Description
+%   ----            ----   ----            -------      -----------
+%   AngleUnit       1x1    string          "rad"        Unit of the output.
+%   Convention      1x1    string|struct   "geodetic"   .sequence,
+%                                                       .rotationType, .sense.
+%   LockTolerance   1x1    double          1e-7         Gimbal-lock threshold,
+%                                                       dimensionless: compared
+%                                                       with the cosine
+%                                                       (Tait-Bryan) or sine
+%                                                       (proper Euler) of the
+%                                                       second angle. Not an
+%                                                       angle; AngleUnit does
+%                                                       not apply to it.
 %
 % OUTPUT ARGUMENTS
 %   Name            Size   Type      Units    Description
@@ -152,7 +152,7 @@ function [angles, info] = eulerSequenceFromRotation(R, options)
         R double {mustBeReal, mustBeFinite}
         options.AngleUnit (1,1) string {mustBeMember(options.AngleUnit, ...
             ["rad", "deg"])} = "rad"
-        options.Convention (1,1) struct = referenceSystem.attitudeConvention()
+        options.Convention = "geodetic"
         options.LockTolerance (1,1) double {mustBePositive, mustBeFinite} = 1e-7
     end
 
@@ -190,13 +190,23 @@ function [angles, info] = eulerSequenceFromRotation(R, options)
     lockCount = sum(atLock);
     if lockCount > 0
         firstLock = find(atLock, 1);
+        % extractExtrinsic zeroes its third angle; the intrinsic order is that
+        % order reversed, so there the FIRST reported angle is the zero one.
+        if reversed
+            zeroAngle = "first";
+            carryingAngle = "third";
+        else
+            zeroAngle = "third";
+            carryingAngle = "first";
+        end
         warning('referenceSystem:eulerSequenceFromRotation:gimbalLock', ...
             ['%d of %d rotations are at gimbal lock for the %s %s sequence, ', ...
             'first at page %d. The first and third angles are not separately ', ...
-            'determined there; the third is reported as zero and their whole ', ...
-            'combination is carried by the first, so the matrix rebuilt from ', ...
+            'determined there; the %s is reported as zero and their whole ', ...
+            'combination is carried by the %s, so the matrix rebuilt from ', ...
             'these angles is still exact.'], lockCount, size(R, 3), ...
-            convention.rotationType, convention.sequence, firstLock);
+            convention.rotationType, convention.sequence, firstLock, ...
+            zeroAngle, carryingAngle);
     end
 
     if nargout >= 2

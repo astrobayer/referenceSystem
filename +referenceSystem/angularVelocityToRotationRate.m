@@ -27,15 +27,15 @@ function [Rdot, qdot, convention] = angularVelocityToRotationRate(R, omega, opti
 %                                         single column applies to every page.
 %
 % OPTIONAL NAME-VALUE ARGUMENTS
-%   Name         Size   Type     Default                Description
-%   ----         ----   ----     -------                -----------
-%   Resolution   1x1    string   "body"                 "body" or "reference":
-%                                                       the frame omega is
-%                                                       resolved in; the
-%                                                       reference frame is
-%                                                       the navigation frame.
-%   Convention   1x1    struct   attitudeConvention()   .sense and .quaternion
-%                                                       are read.
+%   Name         Size   Type            Default      Description
+%   ----         ----   ----            -------      -----------
+%   Resolution   1x1    string          "body"       "body" or "reference":
+%                                                    the frame omega is
+%                                                    resolved in; the
+%                                                    reference frame is
+%                                                    the navigation frame.
+%   Convention   1x1    string|struct   "geodetic"   .sense and .quaternionOrder
+%                                                    are read.
 %
 % OUTPUT ARGUMENTS
 %   Name         Size     Type     Units    Description
@@ -124,7 +124,7 @@ function [Rdot, qdot, convention] = angularVelocityToRotationRate(R, omega, opti
         omega double {mustBeReal, mustBeFinite}
         options.Resolution (1,1) string {mustBeMember(options.Resolution, ...
             ["body", "reference"])} = "body"
-        options.Convention (1,1) struct = referenceSystem.attitudeConvention()
+        options.Convention = "geodetic"
     end
 
     convention = referenceSystem.attitudeConvention(options.Convention);
@@ -187,7 +187,7 @@ function [Rdot, qdot, convention] = angularVelocityToRotationRate(R, omega, opti
     end
 
     q = referenceSystem.quaternionFromRotation(R, 'Convention', convention);
-    if strcmp(convention.quaternion, "scalarLast")
+    if strcmp(convention.quaternionOrder, "scalarLast")
         q = q([4 1 2 3], :);
     end
     if strcmp(options.Resolution, "body")
@@ -195,7 +195,7 @@ function [Rdot, qdot, convention] = angularVelocityToRotationRate(R, omega, opti
     else
         qdot = referenceResolvedRate(q, omega);
     end
-    if strcmp(convention.quaternion, "scalarLast")
+    if strcmp(convention.quaternionOrder, "scalarLast")
         qdot = qdot([2 3 4 1], :);
     end
 end

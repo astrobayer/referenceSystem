@@ -1,4 +1,4 @@
-function [q, convention, info] = interpolateQuaternions(nodeQuaternion, ...
+function [q, info, convention] = interpolateQuaternions(nodeQuaternion, ...
         nodeEpoch, queryEpoch, options)
 %INTERPOLATEQUATERNIONS Interpolate an attitude series to a vector of epochs.
 %
@@ -9,8 +9,8 @@ function [q, convention, info] = interpolateQuaternions(nodeQuaternion, ...
 %   q = interpolateQuaternions(..., 'Method', "squad") uses the cubic SQUAD
 %   interpolant instead, which is continuous in the angular rate at the nodes.
 %
-%   [q, convention, info] = interpolateQuaternions(...) also returns the
-%   convention the result is expressed in and what the interpolation did.
+%   [q, info, convention] = interpolateQuaternions(...) also returns what the
+%   interpolation did and the convention the result is expressed in.
 %
 % INPUT ARGUMENTS
 %   Name             Size   Type     Units  Description
@@ -25,10 +25,10 @@ function [q, convention, info] = interpolateQuaternions(nodeQuaternion, ...
 %                                           range.
 %
 % OPTIONAL NAME-VALUE ARGUMENTS
-%   Name         Size   Type     Default                Description
-%   ----         ----   ----     -------                -----------
-%   Method       1x1    string   "slerp"                "slerp" or "squad".
-%   Convention   1x1    struct   attitudeConvention()   Only .quaternion is read.
+%   Name         Size   Type            Default      Description
+%   ----         ----   ----            -------      -----------
+%   Method       1x1    string          "slerp"      "slerp" or "squad".
+%   Convention   1x1    string|struct   "geodetic"   Only .quaternionOrder is read.
 %
 % OUTPUT ARGUMENTS
 %   Name                   Size   Type     Units  Description
@@ -36,7 +36,6 @@ function [q, convention, info] = interpolateQuaternions(nodeQuaternion, ...
 %   q                      4xN    double   -      Interpolated unit quaternions,
 %                                                 SIGN CONTINUOUS along the
 %                                                 series, not forced to q0 >= 0.
-%   convention             1x1    struct   -      The convention used.
 %   info                   1x1    struct   -      Diagnostics.
 %   .method                1x1    string   -      The method that ran.
 %   .nodeCount             1x1    double   -      M.
@@ -48,6 +47,7 @@ function [q, convention, info] = interpolateQuaternions(nodeQuaternion, ...
 %                                                 pair was too close to separate,
 %                                                 evaluated by normalised linear
 %                                                 interpolation instead.
+%   convention             1x1    struct   -      The convention used.
 %
 % METHOD
 %   SIGN CONTINUITY FIRST, INTERPOLATION SECOND. A quaternion and its negative
@@ -93,7 +93,7 @@ function [q, convention, info] = interpolateQuaternions(nodeQuaternion, ...
 %   The nodes are still reproduced exactly, because u = 0 and u = 1 make the
 %   blend weight 2u(1-u) vanish.
 %
-%   ONLY .quaternion OF THE CONVENTION ENTERS. Interpolation is a geometric
+%   ONLY .quaternionOrder OF THE CONVENTION ENTERS. Interpolation is a geometric
 %   operation on the unit 3-sphere, so it depends on which row carries the
 %   scalar and on nothing else: .sense does not change a geodesic, and .product
 %   cancels out of the control-point construction, which is symmetric under the
@@ -187,7 +187,7 @@ function [q, convention, info] = interpolateQuaternions(nodeQuaternion, ...
         queryEpoch (1,1) struct
         options.Method (1,1) string {mustBeMember(options.Method, ...
             ["slerp", "squad"])} = "slerp"
-        options.Convention (1,1) struct = referenceSystem.attitudeConvention()
+        options.Convention = "geodetic"
     end
 
     convention = referenceSystem.attitudeConvention(options.Convention);
@@ -236,7 +236,7 @@ function [q, convention, info] = interpolateQuaternions(nodeQuaternion, ...
             nodeTime(end)-nodeTime(1), sum(outside), numel(queryTime));
     end
 
-    if strcmp(convention.quaternion, "scalarLast")
+    if strcmp(convention.quaternionOrder, "scalarLast")
         nodeQuaternion = nodeQuaternion([4 1 2 3], :);
     end
     % THE CALLER'S SIGN IS KEPT THROUGH THE NORMALISATION. normalizeQuaternion
@@ -287,7 +287,7 @@ function [q, convention, info] = interpolateQuaternions(nodeQuaternion, ...
 
     q = normalizeKeepingSign(q, internalConvention);
 
-    if strcmp(convention.quaternion, "scalarLast")
+    if strcmp(convention.quaternionOrder, "scalarLast")
         q = q([2 3 4 1], :);
     end
 

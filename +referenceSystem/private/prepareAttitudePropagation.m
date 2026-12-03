@@ -20,7 +20,7 @@ function [startQuaternion, step, sampleTime] = prepareAttitudePropagation( ...
 %   firstEpoch          1x1    struct   -      The first entry of epoch,
 %                                              normalised.
 %   convention          1x1    struct   -      Validated caller convention;
-%                                              .quaternion is read.
+%                                              .quaternionOrder is read.
 %   functionName        1x1    string   -      Public caller, for the identifier.
 %
 % OUTPUT ARGUMENTS
@@ -71,7 +71,7 @@ function [startQuaternion, step, sampleTime] = prepareAttitudePropagation( ...
     end
 
     startQuaternion = initialQuaternion;
-    if strcmp(convention.quaternion, "scalarLast")
+    if strcmp(convention.quaternionOrder, "scalarLast")
         startQuaternion = startQuaternion([4 1 2 3]);
     end
     startQuaternion = referenceSystem.normalizeQuaternion(startQuaternion, ...

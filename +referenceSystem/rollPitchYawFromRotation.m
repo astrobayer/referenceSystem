@@ -14,19 +14,19 @@ function [rollPitchYaw, info] = rollPitchYawFromRotation(R, options)
 %   R      3x3xN    double   -      Rotation matrices, one page per angle set.
 %
 % OPTIONAL NAME-VALUE ARGUMENTS
-%   Name            Size   Type     Default                Description
-%   ----            ----   ----     -------                -----------
-%   AngleUnit       1x1    string   "rad"                  Unit of the output.
-%   Convention      1x1    struct   attitudeConvention()   .sense is read.
-%                                                          .sequence must be
-%                                                          "ZYX" or "", and
-%                                                          .rotationType must be
-%                                                          "intrinsic".
-%   LockTolerance   1x1    double   1e-7                   Gimbal-lock threshold,
-%                                                          dimensionless: compared
-%                                                          with cos(pitch). Not an
-%                                                          angle; AngleUnit does
-%                                                          not apply to it.
+%   Name            Size   Type            Default      Description
+%   ----            ----   ----            -------      -----------
+%   AngleUnit       1x1    string          "rad"        Unit of the output.
+%   Convention      1x1    string|struct   "geodetic"   .sense is read.
+%                                                       .sequence must be
+%                                                       "ZYX" or "", and
+%                                                       .rotationType must be
+%                                                       "intrinsic".
+%   LockTolerance   1x1    double          1e-7         Gimbal-lock threshold,
+%                                                       dimensionless: compared
+%                                                       with cos(pitch). Not an
+%                                                       angle; AngleUnit does
+%                                                       not apply to it.
 %
 % OUTPUT ARGUMENTS
 %   Name           Size   Type     Units    Description
@@ -93,7 +93,7 @@ function [rollPitchYaw, info] = rollPitchYawFromRotation(R, options)
         R double {mustBeReal, mustBeFinite}
         options.AngleUnit (1,1) string {mustBeMember(options.AngleUnit, ...
             ["rad", "deg"])} = "rad"
-        options.Convention (1,1) struct = referenceSystem.attitudeConvention()
+        options.Convention = "geodetic"
         options.LockTolerance (1,1) double {mustBePositive, mustBeFinite} = 1e-7
     end
 
@@ -107,7 +107,9 @@ function [rollPitchYaw, info] = rollPitchYawFromRotation(R, options)
             || strcmp(convention.rotationType, "extrinsic")
         error('referenceSystem:rollPitchYawFromRotation:conventionMismatch', ...
             ['Roll, pitch and yaw are the intrinsic ZYX angles by definition, ', ...
-            'but the convention names %s %s.'], convention.rotationType, ...
+            'but the convention names %s %s. Use eulerSequenceFromRotation ', ...
+            'for that sequence, or a convention with .sequence = "ZYX" and ', ...
+            '.rotationType = "intrinsic" here.'], convention.rotationType, ...
             convention.sequence);
     end
 

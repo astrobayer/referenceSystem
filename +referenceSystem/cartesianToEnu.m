@@ -42,7 +42,7 @@ function enu = cartesianToEnu(cartesian, origin, options)
 %   convertItrf first if they are not, since a realization change is up to a
 %   few centimetres and this function has no way to notice one.
 %
-%   enu = R*(x - x0), with R from rotationEcefToEnu at the origin's geodetic
+%   enu = R*(x - x0), with R from rotationItrsToEnu at the origin's geodetic
 %   latitude and longitude.
 %
 %   THE ORIGIN IS SUPPLIED ONCE. Taking it twice - as a Cartesian X0, Y0, Z0 and
@@ -94,7 +94,7 @@ function enu = cartesianToEnu(cartesian, origin, options)
 %   ENU, East North Up, topocentric, local level, ECEF, ECI, ITRS, GCRS,
 %   baseline
 %
-% See also ENUTOCARTESIAN, ROTATIONECEFTOENU, ENUTOAZIMUTHELEVATION.
+% See also ENUTOCARTESIAN, ROTATIONITRSTOENU, ENUTOAZIMUTHELEVATION.
 %
 % -------------------------------------------------------------------------
 % referenceSystem v7.0

@@ -1,11 +1,11 @@
-function R = rotationEcefToEnu(origin, options)
-%ROTATIONECEFTOENU Earth-fixed to local East-North-Up rotation.
+function R = rotationItrsToEnu(origin, options)
+%ROTATIONITRSTOENU ITRS (ECEF) to local East-North-Up rotation.
 %
-%   R = rotationEcefToEnu(origin) returns the 3x3xN rotation from the earth-
-%   fixed frame to the local East-North-Up frame at each of the N geodetic
-%   origins.
+%   R = rotationItrsToEnu(origin) returns the 3x3xN rotation from the ITRS,
+%   the earth-fixed frame commonly called ECEF, to the local East-North-Up
+%   frame at each of the N geodetic origins.
 %
-%   R = rotationEcefToEnu(origin, 'AngleUnit', "deg")
+%   R = rotationItrsToEnu(origin, 'AngleUnit', "deg")
 %
 % INPUT ARGUMENTS
 %   Name     Size          Type     Units    Description
@@ -63,8 +63,8 @@ function R = rotationEcefToEnu(origin, options)
 %   explicit trigonometric matrix to 2.8e-16.
 %
 % ERRORS
-%   referenceSystem:rotationEcefToEnu:wrongOriginSize
-%   referenceSystem:rotationEcefToEnu:latitudeOutOfRange
+%   referenceSystem:rotationItrsToEnu:wrongOriginSize
+%   referenceSystem:rotationItrsToEnu:latitudeOutOfRange
 %
 % REFERENCES
 %   W. Torge and J. Mueller (2012), Geodesy, 4th ed., de Gruyter, Sect. 4.1.
@@ -76,14 +76,14 @@ function R = rotationEcefToEnu(origin, options)
 %       'AngleUnit', "deg");
 %   xyz = referenceSystem.geodeticToCartesian([50.0 13.5 1200], ...
 %       'AngleUnit', "deg");
-%   R = referenceSystem.rotationEcefToEnu([49.145 12.878], 'AngleUnit', "deg");
+%   R = referenceSystem.rotationItrsToEnu([49.145 12.878], 'AngleUnit', "deg");
 %   enu = referenceSystem.applyRotation(R, (xyz - xyz0).').';
 %
 % KEYWORDS
 %   ENU, East North Up, local level, topocentric, ECEF, ECI, ITRS, GCRS,
 %   rotation
 %
-% See also ROTATIONECEFTONED, CARTESIANTOENU, APPLYROTATION, ROTATIONX,
+% See also ROTATIONITRSTONED, CARTESIANTOENU, APPLYROTATION, ROTATIONX,
 %   ROTATIONZ.
 %
 % -------------------------------------------------------------------------
@@ -101,7 +101,7 @@ function R = rotationEcefToEnu(origin, options)
     end
 
     if ~ismatrix(origin) || (size(origin, 2) ~= 2 && size(origin, 2) ~= 3)
-        error('referenceSystem:rotationEcefToEnu:wrongOriginSize', ...
+        error('referenceSystem:rotationItrsToEnu:wrongOriginSize', ...
             ['origin must be Nx2 or Nx3, one origin per row as [lat lon] or ', ...
             '[lat lon h]; it is %s.'], mat2str(size(origin)));
     end
@@ -114,7 +114,7 @@ function R = rotationEcefToEnu(origin, options)
     end
     if any(abs(latitude) > pi/2 + 1e-12)
         bad = find(abs(latitude) > pi/2 + 1e-12, 1);
-        error('referenceSystem:rotationEcefToEnu:latitudeOutOfRange', ...
+        error('referenceSystem:rotationItrsToEnu:latitudeOutOfRange', ...
             'Latitude of origin %d is %.6g rad, outside [-pi/2, pi/2].', ...
             bad, latitude(bad));
     end

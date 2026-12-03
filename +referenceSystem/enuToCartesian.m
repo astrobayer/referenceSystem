@@ -63,7 +63,7 @@ function cartesian = enuToCartesian(enu, origin, options)
 % KEYWORDS
 %   ENU, East North Up, topocentric, local level, ECEF, ECI, ITRS, GCRS
 %
-% See also CARTESIANTOENU, ROTATIONECEFTOENU, AZIMUTHELEVATIONTOENU.
+% See also CARTESIANTOENU, ROTATIONITRSTOENU, AZIMUTHELEVATIONTOENU.
 %
 % -------------------------------------------------------------------------
 % referenceSystem v7.0

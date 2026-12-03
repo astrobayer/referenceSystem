@@ -30,18 +30,18 @@ function [q, info, convention] = integrateAttitude(initialQuaternion, omega, ...
 %                                              spacing need not be uniform.
 %
 % OPTIONAL NAME-VALUE ARGUMENTS
-%   Name              Size   Type     Default                Description
-%   ----              ----   ----     -------                -----------
-%   Method            1x1    string   "rotationVector"       "rotationVector"
-%                                                            or "quaternionRk4".
-%   Convention        1x1    struct   attitudeConvention()   .quaternion is
-%                                                            read; see METHOD.
-%   ConingCorrection  1x1    logical  true                   Include the coning
-%                                                            term. False is for
-%                                                            demonstrating its
-%                                                            effect, not for use.
-%   RenormalizeEvery  1x1    double   1                      Steps between
-%                                                            renormalisations.
+%   Name              Size   Type            Default            Description
+%   ----              ----   ----            -------            -----------
+%   Method            1x1    string          "rotationVector"   "rotationVector"
+%                                                               or "quaternionRk4".
+%   Convention        1x1    string|struct   "geodetic"         .quaternionOrder is
+%                                                               read; see METHOD.
+%   ConingCorrection  1x1    logical         true               Include the coning
+%                                                               term. False is for
+%                                                               demonstrating its
+%                                                               effect, not for use.
+%   RenormalizeEvery  1x1    double          1                  Steps between
+%                                                               renormalisations.
 %
 % OUTPUT ARGUMENTS
 %   Name                  Size   Type     Units  Description
@@ -201,7 +201,7 @@ function [q, info, convention] = integrateAttitude(initialQuaternion, omega, ...
         epoch (1,1) struct
         options.Method (1,1) string {mustBeMember(options.Method, ...
             ["rotationVector", "quaternionRk4"])} = "rotationVector"
-        options.Convention (1,1) struct = referenceSystem.attitudeConvention()
+        options.Convention = "geodetic"
         options.ConingCorrection (1,1) logical = true
         options.RenormalizeEvery (1,1) double {mustBeInteger, ...
             mustBeGreaterThanOrEqual(options.RenormalizeEvery, 1)} = 1
@@ -279,7 +279,7 @@ function [q, info, convention] = integrateAttitude(initialQuaternion, omega, ...
     % is deliberately NOT imposed, for the reason given in
     % interpolateQuaternions: it would reintroduce a discontinuity at every
     % passage through a 180 degree rotation.
-    if strcmp(convention.quaternion, "scalarLast")
+    if strcmp(convention.quaternionOrder, "scalarLast")
         q = q([2 3 4 1], :);
     end
 

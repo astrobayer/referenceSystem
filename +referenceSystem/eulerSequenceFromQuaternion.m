@@ -16,17 +16,17 @@ function [angles, info] = eulerSequenceFromQuaternion(q, options)
 %                                 not be exactly one.
 %
 % OPTIONAL NAME-VALUE ARGUMENTS
-%   Name            Size   Type     Default                Description
-%   ----            ----   ----     -------                -----------
-%   AngleUnit       1x1    string   "rad"                  Unit of the output.
-%   Convention      1x1    struct   attitudeConvention()   .sequence,
-%                                                          .rotationType, .sense,
-%                                                          .quaternion.
-%   LockTolerance   1x1    double   1e-7                   Gimbal-lock threshold,
-%                                                          dimensionless; as
-%                                                          eulerSequenceFromRotation.
-%                                                          Not an angle; AngleUnit
-%                                                          does not apply to it.
+%   Name            Size   Type            Default      Description
+%   ----            ----   ----            -------      -----------
+%   AngleUnit       1x1    string          "rad"        Unit of the output.
+%   Convention      1x1    string|struct   "geodetic"   .sequence,
+%                                                       .rotationType, .sense,
+%                                                       .quaternionOrder.
+%   LockTolerance   1x1    double          1e-7         Gimbal-lock threshold,
+%                                                       dimensionless; as
+%                                                       eulerSequenceFromRotation.
+%                                                       Not an angle; AngleUnit
+%                                                       does not apply to it.
 %
 % OUTPUT ARGUMENTS
 %   Name     Size   Type     Units    Description
@@ -92,7 +92,7 @@ function [angles, info] = eulerSequenceFromQuaternion(q, options)
         q double {mustBeReal, mustBeFinite}
         options.AngleUnit (1,1) string {mustBeMember(options.AngleUnit, ...
             ["rad", "deg"])} = "rad"
-        options.Convention (1,1) struct = referenceSystem.attitudeConvention()
+        options.Convention = "geodetic"
         options.LockTolerance (1,1) double {mustBePositive, mustBeFinite} = 1e-7
     end
 

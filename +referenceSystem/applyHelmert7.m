@@ -1,10 +1,11 @@
 function cartesian = applyHelmert7(cartesian, parameters, options)
 %APPLYHELMERT7 Seven-parameter similarity transformation, exact in both directions.
 %
-%   cartesian = applyHelmert7(cartesian, parameters, 'Convention', c, ...
-%   'Units', u) applies the seven-parameter (Bursa-Wolf) transformation to the
-%   Nx3 earth-fixed positions. The convention and the units are both required:
-%   neither can be guessed and both change the answer.
+%   cartesian = applyHelmert7(cartesian, parameters, 'HelmertConvention', c,
+%   'ParameterUnits', u) applies the seven-parameter (Bursa-Wolf)
+%   transformation to the Nx3 earth-fixed positions. The convention and the
+%   units are both required: neither can be guessed and both change the
+%   answer.
 %
 %   cartesian = applyHelmert7(..., 'Inverse', true) applies the exact inverse.
 %
@@ -12,28 +13,30 @@ function cartesian = applyHelmert7(cartesian, parameters, options)
 %   Name          Size   Type     Units      Description
 %   ----          ----   ----     -----      -----------
 %   cartesian     Nx3    double   m          Positions, one point per ROW,
-%                                            always in metres whatever 'Units'
-%                                            says.
-%   parameters    1x1    struct   see Units  Transformation parameters. Any
+%                                            always in metres whatever
+%                                            'ParameterUnits' says.
+%   parameters    1x1    struct   see below  Transformation parameters. Any
 %                                            other field is ignored; rate fields
 %                                            such as those of itrfParameters are
 %                                            NOT applied - use convertItrf for
 %                                            time-dependent ITRF parameters.
-%   .translation  1x3    double   see Units  Tx, Ty, Tz.
-%   .rotation     1x3    double   see Units  Rx, Ry, Rz.
-%   .scale        1x1    double   see Units  Scale correction s (model 1 + s).
+%   .translation  1x3    double   see below  Tx, Ty, Tz, in ParameterUnits.
+%   .rotation     1x3    double   see below  Rx, Ry, Rz, in ParameterUnits.
+%   .scale        1x1    double   see below  Scale correction s (model 1 + s),
+%                                            in ParameterUnits.
 %
 % OPTIONAL NAME-VALUE ARGUMENTS
-%   Name         Size   Type      Default    Description
-%   ----         ----   ----      -------    -----------
-%   Convention   1x1    string    REQUIRED   "positionVector" or
-%                                            "coordinateFrame".
-%   Units        1x1    string    REQUIRED   Units of the PARAMETER fields,
-%                                            not of cartesian: "si" (m, rad,
-%                                            1), "itrf" (mm, mas, ppb) or
-%                                            "datum" (m, arcsec, ppm).
-%   Inverse      1x1    logical   false      Solve the transformation instead of
-%                                            applying it.
+%   Name                Size   Type      Default    Description
+%   ----                ----   ----      -------    -----------
+%   HelmertConvention   1x1    string    REQUIRED   "positionVector" or
+%                                                   "coordinateFrame".
+%   ParameterUnits      1x1    string    REQUIRED   Units of the PARAMETER
+%                                                   fields, not of cartesian:
+%                                                   "si" (m, rad, 1), "itrf"
+%                                                   (mm, mas, ppb) or "datum"
+%                                                   (m, arcsec, ppm).
+%   Inverse             1x1    logical   false      Solve the transformation
+%                                                   instead of applying it.
 %
 % OUTPUT ARGUMENTS
 %   Name        Size   Type     Units  Description
@@ -106,8 +109,8 @@ function cartesian = applyHelmert7(cartesian, parameters, options)
 %
 % ERRORS
 %   referenceSystem:applyHelmert7:wrongPointSize
-%   referenceSystem:applyHelmert7:conventionRequired
-%   referenceSystem:applyHelmert7:unitsRequired
+%   referenceSystem:applyHelmert7:helmertConventionRequired
+%   referenceSystem:applyHelmert7:parameterUnitsRequired
 %   referenceSystem:applyHelmert7:missingParameter
 %   referenceSystem:applyHelmert7:rotationTooLarge
 %
@@ -120,8 +123,8 @@ function cartesian = applyHelmert7(cartesian, parameters, options)
 %   x = [-4052051.7643 4212836.2017 -2545106.0245];
 %   p = struct('translation', [0.06155 -0.01087 -0.04019], ...
 %       'rotation', [-0.0394924 -0.0327221 -0.0328979], 'scale', -0.009994);
-%   x = referenceSystem.applyHelmert7(x, p, 'Convention', "positionVector", ...
-%       'Units', "datum");
+%   x = referenceSystem.applyHelmert7(x, p, ...
+%       'HelmertConvention', "positionVector", 'ParameterUnits', "datum");
 %
 % KEYWORDS
 %   Helmert, Bursa-Wolf, seven parameter, similarity, datum, position vector,
@@ -140,10 +143,11 @@ function cartesian = applyHelmert7(cartesian, parameters, options)
     arguments
         cartesian double {mustBeReal, mustBeFinite}
         parameters (1,1) struct
-        options.Convention (1,1) string {mustBeMember(options.Convention, ...
+        options.HelmertConvention (1,1) string {mustBeMember( ...
+            options.HelmertConvention, ...
             ["positionVector", "coordinateFrame", ""])} = ""
-        options.Units (1,1) string {mustBeMember(options.Units, ...
-            ["si", "itrf", "datum", ""])} = ""
+        options.ParameterUnits (1,1) string {mustBeMember( ...
+            options.ParameterUnits, ["si", "itrf", "datum", ""])} = ""
         options.Inverse (1,1) logical = false
     end
 
@@ -152,17 +156,17 @@ function cartesian = applyHelmert7(cartesian, parameters, options)
             'cartesian must be Nx3, one point per row; it is %s.', ...
             mat2str(size(cartesian)));
     end
-    if strcmp(options.Convention, "")
-        error('referenceSystem:applyHelmert7:conventionRequired', ...
-            ['Convention must be named: "positionVector" (EPSG, IERS and the ', ...
+    if strcmp(options.HelmertConvention, "")
+        error('referenceSystem:applyHelmert7:helmertConventionRequired', ...
+            ['HelmertConvention must be named: "positionVector" (EPSG, IERS and the ', ...
             'IGN ITRF tables) or "coordinateFrame" (several national and ', ...
             'legacy sets). The two differ by the sign of all three rotations ', ...
             'and there is no default, because the wrong one is invisible in ', ...
             'the result.']);
     end
-    if strcmp(options.Units, "")
-        error('referenceSystem:applyHelmert7:unitsRequired', ...
-            ['Units must be named: "si" (m, rad, 1), "itrf" (mm, mas, ppb) ', ...
+    if strcmp(options.ParameterUnits, "")
+        error('referenceSystem:applyHelmert7:parameterUnitsRequired', ...
+            ['ParameterUnits must be named: "si" (m, rad, 1), "itrf" (mm, mas, ppb) ', ...
             'or "datum" (m, arcsec, ppm). The same seven numbers mean ', ...
             'different transformations in each.']);
     end
@@ -172,7 +176,7 @@ function cartesian = applyHelmert7(cartesian, parameters, options)
     requireField(parameters, "rotation");
     requireField(parameters, "scale");
 
-    [translation, rotation, scale] = toSiUnits(parameters, options.Units);
+    [translation, rotation, scale] = toSiUnits(parameters, options.ParameterUnits);
 
     arcsecond = pi/180/3600;
     if any(abs(rotation) > 100*arcsecond)
@@ -188,7 +192,7 @@ function cartesian = applyHelmert7(cartesian, parameters, options)
     R = [1, -rotation(3), rotation(2); ...
         rotation(3), 1, -rotation(1); ...
         -rotation(2), rotation(1), 1];
-    if strcmp(options.Convention, "coordinateFrame")
+    if strcmp(options.HelmertConvention, "coordinateFrame")
         R = R.';
     end
     M = (1 + scale)*R;

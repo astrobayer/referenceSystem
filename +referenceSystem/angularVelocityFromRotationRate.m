@@ -23,12 +23,12 @@ function [omega, info, convention] = angularVelocityFromRotationRate(R, Rdot, op
 %                                   single page applies to every rotation.
 %
 % OPTIONAL NAME-VALUE ARGUMENTS
-%   Name         Size   Type     Default                Description
-%   ----         ----   ----     -------                -----------
-%   Resolution   1x1    string   "body"                 "body" or "reference"
-%                                                       (the navigation
-%                                                       frame).
-%   Convention   1x1    struct   attitudeConvention()   .sense is read.
+%   Name         Size   Type            Default      Description
+%   ----         ----   ----            -------      -----------
+%   Resolution   1x1    string          "body"       "body" or "reference"
+%                                                    (the navigation
+%                                                    frame).
+%   Convention   1x1    string|struct   "geodetic"   .sense is read.
 %
 % OUTPUT ARGUMENTS
 %   Name                   Size   Type     Units    Description
@@ -118,7 +118,7 @@ function [omega, info, convention] = angularVelocityFromRotationRate(R, Rdot, op
         Rdot double {mustBeReal, mustBeFinite}
         options.Resolution (1,1) string {mustBeMember(options.Resolution, ...
             ["body", "reference"])} = "body"
-        options.Convention (1,1) struct = referenceSystem.attitudeConvention()
+        options.Convention = "geodetic"
     end
 
     convention = referenceSystem.attitudeConvention(options.Convention);

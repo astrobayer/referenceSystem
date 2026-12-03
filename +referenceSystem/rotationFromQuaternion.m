@@ -16,10 +16,10 @@ function [R, convention] = rotationFromQuaternion(q, options)
 %                                 The norm need not be exactly one; see METHOD.
 %
 % OPTIONAL NAME-VALUE ARGUMENTS
-%   Name         Size   Type     Default                Description
-%   ----         ----   ----     -------                -----------
-%   Convention   1x1    struct   attitudeConvention()   .sense and .quaternion
-%                                                       are read.
+%   Name         Size   Type            Default      Description
+%   ----         ----   ----            -------      -----------
+%   Convention   1x1    string|struct   "geodetic"   .sense and .quaternionOrder
+%                                                    are read.
 %
 % OUTPUT ARGUMENTS
 %   Name         Size     Type     Units  Description
@@ -90,7 +90,7 @@ function [R, convention] = rotationFromQuaternion(q, options)
 
     arguments
         q double {mustBeReal, mustBeFinite}
-        options.Convention (1,1) struct = referenceSystem.attitudeConvention()
+        options.Convention = "geodetic"
     end
 
     convention = referenceSystem.attitudeConvention(options.Convention);
@@ -100,7 +100,7 @@ function [R, convention] = rotationFromQuaternion(q, options)
             'q must be 4xN, one column per quaternion; it is %s.', ...
             mat2str(size(q)));
     end
-    if strcmp(convention.quaternion, "scalarLast")
+    if strcmp(convention.quaternionOrder, "scalarLast")
         q = q([4 1 2 3], :);
     end
 

@@ -91,10 +91,10 @@ you called rather than an internal one.</p>
 <p>Three naming decisions drive the whole table.</p>
 <ul>
 <li><b>Frames use the rigorous IERS names</b>: ITRS and GCRS, not ECEF and ECI.
-The engineering shorthand survives in <code>rotationEcefToEnu</code> and
-<code>rotationEcefToNed</code>, where the local-level context makes it
-unambiguous, and those two functions state the rigorous frame in their
-<code>METHOD</code> block. <code>lookfor ecef</code> finds them.</li>
+The local-level rotations follow the same rule: <code>rotationItrsToEnu</code>
+and <code>rotationItrsToNed</code> (named <code>rotationEcefToEnu</code> and
+<code>rotationEcefToNed</code> before v7.0) state in their help that the ITRS is
+the frame commonly called ECEF. <code>lookfor ecef</code> finds them.</li>
 <li><b>L4 is named by representation, not by frame</b>: the function converts a
 Cartesian triple to a geodetic one, and which frame that triple lives in is the
 caller's business.</li>
@@ -149,7 +149,7 @@ direction is the single <code>epochTo(epoch, format)</code>. This deletes the
     <td><code>ellipsoidalToOrthometric</code>, <code>orthometricToEllipsoidal</code></td>
     <td>Split; no direction flag.</td></tr>
 <tr><td><code>helmert7</code></td><td><code>applyHelmert7</code></td>
-    <td><code>'Convention'</code> and <code>'Units'</code> are now
+    <td><code>'HelmertConvention'</code> and <code>'ParameterUnits'</code> are now
         <b>required</b>: the two conventions are 3.6&nbsp;m apart at the test
         point and every wrong choice yields a plausible coordinate.</td></tr>
 <tr><td><code>molodensky</code></td><td><code>applyMolodensky</code></td>

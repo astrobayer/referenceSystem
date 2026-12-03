@@ -72,8 +72,8 @@
 %   enuToCartesian       - Local East-North-Up to earth-fixed Cartesian coordinates.
 %   enuToNed             - Local East-North-Up to local North-East-Down coordinates.
 %   nedToEnu             - Local North-East-Down to local East-North-Up coordinates.
-%   rotationEcefToEnu    - Earth-fixed to local East-North-Up rotation.
-%   rotationEcefToNed    - Earth-fixed to local North-East-Down rotation.
+%   rotationItrsToEnu    - ITRS (ECEF) to local East-North-Up rotation.
+%   rotationItrsToNed    - ITRS (ECEF) to local North-East-Down rotation.
 %   enuToAzimuthElevation - Local East-North-Up to azimuth, elevation and range.
 %   azimuthElevationToEnu - Azimuth, elevation and range to local East-North-Up.
 %   cartesianToSpherical - Cartesian to geocentric spherical coordinates.

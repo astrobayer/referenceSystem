@@ -14,10 +14,10 @@ function [q, convention] = quaternionFromRotation(R, options)
 %   R      3x3xN    double   -      Rotation matrices, one page per quaternion.
 %
 % OPTIONAL NAME-VALUE ARGUMENTS
-%   Name         Size   Type     Default                Description
-%   ----         ----   ----     -------                -----------
-%   Convention   1x1    struct   attitudeConvention()   .sense and .quaternion
-%                                                       are read.
+%   Name         Size   Type            Default      Description
+%   ----         ----   ----            -------      -----------
+%   Convention   1x1    string|struct   "geodetic"   .sense and .quaternionOrder
+%                                                    are read.
 %
 % OUTPUT ARGUMENTS
 %   Name         Size   Type     Units  Description
@@ -99,7 +99,7 @@ function [q, convention] = quaternionFromRotation(R, options)
 
     arguments
         R double {mustBeReal, mustBeFinite}
-        options.Convention (1,1) struct = referenceSystem.attitudeConvention()
+        options.Convention = "geodetic"
     end
 
     convention = referenceSystem.attitudeConvention(options.Convention);
@@ -175,7 +175,7 @@ function [q, convention] = quaternionFromRotation(R, options)
     % first; the same helper serves normalizeQuaternion.
     q = applyQuaternionSignRule(q, 1, [2 3 4]);
 
-    if strcmp(convention.quaternion, "scalarLast")
+    if strcmp(convention.quaternionOrder, "scalarLast")
         q = q([2 3 4 1], :);
     end
 end

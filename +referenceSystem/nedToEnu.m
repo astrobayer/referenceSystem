@@ -38,7 +38,7 @@ function enu = nedToEnu(ned)
 % KEYWORDS
 %   NED, ENU, local level, navigation frame, axis exchange, topocentric
 %
-% See also ENUTONED, ROTATIONECEFTOENU, ROTATIONECEFTONED.
+% See also ENUTONED, ROTATIONITRSTOENU, ROTATIONITRSTONED.
 %
 % -------------------------------------------------------------------------
 % referenceSystem v7.0

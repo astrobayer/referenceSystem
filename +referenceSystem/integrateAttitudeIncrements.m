@@ -32,17 +32,17 @@ function [q, info, convention] = integrateAttitudeIncrements(initialQuaternion, 
 %                                                 uniform.
 %
 % OPTIONAL NAME-VALUE ARGUMENTS
-%   Name              Size   Type     Default                Description
-%   ----              ----   ----     -------                -----------
-%   Convention        1x1    struct   attitudeConvention()   .quaternion is
-%                                                            read; see
-%                                                            integrateAttitude.
-%   ConingCorrection  1x1    logical  true                   Include the coning
-%                                                            term. False is for
-%                                                            demonstrating its
-%                                                            effect, not for use.
-%   RenormalizeEvery  1x1    double   1                      Steps between
-%                                                            renormalisations.
+%   Name              Size   Type            Default      Description
+%   ----              ----   ----            -------      -----------
+%   Convention        1x1    string|struct   "geodetic"   .quaternionOrder is
+%                                                         read; see
+%                                                         integrateAttitude.
+%   ConingCorrection  1x1    logical         true         Include the coning
+%                                                         term. False is for
+%                                                         demonstrating its
+%                                                         effect, not for use.
+%   RenormalizeEvery  1x1    double          1            Steps between
+%                                                         renormalisations.
 %
 % OUTPUT ARGUMENTS
 %   Name                       Size   Type      Units  Description
@@ -191,7 +191,7 @@ function [q, info, convention] = integrateAttitudeIncrements(initialQuaternion, 
         initialQuaternion double {mustBeReal, mustBeFinite}
         deltaTheta double {mustBeReal, mustBeFinite}
         epoch (1,1) struct
-        options.Convention (1,1) struct = referenceSystem.attitudeConvention()
+        options.Convention = "geodetic"
         options.ConingCorrection (1,1) logical = true
         options.RenormalizeEvery (1,1) double {mustBeInteger, ...
             mustBeGreaterThanOrEqual(options.RenormalizeEvery, 1)} = 1
@@ -245,7 +245,7 @@ function [q, info, convention] = integrateAttitudeIncrements(initialQuaternion, 
     [q, stepAngle] = composeRotationVectors(startQuaternion, ...
         rotationVector, options.RenormalizeEvery);
 
-    if strcmp(convention.quaternion, "scalarLast")
+    if strcmp(convention.quaternionOrder, "scalarLast")
         q = q([2 3 4 1], :);
     end
 

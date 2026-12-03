@@ -43,6 +43,14 @@ back = referenceSystem.convertItrf(stationItrf2020, "ITRF2020", "ITRF2008", ...
     epochDecimalYear);
 fprintf('round trip closure: %.3e m\n', norm(back - stationItrf2008));
 
+%% Through the dispatcher
+% convertCoordinates routes the same leg and names the decimal year
+% 'DecimalYear', so it cannot be mistaken for an epoch struct. A path that has
+% no realization edge refuses one rather than ignoring it.
+viaDispatcher = referenceSystem.convertCoordinates(stationItrf2008, ...
+    "ITRF2008", "ITRF2020", 'DecimalYear', epochDecimalYear);
+fprintf('dispatcher agrees to %.3e m\n', norm(viaDispatcher - stationItrf2020));
+
 %% And in geodetic coordinates
 % The default ellipsoid is GRS80, the ITRS ellipsoid of IERS Conventions Table
 % 1.2 - NOT WGS84, whose polar radius differs by 1.05e-4 m.

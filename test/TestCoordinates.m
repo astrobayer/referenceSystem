@@ -237,7 +237,7 @@ classdef TestCoordinates < matlab.unittest.TestCase
                 'The longitude is identical in the two systems.');
         end
 
-        function rotationEcefToEnu_reference_matchesTheExplicitMatrix(testCase)
+        function rotationItrsToEnu_reference_matchesTheExplicitMatrix(testCase)
             % The composed form against the trigonometric one written out. The
             % explicit matrix is the reference here precisely because the
             % implementation deliberately does not contain it.
@@ -250,7 +250,7 @@ classdef TestCoordinates < matlab.unittest.TestCase
                 cos(latitude)*cos(longitude), cos(latitude)*sin(longitude), ...
                 sin(latitude)];
 
-            R = referenceSystem.rotationEcefToEnu( ...
+            R = referenceSystem.rotationItrsToEnu( ...
                 TestCoordinates.StationGeodetic, 'AngleUnit', "deg");
 
             testCase.verifyEqual(R, expected, 'AbsTol', 1e-15);
@@ -417,13 +417,13 @@ classdef TestCoordinates < matlab.unittest.TestCase
             testCase.verifyEqual(fromCartesian, fromGeodetic, 'AbsTol', 1e-8);
         end
 
-        function rotationEcefToNed_precision_isAProperRotation(testCase)
+        function rotationItrsToNed_precision_isAProperRotation(testCase)
             % A determinant is a sum of six triple products of sines and cosines of order
             % unity, so 1e-14 is a few ulp of that sum. PROPER is the claim: an improper
             % rotation is a reflection and would still be orthogonal.
             rng(73);
             origin = [(rand(1, 50) - 0.5)*180; (rand(1, 50) - 0.5)*360].';
-            R = referenceSystem.rotationEcefToNed(origin, 'AngleUnit', "deg");
+            R = referenceSystem.rotationItrsToNed(origin, 'AngleUnit', "deg");
 
             residual = max(abs(pagemtimes(R, 'transpose', R, 'none') - ...
                 eye(3)), [], 'all');
@@ -449,7 +449,7 @@ classdef TestCoordinates < matlab.unittest.TestCase
                 TestCoordinates.StationGeodetic, 'AngleUnit', "deg");
             viaExchange = referenceSystem.enuToNed(enu);
 
-            R = referenceSystem.rotationEcefToNed( ...
+            R = referenceSystem.rotationItrsToNed( ...
                 TestCoordinates.StationGeodetic, 'AngleUnit', "deg");
             direct = (target - origin)*R.';
 
@@ -827,7 +827,7 @@ classdef TestCoordinates < matlab.unittest.TestCase
                 'The azimuth-elevation convention differs from the closed form.');
         end
 
-        function rotationEcefToNed_reference_matchesTheIndependentAssembly(testCase)
+        function rotationItrsToNed_reference_matchesTheIndependentAssembly(testCase)
             % At 48.5 N, 11.25 E. Row 1 is the North unit vector in earth-fixed
             % components, row 2 East, row 3 Down. Computed in Python from the
             % standard local-level triad. THE ROW ORDER IS THE CLAIM: the same
@@ -838,7 +838,7 @@ classdef TestCoordinates < matlab.unittest.TestCase
                 -1.95090322016128248e-01,  9.80785280403230431e-01,  0.00000000000000000e+00; ...
                 -6.49887989790074228e-01, -1.29270758580750655e-01, -7.48955720789002077e-01];
 
-            R = referenceSystem.rotationEcefToNed([48.5 11.25], 'AngleUnit', "deg");
+            R = referenceSystem.rotationItrsToNed([48.5 11.25], 'AngleUnit', "deg");
 
             % 1e-15 is a few ulp of unity: the entries are products of two
             % trigonometric functions of numbers of order unity, so the bound

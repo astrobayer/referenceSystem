@@ -1,10 +1,13 @@
 function digest = mexSourceDigest(toolboxRoot)
 %MEXSOURCEDIGEST Content digest of every C source the gateway is built from.
 %
-%   digest = mexSourceDigest(toolboxRoot) returns a number that changes when
-%   any byte of any file under mex/ changes, and when a file is added or
+%   digest = mexSourceDigest() returns a number that changes when any byte of
+%   any file under mex/ of this toolbox changes, and when a file is added or
 %   removed. It is what setupReferenceSystem uses to decide whether the
 %   compiled gateway is stale.
+%
+%   digest = mexSourceDigest(toolboxRoot) digests the mex/ folder of another
+%   distribution folder instead.
 %
 %   WHY NOT TIMESTAMPS
 %   ------------------
@@ -23,6 +26,9 @@ function digest = mexSourceDigest(toolboxRoot)
 %   Name          Size   Type     Units  Description
 %   ----          ----   ----     -----  -----------
 %   toolboxRoot   1x1    string   -      Distribution folder holding mex/.
+%                                        Optional; default the folder this
+%                                        toolbox is installed in, found from
+%                                        this file's own location.
 %
 % OUTPUT ARGUMENTS
 %   Name     Size   Type     Units  Description
@@ -64,8 +70,9 @@ function digest = mexSourceDigest(toolboxRoot)
 %   Handover section C.4 (MEX rules) and C.10 (installation).
 %
 % EXAMPLE
+%   digest = referenceSystem.mexSourceDigest();
 %   root = fileparts(fileparts(which('referenceSystem.mexInfo')));
-%   digest = referenceSystem.mexSourceDigest(root);
+%   sameDigest = referenceSystem.mexSourceDigest(root);
 %
 % KEYWORDS
 %   build, staleness, digest, checksum, MEX
@@ -79,7 +86,13 @@ function digest = mexSourceDigest(toolboxRoot)
 % -------------------------------------------------------------------------
 
     arguments
-        toolboxRoot (1,1) string
+        % "" stands for this toolbox; resolved below rather than in a default
+        % expression, which would be evaluated on every call.
+        toolboxRoot (1,1) string = ""
+    end
+
+    if strlength(toolboxRoot) == 0
+        toolboxRoot = string(fileparts(fileparts(mfilename('fullpath'))));
     end
 
     mexFolder = fullfile(toolboxRoot, 'mex');

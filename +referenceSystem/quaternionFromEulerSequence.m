@@ -14,12 +14,12 @@ function [q, convention] = quaternionFromEulerSequence(angles, options)
 %                                     axes, as for rotationFromEulerSequence.
 %
 % OPTIONAL NAME-VALUE ARGUMENTS
-%   Name         Size   Type     Default                Description
-%   ----         ----   ----     -------                -----------
-%   AngleUnit    1x1    string   "rad"                  "rad" or "deg".
-%   Convention   1x1    struct   attitudeConvention()   .sequence, .rotationType,
-%                                                       .sense, .quaternion and
-%                                                       .product are read.
+%   Name         Size   Type            Default      Description
+%   ----         ----   ----            -------      -----------
+%   AngleUnit    1x1    string          "rad"        "rad" or "deg".
+%   Convention   1x1    string|struct   "geodetic"   .sequence, .rotationType,
+%                                                    .sense, .quaternionOrder and
+%                                                    .product are read.
 %
 % OUTPUT ARGUMENTS
 %   Name         Size   Type     Units  Description
@@ -89,7 +89,7 @@ function [q, convention] = quaternionFromEulerSequence(angles, options)
         angles double {mustBeReal, mustBeFinite}
         options.AngleUnit (1,1) string {mustBeMember(options.AngleUnit, ...
             ["rad", "deg"])} = "rad"
-        options.Convention (1,1) struct = referenceSystem.attitudeConvention()
+        options.Convention = "geodetic"
     end
 
     convention = referenceSystem.attitudeConvention(options.Convention);
@@ -143,7 +143,7 @@ function q = elementaryQuaternion(axis, angle, convention)
     q(1, :) = cos(angle/2);
     q(1 + double(axis) - double('W'), :) = sin(angle/2);
 
-    if strcmp(convention.quaternion, "scalarLast")
+    if strcmp(convention.quaternionOrder, "scalarLast")
         q = q([2 3 4 1], :);
     end
 end

@@ -35,11 +35,11 @@ function [originCartesian, R] = resolveLocalOrigin(origin, nPoint, options, func
 % METHOD
 %   A geodetic origin is converted to Cartesian with geodeticToCartesian; a
 %   Cartesian origin is converted to geodetic with cartesianToGeodetic. The
-%   rotation is then rotationEcefToEnu at the geodetic origin, so position and
+%   rotation is then rotationItrsToEnu at the geodetic origin, so position and
 %   orientation always describe the same point.
 %
 % ACCURACY
-%   That of geodeticToCartesian, cartesianToGeodetic and rotationEcefToEnu; no
+%   That of geodeticToCartesian, cartesianToGeodetic and rotationItrsToEnu; no
 %   arithmetic is added here.
 %
 % ERRORS
@@ -56,7 +56,7 @@ function [originCartesian, R] = resolveLocalOrigin(origin, nPoint, options, func
 % KEYWORDS
 %   ENU, origin, local level, validation, private
 %
-% See also CARTESIANTOENU, ENUTOCARTESIAN, ROTATIONECEFTOENU.
+% See also CARTESIANTOENU, ENUTOCARTESIAN, ROTATIONITRSTOENU.
 %
 % -------------------------------------------------------------------------
 % referenceSystem v7.0
@@ -91,6 +91,6 @@ function [originCartesian, R] = resolveLocalOrigin(origin, nPoint, options, func
         angleUnit = "rad";
     end
 
-    R = referenceSystem.rotationEcefToEnu(originGeodetic, ...
+    R = referenceSystem.rotationItrsToEnu(originGeodetic, ...
         'AngleUnit', angleUnit);
 end

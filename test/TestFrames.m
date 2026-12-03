@@ -121,16 +121,16 @@ classdef TestFrames < matlab.unittest.TestCase
             p = TestFrames.helmertParameters();
 
             testCase.verifyError(@() referenceSystem.applyHelmert7( ...
-                TestFrames.HelmertPoint, p, 'Units', "datum"), ...
-                'referenceSystem:applyHelmert7:conventionRequired');
+                TestFrames.HelmertPoint, p, 'ParameterUnits', "datum"), ...
+                'referenceSystem:applyHelmert7:helmertConventionRequired');
         end
 
         function applyHelmert7_contract_requiresTheUnits(testCase)
             p = TestFrames.helmertParameters();
 
             testCase.verifyError(@() referenceSystem.applyHelmert7( ...
-                TestFrames.HelmertPoint, p, 'Convention', "positionVector"), ...
-                'referenceSystem:applyHelmert7:unitsRequired');
+                TestFrames.HelmertPoint, p, 'HelmertConvention', "positionVector"), ...
+                'referenceSystem:applyHelmert7:parameterUnitsRequired');
         end
 
         function applyHelmert7_contract_refusesALargeRotation(testCase)
@@ -138,8 +138,8 @@ classdef TestFrames < matlab.unittest.TestCase
             p.rotation = [200.0, 0.0, 0.0];
 
             testCase.verifyError(@() referenceSystem.applyHelmert7( ...
-                TestFrames.HelmertPoint, p, 'Convention', "positionVector", ...
-                'Units', "datum"), ...
+                TestFrames.HelmertPoint, p, 'HelmertConvention', "positionVector", ...
+                'ParameterUnits', "datum"), ...
                 'referenceSystem:applyHelmert7:rotationTooLarge');
         end
 
@@ -147,8 +147,8 @@ classdef TestFrames < matlab.unittest.TestCase
             p = rmfield(TestFrames.helmertParameters(), 'scale');
 
             testCase.verifyError(@() referenceSystem.applyHelmert7( ...
-                TestFrames.HelmertPoint, p, 'Convention', "positionVector", ...
-                'Units', "datum"), ...
+                TestFrames.HelmertPoint, p, 'HelmertConvention', "positionVector", ...
+                'ParameterUnits', "datum"), ...
                 'referenceSystem:applyHelmert7:missingParameter');
         end
 
@@ -272,10 +272,10 @@ classdef TestFrames < matlab.unittest.TestCase
 
             positionVector = referenceSystem.applyHelmert7( ...
                 TestFrames.HelmertPoint, p, ...
-                'Convention', "positionVector", 'Units', "datum");
+                'HelmertConvention', "positionVector", 'ParameterUnits', "datum");
             coordinateFrame = referenceSystem.applyHelmert7( ...
                 TestFrames.HelmertPoint, p, ...
-                'Convention', "coordinateFrame", 'Units', "datum");
+                'HelmertConvention', "coordinateFrame", 'ParameterUnits', "datum");
 
             testCase.verifyEqual(positionVector, ...
                 TestFrames.HelmertPositionVector, 'AbsTol', 1e-8);
@@ -295,9 +295,9 @@ classdef TestFrames < matlab.unittest.TestCase
             p = TestFrames.helmertParameters();
 
             asDatum = referenceSystem.applyHelmert7(TestFrames.HelmertPoint, ...
-                p, 'Convention', "positionVector", 'Units', "datum");
+                p, 'HelmertConvention', "positionVector", 'ParameterUnits', "datum");
             asItrf = referenceSystem.applyHelmert7(TestFrames.HelmertPoint, ...
-                p, 'Convention', "positionVector", 'Units', "itrf");
+                p, 'HelmertConvention', "positionVector", 'ParameterUnits', "itrf");
 
             testCase.verifyGreaterThan(norm(asDatum - asItrf), 1.0);
         end
@@ -309,7 +309,7 @@ classdef TestFrames < matlab.unittest.TestCase
             % Cartesian route by.
             geodetic = referenceSystem.applyMolodensky( ...
                 TestFrames.MolodenskyPoint, TestFrames.molodenskyShift(), ...
-                'Ellipsoid', "Hayford1924", 'AngleUnit', "deg");
+                'SourceEllipsoid', "Hayford1924", 'AngleUnit', "deg");
 
             testCase.verifyEqual(deg2rad(geodetic(1:2)), ...
                 TestFrames.MolodenskyResult(1:2), 'AbsTol', 1e-14);
@@ -373,9 +373,9 @@ classdef TestFrames < matlab.unittest.TestCase
             p.scale = 5.0;
 
             forward = referenceSystem.applyHelmert7(TestFrames.HelmertPoint, ...
-                p, 'Convention', "positionVector", 'Units', "datum");
+                p, 'HelmertConvention', "positionVector", 'ParameterUnits', "datum");
             exact = referenceSystem.applyHelmert7(forward, p, ...
-                'Convention', "positionVector", 'Units', "datum", ...
+                'HelmertConvention', "positionVector", 'ParameterUnits', "datum", ...
                 'Inverse', true);
 
             negated = p;
@@ -383,7 +383,7 @@ classdef TestFrames < matlab.unittest.TestCase
             negated.rotation = -p.rotation;
             negated.scale = -p.scale;
             byNegation = referenceSystem.applyHelmert7(forward, negated, ...
-                'Convention', "positionVector", 'Units', "datum");
+                'HelmertConvention', "positionVector", 'ParameterUnits', "datum");
 
             exactError = max(abs(exact - TestFrames.HelmertPoint));
             negationError = max(abs(byNegation - TestFrames.HelmertPoint));
@@ -406,9 +406,9 @@ classdef TestFrames < matlab.unittest.TestCase
 
             fromDatum = referenceSystem.applyHelmert7( ...
                 TestFrames.HelmertPoint, datum, ...
-                'Convention', "positionVector", 'Units', "datum");
+                'HelmertConvention', "positionVector", 'ParameterUnits', "datum");
             fromSi = referenceSystem.applyHelmert7(TestFrames.HelmertPoint, ...
-                si, 'Convention', "positionVector", 'Units', "si");
+                si, 'HelmertConvention', "positionVector", 'ParameterUnits', "si");
 
             testCase.verifyEqual(fromSi, fromDatum, 'AbsTol', 1e-9);
         end
@@ -424,7 +424,7 @@ classdef TestFrames < matlab.unittest.TestCase
             shift = TestFrames.molodenskyShift();
 
             approximate = referenceSystem.applyMolodensky(source, shift, ...
-                'Ellipsoid', "Hayford1924", 'AngleUnit', "deg");
+                'SourceEllipsoid', "Hayford1924", 'AngleUnit', "deg");
 
             % The exact route: Cartesian on the source ellipsoid, translate,
             % geodetic on the target ellipsoid.
@@ -456,9 +456,9 @@ classdef TestFrames < matlab.unittest.TestCase
 
             forward = referenceSystem.applyMolodensky( ...
                 TestFrames.MolodenskyPoint, shift, ...
-                'Ellipsoid', "Hayford1924", 'AngleUnit', "deg");
+                'SourceEllipsoid', "Hayford1924", 'AngleUnit', "deg");
             back = referenceSystem.applyMolodensky(forward, reverse, ...
-                'Ellipsoid', "WGS84", 'AngleUnit', "deg");
+                'SourceEllipsoid', "WGS84", 'AngleUnit', "deg");
 
             testCase.verifyEqual(back(3), TestFrames.MolodenskyPoint(3), ...
                 'AbsTol', 0.05);
@@ -507,11 +507,11 @@ classdef TestFrames < matlab.unittest.TestCase
             x = TestFrames.HelmertPoint + (rand(30, 3) - 0.5)*1e5;
             p = TestFrames.helmertParameters();
             batch = referenceSystem.applyHelmert7(x, p, ...
-                'Convention', "positionVector", 'Units', "datum");
+                'HelmertConvention', "positionVector", 'ParameterUnits', "datum");
 
             for k = 1:size(x, 1)
                 single = referenceSystem.applyHelmert7(x(k, :), p, ...
-                    'Convention', "positionVector", 'Units', "datum");
+                    'HelmertConvention', "positionVector", 'ParameterUnits', "datum");
                 % NOT AbsTol 0. Both calls run the same code; the only
                 % difference is that BLAS may block and sum a 30x3 by 3x3
                 % product differently from a 1x3 by 3x3 one, so bit-identity

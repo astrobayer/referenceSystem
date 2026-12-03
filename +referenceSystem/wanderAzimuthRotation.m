@@ -28,30 +28,30 @@ function [R, rates, info] = wanderAzimuthRotation(origin, wanderAngle, options)
 %                                                 every origin.
 %
 % OPTIONAL NAME-VALUE ARGUMENTS
-%   Name         Size          Type            Default                Description
-%   ----         ----          ----            -------                -----------
-%   Velocity     Nx2 or Nx3    double          zeros                  Ground
-%                                                                     velocity in
-%                                                                     the LOCAL
-%                                                                     LEVEL frame
-%                                                                     named by the
-%                                                                     convention,
-%                                                                     m/s. A third
-%                                                                     (vertical)
-%                                                                     column is
-%                                                                     accepted and
-%                                                                     not used.
-%   Ellipsoid    1x1           string|struct   "GRS80"                Name or
-%                                                                     struct.
-%   AngleUnit    1x1           string          "rad"                  Unit of the
-%                                                                     input angles.
-%   Convention   1x1           struct          attitudeConvention()   .localFrame
-%                                                                     selects ENU
-%                                                                     or NED;
-%                                                                     .sense
-%                                                                     "vector"
-%                                                                     returns R
-%                                                                     transposed.
+%   Name         Size          Type            Default      Description
+%   ----         ----          ----            -------      -----------
+%   Velocity     Nx2 or Nx3    double          zeros        Ground
+%                                                           velocity in
+%                                                           the LOCAL
+%                                                           LEVEL frame
+%                                                           named by the
+%                                                           convention,
+%                                                           m/s. A third
+%                                                           (vertical)
+%                                                           column is
+%                                                           accepted and
+%                                                           not used.
+%   Ellipsoid    1x1           string|struct   "GRS80"      Name or
+%                                                           struct.
+%   AngleUnit    1x1           string          "rad"        Unit of the
+%                                                           input angles.
+%   Convention   1x1           string|struct   "geodetic"   .localFrame
+%                                                           selects ENU
+%                                                           or NED;
+%                                                           .sense
+%                                                           "vector"
+%                                                           returns R
+%                                                           transposed.
 %
 % OUTPUT ARGUMENTS
 %   Name              Size     Type     Units    Description
@@ -90,8 +90,8 @@ function [R, rates, info] = wanderAzimuthRotation(origin, wanderAngle, options)
 %   THE FRAME. The wander frame is the local-level frame rotated about the
 %   local vertical by the wander angle, so
 %
-%       R = rotationZ(wanderAngle) * rotationEcefToEnu(origin)      (ENU)
-%       R = rotationZ(wanderAngle) * rotationEcefToNed(origin)      (NED)
+%       R = rotationZ(wanderAngle) * rotationItrsToEnu(origin)      (ENU)
+%       R = rotationZ(wanderAngle) * rotationItrsToNed(origin)      (NED)
 %
 %   in the frame (passive) sense, and the elementary rotation comes from
 %   rotationZ rather than being written out. Under ENU the third axis is Up and a
@@ -187,7 +187,7 @@ function [R, rates, info] = wanderAzimuthRotation(origin, wanderAngle, options)
 %   wander azimuth, free azimuth, local level, transport rate, earth rate,
 %   strapdown, inertial navigation, polar, ENU, NED, ECEF, ITRS
 %
-% See also ROTATIONECEFTOENU, ROTATIONECEFTONED, ROTATIONNAVTOBODY,
+% See also ROTATIONITRSTOENU, ROTATIONITRSTONED, ROTATIONNAVTOBODY,
 %   INTEGRATEATTITUDE, IERSCONSTANTS.
 %
 % -------------------------------------------------------------------------
@@ -203,7 +203,7 @@ function [R, rates, info] = wanderAzimuthRotation(origin, wanderAngle, options)
         options.Ellipsoid = "GRS80"
         options.AngleUnit (1,1) string {mustBeMember(options.AngleUnit, ...
             ["rad", "deg"])} = "rad"
-        options.Convention (1,1) struct = referenceSystem.attitudeConvention()
+        options.Convention = "geodetic"
     end
 
     convention = referenceSystem.attitudeConvention(options.Convention);
@@ -239,19 +239,19 @@ function [R, rates, info] = wanderAzimuthRotation(origin, wanderAngle, options)
     meridianRadius = a*(1 - e2)./verticalFactor.^3 + height;
 
     if isNed
-        localLevel = referenceSystem.rotationEcefToNed(origin(:, 1:2), ...
+        localLevel = referenceSystem.rotationItrsToNed(origin(:, 1:2), ...
             'AngleUnit', options.AngleUnit);
         northVelocity = velocity(:, 1);
         eastVelocity = velocity(:, 2);
     else
-        localLevel = referenceSystem.rotationEcefToEnu(origin(:, 1:2), ...
+        localLevel = referenceSystem.rotationItrsToEnu(origin(:, 1:2), ...
             'AngleUnit', options.AngleUnit);
         eastVelocity = velocity(:, 1);
         northVelocity = velocity(:, 2);
     end
 
     % THE COMPOSITION IS BUILT FRAME SENSE THROUGHOUT AND THE CALLER'S SENSE IS
-    % APPLIED ONCE, TO THE RESULT. rotationEcefToEnu and rotationEcefToNed are
+    % APPLIED ONCE, TO THE RESULT. rotationItrsToEnu and rotationItrsToNed are
     % frame-sense only - they offer no sense option - so driving rotationZ with
     % a vector-sense convention would multiply a transposed factor by an
     % untransposed one and yield a matrix that is still orthogonal, still unit

@@ -84,11 +84,11 @@ classdef TestOrbit < matlab.unittest.TestCase
             [node, nodeEpoch] = TestOrbit.spinSeries(5, 0:4);
             queryEpoch = TestOrbit.epochAt((0.5:1:3.5));
 
-            [q, convention, info] = referenceSystem.interpolateQuaternions( ...
+            [q, info, convention] = referenceSystem.interpolateQuaternions( ...
                 node, nodeEpoch, queryEpoch);
 
             testCase.verifySize(q, [4 4]);
-            testCase.verifyEqual(convention.quaternion, "scalarFirst");
+            testCase.verifyEqual(convention.quaternionOrder, "scalarFirst");
             testCase.verifyEqual(info.method, "slerp");
             testCase.verifyEqual(info.nodeCount, 5);
         end
@@ -274,9 +274,9 @@ classdef TestOrbit < matlab.unittest.TestCase
             nodeEpoch = TestOrbit.epochAt([0 1 2]);
             queryEpoch = TestOrbit.epochAt(0:0.25:2);
 
-            [clean, ~, cleanInfo] = referenceSystem.interpolateQuaternions( ...
+            [clean, cleanInfo] = referenceSystem.interpolateQuaternions( ...
                 node, nodeEpoch, queryEpoch);
-            [repaired, ~, repairedInfo] = ...
+            [repaired, repairedInfo] = ...
                 referenceSystem.interpolateQuaternions(flipped, nodeEpoch, ...
                 queryEpoch);
 
@@ -488,7 +488,7 @@ classdef TestOrbit < matlab.unittest.TestCase
             % flip those five and inject discontinuities into a series that
             % has none - which is what this function did to its nodes before
             % run 1 of S5. signFlipCount must therefore be zero.
-            [interpolated, ~, info] = referenceSystem.interpolateQuaternions( ...
+            [interpolated, info] = referenceSystem.interpolateQuaternions( ...
                 q(:, 1:2:end), TestOrbit.epochAt(0:2:10), ...
                 TestOrbit.epochAt(1:2:9));
 

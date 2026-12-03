@@ -20,12 +20,14 @@ function [R, info] = rotationNavToBody(rollPitchYaw, options)
 %                                           rotationFromRollPitchYaw.
 %
 % OPTIONAL NAME-VALUE ARGUMENTS
-%   Name         Size   Type     Default   Description
-%   ----         ----   ----     -------   -----------
-%   Convention   1x1    struct   required  No default; see the calling form.
-%                                          .localFrame, .sequence,
-%                                          .rotationType and .sense are read.
-%   AngleUnit    1x1    string   "rad"     "rad" or "deg".
+%   Name         Size   Type            Default   Description
+%   ----         ----   ----            -------   -----------
+%   Convention   1x1    string|struct   required  Preset name or convention
+%                                                 struct; no default, see the
+%                                                 calling form. .localFrame,
+%                                                 .sequence, .rotationType and
+%                                                 .sense are read.
+%   AngleUnit    1x1    string          "rad"     "rad" or "deg".
 %
 % OUTPUT ARGUMENTS
 %   Name          Size     Type     Units  Description
@@ -58,8 +60,8 @@ function [R, info] = rotationNavToBody(rollPitchYaw, options)
 %   attitudeConvention("aerospace") for NED, attitudeConvention("geodetic")
 %   for ENU, and say which you mean.
 %
-%   The navigation frame is the local-level frame of rotationEcefToEnu or
-%   rotationEcefToNed at the caller's origin, so its earth-fixed parent is the
+%   The navigation frame is the local-level frame of rotationItrsToEnu or
+%   rotationItrsToNed at the caller's origin, so its earth-fixed parent is the
 %   terrestrial frame the caller's coordinates are in - the ITRS for
 %   coordinates in an ITRF. The GCRS is not involved, and this function makes
 %   no frame commitment of its own.
@@ -85,15 +87,14 @@ function [R, info] = rotationNavToBody(rollPitchYaw, options)
 %   Integrated Navigation Systems, 2nd ed., Sect. 2.2.
 %
 % EXAMPLE
-%   convention = referenceSystem.attitudeConvention("aerospace");
 %   R = referenceSystem.rotationNavToBody([10; 20; 30], ...
-%       'Convention', convention, 'AngleUnit', "deg");
+%       'Convention', "aerospace", 'AngleUnit', "deg");
 %
 % KEYWORDS
 %   strapdown, attitude, roll, pitch, yaw, heading, body frame, navigation
 %   frame, NED, ENU, inertial navigation
 %
-% See also ROTATIONFROMROLLPITCHYAW, ROTATIONECEFTONED, ROTATIONECEFTOENU,
+% See also ROTATIONFROMROLLPITCHYAW, ROTATIONITRSTONED, ROTATIONITRSTOENU,
 %   ANGULARVELOCITYTOROTATIONRATE.
 %
 % -------------------------------------------------------------------------
@@ -104,17 +105,15 @@ function [R, info] = rotationNavToBody(rollPitchYaw, options)
 
     arguments
         rollPitchYaw double {mustBeReal, mustBeFinite}
-        options.Convention (1,1) struct = struct('source', "not supplied")
+        options.Convention = ""
         options.AngleUnit (1,1) string {mustBeMember(options.AngleUnit, ...
             ["rad", "deg"])} = "rad"
     end
 
-    % The sentinel is a struct with only .source, which no valid convention is:
-    % attitudeConvention requires all seven fields. Same pattern as D67's
-    % required 'Convention' and 'Units' on applyHelmert7.
-    if isscalar(fieldnames(options.Convention)) && ...
-            isfield(options.Convention, 'source') && ...
-            strcmp(options.Convention.source, "not supplied")
+    % The sentinel is the empty name, which no preset is. Same pattern as
+    % D67's required 'HelmertConvention' and 'ParameterUnits' on applyHelmert7.
+    if (isstring(options.Convention) || ischar(options.Convention)) && ...
+            all(strlength(string(options.Convention)) == 0)
         error('referenceSystem:rotationNavToBody:conventionRequired', ...
             ['Convention must be supplied. The ENU and NED local frames give ', ...
             'the same three angles two different meanings - under ENU the ', ...

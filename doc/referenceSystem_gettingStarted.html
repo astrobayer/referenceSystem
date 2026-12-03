@@ -125,7 +125,13 @@ data and functions consuming two objects compare them.</p>
 <pre>
 c = referenceSystem.attitudeConvention();             % geodetic default
 c = referenceSystem.attitudeConvention("aerospace");  % NED, scalar-last, Shuster
+c.quaternionOrder                                     % "scalarLast"
 </pre>
+
+<p>Every <code>'Convention'</code> option takes the preset name or the struct,
+so <code>'Convention', "aerospace"</code> and <code>'Convention', c</code> give
+identical results, and every function that builds or converts a rotation object
+returns the convention it used as its last output.</p>
 
 <h2 id="workflow">Workflows</h2>
 

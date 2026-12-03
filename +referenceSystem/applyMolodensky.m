@@ -8,8 +8,8 @@ function geodetic = applyMolodensky(geodetic, shift, options)
 %   geodeticToCartesian, applyHelmert7 and cartesianToGeodetic is exact and is
 %   what new work should use.
 %
-%   geodetic = applyMolodensky(geodetic, shift, 'Ellipsoid', e) names the
-%   SOURCE ellipsoid, the one the input coordinates are referred to; the
+%   geodetic = applyMolodensky(geodetic, shift, 'SourceEllipsoid', e) names
+%   the SOURCE ellipsoid, the one the input coordinates are referred to; the
 %   target ellipsoid follows from the shift.
 %
 % INPUT ARGUMENTS
@@ -25,13 +25,13 @@ function geodetic = applyMolodensky(geodetic, shift, options)
 %   .deltaFlattening        1x1    double   1          f(target) - f(source).
 %
 % OPTIONAL NAME-VALUE ARGUMENTS
-%   Name        Size   Type            Default   Description
-%   ----        ----   ----            -------   -----------
-%   Ellipsoid   1x1    string|struct   "GRS80"   SOURCE ellipsoid, the one the
-%                                                input coordinates are referred
-%                                                to.
-%   AngleUnit   1x1    string          "rad"     Unit of the input and output
-%                                                angles.
+%   Name              Size   Type            Default   Description
+%   ----              ----   ----            -------   -----------
+%   SourceEllipsoid   1x1    string|struct   "GRS80"   Ellipsoid the input
+%                                                      coordinates are referred
+%                                                      to.
+%   AngleUnit         1x1    string          "rad"     Unit of the input and
+%                                                      output angles.
 %
 % OUTPUT ARGUMENTS
 %   Name       Size   Type     Units      Description
@@ -67,7 +67,7 @@ function geodetic = applyMolodensky(geodetic, shift, options)
 %   THE INVERSE IS BY NEGATION, which is the standard reverse-Molodensky
 %   convention: call again with the target coordinates, the negated
 %   translation, the negated da and df, and the TARGET ellipsoid as
-%   'Ellipsoid'. It carries the same linearisation error as the forward step,
+%   'SourceEllipsoid'. It carries the same linearisation error as the forward step,
 %   and there is no exact inverse of this model because the model itself is
 %   linearised - which is the argument for the Cartesian route, not for a
 %   cleverer inverse.
@@ -100,8 +100,8 @@ function geodetic = applyMolodensky(geodetic, shift, options)
 %   referenceSystem:applyMolodensky:missingParameter
 %   referenceSystem:applyMolodensky:latitudeOutOfRange
 %   referenceSystem:applyMolodensky:invalidEllipsoid
-%       The Ellipsoid struct lacks a, f or e2, or the value is neither a name
-%       nor a struct.
+%       The SourceEllipsoid struct lacks a, f or e2, or the value is neither
+%       a name nor a struct.
 %
 % REFERENCES
 %   M. S. Molodensky, V. F. Eremeev, M. I. Yurkina (1962), Methods for Study of
@@ -116,7 +116,7 @@ function geodetic = applyMolodensky(geodetic, shift, options)
 %   s = struct('translation', [89.5 93.8 123.1], ...
 %       'deltaSemiMajorAxis', -251.0, 'deltaFlattening', -1.41927022558e-05);
 %   wgs = referenceSystem.applyMolodensky(ed50, s, ...
-%       'Ellipsoid', "Hayford1924", 'AngleUnit', "deg");
+%       'SourceEllipsoid', "Hayford1924", 'AngleUnit', "deg");
 %
 % KEYWORDS
 %   Molodensky, datum, geodetic shift, legacy, ED50, abridged, standard,
@@ -135,7 +135,7 @@ function geodetic = applyMolodensky(geodetic, shift, options)
     arguments
         geodetic double {mustBeReal, mustBeFinite}
         shift (1,1) struct
-        options.Ellipsoid = "GRS80"
+        options.SourceEllipsoid = "GRS80"
         options.AngleUnit (1,1) string {mustBeMember(options.AngleUnit, ...
             ["rad", "deg"])} = "rad"
     end
@@ -149,7 +149,7 @@ function geodetic = applyMolodensky(geodetic, shift, options)
     requireShiftField(shift, "deltaSemiMajorAxis");
     requireShiftField(shift, "deltaFlattening");
 
-    ellipsoid = resolveEllipsoid(options.Ellipsoid, {'a', 'f', 'e2'}, ...
+    ellipsoid = resolveEllipsoid(options.SourceEllipsoid, {'a', 'f', 'e2'}, ...
         "applyMolodensky");
 
     latitude = geodetic(:, 1);
