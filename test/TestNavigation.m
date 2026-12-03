@@ -16,7 +16,7 @@ classdef TestNavigation < matlab.unittest.TestCase
 %   explicitly; it must never import the package (handover section C.5 rule 4).
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 23:20 (CEST, UTC+02:00) - session S5, prompt P26
 % -------------------------------------------------------------------------
@@ -970,7 +970,7 @@ classdef TestNavigation < matlab.unittest.TestCase
             % count then comes back wrong. Built in int64 nanoseconds the
             % round trip through the split epoch is exact, so the bound is 0.
             imu = referenceSystem.readImu1b(testCase.imuFixture());
-            recovered = referenceSystem.epochTo(imu.epoch, "gpsNanoseconds");
+            recovered = referenceSystem.epochTo(imu.epoch, "j2000Nanoseconds");
 
             expected = int64(631127294)*int64(1000000000) ...
                 + int64([366082; 367214; 368332])*int64(1000);

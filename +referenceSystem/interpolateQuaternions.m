@@ -163,8 +163,8 @@ function [q, convention, info] = interpolateQuaternions(nodeQuaternion, ...
 %   % Level-1B tags are integer GPS nanoseconds past 2000-01-01 12:00; build
 %   % the epochs from them, never from a fractional MJD, which loses 0.6 us.
 %   tag0 = int64(631152000)*int64(1000000000);          % 2020-01-01 12:00
-%   sca = referenceSystem.gpsNanosecondsToEpoch(tag0 + int64([0; 1; 2])*1e9);
-%   kbr = referenceSystem.gpsNanosecondsToEpoch(tag0 + int64([2e8; 1.5e9]));
+%   sca = referenceSystem.j2000NanosecondsToEpoch(tag0 + int64([0; 1; 2])*1e9);
+%   kbr = referenceSystem.j2000NanosecondsToEpoch(tag0 + int64([2e8; 1.5e9]));
 %   qSca1b = [1 0.99985 0.99939; 0 0.01745 0.03490; 0 0 0; 0 0 0];
 %   q = referenceSystem.interpolateQuaternions(qSca1b, sca, kbr, ...
 %       'Method', "squad");
@@ -176,7 +176,7 @@ function [q, convention, info] = interpolateQuaternions(nodeQuaternion, ...
 % See also NORMALIZEQUATERNION, MULTIPLYQUATERNIONS, INVERTQUATERNION, SECONDSBETWEEN.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 21:35 (CEST, UTC+02:00) - session S5, prompt P14
 % -------------------------------------------------------------------------

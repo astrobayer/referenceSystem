@@ -1,13 +1,13 @@
-function span = gpsNanosecondSpan()
-%GPSNANOSECONDSPAN The int64 GPS-nanosecond representation and its exact span.
+function span = j2000NanosecondSpan()
+%J2000NANOSECONDSPAN The int64 GPS-nanosecond representation and its exact span.
 %
-%   span = gpsNanosecondSpan() returns the origin, the two scale factors and
+%   span = j2000NanosecondSpan() returns the origin, the two scale factors and
 %   the inclusive bounds of the int64 GPS-nanosecond representation, so that
 %   the inbound and the outbound converter describe ONE span rather than two
 %   that happen to agree today.
 %
 %   PACKAGE-PRIVATE, AND THE SINGLE AUTHORITY FOR THAT SPAN.
-%   gpsNanosecondsToEpoch bounds its argument with it and epochTo bounds the
+%   j2000NanosecondsToEpoch bounds its argument with it and epochTo bounds the
 %   epoch's day number with it. Neither holds a literal of its own: both
 %   DERIVE the bounds here from intmax("int64") and the origin, which is
 %   obligation O20 - two instruments deriving from one authority rather than
@@ -57,7 +57,7 @@ function span = gpsNanosecondSpan()
 %   only until noon. The span is MJD -55206 to MJD 158294, that is
 %   1707-09-24 to 2292-04-09, which is 292 years either side of the origin.
 %
-%   BOTH DIRECTIONS ARE HELD TO THE SAME TWO COUNTS. gpsNanosecondsToEpoch
+%   BOTH DIRECTIONS ARE HELD TO THE SAME TWO COUNTS. j2000NanosecondsToEpoch
 %   refuses a count outside [lowerNanosecond, upperNanosecond], and epochTo
 %   refuses an epoch whose count would fall outside it, so whatever one of
 %   them accepts the other also accepts. A bound on the day number alone is
@@ -79,16 +79,16 @@ function span = gpsNanosecondSpan()
 %   Handover section B.3 (the epoch struct) and decision D6.
 %
 % EXAMPLE
-%   span = gpsNanosecondSpan();
+%   span = j2000NanosecondSpan();
 %   assert(span.upperNanosecond > 0 && span.lowerNanosecond < 0);
 %
 % KEYWORDS
 %   GPS, nanoseconds, int64, epoch, overflow, saturation, span
 %
-% See also GPSNANOSECONDSTOEPOCH, EPOCHTO, IERSCONSTANTS.
+% See also J2000NANOSECONDSTOEPOCH, EPOCHTO, IERSCONSTANTS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-09-21 16:10 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------

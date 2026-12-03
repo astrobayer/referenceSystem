@@ -63,7 +63,7 @@ function [position, velocity, info] = bodyState(body, epoch, options, ...
 % See also BARYCENTRICBODYSTATE, GEOCENTRICBODYSTATE, EPHEMERISBODIES.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-28 10:40 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -87,7 +87,7 @@ function [position, velocity, info] = bodyState(body, epoch, options, ...
             'This function does not accept Delta UT1, and taking it as zero ', ...
             'is a silent error of up to 0.9 s - 27 km of Earth motion, five ', ...
             'times the provider''s own error. Convert deliberately with ', ...
-            'convertTimeScale(epoch, "TDB", DeltaUt1 = ...) first.']);
+            'convertTimeScale(epoch, "TDB", Dut1 = ...) first.']);
     end
     tdb = referenceSystem.convertTimeScale(epoch, "TDB");
 

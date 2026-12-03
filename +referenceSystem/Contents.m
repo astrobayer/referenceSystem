@@ -1,5 +1,5 @@
 % referenceSystem — Time systems, Earth orientation and coordinate transformations
-% Version 6.0.1  01-Dec-2026
+% Version 7.0.0  03-Dec-2026
 %
 %   Reference and time system transformations for satellite geodesy, built on
 %   the IERS Conventions (2010) and the IAU SOFA library. All functions live in
@@ -27,7 +27,7 @@
 %   datetimeToEpoch      - Epoch from a MATLAB datetime array.
 %   gpsWeekToEpoch       - Epoch from a GPS week number and seconds of week.
 %   j2000SecondsToEpoch  - Epoch from seconds elapsed since the J2000.0 epoch.
-%   gpsNanosecondsToEpoch - Epoch from int64 GPS nanoseconds past 2000-01-01 12:00.
+%   j2000NanosecondsToEpoch - Epoch from int64 GPS nanoseconds since 2000-01-01 12:00 GPS.
 %   epochTo              - Epoch to one of the six external representations.
 %   addSeconds           - Advance an epoch by seconds of its own time scale.
 %   secondsBetween       - Seconds elapsed from one epoch to another.
@@ -52,7 +52,7 @@
 %   earthRotationAngleRate - Rate of advance of the Earth rotation angle.
 %   earthRotationAngle   - Earth rotation angle and its rate of advance.
 %   greenwichSiderealTime - Greenwich mean or apparent sidereal time.
-%   equinoxNutationMatrix - Classical nutation-precession-bias matrix.
+%   rotationGcrsToTrueOfDate - Bias-precession-nutation matrix GCRS to true of date, IAU 2006/2000A.
 %   rotationGcrsToCirs   - Celestial-to-intermediate rotation from the CIP and CIO.
 %   rotationTirsToItrs   - Polar motion rotation from the pole coordinates.
 %   rotationItrsToGcrs   - Terrestrial-to-celestial rotation and its derivatives.
@@ -144,7 +144,7 @@
 %   that govern every function in this package.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 20:30 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------

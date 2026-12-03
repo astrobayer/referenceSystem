@@ -41,7 +41,7 @@ function correction = subdailyEopCorrection(epoch)
 %   v1 buried these inside its C rotation core, where they could not be
 %   inspected, tested or plotted from MATLAB, and defaulted them off. They are
 %   first-class functions here and handover approximation #5 makes them default
-%   on for the workflow - 'ApplyTidalCorrections', true in rotationItrsToGcrs,
+%   on for the workflow - 'ApplySubdailyCorrection', true in rotationItrsToGcrs,
 %   earthOrientationInterpolant and rotationItrsToGcrsPartials - because
 %   omitting them is a 15 mm error at the surface for GRACE-class work.
 %
@@ -123,7 +123,7 @@ function correction = subdailyEopCorrection(epoch)
 % See also INTERPOLATEEOP, ZONALTIDEEOPCORRECTION, READEOP.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-25 12:15 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------

@@ -3,7 +3,7 @@ function [X, Y, s] = cipCoordinates(epoch, options)
 %
 %   [X, Y, s] = cipCoordinates(epoch)
 %   [X, Y, s] = cipCoordinates(epoch, 'Eop', eopAtEpoch)
-%   [X, Y, s] = cipCoordinates(epoch, 'DeltaX', dX, 'DeltaY', dY, ...
+%   [X, Y, s] = cipCoordinates(epoch, 'DX', dX, 'DY', dY, ...
 %                              'CipModel', "IAU2006/2000A")
 %
 %   Returns the coordinates X and Y of the Celestial Intermediate Pole in the
@@ -25,19 +25,24 @@ function [X, Y, s] = cipCoordinates(epoch, options)
 %                                                      epochs. Supplies dX, dY
 %                                                      and meta.cipModel in one
 %                                                      argument.
-%   DeltaX        1x1 | Nx1   double          0        Observed dX in radians,
+%   DX            1x1 | Nx1   double          0        Observed dX in radians,
 %                                                      the quantity eop.dX,
 %                                                      when Eop is not given.
-%   DeltaY        1x1 | Nx1   double          0        Observed dY in radians,
+%   DY            1x1 | Nx1   double          0        Observed dY in radians,
 %                                                      the quantity eop.dY.
-%   CipModel      1x1         string          from Eop Precession-nutation
+%   CipModel      1x1         string          "auto"   Precession-nutation
 %                                                      model the offsets dX
 %                                                      and dY refer to, either
 %                                                      "IAU2006/2000A" or
-%                                                      "IAU2000A". "" takes
-%                                                      Eop.meta.cipModel.
-%                                                      Required whenever an
-%                                                      offset is non-zero.
+%                                                      "IAU2000A". "auto"
+%                                                      takes Eop.meta.cipModel;
+%                                                      with no Eop it is
+%                                                      allowed only while both
+%                                                      offsets are zero, where
+%                                                      IAU 2006/2000A is
+%                                                      evaluated. Any other
+%                                                      value is refused with
+%                                                      unknownCipModel.
 %
 % OUTPUT ARGUMENTS
 %   Name   Size   Type     Units  Description
@@ -141,7 +146,7 @@ function [X, Y, s] = cipCoordinates(epoch, options)
 %   EVALUATEINTERPOLANT.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-25 21:40 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -149,9 +154,9 @@ function [X, Y, s] = cipCoordinates(epoch, options)
     arguments
         epoch (1,1) struct
         options.Eop struct = struct([])
-        options.DeltaX (:,1) double = 0
-        options.DeltaY (:,1) double = 0
-        options.CipModel (1,1) string = ""
+        options.DX (:,1) double = 0
+        options.DY (:,1) double = 0
+        options.CipModel (1,1) string = "auto"
     end
 
     epoch = referenceSystem.normalizeEpoch(epoch);
@@ -188,11 +193,11 @@ function [deltaX, deltaY, cipModel] = localOffsets(options, epochCount)
 %   file, so nothing here calls a sibling (handover section C.5 rule 2).
 
     hasEop = ~isempty(options.Eop);
-    hasExplicit = any(options.DeltaX ~= 0) || any(options.DeltaY ~= 0);
+    hasExplicit = any(options.DX ~= 0) || any(options.DY ~= 0);
 
     if hasEop && hasExplicit
         error('referenceSystem:cipCoordinates:conflictingOffsets', ...
-            ['Both an Eop struct and explicit DeltaX or DeltaY were given. ', ...
+            ['Both an Eop struct and explicit DX or DY were given. ', ...
             'Supply one or the other, so that there is no question which ', ...
             'set of offsets reached the model.']);
     end
@@ -201,20 +206,20 @@ function [deltaX, deltaY, cipModel] = localOffsets(options, epochCount)
     if hasEop
         deltaX = options.Eop.dX;
         deltaY = options.Eop.dY;
-        if modelName == "" && isfield(options.Eop, 'meta') && ...
+        if modelName == "auto" && isfield(options.Eop, 'meta') && ...
                 isfield(options.Eop.meta, 'cipModel')
             modelName = string(options.Eop.meta.cipModel);
         end
     else
-        deltaX = options.DeltaX;
-        deltaY = options.DeltaY;
+        deltaX = options.DX;
+        deltaY = options.DY;
     end
 
-    deltaX = localBroadcast(deltaX, epochCount, "DeltaX");
-    deltaY = localBroadcast(deltaY, epochCount, "DeltaY");
+    deltaX = localBroadcast(deltaX, epochCount, "DX");
+    deltaY = localBroadcast(deltaY, epochCount, "DY");
 
     if any(deltaX ~= 0) || any(deltaY ~= 0)
-        if modelName == ""
+        if modelName == "auto"
             error('referenceSystem:cipCoordinates:cipModelRequired', ...
                 ['Pole offsets were supplied but the model they are ', ...
                 'referred to is unknown. Set CipModel, or pass an Eop ', ...
@@ -223,7 +228,7 @@ function [deltaX, deltaY, cipModel] = localOffsets(options, epochCount)
                 '135 microarcseconds at 2025, which is 4 mm at the surface ', ...
                 'and produces a rotation that looks entirely healthy.']);
         end
-    elseif modelName == ""
+    elseif modelName == "auto"
         % No offsets, so the frame of the offsets cannot matter. Pick the model
         % actually evaluated rather than erroring on a question with no content.
         modelName = "IAU2006/2000A";
@@ -237,8 +242,9 @@ function [deltaX, deltaY, cipModel] = localOffsets(options, epochCount)
         otherwise
             error('referenceSystem:cipCoordinates:unknownCipModel', ...
                 ['CipModel is "%s"; it must be "IAU2006/2000A" or ', ...
-                '"IAU2000A". These are the two frames an IERS series ', ...
-                'publishes its celestial pole offsets in.'], modelName);
+                '"IAU2000A", or "auto" to take it from the Eop struct. These ', ...
+                'are the two frames an IERS series publishes its celestial ', ...
+                'pole offsets in.'], modelName);
     end
 end
 

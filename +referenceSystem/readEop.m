@@ -188,6 +188,7 @@ function [eop, info] = readEop(file, options)
 %   millimetre level use a C04 series, which is a consistent reprocessing.
 %
 % ERRORS
+%   referenceSystem:readEop:fileNotFound
 %   referenceSystem:readEop:unknownFormat
 %   referenceSystem:readEop:noData
 %   referenceSystem:readEop:notMonotonic
@@ -216,13 +217,13 @@ function [eop, info] = readEop(file, options)
 % See also INTERPOLATEEOP, DOWNLOADDATA, SUBDAILYEOPCORRECTION.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-25 11:20 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
     arguments
-        file (1,1) string {mustBeFile}
+        file (1,1) string
         options.Format (1,1) string {mustBeMember(options.Format, ...
             ["auto", "EOP 14 C04", "EOP 20 C04", "EOP 20 C04 dPsiDEpsilon", ...
             "finals2000A"])} = "auto"
@@ -233,6 +234,14 @@ function [eop, info] = readEop(file, options)
     end
 
     startTime = tic;
+    % Checked here rather than by mustBeFile, so that the refusal carries an
+    % identifier of this function and says where the file was looked for.
+    if ~isfile(file)
+        error('referenceSystem:readEop:fileNotFound', ...
+            ['No EOP series file "%s". The path is taken as given, absolute ', ...
+            'or relative to the current folder "%s"; the MATLAB path and the ', ...
+            'data pool are not searched.'], file, pwd);
+    end
     registry = localFormatRegistry();
     headerText = localReadHead(file);
 

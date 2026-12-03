@@ -56,7 +56,7 @@ function rejectLeapCrossing(epoch, offset, functionName)
 % See also ADDSECONDS, SECONDSBETWEEN, LEAPSECONDTABLE.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-12-03 12:10 (CET, UTC+01:00)
 % -------------------------------------------------------------------------
@@ -72,7 +72,7 @@ function rejectLeapCrossing(epoch, offset, functionName)
     endDay = epoch.day + floor((utcSecond + offset)/secondsPerDay);
 
     leapTable = referenceSystem.leapSecondTable("list");
-    stepDay = leapTable.mjd;
+    stepDay = leapTable.stepDay;
 
     low = min(startDay, endDay);
     high = max(startDay, endDay);

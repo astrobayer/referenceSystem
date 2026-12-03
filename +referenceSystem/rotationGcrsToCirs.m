@@ -56,9 +56,9 @@ function Q = rotationGcrsToCirs(X, Y, s)
 %
 %   Consistency with the classical equinox route, which is the independent
 %   check that this is the right matrix and not merely a well-conditioned one:
-%   Rz(-(ERA - GAST)) times the equinox-based nutation-precession-bias matrix
-%   agrees element by element to 4.4e-16, that is 9.1e-5 microarcseconds, over
-%   twelve epochs spanning 1990 to 2050.
+%   Rz(-(ERA - GAST)) times the equinox-based bias-precession-nutation matrix
+%   of rotationGcrsToTrueOfDate agrees element by element to 4.4e-16, that is
+%   9.1e-5 microarcseconds, over twelve epochs spanning 1990 to 2050.
 %
 % ERRORS
 %   referenceSystem:rotationGcrsToCirs:sizeMismatch
@@ -77,10 +77,11 @@ function Q = rotationGcrsToCirs(X, Y, s)
 % KEYWORDS
 %   GCRS, CIRS, CIP, CIO, precession, nutation, rotation matrix, SOFA, ECI
 %
-% See also CIPCOORDINATES, ROTATIONTIRSTOITRS, ROTATIONITRSTOGCRS, APPLYROTATION.
+% See also CIPCOORDINATES, ROTATIONGCRSTOTRUEOFDATE, ROTATIONTIRSTOITRS,
+%   ROTATIONITRSTOGCRS, APPLYROTATION.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-25 22:10 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------

@@ -6,7 +6,7 @@
 % script; it is written with |%%| section breaks so that conversion is one
 % command and needs no editing.
 %
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 23:05 (CEST, UTC+02:00)
 
@@ -62,7 +62,7 @@ fprintf('round trip: position %.3e m, velocity %.3e m/s\n', ...
 % build a one-entry epoch instead.
 firstUtc = referenceSystem.daySecondToEpoch([dayNumber, 0], "UTC");
 Rplain = referenceSystem.rotationItrsToGcrs(firstUtc, 'Eop', eop, ...
-    'ApplyTidalCorrections', false);
+    'ApplySubdailyCorrection', false);
 fprintf('tidal correction at this epoch: %.3e rad = %.2f mm at the equator\n', ...
     max(abs(R(:, :, 1) - Rplain), [], 'all'), ...
     max(abs(R(:, :, 1) - Rplain), [], 'all') * 6378137 * 1e3);

@@ -46,9 +46,9 @@ function interval = secondsBetween(fromEpoch, toEpoch)
 % ERRORS
 %   referenceSystem:secondsBetween:scaleMismatch
 %   referenceSystem:secondsBetween:sizeMismatch
-%   referenceSystem:addSeconds:leapSecondCrossed
+%   referenceSystem:secondsBetween:leapSecondCrossed
 %       Raised on UTC or GLONASS. The rule is the one addSeconds applies, in
-%       one shared implementation, and it carries the addSeconds identifier.
+%       one shared implementation; the identifier names this function.
 %   referenceSystem:leapSecondTable:gatewayMissing
 %       On UTC or GLONASS, when the MEX gateway is not built.
 %   The identifiers of normalizeEpoch, which validates both epochs on entry.
@@ -67,7 +67,7 @@ function interval = secondsBetween(fromEpoch, toEpoch)
 % See also ADDSECONDS, NORMALIZEEPOCH, CONVERTTIMESCALE.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 19:20 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -108,12 +108,12 @@ function interval = secondsBetween(fromEpoch, toEpoch)
         % untrue. It is called directly, not through addSeconds: addSeconds
         % would also carry the advanced epoch, and on UTC that carry refuses
         % any offset beyond one day, which is not a rule about intervals.
-        % The identifier stays the one addSeconds raises.
+        % The identifier names this function, the one the caller called.
         anchor = fromEpoch;
         if isscalar(anchor.day) && numel(interval) > 1
             anchor.day = repmat(anchor.day, size(interval));
             anchor.sec = repmat(anchor.sec, size(interval));
         end
-        rejectLeapCrossing(anchor, interval, 'addSeconds');
+        rejectLeapCrossing(anchor, interval, 'secondsBetween');
     end
 end

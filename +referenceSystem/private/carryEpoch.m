@@ -101,7 +101,7 @@ function [day, sec] = carryEpoch(day, sec, hasLeapSecondDays)
 % See also NORMALIZEEPOCH, CONVERTTIMESCALE, LEAPSECONDTABLE.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-28 11:20 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -147,7 +147,7 @@ function [day, sec] = localCarryUtc(day, sec, secondsPerDay)
     end
 
     leapTable = referenceSystem.leapSecondTable('list');
-    stepDay = leapTable.mjd;
+    stepDay = leapTable.stepDay;
     % The first row is the initial TAI-UTC offset at 1972-01-01, not an
     % inserted second, so its step is zero.
     stepSize = [0; diff(leapTable.deltaAt)];

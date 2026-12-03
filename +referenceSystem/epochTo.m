@@ -3,7 +3,7 @@ function value = epochTo(epoch, format)
 %
 %   value = epochTo(epoch, format) returns the epoch in the requested outbound
 %   representation. format is one of "mjd", "daySecond", "datetime", "gpsWeek",
-%   "j2000Seconds" or "gpsNanoseconds". Every format is read in the epoch's
+%   "j2000Seconds" or "j2000Nanoseconds". Every format is read in the epoch's
 %   own scale; nothing is converted, so convert first with convertTimeScale.
 %
 % INPUT ARGUMENTS
@@ -26,8 +26,9 @@ function value = epochTo(epoch, format)
 %                                    from 1980-01-06 and seconds since 0h of
 %                                    its Sunday.
 %           Nx1    double     s      "j2000Seconds": seconds since the clock
-%                                    reading 2000-01-01T12:00 of epoch.scale.
-%           Nx1    int64      ns     "gpsNanoseconds": nanoseconds since
+%                                    reading 2000-01-01T12:00 of epoch.scale;
+%                                    refused on UTC and GLONASS.
+%           Nx1    int64      ns     "j2000Nanoseconds": nanoseconds since
 %                                    2000-01-01T12:00 GPS (not since the
 %                                    1980 GPS week epoch).
 %
@@ -41,17 +42,19 @@ function value = epochTo(epoch, format)
 %   names would buy symmetry rather than safety (handover section C.7 rule 6).
 %
 %   Each format is the inverse of its constructor: "mjd" of mjdToEpoch,
-%   "daySecond" of daySecondToEpoch, and so on. "gpsWeek" and "gpsNanoseconds"
+%   "daySecond" of daySecondToEpoch, and so on. "gpsWeek" and "j2000Nanoseconds"
 %   are defined only for a GPS epoch and refuse any other scale rather than
-%   converting silently, because both are statements about GPS time. One
-%   asymmetry remains: "j2000Seconds" answers for a UTC or GLONASS epoch with
-%   plain label arithmetic, which ignores the leap seconds in between and which
-%   j2000SecondsToEpoch therefore refuses to read back.
+%   converting silently, because both are statements about GPS time.
+%   "j2000Seconds" refuses a UTC or GLONASS epoch (the leap-bearing scales of
+%   timeScale): on those scales the count would be plain label arithmetic that
+%   ignores the leap seconds in between, so it would not be elapsed seconds,
+%   and j2000SecondsToEpoch refuses to read such a count back. Convert to TAI,
+%   TT or GPS with convertTimeScale first.
 %
-%   "gpsNanoseconds" RETURNS int64 AND IS THE ONLY FORMAT THAT DOES. A 2020
+%   "j2000Nanoseconds" RETURNS int64 AND IS THE ONLY FORMAT THAT DOES. A 2020
 %   time tag is about 6.3e17 ns, above 2^53, so returning it as a double would
 %   drop whole nanoseconds; the type is the contract, not a convenience. Its
-%   span is bounded by the same two counts gpsNanosecondsToEpoch accepts, taken
+%   span is bounded by the same two counts j2000NanosecondsToEpoch accepts, taken
 %   from the one authority both read rather than restated here, so a count
 %   this function returns is always one that function reads back.
 %
@@ -60,9 +63,9 @@ function value = epochTo(epoch, format)
 %
 % ACCURACY
 %   "daySecond" and "gpsWeek" are exact: they move integers and the unmodified
-%   seconds field. "gpsNanoseconds" is exact as well, and exact in the stronger
+%   seconds field. "j2000Nanoseconds" is exact as well, and exact in the stronger
 %   sense that matters: every int64 value of the span survives
-%   gpsNanosecondsToEpoch and this function bit for bit. The seconds of day
+%   j2000NanosecondsToEpoch and this function bit for bit. The seconds of day
 %   carry at most 9.6e-12 s of rounding, which is 0.0096 ns once scaled, so
 %   rounding to the nearest nanosecond lands on the original integer.
 %
@@ -79,6 +82,7 @@ function value = epochTo(epoch, format)
 %
 % ERRORS
 %   referenceSystem:epochTo:wrongScale
+%   referenceSystem:epochTo:leapBearingScale
 %   referenceSystem:epochTo:unrepresentableLeapSecond
 %   referenceSystem:epochTo:outsideRepresentableSpan
 %   MATLAB:validators:mustBeMember
@@ -97,10 +101,10 @@ function value = epochTo(epoch, format)
 %   epoch, MJD, datetime, GPS week, J2000, GPS nanoseconds, int64, round trip
 %
 % See also MJDTOEPOCH, DAYSECONDTOEPOCH, DATETIMETOEPOCH, GPSWEEKTOEPOCH,
-%   J2000SECONDSTOEPOCH, GPSNANOSECONDSTOEPOCH.
+%   J2000SECONDSTOEPOCH, J2000NANOSECONDSTOEPOCH.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 19:20 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -109,7 +113,7 @@ function value = epochTo(epoch, format)
         epoch (1,1) struct
         format (1,1) string {mustBeMember(format, ...
             ["mjd", "daySecond", "datetime", "gpsWeek", "j2000Seconds", ...
-            "gpsNanoseconds"])}
+            "j2000Nanoseconds"])}
     end
 
     epoch = referenceSystem.normalizeEpoch(epoch);
@@ -124,6 +128,7 @@ function value = epochTo(epoch, format)
             value = epoch.day + epoch.sec/secondsPerDay;
 
         case "j2000Seconds"
+            localRefuseLeapBearing(epoch);
             [originDay, originSecond] = splitDecimalMjd(constants.mjdJ2000);
             value = (epoch.day - originDay)*secondsPerDay + ...
                 (epoch.sec - originSecond);
@@ -131,8 +136,8 @@ function value = epochTo(epoch, format)
         case "gpsWeek"
             value = localToGpsWeek(epoch, constants);
 
-        case "gpsNanoseconds"
-            value = localToGpsNanoseconds(epoch);
+        case "j2000Nanoseconds"
+            value = localToJ2000Nanoseconds(epoch);
 
         case "datetime"
             value = localToDatetime(epoch, secondsPerDay);
@@ -140,6 +145,19 @@ function value = epochTo(epoch, format)
 end
 
 % =========================== local functions ===========================
+
+function localRefuseLeapBearing(epoch)
+%LOCALREFUSELEAPBEARING Refuse a UTC or GLONASS epoch for "j2000Seconds".
+%   The scale registry decides which scales carry leap seconds; no list of
+%   names is held here.
+    if referenceSystem.timeScale(epoch.scale).isLeapBearing
+        error('referenceSystem:epochTo:leapBearingScale', ...
+            ['Seconds since J2000.0 are not elapsed seconds on %s, which ', ...
+            'carries leap seconds, so "j2000Seconds" is refused for it. ', ...
+            'Convert the epoch to TAI, TT or GPS with convertTimeScale ', ...
+            'first.'], epoch.scale);
+    end
+end
 
 function value = localToGpsWeek(epoch, constants)
 %LOCALTOGPSWEEK [week secondsOfWeek] of a GPS epoch, counted from MJD 44244.
@@ -156,11 +174,11 @@ function value = localToGpsWeek(epoch, constants)
     value = [week, (elapsedDay - week*daysPerWeek)*secondsPerDay + epoch.sec];
 end
 
-function value = localToGpsNanoseconds(epoch)
-%LOCALTOGPSNANOSECONDS int64 nanoseconds since 2000-01-01T12:00 GPS.
+function value = localToJ2000Nanoseconds(epoch)
+%LOCALTOJ2000NANOSECONDS int64 nanoseconds since 2000-01-01T12:00 GPS.
 %   Two guards, in this order. The day guard keeps every int64 operation
 %   below intmax, where MATLAB would saturate rather than wrap. The count
-%   guard then holds the result to the exact bounds gpsNanosecondsToEpoch
+%   guard then holds the result to the exact bounds j2000NanosecondsToEpoch
 %   accepts: an epoch in the last half nanosecond of the last day passes the
 %   day guard and rounds to one past upperNanosecond.
     if epoch.scale ~= "GPS"
@@ -169,7 +187,7 @@ function value = localToGpsNanoseconds(epoch)
             'this epoch is %s. Convert with convertTimeScale first.'], ...
             epoch.scale);
     end
-    span = gpsNanosecondSpan();
+    span = j2000NanosecondSpan();
     dayOffset = epoch.day - span.originDay;
     outside = abs(dayOffset) > span.maxDayOffset;
     if any(outside)
@@ -193,7 +211,7 @@ function value = localToGpsNanoseconds(epoch)
         first = find(outside, 1);
         error('referenceSystem:epochTo:outsideRepresentableSpan', ...
             ['Index %d (MJD %d, %.12f s of day) rounds to %d ns, outside ', ...
-            'the representable span [%d, %d] ns that gpsNanosecondsToEpoch ', ...
+            'the representable span [%d, %d] ns that j2000NanosecondsToEpoch ', ...
             'reads back.'], first, epoch.day(first), epoch.sec(first), ...
             value(first), span.lowerNanosecond, span.upperNanosecond);
     end

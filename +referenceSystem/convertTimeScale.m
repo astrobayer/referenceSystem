@@ -18,8 +18,9 @@ function epochOut = convertTimeScale(epochIn, scaleOut, options)
 % OPTIONAL NAME-VALUE ARGUMENTS
 %   Name         Size        Type     Default  Description
 %   ----         ----        ----     -------  -----------
-%   DeltaUt1     1x1 | Nx1   double   none     UT1 - UTC in seconds, the IERS
-%                                              quantity written Delta UT1.
+%   Dut1         1x1 | Nx1   double   none     UT1-UTC in s, the eop.dut1
+%                                              field (the IERS quantity
+%                                              written Delta UT1).
 %                                              Scalar or one value per epoch.
 %                                              Used only when UT1 is the source
 %                                              or the target scale. OMITTING IT
@@ -118,12 +119,12 @@ function epochOut = convertTimeScale(epochIn, scaleOut, options)
 %   equator does not. Anything correlating a clock at a station, and any
 %   GRACE-like KBR or LRI reduction, needs Observer set.
 %
-%   THE UT1 FRACTION iauDtdb ASKS FOR IS OBTAINED HERE FROM UTC PLUS DeltaUt1,
+%   THE UT1 FRACTION iauDtdb ASKS FOR IS OBTAINED HERE FROM UTC PLUS Dut1,
 %   AND THE COST OF GETTING IT WRONG IS BOUNDED RATHER THAN ASSUMED. The
 %   topocentric term is diurnal with an amplitude of 2 us, so its rate is
-%   1.5e-10 s per second of UT error; taking DeltaUt1 as zero, an error of at
+%   1.5e-10 s per second of UT error; taking Dut1 as zero, an error of at
 %   most 0.9 s, moves TDB - TT by at most 1.3e-10 s. That is below the series'
-%   own few-nanosecond accuracy, so DeltaUt1 is used when supplied and its
+%   own few-nanosecond accuracy, so Dut1 is used when supplied and its
 %   absence is not an error.
 %
 %   UTC is exact given the leap-second table; see leapSecondTable for the coverage
@@ -155,10 +156,10 @@ function epochOut = convertTimeScale(epochIn, scaleOut, options)
 %   The identifiers of normalizeEpoch, which validates epochIn on entry.
 %
 % WARNINGS
-%   referenceSystem:convertTimeScale:deltaUt1Defaulted   Raised once per call
-%       when UT1 is the source or the target scale and DeltaUt1 was omitted.
+%   referenceSystem:convertTimeScale:dut1Defaulted   Raised once per call
+%       when UT1 is the source or the target scale and Dut1 was omitted.
 %       The conversion proceeds with zero, and the caller is told what that
-%       costs. An EXPLICIT 'DeltaUt1', 0 is a decision and does not warn -
+%       costs. An EXPLICIT 'Dut1', 0 is a decision and does not warn -
 %       decision D67's rule that a consequential physical choice is never
 %       silently defaulted, applied here (decision D113).
 %   referenceSystem:leapSecondTable:dubiousYear   Raised once per call by
@@ -185,7 +186,7 @@ function epochOut = convertTimeScale(epochIn, scaleOut, options)
 % See also TIMESCALE, LEAPSECONDTABLE, NORMALIZEEPOCH, EPOCHTO.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 19:55 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -195,8 +196,8 @@ function epochOut = convertTimeScale(epochIn, scaleOut, options)
         scaleOut (1,1) string
         % zeros(0, 1) and not []: a (:,1) constraint rejects a 0-by-0 empty
         % (rev. 1.147's finding), and the empty default is what lets an
-        % OMITTED DeltaUt1 be told apart from an explicit zero below.
-        options.DeltaUt1 (:,1) double {mustBeReal, mustBeFinite} = zeros(0, 1)
+        % OMITTED Dut1 be told apart from an explicit zero below.
+        options.Dut1 (:,1) double {mustBeReal, mustBeFinite} = zeros(0, 1)
         options.Observer (3,:) double {mustBeReal, mustBeFinite} = [0; 0; 0]
     end
 
@@ -205,17 +206,17 @@ function epochOut = convertTimeScale(epochIn, scaleOut, options)
     sourceScale = epoch.scale;
     epochCount = numel(epoch.day);
 
-    deltaUt1 = options.DeltaUt1;
-    deltaUt1Supplied = ~isempty(deltaUt1);
-    if ~deltaUt1Supplied
-        deltaUt1 = 0;
+    dut1 = options.Dut1;
+    dut1Supplied = ~isempty(dut1);
+    if ~dut1Supplied
+        dut1 = 0;
     end
-    if isscalar(deltaUt1)
-        deltaUt1 = repmat(deltaUt1, epochCount, 1);
-    elseif numel(deltaUt1) ~= epochCount
+    if isscalar(dut1)
+        dut1 = repmat(dut1, epochCount, 1);
+    elseif numel(dut1) ~= epochCount
         error('referenceSystem:convertTimeScale:sizeMismatch', ...
-            ['DeltaUt1 must be scalar or hold one value per epoch; it holds ', ...
-            '%d values for %d epochs.'], numel(deltaUt1), epochCount);
+            ['Dut1 must be scalar or hold one value per epoch; it holds ', ...
+            '%d values for %d epochs.'], numel(dut1), epochCount);
     end
 
     if sourceScale == targetScale
@@ -224,36 +225,36 @@ function epochOut = convertTimeScale(epochIn, scaleOut, options)
         return
     end
 
-    % A UT1 CONVERSION WITH NO DeltaUt1 IS NOT REFUSED, BUT IT IS NOT SILENT
+    % A UT1 CONVERSION WITH NO Dut1 IS NOT REFUSED, BUT IT IS NOT SILENT
     % EITHER (decision D113). Delta UT1 is a measured quantity that reaches
     % +/-0.9 s; taken as zero it moves the epoch by up to 13.5 arcseconds of
     % Earth rotation - hundreds of metres at the surface - and the result
     % carries no sign of it. D67's rule is that a consequential physical
-    % choice is never silently defaulted: an explicit 'DeltaUt1', 0 is a
+    % choice is never silently defaulted: an explicit 'Dut1', 0 is a
     % decision and passes quietly, an omission warns once, after the
     % same-scale early return because no conversion means nothing was assumed.
-    if ~deltaUt1Supplied && (sourceScale == "UT1" || targetScale == "UT1")
-        warning('referenceSystem:convertTimeScale:deltaUt1Defaulted', ...
-            ['A UT1 conversion was requested and DeltaUt1 was not given, so ', ...
+    if ~dut1Supplied && (sourceScale == "UT1" || targetScale == "UT1")
+        warning('referenceSystem:convertTimeScale:dut1Defaulted', ...
+            ['A UT1 conversion was requested and Dut1 was not given, so ', ...
             'UT1 - UTC is taken as ZERO. The true value reaches +/-0.9 s, ', ...
-            'about 13.5 arcseconds of Earth rotation. Pass DeltaUt1 from ', ...
+            'about 13.5 arcseconds of Earth rotation. Pass Dut1 from ', ...
             'an interpolated EOP series (interpolateEop returns it as ', ...
             '.dut1), or pass an explicit 0 to accept zero silently. If ', ...
             'this call was made on your behalf by another function that ', ...
             'received a UT1-tagged epoch, convert that epoch to UTC or ', ...
-            'TAI deliberately, with your DeltaUt1, before handing it on.']);
+            'TAI deliberately, with your Dut1, before handing it on.']);
     end
 
-    observer = localObserverTerms(options.Observer, epoch, deltaUt1, epochCount);
+    observer = localObserverTerms(options.Observer, epoch, dut1, epochCount);
 
-    tai = localToTai(epoch, deltaUt1, observer);
-    epochOut = localFromTai(tai, targetScale, deltaUt1, observer);
+    tai = localToTai(epoch, dut1, observer);
+    epochOut = localFromTai(tai, targetScale, dut1, observer);
     epochOut.source = "convertTimeScale from " + sourceScale;
 end
 
 % =========================== local functions ===========================
 
-function tai = localToTai(epoch, deltaUt1, observer)
+function tai = localToTai(epoch, dut1, observer)
 %LOCALTOTAI Move any supported scale onto the TAI hub.
     constants = referenceSystem.iersConstants();
 
@@ -272,7 +273,7 @@ function tai = localToTai(epoch, deltaUt1, observer)
             utc = localShift(epoch, -constants.glonassMinusUtc, "UTC");
             tai = localUtcToTai(utc);
         case "UT1"
-            utc = localShift(epoch, -deltaUt1, "UTC");
+            utc = localShift(epoch, -dut1, "UTC");
             tai = localUtcToTai(utc);
         case "TCG"
             tt = localShift(epoch, ...
@@ -290,7 +291,7 @@ function tai = localToTai(epoch, deltaUt1, observer)
     end
 end
 
-function epochOut = localFromTai(tai, targetScale, deltaUt1, observer)
+function epochOut = localFromTai(tai, targetScale, dut1, observer)
 %LOCALFROMTAI Move a TAI epoch onto any supported scale.
     constants = referenceSystem.iersConstants();
 
@@ -318,7 +319,7 @@ function epochOut = localFromTai(tai, targetScale, deltaUt1, observer)
             epochOut = localShift(utc, constants.glonassMinusUtc, "GLONASS");
         case "UT1"
             utc = localTaiToUtc(tai);
-            epochOut = localShift(utc, deltaUt1, "UT1");
+            epochOut = localShift(utc, dut1, "UT1");
         case "TCG"
             tt = localShift(tai, constants.ttMinusTai, "TT");
             elapsed = localSecondsSince1977(tt, constants);
@@ -377,7 +378,7 @@ function elapsed = localSecondsSince1977(epoch, constants)
         (epoch.sec - originSecond);
 end
 
-function observer = localObserverTerms(position, epoch, deltaUt1, epochCount)
+function observer = localObserverTerms(position, epoch, dut1, epochCount)
 %LOCALOBSERVERTERMS Turn an ITRS position into the four arguments iauDtdb takes.
 %
 %   Empty means the geocentre, and the geocentre is expressed as an EMPTY value
@@ -413,8 +414,8 @@ function observer = localObserverTerms(position, epoch, deltaUt1, epochCount)
     % there differs from the topocentric one by at most 2 us, and 2 us of UT
     % moves the topocentric term by 3e-16 s.
     secondsPerDay = referenceSystem.iersConstants().secondsPerDay;
-    utc = localTaiToUtc(localToTai(epoch, deltaUt1, []));
-    ut1Second = utc.sec + deltaUt1;
+    utc = localTaiToUtc(localToTai(epoch, dut1, []));
+    ut1Second = utc.sec + dut1;
 
     observer = struct( ...
         'ut', mod(ut1Second, secondsPerDay)/secondsPerDay, ...
@@ -446,7 +447,7 @@ end
 function tai = localUtcToTai(utc)
 %LOCALUTCTOTAI TAI from UTC. The lookup is on the day number, so it is exact
 %   through a leap second, which is finding C-3.
-    deltaAt = referenceSystem.leapSecondTable("deltaAT", utc);
+    deltaAt = referenceSystem.leapSecondTable("deltaAt", utc);
     tai = localShift(utc, deltaAt, "TAI");
 end
 
@@ -460,7 +461,7 @@ function utc = localTaiToUtc(tai)
 %   of v1 and are exact, because a step always occurs at 0h UTC.
     secondsPerDay = referenceSystem.iersConstants().secondsPerDay;
     stepTable = referenceSystem.leapSecondTable("list");
-    edges = [stepTable.mjd; Inf];
+    edges = [stepTable.stepDay; Inf];
 
     candidateDay = tai.day;
     index = discretize(candidateDay, edges);

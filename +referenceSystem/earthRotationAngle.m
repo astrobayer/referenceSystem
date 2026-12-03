@@ -3,7 +3,7 @@ function [era, eraRate] = earthRotationAngle(epochUt1, options)
 %
 %   era = earthRotationAngle(epochUt1)
 %   [era, eraRate] = earthRotationAngle(epochUt1)
-%   [era, eraRate] = earthRotationAngle(epochUt1, 'LengthOfDay', lod)
+%   [era, eraRate] = earthRotationAngle(epochUt1, 'Lod', lod)
 %
 %   Returns the Earth rotation angle, the angle between the Celestial and the
 %   Terrestrial Intermediate Origin measured along the CIP equator, and its
@@ -19,7 +19,7 @@ function [era, eraRate] = earthRotationAngle(epochUt1, options)
 % OPTIONAL NAME-VALUE ARGUMENTS
 %   Name          Size        Type     Default  Description
 %   ----          ----        ----     -------  -----------
-%   LengthOfDay   1x1 | Nx1   double   0        Excess length of day in
+%   Lod           1x1 | Nx1   double   0        Excess length of day in
 %                                               seconds, the IERS quantity LOD
 %                                               and the eop field lod.
 %                                               Corrects the rate; does not
@@ -108,14 +108,14 @@ function [era, eraRate] = earthRotationAngle(epochUt1, options)
 % See also GREENWICHSIDEREALTIME, ROTATIONITRSTOGCRS, INTERPOLATEEOP.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-25 21:55 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
     arguments
         epochUt1 (1,1) struct
-        options.LengthOfDay (:,1) double = 0
+        options.Lod (:,1) double = 0
     end
 
     epochUt1 = referenceSystem.normalizeEpoch(epochUt1);
@@ -143,12 +143,12 @@ function [era, eraRate] = earthRotationAngle(epochUt1, options)
     % THE OPTION IS VALIDATED BEFORE THE NARGOUT GATE, NOT AFTER IT: a
     % function validates what it was handed, and what it was asked for decides
     % only what it computes (P17).
-    lod = options.LengthOfDay;
+    lod = options.Lod;
     if isscalar(lod)
         lod = repmat(lod, epochCount, 1);
     elseif numel(lod) ~= epochCount
         error('referenceSystem:earthRotationAngle:sizeMismatch', ...
-            'LengthOfDay must be scalar or hold %d values; it holds %d.', ...
+            'Lod must be scalar or hold %d values; it holds %d.', ...
             epochCount, numel(lod));
     end
 

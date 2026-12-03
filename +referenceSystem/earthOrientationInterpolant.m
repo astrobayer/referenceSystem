@@ -37,7 +37,7 @@ function interpolant = earthOrientationInterpolant(epoch, options)
 %                                        nonIntegerPanelSpan: boundaries lie
 %                                        on UTC midnight, where the EOP rows
 %                                        change and leap seconds fall.
-%   ApplyTidalCorrections
+%   ApplySubdailyCorrection
 %               1x1    logical  true     Whether the sub-daily ocean tide and
 %                                        libration terms of
 %                                        subdailyEopCorrection are folded into
@@ -105,7 +105,8 @@ function interpolant = earthOrientationInterpolant(epoch, options)
 %   .meta.cipModel    1x1           string   -      Precession-nutation model
 %                                                   the CIP offsets refer to.
 %   .meta.eopFile     1x1           string   -      Series the fit was built on.
-%   .meta.method      1x1           string   -      interpolateEop Method used.
+%   .meta.method      1x1           string   -      interpolateEop
+%                                                   InterpolationMethod used.
 %   .meta.zonalTides  1x1           string   -      interpolateEop ZonalTides
 %                                                   setting used.
 %   .meta.spanMjd     1x2           double   d      Span actually covered,
@@ -114,7 +115,14 @@ function interpolant = earthOrientationInterpolant(epoch, options)
 %                                                   panels.
 %   .meta.tidalCorrections
 %                     1x1           logical  -      Whether the sub-daily terms
-%                                                   are in the fit.
+%                                                   are in the fit: the
+%                                                   ApplySubdailyCorrection
+%                                                   setting. The field keeps
+%                                                   its pre-7.0.0 name because
+%                                                   it is the key
+%                                                   writeInterpolant stores, so
+%                                                   files written by earlier
+%                                                   releases still read.
 %   .meta.builtOn     1x1           string   -      Toolbox version and date.
 %
 % METHOD
@@ -208,7 +216,7 @@ function interpolant = earthOrientationInterpolant(epoch, options)
 %   EVALUATEINTERPOLANT, WRITEINTERPOLANT.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-27 10:20 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -219,7 +227,7 @@ function interpolant = earthOrientationInterpolant(epoch, options)
         options.Degree (1,1) double {mustBeInteger, mustBePositive} = 20
         options.PanelSpan (1,1) double {mustBePositive, mustBeFinite} = 1
         options.Tolerance (1,1) double {mustBePositive, mustBeFinite} = 0.5
-        options.ApplyTidalCorrections (1,1) logical = true
+        options.ApplySubdailyCorrection (1,1) logical = true
     end
 
     if ~isfield(options, 'Eop')
@@ -300,7 +308,7 @@ function interpolant = earthOrientationInterpolant(epoch, options)
             options.PanelSpan, options.Degree);
     end
     [value, cipModel, interpolation] = localEvaluateChain(nodeMjd(:), ...
-        options.Eop, options.ApplyTidalCorrections);
+        options.Eop, options.ApplySubdailyCorrection);
 
     % THE LAST NODE OF A PANEL THAT ENDS IN A LEAP SECOND IS TAKEN AT 23:59:60,
     % AS THE LEFT LIMIT OF ITS OWN PANEL (rev. 1.226). Until this revision it
@@ -327,7 +335,7 @@ function interpolant = earthOrientationInterpolant(epoch, options)
             'The end node of a panel is not the first node of its block.');
         value(endRow, :) = localEvaluateEpochs(referenceSystem.daySecondToEpoch( ...
             [leapDay, repmat(86400, numel(leapDay), 1)], "UTC"), ...
-            options.Eop, options.ApplyTidalCorrections);
+            options.Eop, options.ApplySubdailyCorrection);
     end
 
     % THE CHANNEL COUNT IS TAKEN FROM THE DATA, NOT WRITTEN DOWN A SECOND
@@ -350,7 +358,7 @@ function interpolant = earthOrientationInterpolant(epoch, options)
         'meta', struct());
 
     residual = localResidual(interpolant, options.Eop, ...
-        options.ApplyTidalCorrections);
+        options.ApplySubdailyCorrection);
     % Every channel is gated as the angle it becomes: dut1's residual in
     % microseconds turns the Earth by the ERA rate, 15.04 uas per us.
     name = string(interpolant.quantity);
@@ -377,7 +385,7 @@ function interpolant = earthOrientationInterpolant(epoch, options)
         'method', interpolation.method, ...
         'zonalTides', interpolation.zonalTides, ...
         'spanMjd', [panelStartMjd(1), panelStartMjd(end) + options.PanelSpan], ...
-        'tidalCorrections', options.ApplyTidalCorrections, ...
+        'tidalCorrections', options.ApplySubdailyCorrection, ...
         'builtOn', versionInfo.generator);
 end
 

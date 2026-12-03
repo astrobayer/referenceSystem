@@ -66,7 +66,7 @@ function [imu, info] = readImu1b(fileName)
 %
 %   THE EPOCH IS BUILT IN INTEGER NANOSECONDS. GRACE-FO counts GPS seconds
 %   from 2000-01-01T12:00:00 GPS, which is exactly the origin of
-%   gpsNanosecondsToEpoch. The integer seconds and the integer microseconds
+%   j2000NanosecondsToEpoch. The integer seconds and the integer microseconds
 %   are combined in int64 as nanoseconds and handed over, so no double ever
 %   holds the full count and no leap-second arithmetic is done here. A 2020
 %   tag is about 6.3e8 s, where one unit in the last place of a double is
@@ -84,7 +84,7 @@ function [imu, info] = readImu1b(fileName)
 %
 %   The epoch is exact to the microsecond the file states: the fractional
 %   column is an integer number of microseconds, the sum is formed exactly in
-%   int64 nanoseconds, and gpsNanosecondsToEpoch splits it exactly into whole
+%   int64 nanoseconds, and j2000NanosecondsToEpoch splits it exactly into whole
 %   days and seconds of day. The only rounding is that of the seconds of day
 %   to a double, at most 7.3e-12 s.
 %
@@ -110,11 +110,11 @@ function [imu, info] = readImu1b(fileName)
 % KEYWORDS
 %   GRACE-FO, IMU1B, gyro, filtered angle, delta-theta, attitude
 %
-% See also GRACEFOIMUINCREMENTS, GRACEFOIMUALIGNMENT, GPSNANOSECONDSTOEPOCH,
+% See also GRACEFOIMUINCREMENTS, GRACEFOIMUALIGNMENT, J2000NANOSECONDSTOEPOCH,
 %          READEOP.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-27 21:20 (CEST, UTC+02:00) - session S9, prompt P27
 % -------------------------------------------------------------------------
@@ -178,7 +178,7 @@ function [imu, info] = readImu1b(fileName)
     nanosecond = int64(integerSecond)*int64(1000000000) ...
         + int64(microsecond)*int64(1000);
     imu = struct( ...
-        'epoch', referenceSystem.gpsNanosecondsToEpoch(nanosecond), ...
+        'epoch', referenceSystem.j2000NanosecondsToEpoch(nanosecond), ...
         'gyroId', columns{5}, ...
         'filteredAngle', columns{6}, ...
         'qualityFlag', string(columns{7}), ...

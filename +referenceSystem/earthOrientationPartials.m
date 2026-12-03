@@ -16,7 +16,7 @@ function [dRdXp, dRdYp, dRdDut1, info] = earthOrientationPartials(epoch, options
 %
 %   WHICH PARTIAL FUNCTION TO USE. rotationItrsToGcrsPartials is the exact
 %   one: analytic, exact to roundoff, with the rate partials dRdot/dp and the
-%   CipModel and ApplyTidalCorrections options of rotationItrsToGcrs. This
+%   CipModel and ApplySubdailyCorrection options of rotationItrsToGcrs. This
 %   function is the cheap approximate one: its relative error is of order the
 %   pole offset, below 5e-6 (see ACCURACY), but it accepts a rotation
 %   already computed ('Rotation') or an 'Interpolant', and with 'Rotation' it
@@ -134,7 +134,7 @@ function [dRdXp, dRdYp, dRdDut1, info] = earthOrientationPartials(epoch, options
 %   EARTHROTATIONANGLERATE, INTERPOLATEEOP.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-27 20:10 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------

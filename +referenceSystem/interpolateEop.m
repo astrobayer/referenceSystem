@@ -3,7 +3,7 @@ function eopAtEpoch = interpolateEop(eop, epoch, options)
 %
 %   eopAtEpoch = interpolateEop(eop, epoch)
 %   eopAtEpoch = interpolateEop(eop, epoch, 'Correction', correction)
-%   eopAtEpoch = interpolateEop(eop, epoch, 'Method', "linear")
+%   eopAtEpoch = interpolateEop(eop, epoch, 'InterpolationMethod', "linear")
 %
 %   Interpolates the series returned by readEop to the UTC epochs given, once
 %   for the whole arc, and returns the values in SI with the metadata of the
@@ -21,11 +21,11 @@ function eopAtEpoch = interpolateEop(eop, epoch, options)
 % OPTIONAL NAME-VALUE ARGUMENTS
 %   Name                 Size  Type      Default     Description
 %   ----                 ----  ----      -------     -----------
-%   Method               1x1   string    "lagrange"  "lagrange" (4-point, as
+%   InterpolationMethod  1x1   string    "lagrange"  "lagrange" (4-point, as
 %                                                    IERS interp.f), "linear"
-%                                                    or "spline". The option
-%                                                    rotationItrsToGcrs calls
-%                                                    InterpolationMethod.
+%                                                    or "spline". The same
+%                                                    name as the option of
+%                                                    rotationItrsToGcrs.
 %   ZonalTides           1x1   string    "restore"   "restore" removes the
 %                                                    RG_ZONT2 zonal tides from
 %                                                    dut1 and lod before
@@ -194,7 +194,7 @@ function eopAtEpoch = interpolateEop(eop, epoch, options)
 % See also READEOP, SUBDAILYEOPCORRECTION, ZONALTIDEEOPCORRECTION, LEAPSECONDTABLE.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-25 11:55 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -202,8 +202,8 @@ function eopAtEpoch = interpolateEop(eop, epoch, options)
     arguments
         eop (1,1) struct
         epoch (1,1) struct
-        options.Method (1,1) string {mustBeMember(options.Method, ...
-            ["lagrange", "linear", "spline"])} = "lagrange"
+        options.InterpolationMethod (1,1) string {mustBeMember( ...
+            options.InterpolationMethod, ["lagrange", "linear", "spline"])} = "lagrange"
         options.ZonalTides (1,1) string {mustBeMember(options.ZonalTides, ...
             ["restore", "interpolate"])} = "restore"
         options.ExtrapolationPolicy (1,1) string ...
@@ -239,7 +239,7 @@ function eopAtEpoch = interpolateEop(eop, epoch, options)
     [eop, nPreUtcRowsIgnored] = localTrimToUtcEpoch(eop, firstUtcDay, ...
         firstUtcDate, eop.meta.series);
 
-    method = options.Method;
+    method = options.InterpolationMethod;
     localRequireRows(numel(eop.mjd), method, eop.meta.series);
     tableMjd = eop.mjd;
 
@@ -271,7 +271,7 @@ function eopAtEpoch = interpolateEop(eop, epoch, options)
     % UT1 - TAI and the excess length of day, regularised where requested.
     ut1MinusTai = nan(size(tableMjd));
     ut1MinusTai(used) = eop.dut1(used) - ...
-        referenceSystem.leapSecondTable("deltaAT", tableEpoch);
+        referenceSystem.leapSecondTable("deltaAt", tableEpoch);
     lengthOfDay = nan(size(tableMjd));
     lengthOfDay(used) = eop.lod(used);
     restoreZonal = options.ZonalTides == "restore";
@@ -287,7 +287,7 @@ function eopAtEpoch = interpolateEop(eop, epoch, options)
         'xp', interpolate(eop.xp), ...
         'yp', interpolate(eop.yp), ...
         'dut1', interpolate(ut1MinusTai) + ...
-            referenceSystem.leapSecondTable("deltaAT", queryEpoch), ...
+            referenceSystem.leapSecondTable("deltaAt", queryEpoch), ...
         'lod', interpolate(lengthOfDay), ...
         'dX', interpolate(eop.dX), ...
         'dY', interpolate(eop.dY));
@@ -409,7 +409,8 @@ function localRequireRows(rowCount, method, seriesName)
     end
     if rowCount < needed
         error('referenceSystem:interpolateEop:tooFewUsableRows', ...
-            ['The %s series holds %d usable rows and Method "%s" needs at ', ...
+            ['The %s series holds %d usable rows and InterpolationMethod ', ...
+            '"%s" needs at ', ...
             'least %d.'], seriesName, rowCount, method, needed);
     end
 end

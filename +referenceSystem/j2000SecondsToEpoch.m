@@ -72,10 +72,10 @@ function epoch = j2000SecondsToEpoch(secondsSinceJ2000, scale)
 % KEYWORDS
 %   epoch, J2000, seconds since epoch, orbit integration, GRACE-FO, time tag
 %
-% See also MJDTOEPOCH, DAYSECONDTOEPOCH, EPOCHTO, GPSNANOSECONDSTOEPOCH.
+% See also MJDTOEPOCH, DAYSECONDTOEPOCH, EPOCHTO, J2000NANOSECONDSTOEPOCH.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 19:20 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------

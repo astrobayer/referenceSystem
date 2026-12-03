@@ -12,7 +12,7 @@ function [dRdXp, dRdYp, dRdDut1, info, dRdotdXp, dRdotdYp, ...
 %
 %   WHICH PARTIAL FUNCTION TO USE. This function is the exact one: analytic,
 %   exact to roundoff, with the rate partials dRdot/dp and the CipModel and
-%   ApplyTidalCorrections options of rotationItrsToGcrs. earthOrientationPartials
+%   ApplySubdailyCorrection options of rotationItrsToGcrs. earthOrientationPartials
 %   is the cheap approximate one: constant-axis generators with a relative
 %   error below 5e-6, but it accepts a rotation already computed ('Rotation')
 %   or an 'Interpolant'. Use this function unless R is already at hand or the
@@ -28,13 +28,15 @@ function [dRdXp, dRdYp, dRdDut1, info, dRdotdXp, dRdotdYp, ...
 %   Name              Size   Type      Default  Description
 %   ----              ----   ----      -------  -----------
 %   Eop               1x1    struct    none     Series from readEop. Required.
-%   CipModel          1x1    string    ""       Precession-nutation model the
+%   CipModel          1x1    string    "auto"   Precession-nutation model the
 %                                               pole offsets dX and dY refer
 %                                               to: "IAU2006/2000A" or
-%                                               "IAU2000A". "" takes it from
-%                                               the series' own metadata,
+%                                               "IAU2000A". "auto" takes it
+%                                               from the series' own metadata,
 %                                               which is the right default
 %                                               because the series declares it.
+%                                               Any other value is refused by
+%                                               cipCoordinates (unknownCipModel).
 %   DifferenceStep    1x1    double    200      Half-offset h of the central
 %                                               difference in seconds, for the
 %                                               RATE partials only: they sample
@@ -44,7 +46,8 @@ function [dRdXp, dRdYp, dRdDut1, info, dRdotdXp, dRdotdYp, ...
 %                                               rotationItrsToGcrs (D112).
 %                                               Ignored when the rate partials
 %                                               are not requested.
-%   ApplyTidalCorrections 1x1 logical  true     Add the sub-daily ocean tide
+%   ApplySubdailyCorrection
+%                     1x1    logical   true     Add the sub-daily ocean tide
 %                                               and libration terms of
 %                                               subdailyEopCorrection, as
 %                                               rotationItrsToGcrs does. The
@@ -188,7 +191,7 @@ function [dRdXp, dRdYp, dRdDut1, info, dRdotdXp, dRdotdYp, ...
 %   IERSCONSTANTS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-08-05 09:30 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -196,9 +199,9 @@ function [dRdXp, dRdYp, dRdDut1, info, dRdotdXp, dRdotdYp, ...
     arguments
         epoch (1,1) struct
         options.Eop struct = struct([])
-        options.CipModel (1,1) string = ""
+        options.CipModel (1,1) string = "auto"
         options.DifferenceStep (1,1) double {mustBePositive} = 200
-        options.ApplyTidalCorrections (1,1) logical = true
+        options.ApplySubdailyCorrection (1,1) logical = true
     end
 
     if isempty(options.Eop)
@@ -268,9 +271,9 @@ function [dRdXp, dRdYp, dRdDut1, cipModel] = localPartials(epoch, options)
 
     % The same EOP sampling as rotationItrsToGcrs: interpolateEop takes the
     % sub-daily terms as a 'Correction' struct from subdailyEopCorrection;
-    % ApplyTidalCorrections is this function's switch for building it.
+    % ApplySubdailyCorrection is this function's switch for building it.
     correction = struct([]);
-    if options.ApplyTidalCorrections
+    if options.ApplySubdailyCorrection
         correction = referenceSystem.subdailyEopCorrection(utc);
     end
     if isempty(correction)
@@ -281,12 +284,12 @@ function [dRdXp, dRdYp, dRdDut1, cipModel] = localPartials(epoch, options)
     end
     tt = referenceSystem.convertTimeScale(utc, "TT");
     ut1 = referenceSystem.convertTimeScale(utc, "UT1", ...
-        'DeltaUt1', sampled.dut1);
+        'Dut1', sampled.dut1);
 
     % Q comes from cipCoordinates and c2ixys. The gateway's dcmcip returns the
     % WHOLE rotation for a supplied CIP and is not a way to obtain Q alone.
     cipModel = options.CipModel;
-    if cipModel == "" && isfield(sampled, 'meta') && ...
+    if cipModel == "auto" && isfield(sampled, 'meta') && ...
             isfield(sampled.meta, 'cipModel')
         cipModel = string(sampled.meta.cipModel);
     end
@@ -298,11 +301,11 @@ function [dRdXp, dRdYp, dRdDut1, cipModel] = localPartials(epoch, options)
         % DOES IT, AND THE OFFSETS COME FROM THE SAMPLE. The model is passed
         % by name ("IAU2006/2000A" or "IAU2000A", checked by cipCoordinates),
         % not as the C layer's integer code. The interpolated offsets are
-        % passed as DeltaX and DeltaY rather than the sample as 'Eop', because
+        % passed as DX and DY rather than the sample as 'Eop', because
         % cipCoordinates refuses Eop together with non-zero offsets and the
         % model name here may be the caller's override.
         [cipX, cipY, cipS] = referenceSystem.cipCoordinates(tt, ...
-            'DeltaX', sampled.dX, 'DeltaY', sampled.dY, ...
+            'DX', sampled.dX, 'DY', sampled.dY, ...
             'CipModel', cipModel);
         q = mexGateway('c2ixys', cipX, cipY, cipS);
     catch cause

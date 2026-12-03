@@ -28,7 +28,7 @@ classdef TestEop < matlab.unittest.TestCase
 %   explicitly; it must never import the package (handover section C.5 rule 4).
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-25 13:10 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -63,6 +63,16 @@ classdef TestEop < matlab.unittest.TestCase
                 'referenceSystem:downloadData:seriesWithoutEop');
             testCase.verifyError(@() referenceSystem.downloadData("GRAVITY"), ...
                 'MATLAB:validators:mustBeMember');
+        end
+
+        function readEop_contract_refusesAMissingFile(testCase)
+            % 7.0.0: a missing file is refused with an identifier of readEop,
+            % as readEphemeris, readImu1b and readInterpolant do, instead of
+            % MATLAB:validators:mustBeFile. Fails on 6.x, which raised the
+            % validator's identifier.
+            absent = fullfile(tempname(), "absent_eop.txt");
+            testCase.verifyError(@() referenceSystem.readEop(absent), ...
+                'referenceSystem:readEop:fileNotFound');
         end
 
         function readEop_contract_returnsDocumentedFields(testCase, fixtureName)
@@ -303,10 +313,10 @@ classdef TestEop < matlab.unittest.TestCase
 
             for method = ["lagrange", "linear", "spline"]
                 testCase.verifyError(@() referenceSystem.interpolateEop(eop, ...
-                    inside, 'Method', method), ...
+                    inside, 'InterpolationMethod', method), ...
                     'referenceSystem:interpolateEop:missingValue', ...
                     "A missing dX was not refused under " + method + ".");
-                away = referenceSystem.interpolateEop(eop, clear, 'Method', method);
+                away = referenceSystem.interpolateEop(eop, clear, 'InterpolationMethod', method);
                 testCase.verifyTrue(isfinite(away.dX), ...
                     "An epoch clear of the gap lost its dX under " + method + ".");
             end
@@ -495,7 +505,7 @@ classdef TestEop < matlab.unittest.TestCase
             % UT1 - TAI is what must be smooth. Reconstruct it and check that
             % its second difference stays at the curvature level rather than
             % showing a one-second step.
-            deltaAt = referenceSystem.leapSecondTable("deltaAT", utc);
+            deltaAt = referenceSystem.leapSecondTable("deltaAt", utc);
             ut1MinusTai = interpolated.dut1 - deltaAt;
             step = diff(ut1MinusTai);
 
@@ -578,9 +588,9 @@ classdef TestEop < matlab.unittest.TestCase
                 [mjd, 3600*ones(numel(mjd), 1)], "UTC");
 
             for method = ["lagrange", "linear", "spline"]
-                whole = referenceSystem.interpolateEop(eop, utc, 'Method', method);
+                whole = referenceSystem.interpolateEop(eop, utc, 'InterpolationMethod', method);
                 cut = referenceSystem.interpolateEop(preTrimmed, utc, ...
-                    'Method', method);
+                    'InterpolationMethod', method);
                 for name = ["xp", "yp", "dut1", "lod", "dX", "dY"]
                     testCase.verifyEqual(whole.(name), cut.(name), 'AbsTol', 0, ...
                         "The trim moved " + name + " under " + method + ".");
@@ -712,7 +722,7 @@ classdef TestEop < matlab.unittest.TestCase
             utc = referenceSystem.daySecondToEpoch( ...
                 [floor(mjd), (mjd - floor(mjd))*86400], "UTC");
             reference = referenceSystem.interpolateEop(direct, utc, ...
-                'Method', "spline");
+                'InterpolationMethod', "spline");
 
             for name = ["dX", "dY"]
                 converted = fromPsi.(name)(inside);
@@ -1150,7 +1160,7 @@ classdef TestEop < matlab.unittest.TestCase
             epoch = referenceSystem.daySecondToEpoch([57660 21600], "UTC");
 
             atEpoch = referenceSystem.interpolateEop(eop, epoch, ...
-                'Method', "linear", 'ZonalTides', "interpolate");
+                'InterpolationMethod', "linear", 'ZonalTides', "interpolate");
 
             % 1e-20 rad on polar motion and 1e-16 s on UT1 are a few ulp of the
             % interpolated quantities themselves - 1.1e-06 rad and 0.28 s - so

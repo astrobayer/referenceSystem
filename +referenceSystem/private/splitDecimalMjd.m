@@ -7,7 +7,7 @@ function [day, second] = splitDecimalMjd(mjd)
 %
 %   PACKAGE-PRIVATE, AND THE ONE PLACE A DECIMAL MJD IS SPLIT. mjdToEpoch
 %   splits its input with it, and j2000SecondsToEpoch, epochTo and
-%   gpsNanosecondSpan split the J2000.0 constant of iersConstants with it, so
+%   j2000NanosecondSpan split the J2000.0 constant of iersConstants with it, so
 %   the origin of the split representation is formed the same way everywhere.
 %
 % INPUT ARGUMENTS
@@ -49,7 +49,7 @@ function [day, second] = splitDecimalMjd(mjd)
 % See also MJDTOEPOCH, J2000SECONDSTOEPOCH, EPOCHTO, IERSCONSTANTS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-12-03 12:00 (CET, UTC+01:00)
 % -------------------------------------------------------------------------

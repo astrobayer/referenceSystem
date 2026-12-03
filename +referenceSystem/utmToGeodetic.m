@@ -99,7 +99,7 @@ function geodetic = utmToGeodetic(eastingNorthing, zone, hemisphere, options)
 % See also GEODETICTOUTM, CARTESIANTOGEODETIC, ELLIPSOIDPARAMETERS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 07:15 (CEST, UTC+02:00) - session S4, prompt P13
 % -------------------------------------------------------------------------

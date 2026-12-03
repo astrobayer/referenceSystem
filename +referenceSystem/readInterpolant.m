@@ -26,7 +26,9 @@ function interpolant = readInterpolant(file)
 %   writer does not shift everything after it. Every key the writer always
 %   writes - degree, panelCount, panelSpan, firstPanelMjd, cipModel,
 %   tidalCorrections, quantity, taiMinusUtc - is required, and a missing one
-%   is refused with badFormat naming it rather than read as NaN.
+%   is refused with badFormat naming it rather than read as NaN. The key
+%   tidalCorrections records the ApplySubdailyCorrection setting and keeps its
+%   pre-7.0.0 name, so files written by earlier releases still read.
 %
 %   AN UNKNOWN VERSION IS REFUSED rather than read hopefully. A format that
 %   changed and a reader that guessed would produce coefficients that are
@@ -41,7 +43,7 @@ function interpolant = readInterpolant(file)
 %   Exact. Every coefficient is recovered bit for bit from the %.17g written.
 %
 % ERRORS
-%   referenceSystem:readInterpolant:cannotOpen
+%   referenceSystem:readInterpolant:fileNotFound
 %   referenceSystem:readInterpolant:badFormat
 %
 % REFERENCES
@@ -58,7 +60,7 @@ function interpolant = readInterpolant(file)
 % See also WRITEINTERPOLANT, EARTHORIENTATIONINTERPOLANT, EVALUATEINTERPOLANT.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-27 21:10 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -68,8 +70,10 @@ function interpolant = readInterpolant(file)
     end
 
     if ~isfile(file)
-        error('referenceSystem:readInterpolant:cannotOpen', ...
-            'No such file: %s.', file);
+        error('referenceSystem:readInterpolant:fileNotFound', ...
+            ['No interpolant file "%s". The path is taken as given, ', ...
+            'absolute or relative to the current folder; the MATLAB path ', ...
+            'is not searched.'], file);
     end
     line = string(splitlines(strtrim(fileread(file))));
 

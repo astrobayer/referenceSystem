@@ -46,14 +46,15 @@ rGcrs = pagemtimes(R, rItrs);     % or referenceSystem.applyRotation(R, rItrs)
 <h2>3. Tidal corrections now default to ON &mdash; results differ at ~15&nbsp;mm</h2>
 
 <p>v1 had <code>ApplyTidalCorrections</code> default <code>false</code>. v2
-defaults it <code>true</code>, because sub-daily ocean tide and libration reach
+defaults it <code>true</code> (the option is named
+<code>ApplySubdailyCorrection</code> since 7.0.0), because sub-daily ocean tide and libration reach
 about 0.5&nbsp;mas in polar motion and 50&nbsp;&micro;s in UT1, which is roughly
 <b>15&nbsp;mm at the surface</b> &mdash; not optional for GRACE-class work.</p>
 
 <pre>
 % to reproduce a v1 number exactly
 R = referenceSystem.rotationItrsToGcrs(epoch, 'Eop', eop, ...
-        'ApplyTidalCorrections', false);
+        'ApplySubdailyCorrection', false);
 </pre>
 
 <p><b>Do this only to reproduce an old result, never for new work.</b></p>
@@ -113,7 +114,7 @@ direction is the single <code>epochTo(epoch, format)</code>. This deletes the
     <td>Takes <b>radians</b>. Returns the TIRS&rarr;ITRS rotation, which is the
         transpose of the matrix IERS TN36 eq.&nbsp;5.3 calls <i>W</i>.</td></tr>
 <tr><td>&mdash;</td><td><code>rotationGcrsToCirs</code></td><td>New; the CIO stage on its own.</td></tr>
-<tr><td>&mdash;</td><td><code>greenwichSiderealTime</code>, <code>equinoxNutationMatrix</code></td>
+<tr><td>&mdash;</td><td><code>greenwichSiderealTime</code>, <code>rotationGcrsToTrueOfDate</code></td>
     <td>New; GMST/GAST are needed in their own right and the equinox route is the
         continuous cross-check of the CIO route.</td></tr>
 <tr><td><code>eop_prepare</code></td>
@@ -185,8 +186,9 @@ so that <code>lookfor</code> finds it.</p>
     <td><code>interpolateEop</code> defaults to 4-point Lagrange and removes and
         restores the zonal tides. UT1 moves by up to tens of microseconds between
         rows; polar motion by microarcseconds.</td>
-    <td>Nothing, or pass <code>'Method', "linear", 'ZonalTides',
-        "interpolate"</code> to reproduce an older run.</td></tr>
+    <td>Nothing, or pass <code>'InterpolationMethod', "linear", 'ZonalTides',
+        "interpolate"</code> to reproduce an older run (the option was named
+        <code>'Method'</code> before 7.0.0).</td></tr>
 <tr><td>v2.1.239</td>
     <td><code>rotationItrsToGcrs</code>: <code>Rdot</code> and <code>Rddot</code>
         take the Earth rotation rate from the interpolated UT1.
