@@ -16,7 +16,7 @@ classdef TestNavigation < matlab.unittest.TestCase
 %   explicitly; it must never import the package (handover section C.5 rule 4).
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.1
+% referenceSystem v7.2
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 23:20 (CEST, UTC+02:00) - session S5, prompt P26
 % -------------------------------------------------------------------------
@@ -375,6 +375,63 @@ classdef TestNavigation < matlab.unittest.TestCase
             testCase.verifyLessThan(max(abs(advancedR - advancedQ), [], 'all'), ...
                 1e-13, ...
                 'The matrix rate and the quaternion rate must agree to O(step^2).');
+        end
+
+        function integrateAttitude_precision_convergesAtTheClaimedOrders(testCase)
+            % L-023, 7.2.0: the order claims were not tested as orders, and
+            % the coning term x(1 + 1e-6) went unnoticed (fault A2). Adopted
+            % from the review probe, which passed on A8.
+            % ORACLE: closed-form coning motion (help of integrateAttitude):
+            %   q(t) = [cos(b/2); sin(b/2)cos(Wt); sin(b/2)sin(Wt); 0]
+            %   w(t) = W[-sin b sin Wt; sin b cos Wt; -(1-cos b)]
+            % and exact increments as the closed-form integral of w.
+            % Claims: integrateAttitude O(dt^2), 8.63e-06/2.16e-06/5.39e-07/
+            % 1.35e-07 rad at dt 0.02..0.0025 s over 2 s (b = 3 deg, W = pi/2);
+            % integrateAttitudeIncrements O(dt^3), 7.22e-09/8.95e-10/1.11e-10/
+            % 1.39e-11 rad. RK4 agrees with rotationVector to < 1e-11 rad.
+            % Tolerances: order within +-0.1; values RelTol 2 %.
+            beta = deg2rad(3);
+            spin = pi/2;
+            T = 2;
+            hp = @(a, b) [a(1)*b(1) - a(2:4).'*b(2:4); ...
+                a(1)*b(2:4) + b(1)*a(2:4) + cross(a(2:4), b(2:4))];
+            vecOf = [0 1 0 0; 0 0 1 0; 0 0 0 1];
+            angleBetween = @(q, qt) 2*atan2(norm(vecOf*hp([qt(1); -qt(2:4)], q)), ...
+                abs([1 0 0 0]*hp([qt(1); -qt(2:4)], q)));
+            qTrue = @(tt) [cos(beta/2); sin(beta/2)*cos(spin*tt); ...
+                sin(beta/2)*sin(spin*tt); 0];
+            dts = [0.02, 0.01, 0.005, 0.0025];
+            errRate = zeros(size(dts));
+            errIncr = zeros(size(dts));
+            rkGap = NaN;
+            for k = 1:numel(dts)
+                n = round(T/dts(k));
+                t = (0:n)*dts(k);
+                omega = spin*[-sin(beta)*sin(spin*t); sin(beta)*cos(spin*t); ...
+                    -(1 - cos(beta))*ones(1, n+1)];
+                ep = referenceSystem.daySecondToEpoch([repmat(60000, n+1, 1), t.'], "TAI");
+                q = referenceSystem.integrateAttitude(qTrue(0), omega, ep);
+                errRate(k) = angleBetween(q(:, end), qTrue(t(end)));
+                dTheta = [sin(beta)*(cos(spin*t(2:end)) - cos(spin*t(1:end-1))); ...
+                    sin(beta)*(sin(spin*t(2:end)) - sin(spin*t(1:end-1))); ...
+                    -(1 - cos(beta))*spin*diff(t)];
+                qi = referenceSystem.integrateAttitudeIncrements(qTrue(0), dTheta, ep);
+                errIncr(k) = angleBetween(qi(:, end), qTrue(t(end)));
+                if k == 2
+                    qrk = referenceSystem.integrateAttitude(qTrue(0), omega, ep, ...
+                        'Method', "rungeKutta4");
+                    rkGap = angleBetween(qrk(:, end), q(:, end));
+                end
+            end
+            orderRate = log2(errRate(1:end-1)./errRate(2:end));
+            orderIncr = log2(errIncr(1:end-1)./errIncr(2:end));
+            testCase.verifyEqual(orderRate, 2*ones(1, 3), 'AbsTol', 0.1);
+            testCase.verifyEqual(orderIncr, 3*ones(1, 3), 'AbsTol', 0.1);
+            testCase.verifyEqual(errRate, [8.63e-06, 2.16e-06, 5.39e-07, 1.35e-07], ...
+                'RelTol', 0.02);
+            testCase.verifyEqual(errIncr, [7.22e-09, 8.95e-10, 1.11e-10, 1.39e-11], ...
+                'RelTol', 0.02);
+            testCase.verifyLessThan(rkGap, 1e-11);
         end
 
         function integrateAttitude_precision_constantRateOverTenThousand(testCase)

@@ -105,7 +105,7 @@ function geodetic = cartesianToGeodetic(cartesian, options)
 % See also GEODETICTOCARTESIAN, CARTESIANTOSPHERICAL, ELLIPSOIDPARAMETERS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.1
+% referenceSystem v7.2
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 04:35 (CEST, UTC+02:00) - session S4, prompt P12
 % -------------------------------------------------------------------------
@@ -124,6 +124,11 @@ function geodetic = cartesianToGeodetic(cartesian, options)
             ['cartesian must be Nx3, one point per row as [X Y Z]; it is %s. ', ...
             'A 3x3 array is three points, not one transposed triple.'], ...
             mat2str(size(cartesian)));
+    end
+    if isempty(cartesian)
+        % [] means no points, as 0x3 does; left 0x0 it failed further down
+        % with a MATLAB-internal error (R-018, fixed in 7.2.0).
+        cartesian = zeros(0, 3);
     end
 
     ellipsoid = resolveEllipsoid(options.Ellipsoid, {'a', 'e2'}, ...

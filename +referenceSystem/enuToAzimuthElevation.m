@@ -30,8 +30,8 @@ function azimuthElevationRange = enuToAzimuthElevation(enu, options)
 %
 % METHOD
 %       range     = sqrt(e^2 + n^2 + u^2)
-%       azimuth   = mod(atan2(e, n), 2*pi)
-%       elevation = asin(u/range)
+%       azimuth   = mod(atan2(e, n), 2*pi), with 2*pi itself mapped to 0
+%       elevation = atan2(u, hypot(e, n))
 %
 %   with e, n, u the three columns of enu.
 %
@@ -82,7 +82,7 @@ function azimuthElevationRange = enuToAzimuthElevation(enu, options)
 % See also AZIMUTHELEVATIONTOENU, CARTESIANTOENU, ENUTONED.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.1
+% referenceSystem v7.2
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 05:20 (CEST, UTC+02:00) - session S4, prompt P12
 % -------------------------------------------------------------------------
@@ -99,9 +99,18 @@ function azimuthElevationRange = enuToAzimuthElevation(enu, options)
         error('referenceSystem:enuToAzimuthElevation:wrongPointSize', ...
             'enu must be Nx3, one point per row; it is %s.', mat2str(size(enu)));
     end
+    if isempty(enu)
+        % [] means no points, as 0x3 does; left 0x0 it failed further down
+        % with a MATLAB-internal error (R-018, fixed in 7.2.0).
+        enu = zeros(0, 3);
+    end
 
     slantRange = sqrt(sum(enu.^2, 2));
     azimuth = mod(atan2(enu(:, 1), enu(:, 2)), 2*pi);
+    % A tiny negative east component gives atan2 = -tiny, and 2*pi - tiny
+    % rounds to 2*pi: outside [0, 2*pi). That direction is North to within
+    % the rounding, so it is 0 (R-014, fixed in 7.2.0).
+    azimuth(azimuth >= 2*pi) = 0;
     % atan2, NOT asin(u/r): next to the zenith u/r rounds to 1 and asin
     % magnifies that rounding by 1/sqrt(1 - (u/r)^2), up to 1.35e-8 rad at
     % 1000 km (fixed in 7.0.2). atan2 gives 0 at zero range, where no

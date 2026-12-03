@@ -54,11 +54,14 @@ function Q = rotationGcrsToCirs(X, Y, s)
 %   Against the SOFA cookbook worked example of 2007-04-05 (sofa_pn_c.pdf
 %   section 5.5) the matrix elements reproduce to better than 3e-15.
 %
-%   Consistency with the classical equinox route, which is the independent
-%   check that this is the right matrix and not merely a well-conditioned one:
-%   Rz(-(ERA - GAST)) times the equinox-based bias-precession-nutation matrix
-%   of rotationGcrsToTrueOfDate agrees element by element to 4.4e-16, that is
-%   9.1e-5 microarcseconds, over twelve epochs spanning 1990 to 2050.
+%   Consistency with the classical equinox route: Rz(-(ERA - GAST)) times the
+%   equinox-based bias-precession-nutation matrix of rotationGcrsToTrueOfDate
+%   agrees element by element to 4.4e-16, that is 9.1e-5 microarcseconds,
+%   over twelve epochs spanning 1990 to 2050. This checks the assembly (ERA,
+%   s, composition), not the series: X, Y and the equation of the origins
+%   both come from the one SOFA matrix, so a wrong precession-nutation series
+%   would pass it (L-031, reworded in 7.2.0). The cookbook example above is
+%   the external anchor for the series.
 %
 % ERRORS
 %   referenceSystem:rotationGcrsToCirs:sizeMismatch
@@ -81,7 +84,7 @@ function Q = rotationGcrsToCirs(X, Y, s)
 %   ROTATIONITRSTOGCRS, APPLYROTATION.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.1
+% referenceSystem v7.2
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-25 22:10 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------

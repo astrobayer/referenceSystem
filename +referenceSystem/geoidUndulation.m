@@ -122,7 +122,7 @@ function undulation = geoidUndulation(geodetic, geoidGrid, options)
 % See also ELLIPSOIDALTOORTHOMETRIC, ORTHOMETRICTOELLIPSOIDAL, CARTESIANTOGEODETIC.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.1
+% referenceSystem v7.2
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 07:40 (CEST, UTC+02:00) - session S4, prompt P13
 % -------------------------------------------------------------------------
@@ -171,6 +171,23 @@ function undulation = geoidUndulation(geodetic, geoidGrid, options)
     if strcmp(options.AngleUnit, "rad")
         queryLatitude = rad2deg(queryLatitude);
         queryLongitude = rad2deg(queryLongitude);
+    end
+
+    % A query within rounding of a grid edge is ON the edge (R-015, fixed in
+    % 7.2.0): rad2deg(deg2rad(48)) is 48.000000000000007, and a radian query
+    % on the edge of a regional grid was refused as outside. The tolerance,
+    % four ulp of 360 degrees (2.5 um on the ground), is far below any grid
+    % spacing and only absorbs the unit conversion.
+    snapTolerance = 4*eps(360);
+    edge = [gridLatitude(1), gridLatitude(end)];
+    for k = 1:2
+        near = abs(queryLatitude - edge(k)) <= snapTolerance;
+        queryLatitude(near) = edge(k);
+    end
+    edge = [gridLongitude(1), gridLongitude(end)];
+    for k = 1:2
+        near = abs(queryLongitude - edge(k)) <= snapTolerance;
+        queryLongitude(near) = edge(k);
     end
 
     % Wrap the query longitude into the grid's own convention, whichever it is.

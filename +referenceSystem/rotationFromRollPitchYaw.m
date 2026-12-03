@@ -82,7 +82,7 @@ function [R, convention] = rotationFromRollPitchYaw(rollPitchYaw, options)
 % See also ROLLPITCHYAWFROMROTATION, ROTATIONFROMEULERSEQUENCE, ATTITUDECONVENTION.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.1
+% referenceSystem v7.2
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 02:40 (CEST, UTC+02:00) - session S4, prompt P25
 % -------------------------------------------------------------------------

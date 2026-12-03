@@ -11,7 +11,7 @@ classdef TestOrbit < matlab.unittest.TestCase
 %   explicitly; it must never import the package (handover section C.5 rule 4).
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.1
+% referenceSystem v7.2
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 23:05 (CEST, UTC+02:00) - session S5, prompt P14
 % -------------------------------------------------------------------------
@@ -356,6 +356,57 @@ classdef TestOrbit < matlab.unittest.TestCase
                 ['Rate discontinuity at an interior node: slerp %.3e, ', ...
                 'squad %.3e. SQUAD must be at least 100 times smoother.'], ...
                 jump(1), jump(2)));
+        end
+
+        function interpolateQuaternions_precision_convergesAtTheClaimedOrders(testCase)
+            % L-023, 7.2.0: SLERP O(h^2) and SQUAD O(h^3) were claimed and not
+            % tested as orders. Adopted from the review probe, which passed
+            % on A8.
+            % ORACLE: known smooth attitude q(t) = exp(phi(t)/2),
+            %   phi = [0.3 sin(0.7t); 0.2 cos(0.5t) + 0.1 t; 0.25 t] rad,
+            % sampled at node spacing h on [0, 8] s; error = rotation angle
+            % between interpolant and truth at 401 queries in [2, 6] s
+            % (interior). Expected: SLERP O(h^2)
+            % everywhere, SQUAD O(h^3) in the interior (Python model of the
+            % same algorithm: slerp 4.450e-3/1.117e-3/2.790e-4 rad, squad
+            % 2.085e-4/2.526e-5/3.143e-6 rad at h = 0.5/0.25/0.125 s) but only
+            % O(h^2) in the first interval (s_1 = q_1). Node reproduction:
+            % help claims 1.1e-16; tolerance 1e-15.
+            phiOf = @(t) [0.3*sin(0.7*t); 0.2*cos(0.5*t) + 0.1*t; 0.25*t];
+            qOf = @(t) [cos(norm(phiOf(t))/2); ...
+                phiOf(t)*(sin(norm(phiOf(t))/2)/norm(phiOf(t)))];
+            hp = @(a, b) [a(1)*b(1) - a(2:4).'*b(2:4); ...
+                a(1)*b(2:4) + b(1)*a(2:4) + cross(a(2:4), b(2:4))];
+            vecOf = [0 1 0 0; 0 0 1 0; 0 0 0 1];
+            angleBetween = @(q, qt) 2*atan2(norm(vecOf*hp([qt(1); -qt(2:4)], q)), ...
+                abs([1 0 0 0]*hp([qt(1); -qt(2:4)], q)));
+            spacing = [0.5, 0.25, 0.125];
+            errSlerp = zeros(size(spacing));
+            errSquad = errSlerp;
+            nodeError = 0;
+            for k = 1:numel(spacing)
+                tn = 0:spacing(k):8;
+                Q = cell2mat(arrayfun(qOf, tn, 'UniformOutput', false));
+                nodeEpoch = referenceSystem.daySecondToEpoch( ...
+                    [repmat(60000, numel(tn), 1), tn.'], "TAI");
+                tq = linspace(2, 6, 401);
+                queryEpoch = referenceSystem.daySecondToEpoch( ...
+                    [repmat(60000, numel(tq), 1), tq.'], "TAI");
+                qs = referenceSystem.interpolateQuaternions(Q, nodeEpoch, queryEpoch);
+                qq = referenceSystem.interpolateQuaternions(Q, nodeEpoch, queryEpoch, ...
+                    'Method', "squad");
+                qn = referenceSystem.interpolateQuaternions(Q, nodeEpoch, nodeEpoch, ...
+                    'Method', "squad");
+                nodeError = max(nodeError, max(abs(qn - Q), [], 'all'));
+                for j = 1:numel(tq)
+                    truth = qOf(tq(j));
+                    errSlerp(k) = max(errSlerp(k), angleBetween(qs(:, j), truth));
+                    errSquad(k) = max(errSquad(k), angleBetween(qq(:, j), truth));
+                end
+            end
+            testCase.verifyEqual(log2(errSlerp(1:2)./errSlerp(2:3)), [2 2], 'AbsTol', 0.1);
+            testCase.verifyGreaterThan(log2(errSquad(1:2)./errSquad(2:3)), [2.8 2.8]);
+            testCase.verifyLessThan(nodeError, 1e-15);
         end
 
         function interpolateQuaternions_precision_outputIsOfUnitNorm(testCase)

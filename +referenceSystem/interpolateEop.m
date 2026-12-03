@@ -74,6 +74,10 @@ function eopAtEpoch = interpolateEop(eop, epoch, options)
 %   .meta                 1x1    struct   -      eop.meta, plus the fields below.
 %   .meta.method          1x1    string   -      Interpolation method used.
 %   .meta.zonalTides      1x1    string   -      The ZonalTides setting used.
+%   .meta.nPredicted      1x1    double   -      Epochs read past the last
+%                                                observed row of a channel,
+%                                                from predictions; see
+%                                                METHOD.
 %   .meta.extrapolationPolicy
 %                         1x1    string   -      Policy in force.
 %   .meta.nExtrapolated   1x1    double   -      Epochs outside the table.
@@ -181,6 +185,17 @@ function eopAtEpoch = interpolateEop(eop, epoch, options)
 %   Extrapolation is not performed under any policy. "hold" clamps to the edge
 %   value, "nan" marks the epochs and "error" refuses.
 %
+%   PREDICTIONS ARE NAMED, NOT REFUSED. The rows of a finals2000A Bulletin A
+%   series after meta.lastObservedMjd are IERS predictions, flagged P in the
+%   file: an extrapolation made by the IERS, not by this function. They are
+%   used, as an operational user needs, and every call that reads past the
+%   last observed row of any channel warns predictedEop once and counts the
+%   epochs in meta.nPredicted (since 7.2.0; until then nothing said so, and
+%   49 days into the predictions UT1 - UTC was returned with a formal error
+%   of 5.1 ms and no word). The test is on the epoch, not on the stencil: the
+%   cubic of an epoch in the last day before the boundary already reads a
+%   predicted row and is not counted.
+%
 % ERRORS
 %   referenceSystem:interpolateEop:wrongScale
 %   referenceSystem:interpolateEop:outOfRange
@@ -197,6 +212,9 @@ function eopAtEpoch = interpolateEop(eop, epoch, options)
 %   referenceSystem:interpolateEop:extrapolatedEop   One per call, however
 %       large N is. Raised only under 'ExtrapolationPolicy' "hold", naming how
 %       many epochs were clamped to an edge value of the table.
+%   referenceSystem:interpolateEop:predictedEop   One per call. Raised when
+%       an epoch lies after meta.lastObservedMjd of any channel, naming the
+%       channels, their last observed MJD and how many epochs. See METHOD.
 %   referenceSystem:interpolateEop:preUtcRowsIgnored   One per call. Raised
 %       when the series reaches back before the first row of leapSecondTable,
 %       naming how many rows were dropped and what remains. See METHOD.
@@ -220,7 +238,7 @@ function eopAtEpoch = interpolateEop(eop, epoch, options)
 % See also READEOP, SUBDAILYEOPCORRECTION, ZONALTIDEEOPCORRECTION, LEAPSECONDTABLE.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.1
+% referenceSystem v7.2
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-25 11:55 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -365,7 +383,10 @@ function eopAtEpoch = interpolateEop(eop, epoch, options)
         eopAtEpoch, options.Correction, options.Regularize, eop.meta.series, ...
         numel(queryMjd));
 
+    nPredicted = localWarnPredicted(unclampedMjd, isOutside, eop.meta);
+
     eopAtEpoch.meta = eop.meta;
+    eopAtEpoch.meta.nPredicted = nPredicted;
     eopAtEpoch.meta.method = method;
     eopAtEpoch.meta.zonalTides = options.ZonalTides;
     eopAtEpoch.meta.extrapolationPolicy = options.ExtrapolationPolicy;
@@ -616,6 +637,36 @@ function [queryMjd, isOutside, nOutside] = localApplyPolicy(queryMjd, tableMjd, 
             isOutside = false(size(queryMjd));
         case "nan"
             queryMjd = min(max(queryMjd, lo), hi);
+    end
+end
+
+function nPredicted = localWarnPredicted(queryMjd, isOutside, meta)
+%LOCALWARNPREDICTED One warning per call for epochs past the observations.
+%   A finals2000A Bulletin A row flagged P is the IERS's own extrapolation;
+%   until 7.2.0 it was returned as if observed (R-032). An epoch counts once,
+%   however many channels it reads past their last observed row. An epoch
+%   marked NaN by the policy reads nothing and is not counted; one clamped by
+%   "hold" reads the edge row and is. A struct without lastObservedMjd, built
+%   by hand rather than by readEop, is taken as observed throughout.
+
+    nPredicted = 0;
+    if ~isfield(meta, 'lastObservedMjd')
+        return
+    end
+    channel = ["pole", "dut1", "nutation"];
+    lastObserved = [meta.lastObservedMjd.pole, meta.lastObservedMjd.dut1, ...
+        meta.lastObservedMjd.nutation];
+    predicted = queryMjd(:) > lastObserved & ~isOutside(:);
+    nPredicted = nnz(any(predicted, 2));
+    if nPredicted > 0
+        hit = any(predicted, 1);
+        warning('referenceSystem:interpolateEop:predictedEop', ...
+            ['%d of %d epochs lie after the last observed row of the %s ', ...
+            'channel (MJD %s) of %s. Their values are Bulletin A ', ...
+            'predictions, not observations; meta.lastObservedMjd says ', ...
+            'where each channel ends.'], nPredicted, numel(queryMjd), ...
+            join(channel(hit), ", "), join(string(lastObserved(hit)), ", "), ...
+            meta.series);
     end
 end
 

@@ -76,7 +76,7 @@ function [rotation, rightAscension, declination, primeMeridian] = ...
 % See also BODYROTATIONELEMENTS, ROTATIONICRFTOBODYFIXED, READEPHEMERIS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.1
+% referenceSystem v7.2
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-31 17:30 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------

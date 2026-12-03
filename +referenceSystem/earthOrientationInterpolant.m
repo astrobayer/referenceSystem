@@ -194,6 +194,10 @@ function interpolant = earthOrientationInterpolant(epoch, options)
 %   referenceSystem:earthOrientationInterpolant:spanNotCovered
 %   referenceSystem:earthOrientationInterpolant:leapSecondInsidePanel
 %   referenceSystem:earthOrientationInterpolant:toleranceNotMet
+%   referenceSystem:earthOrientationInterpolant:rowsOffMidnight
+%       The tolerance was not met and the EOP rows are not at midnight (EOP
+%       20 C04 dPsiDEpsilon is sampled at 12h): the slope change at each row
+%       lies inside a panel, which no Degree or PanelSpan can fit.
 %
 % REFERENCES
 %   IERS Conventions (2010), IERS Technical Note 36, chapter 5.
@@ -216,7 +220,7 @@ function interpolant = earthOrientationInterpolant(epoch, options)
 %   EVALUATEINTERPOLANT, WRITEINTERPOLANT.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.1
+% referenceSystem v7.2
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-27 10:20 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -369,6 +373,26 @@ function interpolant = earthOrientationInterpolant(epoch, options)
         referenceSystem.earthRotationAngleRate() / constants.arcsecondsToRadians;
     if any(asAngle > options.Tolerance)
         [worst, worstIndex] = max(asAngle);
+        % A SERIES WHOSE ROWS ARE NOT AT MIDNIGHT IS NAMED (R-030, 7.2.0).
+        % The interpolated EOP change slope at every row; panels are whole
+        % UTC days bounded at midnight, where a leap second can fall, so a
+        % series sampled at noon (EOP 20 C04 dPsiDEpsilon) puts that kink
+        % inside every panel. No Degree and no PanelSpan removes it: 3.77 uas
+        % against the default 0.5 uas, measured on the CI runner. The advice
+        % "raise Degree or shorten PanelSpan" given until then could not help.
+        rowFraction = mod(options.Eop.mjd, 1);
+        if any(rowFraction ~= 0)
+            error('referenceSystem:earthOrientationInterpolant:rowsOffMidnight', ...
+                ['The fit reached %.4g uas of rotation in %s against a ', ...
+                'tolerance of %.4g uas. The EOP rows lie at %g h UTC, not at ', ...
+                'midnight, so the slope change of the interpolated series at ', ...
+                'every row falls inside a panel, and neither Degree nor ', ...
+                'PanelSpan can fit it. Use a series sampled at 0h (EOP 20 C04, ', ...
+                'finals2000A), raise Tolerance above the figure reached, or ', ...
+                'use rotationItrsToGcrs with ''Eop'' directly.'], worst, ...
+                name(worstIndex), options.Tolerance, 24*rowFraction(find( ...
+                rowFraction ~= 0, 1)));
+        end
         error('referenceSystem:earthOrientationInterpolant:toleranceNotMet', ...
             ['The fit reached %.4g uas of rotation in %s against a tolerance ', ...
             'of %.4g uas (dut1 counted at 15.04 uas per us). Raise Degree or ', ...

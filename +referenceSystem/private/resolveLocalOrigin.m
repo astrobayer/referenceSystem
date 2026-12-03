@@ -59,7 +59,7 @@ function [originCartesian, R] = resolveLocalOrigin(origin, nPoint, options, func
 % See also CARTESIANTOENU, ENUTOCARTESIAN, ROTATIONITRSTOENU.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.1
+% referenceSystem v7.2
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-12-03 10:10 (CET, UTC+01:00)
 % -------------------------------------------------------------------------

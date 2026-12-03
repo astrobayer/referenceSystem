@@ -76,6 +76,14 @@ function [eop, info] = readEop(file, options)
 %   .meta.samplingHour
 %                     1x1    double   h      UTC hour the series is sampled at.
 %   .meta.bulletin    1x1    string   -      "A", "B" or "" where not applicable.
+%   .meta.lastObservedMjd
+%                     1x1    struct   d      Last row published as an
+%                                            observation, fields pole, dut1
+%                                            and nutation. finals2000A
+%                                            Bulletin A rows after it are
+%                                            flagged P, predictions; -Inf
+%                                            where no row is observed. Every
+%                                            other series: its last row.
 %   info              1x1    struct   -      Reading diagnostics, never printed.
 %   .rowsRead         1x1    double   -      Rows matching the data pattern.
 %   .rowsKept         1x1    double   -      Rows with usable values.
@@ -217,7 +225,7 @@ function [eop, info] = readEop(file, options)
 % See also INTERPOLATEEOP, DOWNLOADDATA, SUBDAILYEOPCORRECTION.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.1
+% referenceSystem v7.2
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-25 11:20 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -515,6 +523,21 @@ function [column, rowsRead] = localReadFixedWidth(file, entry, bulletin)
 
     column = array2table(raw, 'VariableNames', cellstr(name));
     column = localApplyScale(column, entry);
+
+    % The I/P flag of each Bulletin A channel: I is an IERS value, P a
+    % prediction. They are kept so that meta.lastObservedMjd can say where the
+    % observations end (R-032, 7.2.0); before, a prediction was returned as if
+    % observed. Bulletin B carries final values only.
+    flagPosition = struct('Pole', 17, 'Dut1', 58, 'Nutation', 96);
+    for channel = string(fieldnames(flagPosition))'
+        if bulletin == "B"
+            observed = true(rowsRead, 1);
+        else
+            observed = extractBetween(pad(lineText, flagPosition.(channel)), ...
+                flagPosition.(channel), flagPosition.(channel)) == "I";
+        end
+        column.("observed" + channel) = observed;
+    end
 end
 
 function value = localSlice(lineText, span)
@@ -572,6 +595,19 @@ function eop = localAssemble(column, entry, options, formatName, file, headerTex
         bulletin = options.Bulletin;
     end
 
+    % The last row each channel publishes as an observation. Only finals2000A
+    % flags its rows; every other series is observed to its last row.
+    lastObservedMjd = struct('pole', max(column.mjd), 'dut1', max(column.mjd), ...
+        'nutation', max(column.mjd));
+    flagName = ["observedPole", "observedDut1", "observedNutation"];
+    channelName = ["pole", "dut1", "nutation"];
+    for k = 1:numel(flagName)
+        if ismember(flagName(k), column.Properties.VariableNames)
+            lastObservedMjd.(channelName(k)) = max([-Inf; ...
+                column.mjd(column.(flagName(k)))]);
+        end
+    end
+
     eop = struct( ...
         'mjd', column.mjd, 'xp', column.xp, 'yp', column.yp, ...
         'dut1', column.dut1, 'lod', column.lod, 'dX', dX, 'dY', dY, ...
@@ -590,7 +626,8 @@ function eop = localAssemble(column, entry, options, formatName, file, headerTex
             'nRows', numel(column.mjd), ...
             'mjdRange', [min(column.mjd) max(column.mjd)], ...
             'samplingHour', entry.samplingHour, ...
-            'bulletin', bulletin));
+            'bulletin', bulletin, ...
+            'lastObservedMjd', lastObservedMjd));
 end
 
 function statement = localModelStatement(headerText)

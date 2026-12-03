@@ -18,7 +18,7 @@ classdef TestFrames < matlab.unittest.TestCase
 %   explicitly; it must never import the package (handover section C.5 rule 4).
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.1
+% referenceSystem v7.2
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 12:20 (CEST, UTC+02:00)
 % Populated: 2026-07-26 09:10 (CEST, UTC+02:00) by prompts P10 and P11
@@ -300,6 +300,30 @@ classdef TestFrames < matlab.unittest.TestCase
                 p, 'HelmertConvention', "positionVector", 'ParameterUnits', "itrf");
 
             testCase.verifyGreaterThan(norm(asDatum - asItrf), 1.0);
+        end
+
+        function applyHelmert7_reference_itrfUnitsReproduceThePublishedExample(testCase)
+            % L-020, 7.2.0. The "itrf" factors (mm, mas, ppb) were guarded
+            % only by differing from "datum" by more than 1 m, so ppb read as
+            % ppm or mas as uas went unnoticed. Oracle: the published test
+            % set, restated in ITRF units (each value x 1000), must reproduce
+            % the published result to its quoted 1e-8 m and the datum-unit
+            % result to 1e-10 m: the restatement changes the rotation and
+            % scale factors by an ulp, 1e-16 m at the 1.2 m they move the
+            % point.
+            p = TestFrames.helmertParameters();
+            inItrfUnits = struct('translation', p.translation*1000, ...
+                'rotation', p.rotation*1000, 'scale', p.scale*1000);
+
+            asItrf = referenceSystem.applyHelmert7(TestFrames.HelmertPoint, ...
+                inItrfUnits, 'HelmertConvention', "positionVector", ...
+                'ParameterUnits', "itrf");
+            asDatum = referenceSystem.applyHelmert7(TestFrames.HelmertPoint, ...
+                p, 'HelmertConvention', "positionVector", 'ParameterUnits', "datum");
+
+            testCase.verifyEqual(asItrf, TestFrames.HelmertPositionVector, ...
+                'AbsTol', 1e-8);
+            testCase.verifyEqual(asItrf, asDatum, 'AbsTol', 1e-10);
         end
 
         function applyMolodensky_reference_matchesPython(testCase)
