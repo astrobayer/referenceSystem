@@ -79,7 +79,8 @@ end
 function stage_probes(root, out)
     addpath(fullfile(root, 'test'));
     here = fileparts(mfilename('fullpath'));
-    classes = ["TimeProbes" "RotReviewProbes" "ProbesCoord" "EopProbes"];
+    classes = strtrim(string(splitlines(fileread(fullfile(here, 'probeClasses.txt')))));
+    classes = classes(classes ~= "").';
     for c = classes
         f = fullfile(here, c + ".m");
         if ~isfile(f), continue, end

@@ -11,6 +11,7 @@ function faultInjection(root)
     copyfile(fullfile(root, '+referenceSystem'), fullfile(copyRoot, '+referenceSystem'));
     copyfile(fullfile(root, 'test'), fullfile(copyRoot, 'test'));
     copyfile(fullfile(root, 'data'), fullfile(copyRoot, 'data'));
+    copyfile(fullfile(root, 'mex'), fullfile(copyRoot, 'mex'));
     copyfile(fullfile(root, 'setupReferenceSystem.m'), copyRoot);
     oldPath = path;
     restorePath = onCleanup(@() path(oldPath));
