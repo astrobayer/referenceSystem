@@ -1,4 +1,0 @@
-I5	convertItrf.m	drop	translation = frameParameters.translation + ...\n        frameParameters.translationRate*elapsed;	translation = frameParameters.translation;	TestFrames
-Q1	quaternionFromRotation.m	sign	        q(3, take) = scale.*(r31(take) - r13(take));\n	        q(3, take) = scale.*(r13(take) - r31(take));\n	TestRotationAlgebra
-U5	eulerSequenceFromRotation.m	drop	            angles(3, atLock) = 0;\n        end\n        return	            angles(3, atLock) = angles(3, atLock);\n        end\n        return	TestRotationAlgebra
-T3	geodeticToUtm.m	index	    for term = 1:3\n        xi = xi	    for term = 1:2\n        xi = xi	TestCoordinates
