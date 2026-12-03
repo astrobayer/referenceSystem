@@ -379,6 +379,13 @@ function stencilMjd = localStencilMjd(stencilEpoch, queryCount, tableMjd, ...
             numel(stencilEpoch.day), queryCount);
     end
     stencilMjd = stencilEpoch.day + stencilEpoch.sec / secondsPerDay;
+    % An epoch in the last 0.3 us of its day stays on that day's cubic: there
+    % day + sec/86400 rounds up to the next whole MJD, and the stencil would
+    % be the next day's (7.1.1). An epoch inside a leap second (sec >= 86400)
+    % is left where its decimal MJD puts it.
+    inDay = stencilEpoch.sec < secondsPerDay;
+    nextDay = stencilEpoch.day(inDay) + 1;
+    stencilMjd(inDay) = min(stencilMjd(inDay), nextDay - eps(nextDay));
     stencilMjd = min(max(stencilMjd, tableMjd(1)), tableMjd(end));
 end
 

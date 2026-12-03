@@ -315,7 +315,7 @@ int main(void)
          * binary that segfaults on the first failure hides every test after
          * it, which is how this block was written the first time. */
         mxArray *evalOut[2] = {NULL, NULL};
-        mxArray *arg[5];
+        mxArray *arg[6];
         double t0 = 57754.0, span = 1.0;
         double pair[42], single[21], query[3];
         const double *node, *coefficient;
@@ -394,6 +394,30 @@ int main(void)
         expectError("referenceSystem:mex:outOfPanel",
                     "chebeval refuses an epoch outside the panel",
                     1, evalOut, 5, arg);
+
+        /* 7.1.1: a sixth input continues the panel by that reach, and a
+         * reach that would grow T_20 past RS_CHEB_MAX_GROWTH is refused. */
+        arg[0] = mxCreateString("chebeval");
+        arg[1] = fitOut;
+        arg[2] = mxCreateDoubleScalar(t0);
+        arg[3] = mxCreateDoubleScalar(span);
+        arg[4] = mxCreateDoubleScalar(t0 + 1.01 * span);
+        arg[5] = mxCreateDoubleScalar(0.02 * span);
+        RS_TRY(mexFunction(1, evalOut, 6, (const mxArray **)arg));
+        report(rsStubErrorId[0] == '\0' && evalOut[0] != NULL &&
+               fabs(mxGetPr(evalOut[0])[0] - sin(3.0 * 1.01 * span)) < 1e-9 &&
+               fabs(mxGetPr(evalOut[0])[1] - cos(5.0 * 1.01 * span)) < 1e-9,
+               "chebeval with a reach continues the panel", rsStubErrorId);
+
+        arg[0] = mxCreateString("chebeval");
+        arg[1] = fitOut;
+        arg[2] = mxCreateDoubleScalar(t0);
+        arg[3] = mxCreateDoubleScalar(span);
+        arg[4] = mxCreateDoubleScalar(t0);
+        arg[5] = mxCreateDoubleScalar(span);
+        expectError("referenceSystem:mex:badReach",
+                    "chebeval refuses a reach that grows T_20 too far",
+                    1, evalOut, 6, arg);
     }
 
     /* ---- dcmcip: the rotation from a precomputed CIP (prompt P19b) ---- */

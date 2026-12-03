@@ -60,7 +60,10 @@ extern "C" {
 #define RS_CHEB_OK              0
 #define RS_CHEB_BAD_DEGREE      1   /* degree < 1 or > RS_CHEB_MAX_DEGREE     */
 #define RS_CHEB_BAD_SPAN        2   /* span not finite and strictly positive  */
-#define RS_CHEB_OUT_OF_PANEL    3   /* |u| > 1 + RS_CHEB_EDGE_SLACK           */
+#define RS_CHEB_OUT_OF_PANEL    3   /* |u| > 1 + RS_CHEB_EDGE_SLACK, or past
+                                       the reach of an rsChebEvalReach call   */
+#define RS_CHEB_BAD_REACH       4   /* reach negative, not finite, or growing
+                                       T_degree past RS_CHEB_MAX_GROWTH        */
 
 /* How far outside a panel rsChebEval will still evaluate. One part in 1e9 of
  * the half-span, which at a one-day panel is about 40 microseconds: enough to
@@ -69,6 +72,14 @@ extern "C" {
  * a rounding allowance and must never be widened into a usable tolerance. */
 #define RS_CHEB_EDGE_SLACK 1.0e-9
 
+/* The one sanctioned extrapolation, rsChebEvalReach, is bounded by what it
+ * costs. Outside [-1, 1], |T_k(u)| = cosh(k acosh|u|) grows with k, and it
+ * multiplies whatever error each coefficient carries - roundoff and the
+ * truncated tail. A reach is refused where T_degree at its far end would
+ * exceed this factor: three digits of the coefficients' error, at most. For
+ * a one-day panel of degree 20 that admits 3150 s past either end; at the
+ * ceiling degree of 64, 306 s. (Added in 7.1.1.) */
+#define RS_CHEB_MAX_GROWTH 1.0e3
 /*
  * Node positions of a degree-n fit, in the caller's own time variable.
  * Chebyshev-Gauss-Lobatto: node[j] = t0 + span/2 * (cos(pi j / n) + 1), so
@@ -112,6 +123,31 @@ int rsChebEval(const double *coefficient, int degree,
  */
 int rsChebEvalDerivative(const double *coefficient, int degree,
                          double t0, double span, double t, double *result);
+
+/*
+ * rsChebEval and rsChebEvalDerivative, admitting t up to `reach` (in units of
+ * t) beyond either end of the panel. (Added in 7.1.1.)
+ *
+ * WHY A PANEL MAY BE CONTINUED AT ALL. A central difference about an epoch
+ * near a panel end reads one shoulder past it. Read from the neighbouring
+ * panel, that shoulder lies on a different segment of the EOP interpolation,
+ * which is only C0 at a table row, and the difference then carries the slope
+ * jump: of order 1e-15 1/s in Rdot and jump/h in Rddot. The direct path reads
+ * both shoulders from the centre's own segment (interpolateEop StencilEpoch);
+ * continuing the centre's panel is the same choice here, and the two paths
+ * then agree. The continuation of a fit to that segment is that segment's
+ * continuation to within the coefficients' error times the growth below.
+ *
+ * reach    in units of t; zero gives exactly rsChebEval. Refused with
+ *          RS_CHEB_BAD_REACH where cosh(degree acosh(1 + 2 reach / span))
+ *          exceeds RS_CHEB_MAX_GROWTH, and t beyond it with
+ *          RS_CHEB_OUT_OF_PANEL. Every refusal leaves *result untouched.
+ */
+int rsChebEvalReach(const double *coefficient, int degree, double t0,
+                    double span, double reach, double t, double *result);
+int rsChebEvalDerivativeReach(const double *coefficient, int degree, double t0,
+                              double span, double reach, double t,
+                              double *result);
 
 /*
  * Worst absolute difference between the fit and the values it was built from,
