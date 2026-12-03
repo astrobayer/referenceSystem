@@ -91,3 +91,7 @@ function stage_measure(root, out) %#ok<INUSD>
     addpath(here);
     measureReview(out);
 end
+
+function stage_faults(root, out) %#ok<INUSD>
+    faultInjection(root);
+end

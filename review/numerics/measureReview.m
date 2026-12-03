@@ -27,6 +27,16 @@ function measureReview(out)
     [R2, Rd2, Rdd2] = referenceSystem.rotationItrsToGcrs(ep, 'Eop', eop);
     fprintf('REPEAT rotationItrsToGcrs same session: identical R %d Rdot %d Rddot %d\n', ...
         isequal(R0,R2), isequal(Rd0,Rd2), isequal(Rdd0,Rdd2));
+    % OpenMP thread count of the MEX core: OMP_NUM_THREADS=1 after unloading the MEX
+    info0 = referenceSystem.mexInfo();
+    oldEnv = getenv('OMP_NUM_THREADS');
+    setenv('OMP_NUM_THREADS', '1'); clear mex; %#ok<CLMEX>
+    [R3, Rd3, Rdd3] = referenceSystem.rotationItrsToGcrs(ep, 'Eop', eop);
+    info1 = referenceSystem.mexInfo();
+    setenv('OMP_NUM_THREADS', oldEnv); clear mex; %#ok<CLMEX>
+    fprintf('OMPTHREADS %g vs %g: max|dR|=%.3g max|dRdot|=%.3g max|dRddot|=%.3g isequal %d %d %d\n', ...
+        info0.threadCount, info1.threadCount, max(abs(R0(:)-R3(:))), max(abs(Rd0(:)-Rd3(:))), ...
+        max(abs(Rdd0(:)-Rdd3(:))), isequal(R0,R3), isequal(Rd0,Rd3), isequal(Rdd0,Rdd3));
     % profile one typical call: one day at 1 s (GRACE-type arc)
     ep = referenceSystem.mjdToEpoch(60310 + (0:86399)'/86400, "GPS");
     profile clear; profile on;
@@ -37,7 +47,8 @@ function measureReview(out)
     [~, ix] = sort([ft.TotalTime] - arrayfun(@(f) sum([f.Children.TotalTime]), ft), 'descend');
     tot = max([ft.TotalTime]);
     fprintf('PROFILE rotationItrsToGcrs(86400 GPS epochs, 3 outputs): total %.3f s\n', tot);
-    for k = ix(1:min(15, end))
+    [~, ix] = sort(arrayfun(@(f) f.TotalTime - sum([f.Children.TotalTime]), ft), 'descend');
+    for k = ix(1:min(8, end)).'
         st = ft(k).TotalTime - sum([ft(k).Children.TotalTime]);
         fprintf('  self %8.4f s %5.1f %%  %s\n', st, 100*st/tot, ft(k).FunctionName);
     end
