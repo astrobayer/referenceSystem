@@ -108,7 +108,11 @@ function eopAtEpoch = interpolateEop(eop, epoch, options)
 %   that cubic. rotationItrsToGcrs passes it for its difference shoulders;
 %   before 7.1.0 its Rddot moved by 1.49e-9 m/s^2 at 7000 km between h = 100 s
 %   and h = 200 s at 0h UTC. Each shoulder still lies inside the four rows
-%   read, so this is interpolation, not extrapolation.
+%   read, so this is interpolation, not extrapolation. A query on the other
+%   side of a leap second from its stencil epoch is placed on that cubic in
+%   the stencil day's convention, which counts the inserted second (since
+%   7.1.2; until then it was read one second off, 2e-15 1/s in Rdot). An
+%   epoch in the last 0.3 us of its day reads that day's cubic (since 7.1.1).
 %
 %   LEAP-SECOND-SAFE UT1. UT1 - UTC steps by one second at a leap second,
 %   while UT1 - TAI is smooth. The integer TAI - UTC of each row's own UTC day
@@ -285,9 +289,17 @@ function eopAtEpoch = interpolateEop(eop, epoch, options)
     % With StencilEpoch the rows are those of that epoch, clamped as the
     % query is, so a difference shoulder reads its centre's cubic.
     stencilMjd = queryMjd;
+    abscissaMjd = queryMjd;
     if ~isempty(options.StencilEpoch)
-        stencilMjd = localStencilMjd(options.StencilEpoch, numel(queryMjd), ...
-            tableMjd, secondsPerDay);
+        [stencilMjd, stencilEpoch] = localStencilMjd(options.StencilEpoch, ...
+            numel(queryMjd), tableMjd, secondsPerDay);
+        % A query read on its stencil epoch's cubic across a leap second is
+        % placed in that day's convention, which counts the inserted second
+        % (7.1.1): by the change in TAI - UTC, or the shoulder lies one second
+        % off on the cubic it reads.
+        abscissaMjd = queryMjd + (referenceSystem.leapSecondTable("deltaAt", ...
+            queryEpoch) - referenceSystem.leapSecondTable("deltaAt", ...
+            stencilEpoch)) / secondsPerDay;
     end
     stencil = localStencil(tableMjd, stencilMjd, method);
     if isempty(stencil)
@@ -311,7 +323,7 @@ function eopAtEpoch = interpolateEop(eop, epoch, options)
         lengthOfDay(used) = lengthOfDay(used) - rowTide.dlod;
     end
 
-    interpolate = @(value) localInterpolate(tableMjd, value, queryMjd, ...
+    interpolate = @(value) localInterpolate(tableMjd, value, abscissaMjd, ...
         stencil, method);
     eopAtEpoch = struct( ...
         'xp', interpolate(eop.xp), ...
@@ -365,8 +377,8 @@ end
 
 % =========================== local functions ===========================
 
-function stencilMjd = localStencilMjd(stencilEpoch, queryCount, tableMjd, ...
-        secondsPerDay)
+function [stencilMjd, stencilEpoch] = localStencilMjd(stencilEpoch, ...
+        queryCount, tableMjd, secondsPerDay)
 %LOCALSTENCILMJD The decimal UTC MJD whose stencil each query reads.
 %   Clamped into the table without a policy of its own: the stencil instant
 %   only chooses rows, and the queries themselves have already been held to
