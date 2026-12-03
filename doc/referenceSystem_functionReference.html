@@ -4467,7 +4467,11 @@ Created: 2026-07-25 22:15 (CEST, UTC+02:00)
   indexed by UTC MJD, which the second 23:59:60 does not have, so on the
   interpolated path a sample inside a leap second - the epoch or either
   difference shoulder - is refused with insideLeapSecond; the direct path
-  takes it as any other epoch.
+  takes it as any other epoch. The sub-daily models take the UTC MJD as
+  their argument, which steps back a second at a leap second, so a
+  shoulder on the far side reads its tides on the centre day's label,
+  shifted by the step (since 7.2.0; until then Rdot carried the tide's
+  one-second step over 2h, 6.9e-16 1/s at 2017-01-01).
 
   ONE WARNING PER CALL, NAMING THIS FUNCTION. Epochs beyond the coverage of
   the leap-second table are counted once, the inner leapSecondTable warning
