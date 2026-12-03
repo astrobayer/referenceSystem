@@ -216,8 +216,14 @@ function [R, Rdot, Rddot, info] = rotationItrsToGcrs(epoch, options)
 %   Rddot(h = 100 s) - Rddot(h = 200 s) to 1e-10 m/s^2 at 7000 km at 0h, 6h
 %   and 23h59m of MJD 58963. At a row itself the
 %   interpolated series has a kink, Rdot is the one-sided derivative of the
-%   cubic that starts there, and that choice, not h, sets it. On the
-%   Interpolant path the shoulders still read their own Chebyshev panel.
+%   cubic that starts there, and that choice, not h, sets it. The
+%   Interpolant path makes the same choice since 7.1.1: each shoulder reads
+%   its centre's Chebyshev panel, continued past the panel end (rsCheb.h,
+%   rsChebEvalReach; the continuation is measured at 4.2e-5 uas for 200 s
+%   and 6.3e-4 uas for 1800 s), and the two paths agree at a row to the
+%   floor of interpolatedMatchesDirect. Until then the Interpolant shoulder
+%   read the next panel, and Rdot differed from the direct path by up to
+%   3.1e-15 1/s (22 nm/s at 7000 km) within h of a row.
 %
 %   Reproduction of the SOFA cookbook worked example of 2007-04-05
 %   (sofa_pn_c.pdf section 5.5), worst matrix element: 2.6e-15.
@@ -362,7 +368,8 @@ function [R, Rdot, Rddot, info] = rotationItrsToGcrs(epoch, options)
 
     if useInterpolant
         [cipSampleX, cipSampleY, cipSampleS, sampled] = localSampleInterpolant( ...
-            options.Interpolant, sampleUtc);
+            options.Interpolant, sampleUtc, repmat(epochUtc.day, sampleCount, 1), ...
+            repmat(epochUtc.sec, sampleCount, 1));
         cipModelName = string(options.Interpolant.meta.cipModel);
     else
         centreUtc = referenceSystem.daySecondToEpoch( ...
@@ -710,12 +717,23 @@ function localCheckInterpolant(options)
     end
 end
 
-function [cipX, cipY, cipS, sampled] = localSampleInterpolant(interpolant, sampleUtc)
+function [cipX, cipY, cipS, sampled] = localSampleInterpolant(interpolant, ...
+        sampleUtc, centreDay, centreSecond)
 %LOCALSAMPLEINTERPOLANT The fitted quantities at the sample epochs, by name.
 %   Returns the CIP as columns and the pole and UT1 - UTC in the struct shape
 %   interpolateEop returns, so that everything downstream is shared. dX and dY
 %   are zero: the observed pole offsets are already inside the fitted X and Y,
 %   and applying them again would be a few hundred microarcseconds.
+%
+%   EVERY SAMPLE READS THE PANEL OF ITS CENTRE EPOCH (7.1.1), continued past
+%   the panel's end where a difference shoulder lies beyond it (chebeval's
+%   reach, rsCheb.h). The neighbouring panel lies on another segment of the
+%   EOP interpolation, which is only C0 at a table row, and a shoulder read
+%   from it put the slope jump into Rdot (1.5e-15 1/s at 86.4 s from a row)
+%   and jump/h into Rddot. The direct path reads its centre's cubic
+%   (interpolateEop StencilEpoch) for the same reason, and the two now agree.
+%   A shoulder must still lie inside the interpolant; across a leap second
+%   its dut1 is moved to its own day's convention.
 
     % A sample inside a leap second has no MJD of its own: 23:59:60.x read as
     % day + sec/86400 lands in the next panel, one second late.
@@ -735,6 +753,8 @@ function [cipX, cipY, cipS, sampled] = localSampleInterpolant(interpolant, sampl
     % panel, whose dut1 is a second higher before a leap second.
     nextDay = sampleUtc.day + 1;
     mjd = min(sampleUtc.day + sampleUtc.sec / 86400, nextDay - eps(nextDay));
+    nextDay = centreDay + 1;
+    centreMjd = min(centreDay + centreSecond / 86400, nextDay - eps(nextDay));
 
     edge = [interpolant.panelStartMjd; ...
         interpolant.panelStartMjd(end) + interpolant.panelSpan];
@@ -747,11 +767,18 @@ function [cipX, cipY, cipS, sampled] = localSampleInterpolant(interpolant, sampl
             sum(isnan(panelIndex)), numel(panelIndex), edge(1), edge(end));
     end
 
+    % The centre is one of the samples whenever a shoulder is, so it is
+    % inside the interpolant once every sample is.
+    centrePanel = discretize(centreMjd, edge);
     value = zeros(numel(mjd), numel(interpolant.quantity));
-    for k = unique(panelIndex)'
-        inPanel = panelIndex == k;
-        value(inPanel, :) = referenceSystem.evaluateInterpolant( ...
-            interpolant, mjd(inPanel), k);
+    for k = unique(centrePanel)'
+        inPanel = centrePanel == k;
+        panelStart = interpolant.panelStartMjd(k);
+        reach = max([0; panelStart - mjd(inPanel); ...
+            mjd(inPanel) - (panelStart + interpolant.panelSpan)]);
+        value(inPanel, :) = mexGateway('chebeval', ...
+            interpolant.coefficient(:, :, k), panelStart, ...
+            interpolant.panelSpan, mjd(inPanel), reach);
     end
 
     % Channels are selected by name, never by position: .quantity is the one
@@ -759,13 +786,19 @@ function [cipX, cipY, cipS, sampled] = localSampleInterpolant(interpolant, sampl
     quantityName = string(interpolant.quantity(:)).';
     column = @(name) localNamedColumn(value, quantityName, name);
 
+    % A shoulder read from its centre's panel across a leap second carries
+    % UT1 - UTC in the centre day's convention; its own day's differs by the
+    % step in TAI - UTC.
+    dut1Shift = interpolant.taiMinusUtc(panelIndex) - ...
+        interpolant.taiMinusUtc(centrePanel);
+
     cipX = column("X");
     cipY = column("Y");
     cipS = column("s");
     sampled = struct( ...
         'xp', column("xp"), ...
         'yp', column("yp"), ...
-        'dut1', column("dut1"), ...
+        'dut1', column("dut1") + dut1Shift(:), ...
         'dX', zeros(numel(mjd), 1), ...
         'dY', zeros(numel(mjd), 1));
 end

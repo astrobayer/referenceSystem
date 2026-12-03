@@ -794,6 +794,39 @@ classdef TestRotation < matlab.unittest.TestCase
             testCase.verifyLessThan(spread, 1e-10*ones(3, 1));
         end
 
+        function rotationItrsToGcrs_precision_interpolantShouldersReadTheCentrePanel(testCase)
+            % 7.1.1: the Interpolant path reads each difference shoulder from
+            % its centre's Chebyshev panel, continued past the panel end, as
+            % the direct path reads its centre's cubic. Until then a shoulder
+            % past a row read the next panel: Rdot differed from the direct
+            % path by up to 3.1e-15 1/s within h of a row (A8, run
+            % 47168567526), and Rddot carried the slope jump / h. Oracles:
+            % invariance of Rddot under h, as in rddotHasNoSpikeAtATableRow
+            % (1e-10 m/s^2 at 7000 km), and the direct path, to D28's 1 nm/s
+            % on Rdot and the same 1e-10 m/s^2 on Rddot.
+            testCase.assumeTrue(referenceSystem.mexInfo().built, ...
+                'The MEX gateway is not built.');
+            eop = referenceSystem.readEop(fullfile(testCase.toolboxRoot(), ...
+                'test', 'fixtures', 'eop20c04.txt'));
+            span = referenceSystem.daySecondToEpoch([57789 0; 57794 0], "UTC");
+            interpolant = referenceSystem.earthOrientationInterpolant(span, 'Eop', eop);
+            utc = referenceSystem.daySecondToEpoch( ...
+                [57791 0; 57791 21600; 57791 86340; 57791 86313.6], "UTC");
+            [~, ~, rddot100] = referenceSystem.rotationItrsToGcrs(utc, ...
+                'Interpolant', interpolant, 'Derivatives', 2, 'DifferenceStep', 100);
+            [~, fittedDot, rddot200] = referenceSystem.rotationItrsToGcrs(utc, ...
+                'Interpolant', interpolant, 'Derivatives', 2, 'DifferenceStep', 200);
+            [~, directDot, directDdot] = referenceSystem.rotationItrsToGcrs(utc, ...
+                'Eop', eop, 'Derivatives', 2, 'DifferenceStep', 200);
+            spread = reshape(max(abs(rddot100 - rddot200), [], [1 2]), [], 1)* ...
+                TestRotation.OrbitRadius;
+            testCase.verifyLessThan(spread, 1e-10*ones(4, 1));
+            testCase.verifyEqual(fittedDot, directDot, 'AbsTol', ...
+                TestRotation.VelocityBudget / TestRotation.OrbitRadius);
+            testCase.verifyEqual(rddot200, directDdot, 'AbsTol', ...
+                1e-10 / TestRotation.OrbitRadius);
+        end
+
         function rotationItrsToGcrsPartials_precision_dut1OracleSweep(testCase)
             % OPEN ITEM A1, AND THE INSTRUMENT THAT SETTLES IT RATHER THAN AN
             % ASSERTION THAT HIDES IT. Run 67 reported dR/dDeltaUT1 agreeing

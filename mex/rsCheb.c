@@ -36,16 +36,29 @@ static int rsChebCheckSpan(double span)
     return RS_CHEB_OK;
 }
 
-/* Map t to the fit variable and reject anything outside the panel. */
-static int rsChebMap(double t0, double span, double t, double *u)
+/* Map t to the fit variable and reject anything outside the panel, widened
+ * by reach (units of t) on either side. The reach is checked against the
+ * growth of T_degree before t is looked at, so a reach that is refused is
+ * refused for every t. */
+static int rsChebMap(int degree, double t0, double span, double reach,
+                     double t, double *u)
 {
-    double scaled;
+    double scaled, limit;
     int status = rsChebCheckSpan(span);
     if (status != RS_CHEB_OK) {
         return status;
     }
+    /* Written so that a NaN reach fails: NaN >= 0 is false. */
+    if (!(reach >= 0.0) || !(reach < HUGE_VAL)) {
+        return RS_CHEB_BAD_REACH;
+    }
+    limit = 1.0 + 2.0 * reach / span;
+    if (reach > 0.0 &&
+        !(cosh((double)degree * acosh(limit)) <= RS_CHEB_MAX_GROWTH)) {
+        return RS_CHEB_BAD_REACH;
+    }
     scaled = 2.0 * (t - t0) / span - 1.0;
-    if (!(fabs(scaled) <= 1.0 + RS_CHEB_EDGE_SLACK)) {
+    if (!(fabs(scaled) <= limit + RS_CHEB_EDGE_SLACK)) {
         return RS_CHEB_OUT_OF_PANEL;
     }
     *u = scaled;
@@ -119,13 +132,26 @@ int rsChebFit(const double *value, int degree, double *coefficient)
 int rsChebEval(const double *coefficient, int degree,
                double t0, double span, double t, double *result)
 {
+    return rsChebEvalReach(coefficient, degree, t0, span, 0.0, t, result);
+}
+
+int rsChebEvalDerivative(const double *coefficient, int degree,
+                         double t0, double span, double t, double *result)
+{
+    return rsChebEvalDerivativeReach(coefficient, degree, t0, span, 0.0, t,
+                                     result);
+}
+
+int rsChebEvalReach(const double *coefficient, int degree, double t0,
+                    double span, double reach, double t, double *result)
+{
     double u;
     int status = rsChebCheckDegree(degree);
 
     if (status != RS_CHEB_OK) {
         return status;
     }
-    status = rsChebMap(t0, span, t, &u);
+    status = rsChebMap(degree, t0, span, reach, t, &u);
     if (status != RS_CHEB_OK) {
         return status;   /* result untouched, by contract */
     }
@@ -133,8 +159,9 @@ int rsChebEval(const double *coefficient, int degree,
     return RS_CHEB_OK;
 }
 
-int rsChebEvalDerivative(const double *coefficient, int degree,
-                         double t0, double span, double t, double *result)
+int rsChebEvalDerivativeReach(const double *coefficient, int degree, double t0,
+                              double span, double reach, double t,
+                              double *result)
 {
     double derivative[RS_CHEB_MAX_DEGREE + 2];
     double u;
@@ -144,7 +171,7 @@ int rsChebEvalDerivative(const double *coefficient, int degree,
     if (status != RS_CHEB_OK) {
         return status;
     }
-    status = rsChebMap(t0, span, t, &u);
+    status = rsChebMap(degree, t0, span, reach, t, &u);
     if (status != RS_CHEB_OK) {
         return status;
     }

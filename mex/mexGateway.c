@@ -246,6 +246,10 @@ static void rsChebRaise(int status, const char *command)
     } else if (status == RS_CHEB_BAD_SPAN) {
         mexErrMsgIdAndTxt("referenceSystem:mex:badSpan",
             "%s: span must be finite and strictly positive.", command);
+    } else if (status == RS_CHEB_BAD_REACH) {
+        mexErrMsgIdAndTxt("referenceSystem:mex:badReach",
+            "%s: reach must be finite, non-negative and grow T_degree by at "
+            "most %g.", command, RS_CHEB_MAX_GROWTH);
     } else {
         mexErrMsgIdAndTxt("referenceSystem:mex:outOfPanel",
             "%s: an epoch lies outside the panel.", command);
@@ -315,7 +319,7 @@ static void rsCommandChebEval(int nlhs, mxArray *plhs[], int nrhs,
     mwSize rowCount, columnCount, epochCount, k, i;
     const double *coefficient;
     const double *t;
-    double t0, span;
+    double t0, span, reach = 0.0;
     double *value;
     double *rate = NULL;
     int degree, wantRate;
@@ -324,9 +328,13 @@ static void rsCommandChebEval(int nlhs, mxArray *plhs[], int nrhs,
      * cannot express it. The rate is optional because computing it costs a
      * second Clenshaw pass over a derivative coefficient array, and a caller
      * that only wants the value should not pay for one. */
-    if (nrhs != 5) {
+    /* An optional sixth input, the reach (units of t), continues the panel
+     * past its ends through rsChebEvalReach (7.1.1); see rsCheb.h for why
+     * and for the bound on it. Absent, it is zero and this is rsChebEval. */
+    if (nrhs != 5 && nrhs != 6) {
         mexErrMsgIdAndTxt("referenceSystem:mex:inputCount",
-            "chebeval takes the coefficients, t0, span and the epochs.");
+            "chebeval takes the coefficients, t0, span, the epochs and "
+            "optionally the reach.");
     }
     if (nlhs < 1 || nlhs > 2) {
         mexErrMsgIdAndTxt("referenceSystem:mex:outputCount",
@@ -353,6 +361,14 @@ static void rsCommandChebEval(int nlhs, mxArray *plhs[], int nrhs,
     span = mxGetPr(prhs[3])[0];
     epochCount = mxGetNumberOfElements(prhs[4]);
     t = mxGetPr(prhs[4]);
+    if (nrhs == 6) {
+        rsRequireNumeric(prhs[5], "reach");
+        if (mxGetNumberOfElements(prhs[5]) != 1) {
+            mexErrMsgIdAndTxt("referenceSystem:mex:badSize",
+                "chebeval: reach is a scalar.");
+        }
+        reach = mxGetPr(prhs[5])[0];
+    }
 
     wantRate = (nlhs == 2);
     plhs[0] = mxCreateDoubleMatrix(epochCount, columnCount, mxREAL);
@@ -364,11 +380,11 @@ static void rsCommandChebEval(int nlhs, mxArray *plhs[], int nrhs,
 
     for (k = 0; k < columnCount; k++) {
         for (i = 0; i < epochCount; i++) {
-            rsChebRaise(rsChebEval(coefficient + k * rowCount, degree, t0, span,
-                                   t[i], value + k * epochCount + i), "chebeval");
+            rsChebRaise(rsChebEvalReach(coefficient + k * rowCount, degree, t0,
+                span, reach, t[i], value + k * epochCount + i), "chebeval");
             if (wantRate) {
-                rsChebRaise(rsChebEvalDerivative(coefficient + k * rowCount,
-                    degree, t0, span, t[i], rate + k * epochCount + i),
+                rsChebRaise(rsChebEvalDerivativeReach(coefficient + k * rowCount,
+                    degree, t0, span, reach, t[i], rate + k * epochCount + i),
                     "chebeval");
             }
         }

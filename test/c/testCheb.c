@@ -279,6 +279,131 @@ static void testContract(void)
           "a microsecond-scale overshoot is still refused");
 }
 
+static void testReach(void)
+{
+    /* 7.1.1: rsChebEvalReach continues a panel past its ends, so that a
+     * difference shoulder of rotationItrsToGcrs reads its centre's panel and
+     * not the neighbour's, which lies on another segment of the C0 EOP
+     * interpolation. The claim to hold: the continuation of the degree-20
+     * fit is the continuation of the function it was fitted to, for the CIP
+     * and for the sub-daily models, out to the 1800 s the DifferenceStep
+     * range allows. Measured against the models themselves, before and after
+     * the panel, at both ends. */
+    const int degree = 20;
+    const double t0 = 57754.0, span = 1.0;
+    const double reachSecond[2] = {200.0, 1800.0};
+    double node[RS_CHEB_MAX_DEGREE + 1];
+    double value[6][RS_CHEB_MAX_DEGREE + 1];
+    double coefficient[6][RS_CHEB_MAX_DEGREE + 1];
+    double worstCip[2] = {0.0, 0.0}, worstSub[2] = {0.0, 0.0};
+    double worstRate = 0.0, sentinel = -12345.0, got;
+    int j, i, comp, r;
+
+    rsChebNodes(t0, span, degree, node);
+    for (j = 0; j <= degree; j++) {
+        double eop[3], pm[2], dut1, dlod;
+        iauXys06a(2400000.5, node[j], &value[0][j], &value[1][j], &value[2][j]);
+        iersOrthoEop(node[j], eop);
+        iersPmsdnut2(node[j], pm);
+        iersUtlibr(node[j], &dut1, &dlod);
+        value[3][j] = eop[0] + pm[0];
+        value[4][j] = eop[1] + pm[1];
+        value[5][j] = eop[2] + dut1;
+    }
+    for (comp = 0; comp < 6; comp++) {
+        rsChebFit(value[comp], degree, coefficient[comp]);
+    }
+
+    for (r = 0; r < 2; r++) {
+        double reach = reachSecond[r] / 86400.0;
+        for (i = 0; i <= 100; i++) {
+            /* t runs over the reach before the start and after the end. */
+            double outside = reach * (double)i / 100.0;
+            double t[2], truth[6];
+            int side;
+            t[0] = t0 - outside;
+            t[1] = t0 + span + outside;
+            for (side = 0; side < 2; side++) {
+                double eop[3], pm[2], dut1, dlod;
+                iauXys06a(2400000.5, t[side], &truth[0], &truth[1], &truth[2]);
+                iersOrthoEop(t[side], eop);
+                iersPmsdnut2(t[side], pm);
+                iersUtlibr(t[side], &dut1, &dlod);
+                truth[3] = eop[0] + pm[0];
+                truth[4] = eop[1] + pm[1];
+                truth[5] = eop[2] + dut1;
+                for (comp = 0; comp < 6; comp++) {
+                    double difference;
+                    if (rsChebEvalReach(coefficient[comp], degree, t0, span,
+                                        reach, t[side], &got) != RS_CHEB_OK) {
+                        got = 1e300;
+                    }
+                    difference = fabs(got - truth[comp]);
+                    if (comp < 3) {
+                        difference *= RS_RAD_TO_UAS;
+                        if (difference > worstCip[r]) worstCip[r] = difference;
+                    } else if (difference > worstSub[r]) {
+                        worstSub[r] = difference;
+                    }
+                }
+            }
+        }
+    }
+    printf("  REACH  CIP X,Y,s  200 s %.4g uas, 1800 s %.4g uas\n",
+           worstCip[0], worstCip[1]);
+    printf("  REACH  sub-daily  200 s %.4g uas|us, 1800 s %.4g uas|us\n",
+           worstSub[0], worstSub[1]);
+    checkBelow(worstCip[0], 1.0e-3, "a 200 s reach keeps the CIP accuracy");
+    /* Measured 6.3e-4 uas at 1800 s, where T_20 has grown by about 40: the
+     * bound is 2e-3, not the in-panel 1e-3, and still twenty times below
+     * decision D22's tightest tolerance. */
+    checkBelow(worstCip[1], 2.0e-3, "an 1800 s reach keeps the CIP accuracy");
+    checkBelow(worstSub[0], 1.0e-4, "a 200 s reach keeps the sub-daily accuracy");
+    checkBelow(worstSub[1], 1.0e-4, "an 1800 s reach keeps the sub-daily accuracy");
+
+    /* The derivative continues with the value: an analytic rate against a
+     * central difference of the continued value, 200 s past the end. */
+    for (comp = 0; comp < 6; comp++) {
+        double reach = 400.0 / 86400.0, t = t0 + span + 200.0 / 86400.0;
+        double h = 1.0 / 86400.0, ahead, behind, slope, scale;
+        rsChebEvalReach(coefficient[comp], degree, t0, span, reach, t + h, &ahead);
+        rsChebEvalReach(coefficient[comp], degree, t0, span, reach, t - h, &behind);
+        rsChebEvalDerivativeReach(coefficient[comp], degree, t0, span, reach, t,
+                                  &slope);
+        scale = fabs(slope) > 1e-30 ? fabs(slope) : 1.0;
+        if (fabs((ahead - behind) / (2.0 * h) - slope) / scale > worstRate) {
+            worstRate = fabs((ahead - behind) / (2.0 * h) - slope) / scale;
+        }
+    }
+    checkBelow(worstRate, 1.0e-6, "the continued rate is the continued slope");
+
+    /* Contract. Zero reach is rsChebEval; past the reach, a negative or NaN
+     * reach, and a reach growing T_20 past RS_CHEB_MAX_GROWTH are refused,
+     * and a refusal leaves the output alone. */
+    {
+        double plain, reached;
+        rsChebEval(coefficient[0], degree, t0, span, t0 + 0.3, &plain);
+        rsChebEvalReach(coefficient[0], degree, t0, span, 0.0, t0 + 0.3, &reached);
+        check(plain == reached, "zero reach is rsChebEval, bit for bit");
+    }
+    check(rsChebEvalReach(coefficient[0], degree, t0, span, 200.0 / 86400.0,
+                          t0 + span + 201.0 / 86400.0, &sentinel)
+          == RS_CHEB_OUT_OF_PANEL, "an epoch past the reach is refused");
+    check(rsChebEvalReach(coefficient[0], degree, t0, span, -1.0, t0, &sentinel)
+          == RS_CHEB_BAD_REACH, "a negative reach is refused");
+    check(rsChebEvalReach(coefficient[0], degree, t0, span, 0.0 / 0.0, t0,
+                          &sentinel) == RS_CHEB_BAD_REACH, "a NaN reach is refused");
+    check(rsChebEvalReach(coefficient[0], degree, t0, span, 3200.0 / 86400.0,
+                          t0, &sentinel) == RS_CHEB_BAD_REACH,
+          "a reach growing T_20 past the bound is refused");
+    check(rsChebEvalReach(coefficient[0], degree, t0, span, 3100.0 / 86400.0,
+                          t0, &sentinel) == RS_CHEB_OK,
+          "a reach just inside the bound is admitted");
+    check(rsChebEvalDerivativeReach(coefficient[0], degree, t0, span, -1.0, t0,
+                                    &sentinel) == RS_CHEB_BAD_REACH,
+          "the derivative applies the same reach check");
+}
+
 static void testCipInjection(void)
 {
     /* PROMPT P19b. The claim: feeding rsRotationItrsToGcrsFromCip the SAME CIP
@@ -363,6 +488,7 @@ int main(void)
     testCipPanel();
     testSubdailyPanel();
     testContract();
+    testReach();
     testCipInjection();
     printf("\n%d tests, %d failures\n", testCount, failCount);
     return failCount == 0 ? 0 : 1;
