@@ -15,6 +15,17 @@ function [y, info] = convertCoordinates(x, fromFrame, toFrame, options)
 %   [y, info] = convertCoordinates(...) also returns the path that was chosen,
 %   never printing it: this is library code (section B.1 principle 10).
 %
+%   FRAMES AND REPRESENTATIONS (upper-cased before matching):
+%     Geometry   ITRS (earth-fixed Cartesian, m), GEODETIC [lat lon h],
+%                SPHERICAL, ENU, NED, AZIMUTHELEVATION, UTM [easting northing]
+%     Realizations  ITRF2020, ITRF2014, ITRF2008, ITRF2005, ITRF2000, ITRF97,
+%                ITRF96, ITRF94, ITRF93, ITRF92, ITRF91, ITRF90, ITRF89, ITRF88
+%     Aliases    ECEF and CARTESIAN for ITRS; IGS20, IGS14, IGB14, IGS08,
+%                IGB08, IGS05, IGS00 and IGB00 for their ITRF realization
+%   The two groups are not connected (see METHOD). GCRS, ECI, CIRS, TIRS,
+%   ICRS, BCRS and the orbit frames RSW, RTN, LVLH and NTW are refused with
+%   the function to use instead.
+%
 % INPUT ARGUMENTS
 %   Name        Size   Type     Units      Description
 %   ----        ----   ----     -----      -----------
@@ -22,34 +33,51 @@ function [y, info] = convertCoordinates(x, fromFrame, toFrame, options)
 %                                          whatever fromFrame means. Nx2 for the
 %                                          UTM and (with 'graph') no argument at
 %                                          all.
-%   fromFrame   1x1    string   -          Source frame or representation, or
-%                                          the literal "graph" as the only
-%                                          argument.
+%   fromFrame   1x1    string   -          Source frame or representation
+%                                          (see FRAMES above), or the literal
+%                                          "graph" as the only argument.
 %   toFrame     1x1    string   -          Target frame or representation.
 %
 % OPTIONAL NAME-VALUE ARGUMENTS
 %   Name           Size          Type            Default      Description
 %   ----           ----          ----            -------      -----------
-%   Epoch          1x1 or Nx1    double          []           Decimal year.
+%   Epoch          1x1 or Nx1    double          []           Decimal year,
+%                                                             NOT an epoch
+%                                                             struct.
 %                                                             Required by, and
 %                                                             only by, a path
 %                                                             containing a
 %                                                             realization edge.
 %   Origin         1x3 or Nx3    double          []           Local frame origin
-%                                                             [lat lon h],
-%                                                             required by an ENU
-%                                                             or NED endpoint.
+%                                                             [lat lon h] on
+%                                                             Ellipsoid, lat and
+%                                                             lon in AngleUnit,
+%                                                             h in m; required
+%                                                             by a path through
+%                                                             ENU, NED or
+%                                                             AZIMUTHELEVATION.
 %   Zone           1x1 or Nx1    double          []           UTM zone, required
-%                                                             leaving UTM.
+%                                                             leaving UTM. It
+%                                                             does not force the
+%                                                             zone of a path
+%                                                             INTO UTM.
 %   Hemisphere     1x1 or Nx1    double          []           +1 or -1, required
 %                                                             leaving UTM.
+%                                                             Origin, Zone and
+%                                                             Hemisphere are
+%                                                             ignored on a path
+%                                                             that does not need
+%                                                             them.
 %   Ellipsoid      1x1           string|struct   "GRS80"      Name or struct.
 %   AngleUnit      1x1           string          "rad"        Unit of every
 %                                                             angular quantity
 %                                                             in and out.
-%   Velocity       Nx3           double          zeros(0,3)   Velocities carried
-%                                                             through a
+%   Velocity       Nx3           double          zeros(0,3)   Velocities, m/year,
+%                                                             carried through a
 %                                                             realization edge.
+%                                                             Refused on a path
+%                                                             without one
+%                                                             (velocityNotCarried).
 %   Verbose        1x1           logical         false        Add the per-edge
 %                                                             record to info.
 %
@@ -58,17 +86,27 @@ function [y, info] = convertCoordinates(x, fromFrame, toFrame, options)
 %   ----             ----   ----     -----      -----------
 %   y                Nx3    double   see below  Coordinates in toFrame; Nx2 for
 %                                               a UTM target.
-%   info             1x1    struct   -          What the router did.
+%   info             1x1    struct   -          What the router did. The
+%                                               'graph' form returns .path,
+%                                               .timeKind and .edgeFunction
+%                                               only; every other call returns
+%                                               the seven fields below up to
+%                                               .velocity, and .edge only with
+%                                               'Verbose'.
 %   .path            1xM    string   -          Canonical node names traversed.
 %   .timeKind        1xM-1  string   -          Per-edge time semantics.
 %   .edgeFunction    1xM-1  string   -          The function each leg called.
 %   .zone            Nx1    double   -          UTM zone, when the target is UTM.
 %   .hemisphere      Nx1    double   -          +1 north, -1 south, likewise.
 %   .latitudeBand    Nx1    string   -          MGRS band, likewise.
-%   .velocity        Nx3    double   m/a        Velocity, when one was carried.
+%   .velocity        Nx3    double   m/year     Velocity, when one was carried.
 %   .edge            1xM-1  struct   -          Full edge records, 'Verbose' only.
 %
 % METHOD
+%   ITRS IS THE EARTH-FIXED FRAME USUALLY CALLED ECEF, AND GCRS THE INERTIAL
+%   FRAME USUALLY CALLED ECI. Only the earth-fixed side is routed here; the
+%   ITRS <-> GCRS rotation is refused below.
+%
 %   THIS FUNCTION CONTAINS NO TRANSFORMATION MATHEMATICS. It holds an
 %   adjacency, finds a shortest path by breadth-first search, checks that the
 %   supplied arguments match what the WHOLE path needs, and only then calls the
@@ -112,8 +150,7 @@ function [y, info] = convertCoordinates(x, fromFrame, toFrame, options)
 %   always needs and this interface cannot return. Asking for GCRS or ECI
 %   raises :useRotationFunction naming rotationItrsToGcrs and applyRotation.
 %
-%   RSW IS NOT AN EDGE EITHER, and this departs from the P15 prompt's node
-%   list. An orbit frame is defined by a satellite STATE rather than by a frame
+%   RSW IS NOT AN EDGE EITHER. An orbit frame is defined by a satellite STATE rather than by a frame
 %   parameter, and its only edge would run from GCRS, which is excluded above -
 %   so as a node it would be permanently unreachable and every request for it
 %   would return :noPath, which says nothing useful. It raises
@@ -150,6 +187,10 @@ function [y, info] = convertCoordinates(x, fromFrame, toFrame, options)
 %   referenceSystem:convertCoordinates:timeKindMismatch
 %   referenceSystem:convertCoordinates:useRotationFunction
 %   referenceSystem:convertCoordinates:unroutableEdge
+%   referenceSystem:convertCoordinates:velocityNotCarried
+%       Velocity was supplied on a path with no realization edge. Only
+%       convertItrf carries a velocity; a geometry leg would hand it back
+%       untransformed in info.velocity, as if it had been converted.
 %
 % REFERENCES
 %   IERS Conventions (2010), IERS Technical Note 36, Ch. 4 for the terrestrial
@@ -157,6 +198,7 @@ function [y, info] = convertCoordinates(x, fromFrame, toFrame, options)
 %   Z. Altamimi et al. (2023), ITRF2020, Journal of Geodesy 97(47).
 %
 % EXAMPLE
+%   x  = [4027894.006 307045.600 4919474.910];        % ITRS, m, one row
 %   g  = referenceSystem.convertCoordinates(x, "ITRS", "GEODETIC");
 %   x2 = referenceSystem.convertCoordinates(x, "ITRF2014", "ITRF2020", ...
 %       'Epoch', 2020.0);
@@ -232,6 +274,14 @@ function [y, info] = convertCoordinates(x, fromFrame, toFrame, options)
             'year. Accepting and ignoring it would hide a wrong request.'], ...
             strjoin(nodePath, " -> "));
     end
+    if ~requiresEpoch && ~isempty(options.Velocity)
+        error('referenceSystem:convertCoordinates:velocityNotCarried', ...
+            ['A Velocity was supplied but the path %s has no realization ', ...
+            'edge, and only convertItrf carries a velocity. It would come ', ...
+            'back untransformed in info.velocity. Leave Velocity out, or ', ...
+            'convert the velocity with the leg functions themselves.'], ...
+            strjoin(nodePath, " -> "));
+    end
     requireOptions(adjacency, edgeIndex, options, nodePath);
 
     y = x;
@@ -275,22 +325,10 @@ function adjacency = buildGraph()
 %   is nothing for a cache to go stale against, and MATLAB clears a persistent
 %   when its own file is edited, which is the only way the answer could change.
 %
-%   IT WAS REBUILT ON EVERY CALL UNTIL SESSION S7, and the cost is a FIXED
-%   2 to 3 ms on GLNXA64 and 20 to 39 ms on PCWIN64, independent of N. At a
-%   million points that is under two per cent and invisible. At one point it
-%   is the whole call, so a loop over ten thousand single-point conversions
-%   spent between twenty seconds and six minutes assembling the same 194 edges.
-%   Measured two ways that agree: the N = 1e6 benchmark against its own bare
-%   leg, and the 194-call edge test divided by its call count.
-%
-%   THE COST IS NOT THE STRUCT GROWTH. The 182 realization edges were already
-%   preallocated when this was investigated, and only the twelve geometry
-%   edges grow - which is nothing. What it costs is 194 struct constructions
-%   carrying five string fields each, plus a unique() over 388 strings. The
-%   platform ratio said as much before the code was read: the arithmetic leg
-%   differs 3.4x between the two hosts and this overhead differs about 10x,
-%   which is the signature of allocation and string work rather than of
-%   floating point.
+%   WHY CACHED: building costs a FIXED 2 to 39 ms per call, independent of N
+%   (194 struct constructions with string fields and a unique() over 388
+%   strings), which is the whole cost of a single-point conversion. The
+%   measurement is recorded in the handover revision log.
 
     persistent cached
     if ~isempty(cached)
@@ -395,8 +433,9 @@ function canonical = canonicalNode(name, adjacency)
             'to save one line. Use:\n', ...
             '    [R, Rdot] = referenceSystem.rotationItrsToGcrs(t, ''Eop'', eop);\n', ...
             '    [rGcrs, vGcrs] = referenceSystem.applyRotation(R, Rdot, r, v);\n', ...
-            'and referenceSystem.invertRotation or the ''Inverse'' option of ', ...
-            'applyRotation for the other direction.'], name);
+            'with r and v as 3xN, one point per COLUMN (x.'' for this ', ...
+            'function''s rows), and referenceSystem.invertRotation or the ', ...
+            '''Inverse'' option of applyRotation for the other direction.'], name);
     end
 
     orbit = ["RSW", "RTN", "LVLH", "NTW"];
@@ -408,7 +447,9 @@ function canonical = canonicalNode(name, adjacency)
             'satellite that sees it. Its one edge would run from the GCRS, ', ...
             'which is excluded above. Use:\n', ...
             '    R = referenceSystem.rotationGcrsToRsw(r, v, ''Frame'', "%s");\n', ...
-            '    y = referenceSystem.applyRotation(R, x);'], name, requested);
+            '    y = referenceSystem.applyRotation(R, x.'').'';\n', ...
+            'applyRotation takes one point per COLUMN; this function takes ', ...
+            'one per row.'], name, rswFrameName(requested));
     end
 
     isAlias = strcmp(requested, adjacency.aliasName);
@@ -601,5 +642,16 @@ function [y, velocity, zone, hemisphere, latitudeBand] = applyEdge(edge, x, ...
                 'unassigned output. The contract test that executes every ', ...
                 'published edge is what proves it cannot happen.'], ...
                 edge.from, edge.to, edge.functionName);
+    end
+end
+
+function frameName = rswFrameName(requested)
+%RSWFRAMENAME The rotationGcrsToRsw Frame value for a refused orbit frame.
+%   RTN is the same frame as RSW under another name, and rotationGcrsToRsw
+%   accepts only RSW, LVLH and NTW, so the recipe must not name RTN.
+
+    frameName = requested;
+    if strcmp(requested, "RTN")
+        frameName = "RSW";
     end
 end

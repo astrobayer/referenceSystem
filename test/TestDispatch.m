@@ -165,6 +165,123 @@ classdef TestDispatch < matlab.unittest.TestCase
                 'Adding a source must change the digest.');
         end
 
+        function mexSourceDigest_contract_refusesASourceItCannotRead(testCase)
+            % A SKIPPED SOURCE IS A STALE GATEWAY READ AS CURRENT. The digest
+            % used to `continue` past any file fopen could not open, so its
+            % bytes never reached the sum and an edit to it could not change
+            % the digest. A folder named like a source is the one portable way
+            % to present a path fopen cannot read as a file.
+            scratch = fullfile(tempname(), 'mex');
+            cleanup = onCleanup(@() rmdir(fileparts(scratch), 's'));
+            mkdir(scratch);
+            fileId = fopen(fullfile(scratch, 'aFile.c'), 'w');
+            fprintf(fileId, 'int a = 1;\n');
+            fclose(fileId);
+            mkdir(fullfile(scratch, 'notAFile.c'));
+
+            testCase.verifyError(@() referenceSystem.mexSourceDigest( ...
+                fileparts(scratch)), ...
+                'referenceSystem:mexSourceDigest:unreadableSource', ...
+                'An unreadable source must be refused, not left out of the digest.');
+        end
+
+        function buildMex_contract_aManifestItCannotWriteIsReported(testCase)
+            % A MISSING MANIFEST SENDS SETUP BACK TO TIMESTAMPS, the check the
+            % digest exists to replace, so a manifest that could not be written
+            % must be said. A static check for the reason given in
+            % aLockedOutputIsNotBlamedOnOpenMp: reaching the line needs a full
+            % build. What is asserted is that the branch where fopen fails
+            % raises the documented warning instead of passing silently.
+            source = string(fileread(which('referenceSystem.buildMex')));
+            manifestBlock = extractBetween(source, ...
+                "fileId = fopen(manifestFile, 'w');", "fprintf(fileId,");
+            testCase.assertNotEmpty(manifestBlock, ...
+                'The manifest write was not found; this test is stale.');
+            testCase.verifyTrue(contains(manifestBlock(1), ...
+                "referenceSystem:buildMex:manifestNotWritten"), ...
+                'A manifest that could not be written must raise manifestNotWritten.');
+            testCase.verifyNotEmpty(regexp(source, ['% WARNINGS\s+%\s+', ...
+                'referenceSystem:buildMex:manifestNotWritten'], 'once'), ...
+                'The warning must be documented under WARNINGS.');
+        end
+
+        function buildMex_contract_theCompilerLogIsCapturedNotPrinted(testCase)
+            % LIBRARY CODE DOES NOT PRINT (section C.1), and mex prints its own
+            % progress and the compiler's. Every mex call in buildMex must go
+            % through a handle evaluated by evalc, and the log of the gateway
+            % build is returned in the report. Static, because a real build
+            % takes a minute and a compiler.
+            source = string(fileread(which('referenceSystem.buildMex')));
+            code = regexprep(source, '(?m)%.*$', '');
+            direct = regexp(code, '(?<!@\(\) )\<mex\(', 'match');
+            testCase.verifyEmpty(direct, ...
+                'buildMex calls mex directly, so the compiler log reaches the console.');
+            testCase.verifyTrue(contains(code, "evalc('compileGateway()')"), ...
+                'The gateway build must be captured with evalc.');
+            testCase.verifyTrue(contains(code, "'compilerLog', compilerLog"), ...
+                'The captured log must be returned in the build report.');
+        end
+
+        function downloadData_contract_smallBodiesLeavesTheLegacyKernelToAll(testCase)
+            % D134: "all" is the ONLY Set that reaches the legacy de421.bsp.
+            % downloadData treated "smallBodies" as a synonym of "all" and
+            % fetched de421.bsp with it, against dataCatalogue's own statement
+            % and the comment above the switch. Read from the manifest in a
+            % scratch pool, with a Downloader that refuses every transfer.
+            pool = string(tempname());
+            cleanupPool = onCleanup(@() TestDispatch.removeIfPresent(pool));
+            previousState = warning('off', 'referenceSystem:downloadData:incompleteFetch');
+            restoreWarning = onCleanup(@() warning(previousState));
+            consumeWarning = onCleanup(@() lastwarn('', ''));
+
+            smallBodies = referenceSystem.downloadData("SPICE", Set = "smallBodies", ...
+                Span = "short", DataPool = pool, Verbose = false, ...
+                Downloader = @TestDispatch.refuseDownload);
+            everything = referenceSystem.downloadData("SPICE", Set = "all", ...
+                Span = "short", DataPool = pool, Verbose = false, ...
+                Downloader = @TestDispatch.refuseDownload);
+
+            testCase.verifyTrue(any(smallBodies.File == "sb441-n16.bsp"), ...
+                '"smallBodies" must include the small-body kernel.');
+            testCase.verifyFalse(any(smallBodies.File == "de421.bsp"), ...
+                '"smallBodies" must not reach the legacy de421.bsp (D134).');
+            testCase.verifyEqual(setdiff(everything.File, smallBodies.File), ...
+                "de421.bsp", '"all" must be "smallBodies" plus de421.bsp exactly.');
+        end
+
+        function setupReferenceSystem_contract_aFailedSetupTakesBackItsPathEntry(testCase)
+            % SETUP ADDED ITS FOLDER AND THEN RAISED, AND THE ENTRY STAYED: a
+            % refused call left a half-configured path, which its own help
+            % said it never does. The folder is taken off the path, the call
+            % is made from inside it so setupReferenceSystem resolves, and a
+            % DataPool that is a file makes it raise after the addpath.
+            previousFolder = pwd;
+            previousPath = path();
+            restore = onCleanup(@() TestDispatch.restoreEnvironment( ...
+                previousFolder, previousPath));
+            root = string(testCase.toolboxRoot());
+
+            occupied = string(tempname()) + ".txt";
+            fileId = fopen(occupied, 'w');
+            testCase.assertNotEqual(fileId, -1, "Could not create " + occupied);
+            fclose(fileId);
+            cleanupFile = onCleanup(@() delete(occupied));
+
+            isRoot = @() TestDispatch.normalizePath(split(string(path()), pathsep)) == ...
+                TestDispatch.normalizePath(root);
+            if any(isRoot())
+                rmpath(char(root));
+            end
+            cd(root);
+
+            testCase.verifyError(@() setupReferenceSystem( ...
+                TestDispatch.setupOptionsForTesting{:}, 'Build', "never", ...
+                'DataPool', occupied), ...
+                'referenceSystem:setupReferenceSystem:dataFolderIsAFile');
+            testCase.verifyFalse(any(isRoot()), ...
+                'A setup that raised left its folder on the path.');
+        end
+
         function namespace_contract_packageResolvesUniquely(testCase)
             % Section C.5 rule 0: nothing else on the path may answer to the name
             % referenceSystem. The package must also actually be reachable, which
@@ -1595,6 +1712,33 @@ classdef TestDispatch < matlab.unittest.TestCase
 
             testCase.verifyTrue(contains(failure.message, "rotationGcrsToRsw"), ...
                 "The message must name rotationGcrsToRsw: " + failure.message);
+        end
+
+        function convertCoordinates_diagnostics_rtnRecipeNamesAnAcceptedFrame(testCase)
+            % RTN is refused by name, and the recipe in the message used to
+            % pass "RTN" on as rotationGcrsToRsw's Frame, which accepts only
+            % RSW, LVLH and NTW: the cure itself failed when copied.
+            failure = MException.empty;
+            try
+                referenceSystem.convertCoordinates(TestDispatch.Station, ...
+                    "ITRS", "RTN");
+            catch caught
+                failure = caught;
+            end
+            testCase.assertNotEmpty(failure, 'No error was raised at all.');
+            testCase.verifyTrue(contains(failure.message, "'Frame', ""RSW"""), ...
+                "The recipe must name a Frame rotationGcrsToRsw accepts: " + ...
+                failure.message);
+        end
+
+        function convertCoordinates_diagnostics_velocityOnAGeometryPathIsRefused(testCase)
+            % Only convertItrf carries a velocity. On a geometry path the
+            % supplied Velocity used to come back unchanged in info.velocity,
+            % reading as converted when nothing had touched it.
+            testCase.verifyError(@() referenceSystem.convertCoordinates( ...
+                TestDispatch.Station, "ITRS", "GEODETIC", ...
+                'Velocity', [0.01 0.02 0.03]), ...
+                'referenceSystem:convertCoordinates:velocityNotCarried');
         end
 
     end

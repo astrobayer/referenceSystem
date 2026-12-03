@@ -15,25 +15,25 @@ function mexState = mexInfo()
 %   mexState                   1x1    struct    -      Fields listed below.
 %   .built                     1x1    logical   -      True if the gateway exists.
 %   .file                      1x1    string    -      Expected gateway path.
-%   .buildDate                 1x1    string    -      Build date, ISO 8601, or ''.
-%   .sofaRelease               1x1    string    -      SOFA release, or ''.
+%   .buildDate                 1x1    string    -      Build date, ISO 8601, or "".
+%   .sofaRelease               1x1    string    -      SOFA release, or "".
 %   .openMp                    1x1    logical   -      True if built with OpenMP.
 %   .threadCount               1x1    double    -      Active OpenMP threads, NaN
 %                                                      if unknown.
-%   .compiler                1x1    string   -      Name of the SELECTED C
-%                                                   compiler, empty if none can
-%                                                   be interrogated. A variable
-%                                                   on Windows - MinGW and MSVC
-%                                                   differ in the math library
-%                                                   behind sin and cos and in
-%                                                   the OpenMP runtime - so a
-%                                                   timing comparison that does
-%                                                   not record it is comparing
-%                                                   two unknowns.
 %   .clampedToSingleThread     1x1    logical   -      True if D31 clamping is in
 %                                                      force inside a parfor worker.
+%   .compiler                  1x1    string    -      Name of the SELECTED C
+%                                                      compiler, "" if none can
+%                                                      be interrogated. A variable
+%                                                      on Windows - MinGW and MSVC
+%                                                      differ in the math library
+%                                                      behind sin and cos and in
+%                                                      the OpenMP runtime - so a
+%                                                      timing comparison that
+%                                                      does not record it is
+%                                                      comparing two unknowns.
 %   .leapSecondsValidThrough   1x1    string    -      Last date the table covers,
-%                                                      or '' if unknown.
+%                                                      or "" if unknown.
 %   .leapSecondsSource         1x1    string    -      Authority of that table.
 %   .summary                   1x1    string    -      One line for the report header.
 %   .leapSecondsSummary        1x1    string    -      One line for the report header.
@@ -50,6 +50,12 @@ function mexState = mexInfo()
 %   D31 clamp is in force - are filled by a mexGateway('info') query. A gateway
 %   that is present but does not load is reported as such rather than as
 %   absent, because the two have different repairs.
+%
+%   CALLING THIS LOADS THE GATEWAY. The mexGateway('info') query maps the
+%   binary into the MATLAB process, and on Windows the file then stays locked
+%   until MATLAB releases it: a relink or a deletion of the toolbox folder
+%   fails meanwhile (see buildMex and teardownReferenceSystem). Code that
+%   only needs to know whether the file exists should test the file.
 %
 %   The leap-second fields are not read from the gateway. They are asked of
 %   leapSecondTable, which owns them, so that this header and that function can

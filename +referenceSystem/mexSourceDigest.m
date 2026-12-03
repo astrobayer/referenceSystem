@@ -1,5 +1,6 @@
 function digest = mexSourceDigest(toolboxRoot)
 %MEXSOURCEDIGEST Content digest of every C source the gateway is built from.
+%
 %   digest = mexSourceDigest(toolboxRoot) returns a number that changes when
 %   any byte of any file under mex/ changes, and when a file is added or
 %   removed. It is what setupReferenceSystem uses to decide whether the
@@ -53,17 +54,23 @@ function digest = mexSourceDigest(toolboxRoot)
 %
 % ERRORS
 %   referenceSystem:mexSourceDigest:noSources
+%       No .c or .h file under <toolboxRoot>/mex.
+%   referenceSystem:mexSourceDigest:unreadableSource
+%       A path matching *.c or *.h cannot be read as a file (a folder of
+%       that name, or no read permission). It is refused rather than
+%       skipped: a skipped file would let a changed source read as current.
 %
 % REFERENCES
 %   Handover section C.4 (MEX rules) and C.10 (installation).
 %
 % EXAMPLE
-%   digest = referenceSystem.mexSourceDigest(pwd);
+%   root = fileparts(fileparts(which('referenceSystem.mexInfo')));
+%   digest = referenceSystem.mexSourceDigest(root);
 %
 % KEYWORDS
 %   build, staleness, digest, checksum, MEX
 %
-% See also buildMex, setupReferenceSystem, mexInfo
+% See also BUILDMEX, SETUPREFERENCESYSTEM, MEXINFO.
 %
 % -------------------------------------------------------------------------
 % referenceSystem v6.0
@@ -89,9 +96,19 @@ function digest = mexSourceDigest(toolboxRoot)
 
     digest = 0;
     for k = 1:numel(sourcePath)
-        fileId = fopen(sourcePath(k), 'r');
+        % A FILE THAT CANNOT BE READ IS REFUSED, NEVER SKIPPED. Skipping it
+        % left its bytes out of the digest, so a changed but unreadable source
+        % read as unchanged and the stale gateway was kept.
+        fileId = -1;
+        if ~isfolder(sourcePath(k))
+            fileId = fopen(sourcePath(k), 'r');
+        end
         if fileId < 0
-            continue
+            error('referenceSystem:mexSourceDigest:unreadableSource', ...
+                ['%s matches a C source pattern but cannot be read as a ', ...
+                'file. It is refused rather than left out of the digest, ', ...
+                'which would let a changed source read as current. Make it ', ...
+                'readable or remove it.'], sourcePath(k));
         end
         byte = fread(fileId, inf, '*uint8');
         fclose(fileId);

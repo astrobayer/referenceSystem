@@ -5,9 +5,10 @@ function buildReport = buildMex(options)
 %   buildReport = buildMex(Name, Value)
 %
 %   Compiles every .c file at the top of mex/ together with every .c file in
-%   mex/sofa/ into one MEX file in +referenceSystem/private/, where it is
-%   callable from inside the package and from nowhere else. Run it once after
-%   unpacking the toolbox, and again whenever the C sources change.
+%   mex/sofa/ and mex/iers/ into one MEX file in +referenceSystem/private/,
+%   where it is callable from inside the package and from nowhere else. Run it
+%   once after unpacking the toolbox, and again whenever the C sources change.
+%   setupReferenceSystem runs it for you when the gateway is missing or stale.
 %
 % INPUT ARGUMENTS
 %   (none) The sources, the output folder and the SOFA release are all fixed by
@@ -40,9 +41,12 @@ function buildReport = buildMex(options)
 %   .leapSecondsSummary 1x1    string    -      Coverage of the leap-second
 %                                               table the new build exposes.
 %   .duration           1x1    double    s      Wall-clock build time.
+%   .compilerLog        1x1    string    -      Everything mex wrote while
+%                                               compiling the gateway,
+%                                               captured rather than printed.
 %
 % METHOD
-%   The build is a plain mex call with three deliberate properties.
+%   The build is a plain mex call with four deliberate properties.
 %
 %   The output goes to +referenceSystem/private/. A private folder is not on
 %   the MATLAB path and is visible only to the functions of its parent, so the
@@ -57,13 +61,23 @@ function buildReport = buildMex(options)
 %
 %   OpenMP is attempted and its absence is not an error. Apple clang ships
 %   without it, so on macOS the serial build is used directly rather than after
-%   a failed attempt, and the reason is reported rather than printed. Nothing
-%   in this function prints; section B.1 principle 10 has one exception in this
-%   toolbox and it is setupReferenceSystem, not this function.
+%   a failed attempt, and the reason is reported rather than printed.
+%
+%   NOTHING IN THIS FUNCTION PRINTS. Every mex call runs inside evalc: the
+%   compiler log of the gateway build is returned in .compilerLog, and a
+%   failed build carries mex's own message, which holds the compiler errors,
+%   in buildFailed. The printing rule of the toolbox (section C.1): the
+%   installer summary of setupReferenceSystem, downloadData's plan and
+%   progress lines under Verbose, runTestSuite's opt-in framework output and
+%   the root-level CI gate referenceSystemCiGate may print; nothing else.
 %
 %   The result is verified by asking mexInfo, which queries the gateway itself,
 %   so a build that produced a file the process cannot load is a failure here
 %   rather than a puzzle later.
+%
+%   `clear mex` is issued before and after the build to release the old
+%   gateway. It unloads EVERY MEX file of the session, the caller's own
+%   included, not only this toolbox's gateway.
 %
 % ACCURACY
 %   Not applicable; the function compiles code and computes no numerical
@@ -80,7 +94,16 @@ function buildReport = buildMex(options)
 %       preflight can see it, and also from either build attempt, so that a
 %       locked output is never reported as an OpenMP flag failure.
 %   referenceSystem:buildMex:buildFailed
+%       mex raised; the message is mex's own, which holds the compiler errors.
 %   referenceSystem:buildMex:gatewayNotLoadable
+%       The build ran but mexInfo cannot load the result; the message carries
+%       the captured compiler log.
+%
+% WARNINGS
+%   referenceSystem:buildMex:manifestNotWritten
+%       The gateway was built but private/mexGateway.sources could not be
+%       written. setupReferenceSystem then has no digest to compare and falls
+%       back to timestamps, so the next setup may rebuild or miss a change.
 %
 % REFERENCES
 %   Handover sections C.4 (MEX rules), C.5 rule 1, C.9 and C.10.
@@ -93,7 +116,7 @@ function buildReport = buildMex(options)
 % KEYWORDS
 %   MEX, build, compile, SOFA, OpenMP, gateway, installation
 %
-% See also MEXINFO, LEAPSECONDS.
+% See also MEXINFO, LEAPSECONDTABLE.
 %
 % -------------------------------------------------------------------------
 % referenceSystem v6.0
@@ -179,7 +202,8 @@ function buildReport = buildMex(options)
     localReleaseAndCheckOutput(fullfile(outputFolder, ...
         ['mexGateway.' mexext()]));
 
-    [fallbackReason, openMpFlagName] = localBuild(baseArgument, options.OpenMp);
+    [fallbackReason, openMpFlagName, compilerLog] = localBuild(baseArgument, ...
+        options.OpenMp);
 
     % The previously loaded binary must be released before the new one can be
     % queried; a private MEX function cannot be cleared by name from here.
@@ -188,8 +212,8 @@ function buildReport = buildMex(options)
     mexState = referenceSystem.mexInfo();
     if ~mexState.built || mexState.sofaRelease == ""
         error('referenceSystem:buildMex:gatewayNotLoadable', ...
-            ['The build produced no loadable gateway at "%s". Check the ', ...
-            'compiler output above.'], mexState.file);
+            ['The build produced no loadable gateway at "%s". The captured ', ...
+            'compiler log follows:\n%s'], mexState.file, compilerLog);
     end
 
     % openMp comes from the BINARY, never from whether mex() threw. Until
@@ -214,7 +238,8 @@ function buildReport = buildMex(options)
         'sourceCount', numel(sourceFile), ...
         'sofaRelease', mexState.sofaRelease, ...
         'leapSecondsSummary', mexState.leapSecondsSummary, ...
-        'duration', toc(startTime));
+        'duration', toc(startTime), ...
+        'compilerLog', compilerLog);
 
     % THE MANIFEST IS WRITTEN LAST, AFTER THE BUILD SUCCEEDED. If the compile
     % fails, no manifest exists and the next setup rebuilds - which is the
@@ -222,19 +247,27 @@ function buildReport = buildMex(options)
     % claiming sources that were never compiled.
     manifestFile = fullfile(packageFolder, 'private', 'mexGateway.sources');
     fileId = fopen(manifestFile, 'w');
-    if fileId >= 0
-        fprintf(fileId, '%d\n', referenceSystem.mexSourceDigest(toolboxRoot));
-        fclose(fileId);
+    if fileId < 0
+        warning('referenceSystem:buildMex:manifestNotWritten', ...
+            ['The gateway was built but its source manifest %s could not ', ...
+            'be written, so setupReferenceSystem cannot compare digests ', ...
+            'and falls back to timestamps. Check write access to the ', ...
+            'private folder and build again.'], manifestFile);
+        return
     end
+    fprintf(fileId, '%d\n', referenceSystem.mexSourceDigest(toolboxRoot));
+    fclose(fileId);
 end
 
 % =========================== local functions ===========================
 
-function [fallbackReason, flagName] = localBuild(baseArgument, tryOpenMp)
+function [fallbackReason, flagName, compilerLog] = localBuild(baseArgument, ...
+        tryOpenMp)
 %LOCALBUILD Detect the OpenMP flag spelling, then compile once.
-%   Returns why OpenMP is not expected, or "", and the name of the spelling
-%   that took effect. It does not return whether OpenMP is present: that is a
-%   property of the binary and the caller reads it from mexInfo.
+%   Returns why OpenMP is not expected, or "", the name of the spelling
+%   that took effect, and the captured compiler log of the build. It does
+%   not return whether OpenMP is present: that is a property of the binary
+%   and the caller reads it from mexInfo.
 %
 %   WHY A PROBE RATHER THAN TRIAL BUILDS. Which variable name mex honours is a
 %   property of the platform's options file, not of the compiler family, and
@@ -262,6 +295,7 @@ function [fallbackReason, flagName] = localBuild(baseArgument, tryOpenMp)
 
     fallbackReason = "";
     flagName = "";
+    compilerLog = "";
 
     if ~tryOpenMp
         fallbackReason = "OpenMp was set false by the caller";
@@ -271,7 +305,7 @@ function [fallbackReason, flagName] = localBuild(baseArgument, tryOpenMp)
         [variant, rejected] = localDetectOpenMpFlags();
         if ~isempty(variant)
             try
-                mex(variant.flag{:}, baseArgument{:});
+                compilerLog = localCompile([variant.flag, baseArgument]);
                 flagName = variant.name;
                 return
             catch cause
@@ -295,7 +329,7 @@ function [fallbackReason, flagName] = localBuild(baseArgument, tryOpenMp)
     end
 
     try
-        mex(baseArgument{:});
+        compilerLog = localCompile(baseArgument);
     catch cause
         if localIsLockedOutput(cause.message)
             localRaiseLocked(cause.message);
@@ -303,6 +337,17 @@ function [fallbackReason, flagName] = localBuild(baseArgument, tryOpenMp)
         error('referenceSystem:buildMex:buildFailed', ...
             'The MEX build failed: %s', cause.message);
     end
+end
+
+function compilerLog = localCompile(mexArgument)
+%LOCALCOMPILE One mex call, its console output captured and returned, not printed.
+%   mex prints its own progress and the compiler's; evalc keeps it off the
+%   console (section C.1). On failure mex raises and its message carries the
+%   compiler errors, so nothing a caller needs is lost with the capture.
+
+    % Called through evalc below, which the analyser cannot read.
+    compileGateway = @() mex(mexArgument{:}); %#ok<NASGU>
+    compilerLog = string(evalc('compileGateway()'));
 end
 
 function localReleaseAndCheckOutput(outputFile)
