@@ -71,8 +71,8 @@ each function by <code>referenceSystem.buildDocumentation</code>
 <li><a href="#enutocartesian">enuToCartesian</a></li>
 <li><a href="#enutoned">enuToNed</a></li>
 <li><a href="#nedtoenu">nedToEnu</a></li>
-<li><a href="#rotationeceftoenu">rotationEcefToEnu</a></li>
-<li><a href="#rotationeceftoned">rotationEcefToNed</a></li>
+<li><a href="#rotationitrstoenu">rotationItrsToEnu</a></li>
+<li><a href="#rotationitrstoned">rotationItrsToNed</a></li>
 <li><a href="#enutoazimuthelevation">enuToAzimuthElevation</a></li>
 <li><a href="#azimuthelevationtoenu">azimuthElevationToEnu</a></li>
 <li><a href="#cartesiantospherical">cartesianToSpherical</a></li>
@@ -4956,37 +4956,40 @@ Created: 2026-07-26 06:00 (CEST, UTC+02:00) - session S4, prompt P10
 <h3>referenceSystem.applyHelmert7</h3>
 <p class="h1">Seven-parameter similarity transformation, exact in both directions.</p>
 <h4>SYNTAX</h4>
-<pre>cartesian = applyHelmert7(cartesian, parameters, 'Convention', c, ...
-  'Units', u) applies the seven-parameter (Bursa-Wolf) transformation to the
-  Nx3 earth-fixed positions. The convention and the units are both required:
-  neither can be guessed and both change the answer.
+<pre>cartesian = applyHelmert7(cartesian, parameters, 'HelmertConvention', c,
+  'ParameterUnits', u) applies the seven-parameter (Bursa-Wolf)
+  transformation to the Nx3 earth-fixed positions. The convention and the
+  units are both required: neither can be guessed and both change the
+  answer.
 
   cartesian = applyHelmert7(..., 'Inverse', true) applies the exact inverse.</pre>
 <h4>INPUT ARGUMENTS</h4>
 <pre>Name          Size   Type     Units      Description
   ----          ----   ----     -----      -----------
   cartesian     Nx3    double   m          Positions, one point per ROW,
-                                           always in metres whatever 'Units'
-                                           says.
-  parameters    1x1    struct   see Units  Transformation parameters. Any
+                                           always in metres whatever
+                                           'ParameterUnits' says.
+  parameters    1x1    struct   see below  Transformation parameters. Any
                                            other field is ignored; rate fields
                                            such as those of itrfParameters are
                                            NOT applied - use convertItrf for
                                            time-dependent ITRF parameters.
-  .translation  1x3    double   see Units  Tx, Ty, Tz.
-  .rotation     1x3    double   see Units  Rx, Ry, Rz.
-  .scale        1x1    double   see Units  Scale correction s (model 1 + s).</pre>
+  .translation  1x3    double   see below  Tx, Ty, Tz, in ParameterUnits.
+  .rotation     1x3    double   see below  Rx, Ry, Rz, in ParameterUnits.
+  .scale        1x1    double   see below  Scale correction s (model 1 + s),
+                                           in ParameterUnits.</pre>
 <h4>OPTIONAL NAME-VALUE ARGUMENTS</h4>
-<pre>Name         Size   Type      Default    Description
-  ----         ----   ----      -------    -----------
-  Convention   1x1    string    REQUIRED   "positionVector" or
-                                           "coordinateFrame".
-  Units        1x1    string    REQUIRED   Units of the PARAMETER fields,
-                                           not of cartesian: "si" (m, rad,
-                                           1), "itrf" (mm, mas, ppb) or
-                                           "datum" (m, arcsec, ppm).
-  Inverse      1x1    logical   false      Solve the transformation instead of
-                                           applying it.</pre>
+<pre>Name                Size   Type      Default    Description
+  ----                ----   ----      -------    -----------
+  HelmertConvention   1x1    string    REQUIRED   "positionVector" or
+                                                  "coordinateFrame".
+  ParameterUnits      1x1    string    REQUIRED   Units of the PARAMETER
+                                                  fields, not of cartesian:
+                                                  "si" (m, rad, 1), "itrf"
+                                                  (mm, mas, ppb) or "datum"
+                                                  (m, arcsec, ppm).
+  Inverse             1x1    logical   false      Solve the transformation
+                                                  instead of applying it.</pre>
 <h4>OUTPUT ARGUMENTS</h4>
 <pre>Name        Size   Type     Units  Description
   ----        ----   ----     -----  -----------
@@ -5055,8 +5058,8 @@ Created: 2026-07-26 06:00 (CEST, UTC+02:00) - session S4, prompt P10
   than a switch to a rigorous form.</pre>
 <h4>ERRORS</h4>
 <pre>referenceSystem:applyHelmert7:wrongPointSize
-  referenceSystem:applyHelmert7:conventionRequired
-  referenceSystem:applyHelmert7:unitsRequired
+  referenceSystem:applyHelmert7:helmertConventionRequired
+  referenceSystem:applyHelmert7:parameterUnitsRequired
   referenceSystem:applyHelmert7:missingParameter
   referenceSystem:applyHelmert7:rotationTooLarge</pre>
 <h4>REFERENCES</h4>
@@ -5067,8 +5070,8 @@ Created: 2026-07-26 06:00 (CEST, UTC+02:00) - session S4, prompt P10
 <pre>x = [-4052051.7643 4212836.2017 -2545106.0245];
   p = struct('translation', [0.06155 -0.01087 -0.04019], ...
       'rotation', [-0.0394924 -0.0327221 -0.0328979], 'scale', -0.009994);
-  x = referenceSystem.applyHelmert7(x, p, 'Convention', "positionVector", ...
-      'Units', "datum");</pre>
+  x = referenceSystem.applyHelmert7(x, p, ...
+      'HelmertConvention', "positionVector", 'ParameterUnits', "datum");</pre>
 <h4>KEYWORDS</h4>
 <pre>Helmert, Bursa-Wolf, seven parameter, similarity, datum, position vector,
   coordinate frame, ITRF, transformation
@@ -5093,8 +5096,8 @@ Created: 2026-07-26 06:20 (CEST, UTC+02:00) - session S4, prompt P11
   geodeticToCartesian, applyHelmert7 and cartesianToGeodetic is exact and is
   what new work should use.
 
-  geodetic = applyMolodensky(geodetic, shift, 'Ellipsoid', e) names the
-  SOURCE ellipsoid, the one the input coordinates are referred to; the
+  geodetic = applyMolodensky(geodetic, shift, 'SourceEllipsoid', e) names
+  the SOURCE ellipsoid, the one the input coordinates are referred to; the
   target ellipsoid follows from the shift.</pre>
 <h4>INPUT ARGUMENTS</h4>
 <pre>Name                    Size   Type     Units      Description
@@ -5108,13 +5111,13 @@ Created: 2026-07-26 06:20 (CEST, UTC+02:00) - session S4, prompt P11
   .deltaSemiMajorAxis     1x1    double   m          a(target) - a(source).
   .deltaFlattening        1x1    double   1          f(target) - f(source).</pre>
 <h4>OPTIONAL NAME-VALUE ARGUMENTS</h4>
-<pre>Name        Size   Type            Default   Description
-  ----        ----   ----            -------   -----------
-  Ellipsoid   1x1    string|struct   "GRS80"   SOURCE ellipsoid, the one the
-                                               input coordinates are referred
-                                               to.
-  AngleUnit   1x1    string          "rad"     Unit of the input and output
-                                               angles.</pre>
+<pre>Name              Size   Type            Default   Description
+  ----              ----   ----            -------   -----------
+  SourceEllipsoid   1x1    string|struct   "GRS80"   Ellipsoid the input
+                                                     coordinates are referred
+                                                     to.
+  AngleUnit         1x1    string          "rad"     Unit of the input and
+                                                     output angles.</pre>
 <h4>OUTPUT ARGUMENTS</h4>
 <pre>Name       Size   Type     Units      Description
   ----       ----   ----     -----      -----------
@@ -5148,7 +5151,7 @@ Created: 2026-07-26 06:20 (CEST, UTC+02:00) - session S4, prompt P11
   THE INVERSE IS BY NEGATION, which is the standard reverse-Molodensky
   convention: call again with the target coordinates, the negated
   translation, the negated da and df, and the TARGET ellipsoid as
-  'Ellipsoid'. It carries the same linearisation error as the forward step,
+  'SourceEllipsoid'. It carries the same linearisation error as the forward step,
   and there is no exact inverse of this model because the model itself is
   linearised - which is the argument for the Cartesian route, not for a
   cleverer inverse.</pre>
@@ -5179,8 +5182,8 @@ Created: 2026-07-26 06:20 (CEST, UTC+02:00) - session S4, prompt P11
   referenceSystem:applyMolodensky:missingParameter
   referenceSystem:applyMolodensky:latitudeOutOfRange
   referenceSystem:applyMolodensky:invalidEllipsoid
-      The Ellipsoid struct lacks a, f or e2, or the value is neither a name
-      nor a struct.</pre>
+      The SourceEllipsoid struct lacks a, f or e2, or the value is neither
+      a name nor a struct.</pre>
 <h4>REFERENCES</h4>
 <pre>M. S. Molodensky, V. F. Eremeev, M. I. Yurkina (1962), Methods for Study of
   the External Gravitational Field and Figure of the Earth, Israel Program for
@@ -5193,7 +5196,7 @@ Created: 2026-07-26 06:20 (CEST, UTC+02:00) - session S4, prompt P11
   s = struct('translation', [89.5 93.8 123.1], ...
       'deltaSemiMajorAxis', -251.0, 'deltaFlattening', -1.41927022558e-05);
   wgs = referenceSystem.applyMolodensky(ed50, s, ...
-      'Ellipsoid', "Hayford1924", 'AngleUnit', "deg");</pre>
+      'SourceEllipsoid', "Hayford1924", 'AngleUnit', "deg");</pre>
 <h4>KEYWORDS</h4>
 <pre>Molodensky, datum, geodetic shift, legacy, ED50, abridged, standard,
   approximation
@@ -5454,7 +5457,7 @@ Created: 2026-07-26 04:35 (CEST, UTC+02:00) - session S4, prompt P12
   convertItrf first if they are not, since a realization change is up to a
   few centimetres and this function has no way to notice one.
 
-  enu = R*(x - x0), with R from rotationEcefToEnu at the origin's geodetic
+  enu = R*(x - x0), with R from rotationItrsToEnu at the origin's geodetic
   latitude and longitude.
 
   THE ORIGIN IS SUPPLIED ONCE. Taking it twice - as a Cartesian X0, Y0, Z0 and
@@ -5501,7 +5504,7 @@ Created: 2026-07-26 04:35 (CEST, UTC+02:00) - session S4, prompt P12
 <pre>ENU, East North Up, topocentric, local level, ECEF, ECI, ITRS, GCRS,
   baseline
 
-See also ENUTOCARTESIAN, ROTATIONECEFTOENU, ENUTOAZIMUTHELEVATION.
+See also ENUTOCARTESIAN, ROTATIONITRSTOENU, ENUTOAZIMUTHELEVATION.
 
 -------------------------------------------------------------------------
 referenceSystem v7.0
@@ -5567,7 +5570,7 @@ Created: 2026-07-26 05:05 (CEST, UTC+02:00) - session S4, prompt P12
 <h4>KEYWORDS</h4>
 <pre>ENU, East North Up, topocentric, local level, ECEF, ECI, ITRS, GCRS
 
-See also CARTESIANTOENU, ROTATIONECEFTOENU, AZIMUTHELEVATIONTOENU.
+See also CARTESIANTOENU, ROTATIONITRSTOENU, AZIMUTHELEVATIONTOENU.
 
 -------------------------------------------------------------------------
 referenceSystem v7.0
@@ -5597,7 +5600,7 @@ Created: 2026-07-26 05:10 (CEST, UTC+02:00) - session S4, prompt P12
   P = [0 1 0; 1 0 0; 0 0 -1], which is its own inverse and has determinant +1:
   exchanging two axes contributes -1 and reversing the third another -1, so
   P is a proper rotation between two right-handed frames, and
-  rotationEcefToNed = P*rotationEcefToEnu is proper as well.
+  rotationItrsToNed = P*rotationItrsToEnu is proper as well.
 
   ENU AND NED ARE DISTINCT FRAMES, NEVER A FLAG. This function and its
   partner nedToEnu exist as two names so that a call site says which frame
@@ -5621,7 +5624,7 @@ Created: 2026-07-26 05:10 (CEST, UTC+02:00) - session S4, prompt P12
 <h4>KEYWORDS</h4>
 <pre>ENU, NED, local level, navigation frame, axis exchange, topocentric
 
-See also NEDTOENU, ROTATIONECEFTONED, CARTESIANTOENU.
+See also NEDTOENU, ROTATIONITRSTONED, CARTESIANTOENU.
 
 -------------------------------------------------------------------------
 referenceSystem v7.0
@@ -5663,7 +5666,7 @@ Created: 2026-07-26 05:15 (CEST, UTC+02:00) - session S4, prompt P12
 <h4>KEYWORDS</h4>
 <pre>NED, ENU, local level, navigation frame, axis exchange, topocentric
 
-See also ENUTONED, ROTATIONECEFTOENU, ROTATIONECEFTONED.
+See also ENUTONED, ROTATIONITRSTOENU, ROTATIONITRSTONED.
 
 -------------------------------------------------------------------------
 referenceSystem v7.0
@@ -5672,15 +5675,15 @@ Created: 2026-07-26 05:16 (CEST, UTC+02:00) - session S4, prompt P12
 -------------------------------------------------------------------------</pre>
 <p class="top"><a href="#contents">back to contents</a></p>
 </div>
-<div class="fcn" id="rotationeceftoenu">
-<h3>referenceSystem.rotationEcefToEnu</h3>
-<p class="h1">Earth-fixed to local East-North-Up rotation.</p>
+<div class="fcn" id="rotationitrstoenu">
+<h3>referenceSystem.rotationItrsToEnu</h3>
+<p class="h1">ITRS (ECEF) to local East-North-Up rotation.</p>
 <h4>SYNTAX</h4>
-<pre>R = rotationEcefToEnu(origin) returns the 3x3xN rotation from the earth-
-  fixed frame to the local East-North-Up frame at each of the N geodetic
-  origins.
+<pre>R = rotationItrsToEnu(origin) returns the 3x3xN rotation from the ITRS,
+  the earth-fixed frame commonly called ECEF, to the local East-North-Up
+  frame at each of the N geodetic origins.
 
-  R = rotationEcefToEnu(origin, 'AngleUnit', "deg")</pre>
+  R = rotationItrsToEnu(origin, 'AngleUnit', "deg")</pre>
 <h4>INPUT ARGUMENTS</h4>
 <pre>Name     Size          Type     Units    Description
   ----     ----          ----     -----    -----------
@@ -5732,8 +5735,8 @@ Created: 2026-07-26 05:16 (CEST, UTC+02:00) - session S4, prompt P12
   4.4e-16 over a global grid of origins, and the composed form agrees with the
   explicit trigonometric matrix to 2.8e-16.</pre>
 <h4>ERRORS</h4>
-<pre>referenceSystem:rotationEcefToEnu:wrongOriginSize
-  referenceSystem:rotationEcefToEnu:latitudeOutOfRange</pre>
+<pre>referenceSystem:rotationItrsToEnu:wrongOriginSize
+  referenceSystem:rotationItrsToEnu:latitudeOutOfRange</pre>
 <h4>REFERENCES</h4>
 <pre>W. Torge and J. Mueller (2012), Geodesy, 4th ed., de Gruyter, Sect. 4.1.
   P. D. Groves (2013), Principles of GNSS, Inertial and Multisensor
@@ -5743,13 +5746,13 @@ Created: 2026-07-26 05:16 (CEST, UTC+02:00) - session S4, prompt P12
       'AngleUnit', "deg");
   xyz = referenceSystem.geodeticToCartesian([50.0 13.5 1200], ...
       'AngleUnit', "deg");
-  R = referenceSystem.rotationEcefToEnu([49.145 12.878], 'AngleUnit', "deg");
+  R = referenceSystem.rotationItrsToEnu([49.145 12.878], 'AngleUnit', "deg");
   enu = referenceSystem.applyRotation(R, (xyz - xyz0).').';</pre>
 <h4>KEYWORDS</h4>
 <pre>ENU, East North Up, local level, topocentric, ECEF, ECI, ITRS, GCRS,
   rotation
 
-See also ROTATIONECEFTONED, CARTESIANTOENU, APPLYROTATION, ROTATIONX,
+See also ROTATIONITRSTONED, CARTESIANTOENU, APPLYROTATION, ROTATIONX,
   ROTATIONZ.
 
 -------------------------------------------------------------------------
@@ -5759,15 +5762,15 @@ Created: 2026-07-26 04:50 (CEST, UTC+02:00) - session S4, prompt P12
 -------------------------------------------------------------------------</pre>
 <p class="top"><a href="#contents">back to contents</a></p>
 </div>
-<div class="fcn" id="rotationeceftoned">
-<h3>referenceSystem.rotationEcefToNed</h3>
-<p class="h1">Earth-fixed to local North-East-Down rotation.</p>
+<div class="fcn" id="rotationitrstoned">
+<h3>referenceSystem.rotationItrsToNed</h3>
+<p class="h1">ITRS (ECEF) to local North-East-Down rotation.</p>
 <h4>SYNTAX</h4>
-<pre>R = rotationEcefToNed(origin) returns the 3x3xN rotation from the earth-
-  fixed frame to the local North-East-Down frame at each of the N geodetic
-  origins.
+<pre>R = rotationItrsToNed(origin) returns the 3x3xN rotation from the ITRS,
+  the earth-fixed frame commonly called ECEF, to the local North-East-Down
+  frame at each of the N geodetic origins.
 
-  R = rotationEcefToNed(origin, 'AngleUnit', "deg")</pre>
+  R = rotationItrsToNed(origin, 'AngleUnit', "deg")</pre>
 <h4>INPUT ARGUMENTS</h4>
 <pre>Name     Size          Type     Units    Description
   ----     ----          ----     -----    -----------
@@ -5788,7 +5791,7 @@ Created: 2026-07-26 04:50 (CEST, UTC+02:00) - session S4, prompt P12
 <pre>The earth-fixed frame is the ITRS, commonly called ECEF; the inertial frame
   commonly called ECI is the GCRS and is not involved here.
 
-  Composed from elementary rotations, as rotationEcefToEnu:
+  Composed from elementary rotations, as rotationItrsToEnu:
 
       R = rotationY(-(latitude + pi/2)) * rotationZ(longitude)
 
@@ -5812,20 +5815,20 @@ Created: 2026-07-26 04:50 (CEST, UTC+02:00) - session S4, prompt P12
   identity R_ned = P*R_enu with P the [N E D] permutation of [E N U] holds to
   2.8e-16.</pre>
 <h4>ERRORS</h4>
-<pre>referenceSystem:rotationEcefToNed:wrongOriginSize
-  referenceSystem:rotationEcefToNed:latitudeOutOfRange</pre>
+<pre>referenceSystem:rotationItrsToNed:wrongOriginSize
+  referenceSystem:rotationItrsToNed:latitudeOutOfRange</pre>
 <h4>REFERENCES</h4>
 <pre>P. D. Groves (2013), Principles of GNSS, Inertial and Multisensor
   Integrated Navigation Systems, 2nd ed., Sect. 2.1.
   W. Torge and J. Mueller (2012), Geodesy, 4th ed., Sect. 4.1.</pre>
 <h4>EXAMPLE</h4>
-<pre>R = referenceSystem.rotationEcefToNed([49.145 12.878], 'AngleUnit', "deg");
+<pre>R = referenceSystem.rotationItrsToNed([49.145 12.878], 'AngleUnit', "deg");
   ned = referenceSystem.applyRotation(R, [100; 0; 0]);</pre>
 <h4>KEYWORDS</h4>
 <pre>NED, North East Down, local level, navigation frame, ECEF, ECI, ITRS,
   GCRS, rotation
 
-See also ROTATIONECEFTOENU, ENUTONED, APPLYROTATION, ROTATIONY, ROTATIONZ.
+See also ROTATIONITRSTOENU, ENUTONED, APPLYROTATION, ROTATIONY, ROTATIONZ.
 
 -------------------------------------------------------------------------
 referenceSystem v7.0
@@ -6643,23 +6646,23 @@ Created: 2026-07-26 07:28 (CEST, UTC+02:00) - session S4, prompt P13
                                                 name and converted. Optional;
                                                 default "geodetic".</pre>
 <h4>OUTPUT ARGUMENTS</h4>
-<pre>Name             Size   Type     Units  Description
-  ----             ----   ----     -----  -----------
-  convention       1x1    struct   -      Validated convention.
-  .sequence        1x1    string   -      Euler sequence, one of the twelve
-                                          "XYZ".."ZYZ", or "" where none
-                                          applies.
-  .rotationType    1x1    string   -      "intrinsic" (body-fixed axes) or
-                                          "extrinsic" (space-fixed axes).
-  .sense           1x1    string   -      "frame" (passive, alias) or
-                                          "vector" (active, alibi).
-  .quaternion      1x1    string   -      "scalarFirst" [q0 q1 q2 q3] or
-                                          "scalarLast" [q1 q2 q3 q0].
-  .product         1x1    string   -      "hamilton" or "shuster".
-  .localFrame      1x1    string   -      "ENU", "NED" or "none".
-  .source          1x1    string   -      Provenance, free text. The only
-                                          optional field of a user struct;
-                                          "user struct" when absent.</pre>
+<pre>Name                Size   Type     Units  Description
+  ----                ----   ----     -----  -----------
+  convention          1x1    struct   -      Validated convention.
+  .sequence           1x1    string   -      Euler sequence, one of the twelve
+                                             "XYZ".."ZYZ", or "" where none
+                                             applies.
+  .rotationType       1x1    string   -      "intrinsic" (body-fixed axes) or
+                                             "extrinsic" (space-fixed axes).
+  .sense              1x1    string   -      "frame" (passive, alias) or
+                                             "vector" (active, alibi).
+  .quaternionOrder    1x1    string   -      "scalarFirst" [q0 q1 q2 q3] or
+                                             "scalarLast" [q1 q2 q3 q0].
+  .product            1x1    string   -      "hamilton" or "shuster".
+  .localFrame         1x1    string   -      "ENU", "NED" or "none".
+  .source             1x1    string   -      Provenance, free text. The only
+                                             optional field of a user struct;
+                                             "user struct" when absent.</pre>
 <h4>METHOD</h4>
 <pre>Navigation and geodesy disagree on every line of that table, and every
   wrong combination produces a matrix that is still orthogonal, still of unit
@@ -6670,14 +6673,14 @@ Created: 2026-07-26 07:28 (CEST, UTC+02:00) - session S4, prompt P13
 
   The two presets:
 
-    field          geodetic (default)   aerospace
-    -----          ------------------   ---------
-    sequence       ZYX                  ZYX
-    rotationType   intrinsic            intrinsic
-    sense          frame                frame
-    quaternion     scalarFirst          scalarLast
-    product        hamilton             shuster
-    localFrame     ENU                  NED
+    field             geodetic (default)   aerospace
+    -----             ------------------   ---------
+    sequence          ZYX                  ZYX
+    rotationType      intrinsic            intrinsic
+    sense             frame                frame
+    quaternionOrder   scalarFirst          scalarLast
+    product           hamilton             shuster
+    localFrame        ENU                  NED
 
   The geodetic default agrees with SOFA's matrix conventions, with the
   GRACE-FO SCA1B quaternion convention and with the rest of this toolbox.
@@ -6687,12 +6690,16 @@ Created: 2026-07-26 07:28 (CEST, UTC+02:00) - session S4, prompt P13
 
   THE DEFAULT IS A DEFAULT, NEVER AN ASSUMPTION. Every function that
   consumes a rotation object reads the convention it is given rather than
-  assuming one. The quaternion, axis-angle and Euler-extraction functions
-  also return the convention they used, so that it can travel with the
-  result; the elementary and Euler-sequence builders return only the matrix,
-  whose convention is the one the caller passed in. multiplyQuaternions, the
-  function that takes two rotation objects, compares their conventions and
-  errors on a mismatch rather than composing across it.
+  assuming one, and takes it as either a preset name or a struct: each
+  passes its 'Convention' option through this function once, at the top, so
+  "aerospace" and attitudeConvention("aerospace") give identical results.
+  Every rotation-algebra function that builds or converts a rotation object
+  - the elementary rotations, the Euler-sequence, roll-pitch-yaw, axis-angle
+  and quaternion builders and extractors - also returns the convention it
+  used, as its LAST output (inside info for the Euler extractors), so that it
+  can travel with the result. multiplyQuaternions, the function that takes
+  two rotation objects, compares their conventions and errors on a mismatch
+  rather than composing across it.
 
   Validation is exhaustive in MATLAB. The scan for unknown fields uses
   fieldnames and is therefore guarded by coder.target, so it is eliminated
@@ -6743,7 +6750,10 @@ Created: 2026-07-26 02:05 (CEST, UTC+02:00) - session S4, prompt P25
 
   R = rotationX(angle, 'AngleUnit', "deg") takes the angles in degrees.
   R = rotationX(angle, 'Convention', c) selects the rotation sense from the
-  convention struct; "vector" returns the transpose of "frame".</pre>
+  convention, a preset name or struct; "vector" returns the transpose of
+  "frame".
+
+  [R, convention] = rotationX(...) also returns the convention used.</pre>
 <h4>INPUT ARGUMENTS</h4>
 <pre>Name    Size   Type     Units    Description
   ----    ----   ----     -----    -----------
@@ -6751,14 +6761,15 @@ Created: 2026-07-26 02:05 (CEST, UTC+02:00) - session S4, prompt P25
                                    column vector is accepted and used as N
                                    angles; the unit is set by 'AngleUnit'.</pre>
 <h4>OPTIONAL NAME-VALUE ARGUMENTS</h4>
-<pre>Name         Size   Type     Default                  Description
-  ----         ----   ----     -------                  -----------
-  AngleUnit    1x1    string   "rad"                    "rad" or "deg".
-  Convention   1x1    struct   attitudeConvention()     Only .sense is read.</pre>
+<pre>Name         Size   Type            Default      Description
+  ----         ----   ----            -------      -----------
+  AngleUnit    1x1    string          "rad"        "rad" or "deg".
+  Convention   1x1    string|struct   "geodetic"   Only .sense is read.</pre>
 <h4>OUTPUT ARGUMENTS</h4>
-<pre>Name   Size     Type     Units  Description
-  ----   ----     ----     -----  -----------
-  R      3x3xN    double   -      Rotation matrices, one page per angle.</pre>
+<pre>Name         Size     Type     Units  Description
+  ----         ----     ----     -----  -----------
+  R            3x3xN    double   -      Rotation matrices, one page per angle.
+  convention   1x1      struct   -      The convention used.</pre>
 <h4>METHOD</h4>
 <pre>For the default frame (passive) sense the matrix is
 
@@ -6816,7 +6827,10 @@ Created: 2026-07-26 02:10 (CEST, UTC+02:00) - session S4, prompt P25
 
   R = rotationY(angle, 'AngleUnit', "deg") takes the angles in degrees.
   R = rotationY(angle, 'Convention', c) selects the rotation sense from the
-  convention struct; "vector" returns the transpose of "frame".</pre>
+  convention, a preset name or struct; "vector" returns the transpose of
+  "frame".
+
+  [R, convention] = rotationY(...) also returns the convention used.</pre>
 <h4>INPUT ARGUMENTS</h4>
 <pre>Name    Size   Type     Units    Description
   ----    ----   ----     -----    -----------
@@ -6824,14 +6838,15 @@ Created: 2026-07-26 02:10 (CEST, UTC+02:00) - session S4, prompt P25
                                    column vector is accepted and used as N
                                    angles; the unit is set by 'AngleUnit'.</pre>
 <h4>OPTIONAL NAME-VALUE ARGUMENTS</h4>
-<pre>Name         Size   Type     Default                  Description
-  ----         ----   ----     -------                  -----------
-  AngleUnit    1x1    string   "rad"                    "rad" or "deg".
-  Convention   1x1    struct   attitudeConvention()     Only .sense is read.</pre>
+<pre>Name         Size   Type            Default      Description
+  ----         ----   ----            -------      -----------
+  AngleUnit    1x1    string          "rad"        "rad" or "deg".
+  Convention   1x1    string|struct   "geodetic"   Only .sense is read.</pre>
 <h4>OUTPUT ARGUMENTS</h4>
-<pre>Name   Size     Type     Units  Description
-  ----   ----     ----     -----  -----------
-  R      3x3xN    double   -      Rotation matrices, one page per angle.</pre>
+<pre>Name         Size     Type     Units  Description
+  ----         ----     ----     -----  -----------
+  R            3x3xN    double   -      Rotation matrices, one page per angle.
+  convention   1x1      struct   -      The convention used.</pre>
 <h4>METHOD</h4>
 <pre>For the default frame (passive) sense the matrix is
 
@@ -6889,7 +6904,10 @@ Created: 2026-07-26 02:10 (CEST, UTC+02:00) - session S4, prompt P25
 
   R = rotationZ(angle, 'AngleUnit', "deg") takes the angles in degrees.
   R = rotationZ(angle, 'Convention', c) selects the rotation sense from the
-  convention struct; "vector" returns the transpose of "frame".</pre>
+  convention, a preset name or struct; "vector" returns the transpose of
+  "frame".
+
+  [R, convention] = rotationZ(...) also returns the convention used.</pre>
 <h4>INPUT ARGUMENTS</h4>
 <pre>Name    Size   Type     Units    Description
   ----    ----   ----     -----    -----------
@@ -6897,14 +6915,15 @@ Created: 2026-07-26 02:10 (CEST, UTC+02:00) - session S4, prompt P25
                                    column vector is accepted and used as N
                                    angles; the unit is set by 'AngleUnit'.</pre>
 <h4>OPTIONAL NAME-VALUE ARGUMENTS</h4>
-<pre>Name         Size   Type     Default                  Description
-  ----         ----   ----     -------                  -----------
-  AngleUnit    1x1    string   "rad"                    "rad" or "deg".
-  Convention   1x1    struct   attitudeConvention()     Only .sense is read.</pre>
+<pre>Name         Size   Type            Default      Description
+  ----         ----   ----            -------      -----------
+  AngleUnit    1x1    string          "rad"        "rad" or "deg".
+  Convention   1x1    string|struct   "geodetic"   Only .sense is read.</pre>
 <h4>OUTPUT ARGUMENTS</h4>
-<pre>Name   Size     Type     Units  Description
-  ----   ----     ----     -----  -----------
-  R      3x3xN    double   -      Rotation matrices, one page per angle.</pre>
+<pre>Name         Size     Type     Units  Description
+  ----         ----     ----     -----  -----------
+  R            3x3xN    double   -      Rotation matrices, one page per angle.
+  convention   1x1      struct   -      The convention used.</pre>
 <h4>METHOD</h4>
 <pre>For the default frame (passive) sense the matrix is
 
@@ -6963,8 +6982,12 @@ Created: 2026-07-26 02:10 (CEST, UTC+02:00) - session S4, prompt P25
   the convention. All twelve sequences are supported.
 
   R = rotationFromEulerSequence(angles, 'Convention', c) selects the
-  sequence, the rotation type and the sense.
-  R = rotationFromEulerSequence(angles, 'AngleUnit', "deg") takes degrees.</pre>
+  sequence, the rotation type and the sense; c is a preset name or a
+  convention struct.
+  R = rotationFromEulerSequence(angles, 'AngleUnit', "deg") takes degrees.
+
+  [R, convention] = rotationFromEulerSequence(...) also returns the
+  convention used.</pre>
 <h4>INPUT ARGUMENTS</h4>
 <pre>Name     Size   Type     Units    Description
   ----     ----   ----     -----    -----------
@@ -6973,15 +6996,17 @@ Created: 2026-07-26 02:10 (CEST, UTC+02:00) - session S4, prompt P25
                                     rotation about the first named axis. A 3x1
                                     column is one set; N columns are N sets.</pre>
 <h4>OPTIONAL NAME-VALUE ARGUMENTS</h4>
-<pre>Name         Size   Type     Default                Description
-  ----         ----   ----     -------                -----------
-  AngleUnit    1x1    string   "rad"                  "rad" or "deg".
-  Convention   1x1    struct   attitudeConvention()   .sequence, .rotationType
-                                                      and .sense are read.</pre>
+<pre>Name         Size   Type            Default      Description
+  ----         ----   ----            -------      -----------
+  AngleUnit    1x1    string          "rad"        "rad" or "deg".
+  Convention   1x1    string|struct   "geodetic"   .sequence, .rotationType
+                                                   and .sense are read.</pre>
 <h4>OUTPUT ARGUMENTS</h4>
-<pre>Name   Size     Type     Units  Description
-  ----   ----     ----     -----  -----------
-  R      3x3xN    double   -      Rotation matrices, one page per angle set.</pre>
+<pre>Name         Size     Type     Units  Description
+  ----         ----     ----     -----  -----------
+  R            3x3xN    double   -      Rotation matrices, one page per angle
+                                        set.
+  convention   1x1      struct   -      The convention used.</pre>
 <h4>METHOD</h4>
 <pre>THE EXTRINSIC FORM IS PRIMITIVE and the intrinsic form is derived from it,
   rather than writing twenty-four cases. For an extrinsic sequence (i,j,k),
@@ -7069,19 +7094,19 @@ Created: 2026-07-26 02:20 (CEST, UTC+02:00) - session S4, prompt P25
                                   Orthogonality is assumed, not checked; see
                                   METHOD.</pre>
 <h4>OPTIONAL NAME-VALUE ARGUMENTS</h4>
-<pre>Name            Size   Type     Default                Description
-  ----            ----   ----     -------                -----------
-  AngleUnit       1x1    string   "rad"                  Unit of the output.
-  Convention      1x1    struct   attitudeConvention()   .sequence,
-                                                         .rotationType, .sense.
-  LockTolerance   1x1    double   1e-7                   Gimbal-lock threshold,
-                                                         dimensionless: compared
-                                                         with the cosine
-                                                         (Tait-Bryan) or sine
-                                                         (proper Euler) of the
-                                                         second angle. Not an
-                                                         angle; AngleUnit does
-                                                         not apply to it.</pre>
+<pre>Name            Size   Type            Default      Description
+  ----            ----   ----            -------      -----------
+  AngleUnit       1x1    string          "rad"        Unit of the output.
+  Convention      1x1    string|struct   "geodetic"   .sequence,
+                                                      .rotationType, .sense.
+  LockTolerance   1x1    double          1e-7         Gimbal-lock threshold,
+                                                      dimensionless: compared
+                                                      with the cosine
+                                                      (Tait-Bryan) or sine
+                                                      (proper Euler) of the
+                                                      second angle. Not an
+                                                      angle; AngleUnit does
+                                                      not apply to it.</pre>
 <h4>OUTPUT ARGUMENTS</h4>
 <pre>Name            Size   Type      Units    Description
   ----            ----   ----      -----    -----------
@@ -7199,7 +7224,10 @@ Created: 2026-07-26 02:30 (CEST, UTC+02:00) - session S4, prompt P25
 <h4>SYNTAX</h4>
 <pre>R = rotationFromRollPitchYaw(rollPitchYaw) builds the 3x3xN rotation from
   the 3xN angles [roll; pitch; yaw]. This is the intrinsic ZYX Euler sequence
-  under the names navigation users expect.</pre>
+  under the names navigation users expect.
+
+  [R, convention] = rotationFromRollPitchYaw(...) also returns the
+  convention used, with .sequence "ZYX" and .rotationType "intrinsic".</pre>
 <h4>INPUT ARGUMENTS</h4>
 <pre>Name           Size   Type     Units    Description
   ----           ----   ----     -----    -----------
@@ -7208,18 +7236,22 @@ Created: 2026-07-26 02:30 (CEST, UTC+02:00) - session S4, prompt P25
                                           Note the order: it is the reverse of
                                           the ZYX sequence order.</pre>
 <h4>OPTIONAL NAME-VALUE ARGUMENTS</h4>
-<pre>Name         Size   Type     Default                Description
-  ----         ----   ----     -------                -----------
-  AngleUnit    1x1    string   "rad"                  "rad" or "deg".
-  Convention   1x1    struct   attitudeConvention()   .sense is read.
-                                                      .sequence must be "ZYX"
-                                                      or "", and
-                                                      .rotationType must be
-                                                      "intrinsic".</pre>
+<pre>Name         Size   Type            Default      Description
+  ----         ----   ----            -------      -----------
+  AngleUnit    1x1    string          "rad"        "rad" or "deg".
+  Convention   1x1    string|struct   "geodetic"   .sense is read.
+                                                   .sequence must be "ZYX"
+                                                   or "", and
+                                                   .rotationType must be
+                                                   "intrinsic".</pre>
 <h4>OUTPUT ARGUMENTS</h4>
-<pre>Name   Size     Type     Units  Description
-  ----   ----     ----     -----  -----------
-  R      3x3xN    double   -      Rotation matrices, one page per angle set.</pre>
+<pre>Name         Size     Type     Units  Description
+  ----         ----     ----     -----  -----------
+  R            3x3xN    double   -      Rotation matrices, one page per angle
+                                        set.
+  convention   1x1      struct   -      The convention used: the one given,
+                                        with .sequence set to "ZYX" where it
+                                        was "".</pre>
 <h4>METHOD</h4>
 <pre>A NAMED SPECIAL CASE, NOT A SECOND IMPLEMENTATION. Roll, pitch and yaw are
   the intrinsic ZYX Euler angles listed in the reverse order, so this function
@@ -7283,19 +7315,19 @@ Created: 2026-07-26 02:40 (CEST, UTC+02:00) - session S4, prompt P25
   ----   ----     ----     -----  -----------
   R      3x3xN    double   -      Rotation matrices, one page per angle set.</pre>
 <h4>OPTIONAL NAME-VALUE ARGUMENTS</h4>
-<pre>Name            Size   Type     Default                Description
-  ----            ----   ----     -------                -----------
-  AngleUnit       1x1    string   "rad"                  Unit of the output.
-  Convention      1x1    struct   attitudeConvention()   .sense is read.
-                                                         .sequence must be
-                                                         "ZYX" or "", and
-                                                         .rotationType must be
-                                                         "intrinsic".
-  LockTolerance   1x1    double   1e-7                   Gimbal-lock threshold,
-                                                         dimensionless: compared
-                                                         with cos(pitch). Not an
-                                                         angle; AngleUnit does
-                                                         not apply to it.</pre>
+<pre>Name            Size   Type            Default      Description
+  ----            ----   ----            -------      -----------
+  AngleUnit       1x1    string          "rad"        Unit of the output.
+  Convention      1x1    string|struct   "geodetic"   .sense is read.
+                                                      .sequence must be
+                                                      "ZYX" or "", and
+                                                      .rotationType must be
+                                                      "intrinsic".
+  LockTolerance   1x1    double          1e-7         Gimbal-lock threshold,
+                                                      dimensionless: compared
+                                                      with cos(pitch). Not an
+                                                      angle; AngleUnit does
+                                                      not apply to it.</pre>
 <h4>OUTPUT ARGUMENTS</h4>
 <pre>Name           Size   Type     Units    Description
   ----           ----   ----     -----    -----------
@@ -7366,10 +7398,10 @@ Created: 2026-07-26 02:45 (CEST, UTC+02:00) - session S4, prompt P25
                                 scalarFirst, [q1; q2; q3; q0] for scalarLast.
                                 The norm need not be exactly one; see METHOD.</pre>
 <h4>OPTIONAL NAME-VALUE ARGUMENTS</h4>
-<pre>Name         Size   Type     Default                Description
-  ----         ----   ----     -------                -----------
-  Convention   1x1    struct   attitudeConvention()   .sense and .quaternion
-                                                      are read.</pre>
+<pre>Name         Size   Type            Default      Description
+  ----         ----   ----            -------      -----------
+  Convention   1x1    string|struct   "geodetic"   .sense and .quaternionOrder
+                                                   are read.</pre>
 <h4>OUTPUT ARGUMENTS</h4>
 <pre>Name         Size     Type     Units  Description
   ----         ----     ----     -----  -----------
@@ -7445,10 +7477,10 @@ Created: 2026-07-26 03:05 (CEST, UTC+02:00) - session S4, prompt P25
   ----   ----     ----     -----  -----------
   R      3x3xN    double   -      Rotation matrices, one page per quaternion.</pre>
 <h4>OPTIONAL NAME-VALUE ARGUMENTS</h4>
-<pre>Name         Size   Type     Default                Description
-  ----         ----   ----     -------                -----------
-  Convention   1x1    struct   attitudeConvention()   .sense and .quaternion
-                                                      are read.</pre>
+<pre>Name         Size   Type            Default      Description
+  ----         ----   ----            -------      -----------
+  Convention   1x1    string|struct   "geodetic"   .sense and .quaternionOrder
+                                                   are read.</pre>
 <h4>OUTPUT ARGUMENTS</h4>
 <pre>Name         Size   Type     Units  Description
   ----         ----   ----     -----  -----------
@@ -7524,24 +7556,28 @@ Created: 2026-07-26 02:55 (CEST, UTC+02:00) - session S4, prompt P25
 <h3>referenceSystem.rotationFromAxisAngle</h3>
 <p class="h1">Rotation matrix from an axis and an angle, Rodrigues.</p>
 <h4>SYNTAX</h4>
-<pre>R = rotationFromAxisAngle(axis, angle) returns the 3x3xN rotation about each
-  3xN axis through each of the N angles. The axis need not be a unit vector.
+<pre>R = rotationFromAxisAngle(rotationAxis, rotationAngle) returns the 3x3xN
+  rotation about each 3xN axis through each of the N angles. The axis need
+  not be a unit vector.
 
-  [R, convention] = rotationFromAxisAngle(axis, angle) also returns the
-  convention used.</pre>
+  [R, convention] = rotationFromAxisAngle(rotationAxis, rotationAngle) also
+  returns the convention used.</pre>
 <h4>INPUT ARGUMENTS</h4>
-<pre>Name    Size          Type     Units    Description
-  ----    ----          ----     -----    -----------
-  axis    3xN or 3x1    double   -        Rotation axes, one column each. A
-                                          single column is used for every
-                                          angle. Normalised internally.
-  angle   1xN or 1x1    double   rad|deg  Rotation angles. A single angle is
-                                          used for every axis.</pre>
+<pre>Name            Size          Type     Units    Description
+  ----            ----          ----     -----    -----------
+  rotationAxis    3xN or 3x1    double   -        Rotation axes, one column
+                                                  each. A single column is
+                                                  used for every angle.
+                                                  Normalised internally.
+  rotationAngle   1xN or 1x1    double   rad|deg  Rotation angles, a row or
+                                                  column vector. A single
+                                                  angle is used for every
+                                                  axis.</pre>
 <h4>OPTIONAL NAME-VALUE ARGUMENTS</h4>
-<pre>Name         Size   Type     Default                Description
-  ----         ----   ----     -------                -----------
-  AngleUnit    1x1    string   "rad"                  "rad" or "deg".
-  Convention   1x1    struct   attitudeConvention()   .sense is read.</pre>
+<pre>Name         Size   Type            Default      Description
+  ----         ----   ----            -------      -----------
+  AngleUnit    1x1    string          "rad"        "rad" or "deg".
+  Convention   1x1    string|struct   "geodetic"   .sense is read.</pre>
 <h4>OUTPUT ARGUMENTS</h4>
 <pre>Name         Size     Type     Units  Description
   ----         ----     ----     -----  -----------
@@ -7579,6 +7615,8 @@ Created: 2026-07-26 02:55 (CEST, UTC+02:00) - session S4, prompt P25
   by axisAngleFromRotation, not here.</pre>
 <h4>ERRORS</h4>
 <pre>referenceSystem:rotationFromAxisAngle:wrongAxisSize
+  referenceSystem:rotationFromAxisAngle:wrongAngleSize
+      rotationAngle is a matrix rather than a vector of angles.
   referenceSystem:rotationFromAxisAngle:sizeMismatch
   referenceSystem:rotationFromAxisAngle:zeroAxis
   referenceSystem:attitudeConvention:&lt;reason&gt;
@@ -7609,30 +7647,31 @@ Created: 2026-07-26 03:35 (CEST, UTC+02:00) - session S4, prompt P25
 <h3>referenceSystem.axisAngleFromRotation</h3>
 <p class="h1">Rotation axis and angle of a rotation matrix.</p>
 <h4>SYNTAX</h4>
-<pre>[axis, angle] = axisAngleFromRotation(R) returns the 3xN unit rotation axes
-  and the 1xN angles in [0, pi] of the 3x3xN rotation.
+<pre>[rotationAxis, rotationAngle] = axisAngleFromRotation(R) returns the 3xN
+  unit rotation axes and the 1xN angles in [0, pi] of the 3x3xN rotation.
 
-  [axis, angle, convention] = axisAngleFromRotation(R) also returns the
-  convention used.</pre>
+  [rotationAxis, rotationAngle, convention] = axisAngleFromRotation(R) also
+  returns the convention used.</pre>
 <h4>INPUT ARGUMENTS</h4>
 <pre>Name   Size     Type     Units  Description
   ----   ----     ----     -----  -----------
   R      3x3xN    double   -      Rotation matrices, one page each.</pre>
 <h4>OPTIONAL NAME-VALUE ARGUMENTS</h4>
-<pre>Name         Size   Type     Default                Description
-  ----         ----   ----     -------                -----------
-  AngleUnit    1x1    string   "rad"                  Unit of the output angle.
-  Convention   1x1    struct   attitudeConvention()   .sense is read.</pre>
+<pre>Name         Size   Type            Default      Description
+  ----         ----   ----            -------      -----------
+  AngleUnit    1x1    string          "rad"        Unit of the output angle.
+  Convention   1x1    string|struct   "geodetic"   .sense is read.</pre>
 <h4>OUTPUT ARGUMENTS</h4>
-<pre>Name         Size   Type     Units    Description
-  ----         ----   ----     -----    -----------
-  axis         3xN    double   -        Unit rotation axes. At a zero rotation
-                                        the axis is undefined and is reported
-                                        as [0; 0; 1]; see ACCURACY.
-  angle        1xN    double   rad|deg  Rotation angles in [0, pi]. Together
-                                        with the axis sign this covers every
-                                        rotation once.
-  convention   1x1    struct   -        The convention used.</pre>
+<pre>Name            Size   Type     Units    Description
+  ----            ----   ----     -----    -----------
+  rotationAxis    3xN    double   -        Unit rotation axes. At a zero
+                                           rotation the axis is undefined and
+                                           is reported as [0; 0; 1]; see
+                                           ACCURACY.
+  rotationAngle   1xN    double   rad|deg  Rotation angles in [0, pi].
+                                           Together with the axis sign this
+                                           covers every rotation once.
+  convention      1x1    struct   -        The convention used.</pre>
 <h4>METHOD</h4>
 <pre>THROUGH THE QUATERNION, not through the trace. The obvious route,
   angle = acos((tr(R) - 1)/2) with the axis from the antisymmetric part, is
@@ -7674,8 +7713,8 @@ Created: 2026-07-26 03:35 (CEST, UTC+02:00) - session S4, prompt P25
   J. Diebel (2006), Representing Attitude, Stanford University, Sect. 4.</pre>
 <h4>EXAMPLE</h4>
 <pre>R = referenceSystem.rotationFromAxisAngle([1; 2; 2], 0.4);
-  [axis, angle] = referenceSystem.axisAngleFromRotation(R);
-  rotationVector = axis.*angle;</pre>
+  [rotationAxis, rotationAngle] = referenceSystem.axisAngleFromRotation(R);
+  rotationVector = rotationAxis.*rotationAngle;</pre>
 <h4>KEYWORDS</h4>
 <pre>axis angle, rotation vector, logarithmic map, attitude, Shepperd,
   conditioning
@@ -7704,12 +7743,12 @@ Created: 2026-07-26 03:45 (CEST, UTC+02:00) - session S4, prompt P25
   angles   3xN    double   rad|deg  Angles in the order the sequence names the
                                     axes, as for rotationFromEulerSequence.</pre>
 <h4>OPTIONAL NAME-VALUE ARGUMENTS</h4>
-<pre>Name         Size   Type     Default                Description
-  ----         ----   ----     -------                -----------
-  AngleUnit    1x1    string   "rad"                  "rad" or "deg".
-  Convention   1x1    struct   attitudeConvention()   .sequence, .rotationType,
-                                                      .sense, .quaternion and
-                                                      .product are read.</pre>
+<pre>Name         Size   Type            Default      Description
+  ----         ----   ----            -------      -----------
+  AngleUnit    1x1    string          "rad"        "rad" or "deg".
+  Convention   1x1    string|struct   "geodetic"   .sequence, .rotationType,
+                                                   .sense, .quaternionOrder and
+                                                   .product are read.</pre>
 <h4>OUTPUT ARGUMENTS</h4>
 <pre>Name         Size   Type     Units  Description
   ----         ----   ----     -----  -----------
@@ -7783,17 +7822,17 @@ Created: 2026-07-26 03:55 (CEST, UTC+02:00) - session S4, prompt P25
                                 by rotationFromQuaternion, so the norm need
                                 not be exactly one.</pre>
 <h4>OPTIONAL NAME-VALUE ARGUMENTS</h4>
-<pre>Name            Size   Type     Default                Description
-  ----            ----   ----     -------                -----------
-  AngleUnit       1x1    string   "rad"                  Unit of the output.
-  Convention      1x1    struct   attitudeConvention()   .sequence,
-                                                         .rotationType, .sense,
-                                                         .quaternion.
-  LockTolerance   1x1    double   1e-7                   Gimbal-lock threshold,
-                                                         dimensionless; as
-                                                         eulerSequenceFromRotation.
-                                                         Not an angle; AngleUnit
-                                                         does not apply to it.</pre>
+<pre>Name            Size   Type            Default      Description
+  ----            ----   ----            -------      -----------
+  AngleUnit       1x1    string          "rad"        Unit of the output.
+  Convention      1x1    string|struct   "geodetic"   .sequence,
+                                                      .rotationType, .sense,
+                                                      .quaternionOrder.
+  LockTolerance   1x1    double          1e-7         Gimbal-lock threshold,
+                                                      dimensionless; as
+                                                      eulerSequenceFromRotation.
+                                                      Not an angle; AngleUnit
+                                                      does not apply to it.</pre>
 <h4>OUTPUT ARGUMENTS</h4>
 <pre>Name     Size   Type     Units    Description
   ----     ----   ----     -----    -----------
@@ -7853,11 +7892,11 @@ Created: 2026-07-26 04:00 (CEST, UTC+02:00) - session S4, prompt P25
 <pre>q = multiplyQuaternions(first, second) returns the 4xN quaternion product.
   Each operand is either a 4xN array or a tagged struct with fields
   .quaternion and .convention; when both carry a convention the two are
-  compared and a mismatch is an error, never a silent composition. Note the
-  two meanings of the word: the tagged operand's .quaternion is the 4xN
-  array, while .convention.quaternion is the row-order name "scalarFirst" or
-  "scalarLast". The product is returned as a bare array; tag it again with
-  the second output to keep the convention with it.
+  compared and a mismatch is an error, never a silent composition. The
+  tagged operand's .quaternion is the 4xN array; the row order is
+  .convention.quaternionOrder, "scalarFirst" or "scalarLast". The product is
+  returned as a bare array; tag it again with the second output to keep the
+  convention with it.
 
   [q, convention] = multiplyQuaternions(first, second) also returns the
   convention the product is expressed in.</pre>
@@ -7872,13 +7911,14 @@ Created: 2026-07-26 04:00 (CEST, UTC+02:00) - session S4, prompt P25
                                              applied to every column of the
                                              other.</pre>
 <h4>OPTIONAL NAME-VALUE ARGUMENTS</h4>
-<pre>Name         Size   Type     Default   Description
-  ----         ----   ----     -------   -----------
-  Convention   1x1    struct   absent    Convention for untagged operands. If
-                                         omitted it is taken from the tagged
-                                         operands, or defaults to
-                                         attitudeConvention() when neither is
-                                         tagged.</pre>
+<pre>Name         Size   Type            Default   Description
+  ----         ----   ----            -------   -----------
+  Convention   1x1    string|struct   absent    Preset name or convention
+                                                struct for untagged operands.
+                                                If omitted it is taken from
+                                                the tagged operands, or
+                                                defaults to "geodetic" when
+                                                neither is tagged.</pre>
 <h4>OUTPUT ARGUMENTS</h4>
 <pre>Name         Size   Type     Units  Description
   ----         ----   ----     -----  -----------
@@ -7911,7 +7951,7 @@ Created: 2026-07-26 04:00 (CEST, UTC+02:00) - session S4, prompt P25
   of the formula above, which is the same rotation.
 
   CONVENTION COMPARISON IS THE STRUCTURAL PROTECTION, not the flag. The
-  fields compared are .quaternion, .product, .sense and .localFrame, which
+  fields compared are .quaternionOrder, .product, .sense and .localFrame, which
   are the four that change the answer. The .sequence and .rotationType
   fields are deliberately NOT compared: they do not enter a quaternion product
   at all, and two quaternions legitimately derived through different Euler
@@ -7972,9 +8012,9 @@ Created: 2026-07-26 03:25 (CEST, UTC+02:00) - session S4, prompt P25
   q      4xN    double   -      Quaternions, one column each, in the row order
                                 named by the convention.</pre>
 <h4>OPTIONAL NAME-VALUE ARGUMENTS</h4>
-<pre>Name         Size   Type     Default                Description
-  ----         ----   ----     -------                -----------
-  Convention   1x1    struct   attitudeConvention()   .quaternion is read.</pre>
+<pre>Name         Size   Type            Default      Description
+  ----         ----   ----            -------      -----------
+  Convention   1x1    string|struct   "geodetic"   .quaternionOrder is read.</pre>
 <h4>OUTPUT ARGUMENTS</h4>
 <pre>Name         Size   Type     Units  Description
   ----         ----   ----     -----  -----------
@@ -8038,9 +8078,9 @@ Created: 2026-07-26 03:15 (CEST, UTC+02:00) - session S4, prompt P25
   q      4xN    double   -      Quaternions, one column each, in the row order
                                 named by the convention.</pre>
 <h4>OPTIONAL NAME-VALUE ARGUMENTS</h4>
-<pre>Name         Size   Type     Default                Description
-  ----         ----   ----     -------                -----------
-  Convention   1x1    struct   attitudeConvention()   .quaternion is read.</pre>
+<pre>Name         Size   Type            Default      Description
+  ----         ----   ----            -------      -----------
+  Convention   1x1    string|struct   "geodetic"   .quaternionOrder is read.</pre>
 <h4>OUTPUT ARGUMENTS</h4>
 <pre>Name         Size   Type     Units  Description
   ----         ----   ----     -----  -----------
@@ -8402,8 +8442,8 @@ Created: 2026-09-21 17:05 (CEST, UTC+02:00)
   q = interpolateQuaternions(..., 'Method', "squad") uses the cubic SQUAD
   interpolant instead, which is continuous in the angular rate at the nodes.
 
-  [q, convention, info] = interpolateQuaternions(...) also returns the
-  convention the result is expressed in and what the interpolation did.</pre>
+  [q, info, convention] = interpolateQuaternions(...) also returns what the
+  interpolation did and the convention the result is expressed in.</pre>
 <h4>INPUT ARGUMENTS</h4>
 <pre>Name             Size   Type     Units  Description
   ----             ----   ----     -----  -----------
@@ -8416,17 +8456,16 @@ Created: 2026-09-21 17:05 (CEST, UTC+02:00)
                                           SAME time scale, each inside the node
                                           range.</pre>
 <h4>OPTIONAL NAME-VALUE ARGUMENTS</h4>
-<pre>Name         Size   Type     Default                Description
-  ----         ----   ----     -------                -----------
-  Method       1x1    string   "slerp"                "slerp" or "squad".
-  Convention   1x1    struct   attitudeConvention()   Only .quaternion is read.</pre>
+<pre>Name         Size   Type            Default      Description
+  ----         ----   ----            -------      -----------
+  Method       1x1    string          "slerp"      "slerp" or "squad".
+  Convention   1x1    string|struct   "geodetic"   Only .quaternionOrder is read.</pre>
 <h4>OUTPUT ARGUMENTS</h4>
 <pre>Name                   Size   Type     Units  Description
   ----                   ----   ----     -----  -----------
   q                      4xN    double   -      Interpolated unit quaternions,
                                                 SIGN CONTINUOUS along the
                                                 series, not forced to q0 &gt;= 0.
-  convention             1x1    struct   -      The convention used.
   info                   1x1    struct   -      Diagnostics.
   .method                1x1    string   -      The method that ran.
   .nodeCount             1x1    double   -      M.
@@ -8437,7 +8476,8 @@ Created: 2026-09-21 17:05 (CEST, UTC+02:00)
   .linearFallbackCount   1x1    double   -      Query points whose bracketing
                                                 pair was too close to separate,
                                                 evaluated by normalised linear
-                                                interpolation instead.</pre>
+                                                interpolation instead.
+  convention             1x1    struct   -      The convention used.</pre>
 <h4>METHOD</h4>
 <pre>SIGN CONTINUITY FIRST, INTERPOLATION SECOND. A quaternion and its negative
   are the same rotation, so a series read from a file or produced by an
@@ -8482,7 +8522,7 @@ Created: 2026-09-21 17:05 (CEST, UTC+02:00)
   The nodes are still reproduced exactly, because u = 0 and u = 1 make the
   blend weight 2u(1-u) vanish.
 
-  ONLY .quaternion OF THE CONVENTION ENTERS. Interpolation is a geometric
+  ONLY .quaternionOrder OF THE CONVENTION ENTERS. Interpolation is a geometric
   operation on the unit 3-sphere, so it depends on which row carries the
   scalar and on nothing else: .sense does not change a geodesic, and .product
   cancels out of the control-point construction, which is symmetric under the
@@ -8587,12 +8627,14 @@ Created: 2026-07-26 21:35 (CEST, UTC+02:00) - session S5, prompt P14
                                           order, as in
                                           rotationFromRollPitchYaw.</pre>
 <h4>OPTIONAL NAME-VALUE ARGUMENTS</h4>
-<pre>Name         Size   Type     Default   Description
-  ----         ----   ----     -------   -----------
-  Convention   1x1    struct   required  No default; see the calling form.
-                                         .localFrame, .sequence,
-                                         .rotationType and .sense are read.
-  AngleUnit    1x1    string   "rad"     "rad" or "deg".</pre>
+<pre>Name         Size   Type            Default   Description
+  ----         ----   ----            -------   -----------
+  Convention   1x1    string|struct   required  Preset name or convention
+                                                struct; no default, see the
+                                                calling form. .localFrame,
+                                                .sequence, .rotationType and
+                                                .sense are read.
+  AngleUnit    1x1    string          "rad"     "rad" or "deg".</pre>
 <h4>OUTPUT ARGUMENTS</h4>
 <pre>Name          Size     Type     Units  Description
   ----          ----     ----     -----  -----------
@@ -8623,8 +8665,8 @@ Created: 2026-07-26 21:35 (CEST, UTC+02:00) - session S5, prompt P14
   attitudeConvention("aerospace") for NED, attitudeConvention("geodetic")
   for ENU, and say which you mean.
 
-  The navigation frame is the local-level frame of rotationEcefToEnu or
-  rotationEcefToNed at the caller's origin, so its earth-fixed parent is the
+  The navigation frame is the local-level frame of rotationItrsToEnu or
+  rotationItrsToNed at the caller's origin, so its earth-fixed parent is the
   terrestrial frame the caller's coordinates are in - the ITRS for
   coordinates in an ITRF. The GCRS is not involved, and this function makes
   no frame commitment of its own.</pre>
@@ -8646,14 +8688,13 @@ Created: 2026-07-26 21:35 (CEST, UTC+02:00) - session S5, prompt P14
   P. D. Groves (2013), Principles of GNSS, Inertial and Multisensor
   Integrated Navigation Systems, 2nd ed., Sect. 2.2.</pre>
 <h4>EXAMPLE</h4>
-<pre>convention = referenceSystem.attitudeConvention("aerospace");
-  R = referenceSystem.rotationNavToBody([10; 20; 30], ...
-      'Convention', convention, 'AngleUnit', "deg");</pre>
+<pre>R = referenceSystem.rotationNavToBody([10; 20; 30], ...
+      'Convention', "aerospace", 'AngleUnit', "deg");</pre>
 <h4>KEYWORDS</h4>
 <pre>strapdown, attitude, roll, pitch, yaw, heading, body frame, navigation
   frame, NED, ENU, inertial navigation
 
-See also ROTATIONFROMROLLPITCHYAW, ROTATIONECEFTONED, ROTATIONECEFTOENU,
+See also ROTATIONFROMROLLPITCHYAW, ROTATIONITRSTONED, ROTATIONITRSTOENU,
   ANGULARVELOCITYTOROTATIONRATE.
 
 -------------------------------------------------------------------------
@@ -8691,15 +8732,15 @@ Created: 2026-07-26 22:30 (CEST, UTC+02:00) - session S5, prompt P26
   omega   3xN or 3x1    double   rad/s  Angular velocity, one column each. A
                                         single column applies to every page.</pre>
 <h4>OPTIONAL NAME-VALUE ARGUMENTS</h4>
-<pre>Name         Size   Type     Default                Description
-  ----         ----   ----     -------                -----------
-  Resolution   1x1    string   "body"                 "body" or "reference":
-                                                      the frame omega is
-                                                      resolved in; the
-                                                      reference frame is
-                                                      the navigation frame.
-  Convention   1x1    struct   attitudeConvention()   .sense and .quaternion
-                                                      are read.</pre>
+<pre>Name         Size   Type            Default      Description
+  ----         ----   ----            -------      -----------
+  Resolution   1x1    string          "body"       "body" or "reference":
+                                                   the frame omega is
+                                                   resolved in; the
+                                                   reference frame is
+                                                   the navigation frame.
+  Convention   1x1    string|struct   "geodetic"   .sense and .quaternionOrder
+                                                   are read.</pre>
 <h4>OUTPUT ARGUMENTS</h4>
 <pre>Name         Size     Type     Units    Description
   ----         ----     ----     -----    -----------
@@ -8801,12 +8842,12 @@ Created: 2026-07-26 22:15 (CEST, UTC+02:00) - session S5, prompt P26
   Rdot   3x3xN    double   1/s    Time derivative of R, one page each. A
                                   single page applies to every rotation.</pre>
 <h4>OPTIONAL NAME-VALUE ARGUMENTS</h4>
-<pre>Name         Size   Type     Default                Description
-  ----         ----   ----     -------                -----------
-  Resolution   1x1    string   "body"                 "body" or "reference"
-                                                      (the navigation
-                                                      frame).
-  Convention   1x1    struct   attitudeConvention()   .sense is read.</pre>
+<pre>Name         Size   Type            Default      Description
+  ----         ----   ----            -------      -----------
+  Resolution   1x1    string          "body"       "body" or "reference"
+                                                   (the navigation
+                                                   frame).
+  Convention   1x1    string|struct   "geodetic"   .sense is read.</pre>
 <h4>OUTPUT ARGUMENTS</h4>
 <pre>Name                   Size   Type     Units    Description
   ----                   ----   ----     -----    -----------
@@ -8915,18 +8956,18 @@ Created: 2026-07-26 22:20 (CEST, UTC+02:00) - session S5, prompt P26
                                              increasing epochs. The sample
                                              spacing need not be uniform.</pre>
 <h4>OPTIONAL NAME-VALUE ARGUMENTS</h4>
-<pre>Name              Size   Type     Default                Description
-  ----              ----   ----     -------                -----------
-  Method            1x1    string   "rotationVector"       "rotationVector"
-                                                           or "quaternionRk4".
-  Convention        1x1    struct   attitudeConvention()   .quaternion is
-                                                           read; see METHOD.
-  ConingCorrection  1x1    logical  true                   Include the coning
-                                                           term. False is for
-                                                           demonstrating its
-                                                           effect, not for use.
-  RenormalizeEvery  1x1    double   1                      Steps between
-                                                           renormalisations.</pre>
+<pre>Name              Size   Type            Default            Description
+  ----              ----   ----            -------            -----------
+  Method            1x1    string          "rotationVector"   "rotationVector"
+                                                              or "quaternionRk4".
+  Convention        1x1    string|struct   "geodetic"         .quaternionOrder is
+                                                              read; see METHOD.
+  ConingCorrection  1x1    logical         true               Include the coning
+                                                              term. False is for
+                                                              demonstrating its
+                                                              effect, not for use.
+  RenormalizeEvery  1x1    double          1                  Steps between
+                                                              renormalisations.</pre>
 <h4>OUTPUT ARGUMENTS</h4>
 <pre>Name                  Size   Type     Units  Description
   ----                  ----   ----     -----  -----------
@@ -9106,17 +9147,17 @@ Created: 2026-07-26 22:25 (CEST, UTC+02:00) - session S5, prompt P26
                                                 The spacing need not be
                                                 uniform.</pre>
 <h4>OPTIONAL NAME-VALUE ARGUMENTS</h4>
-<pre>Name              Size   Type     Default                Description
-  ----              ----   ----     -------                -----------
-  Convention        1x1    struct   attitudeConvention()   .quaternion is
-                                                           read; see
-                                                           integrateAttitude.
-  ConingCorrection  1x1    logical  true                   Include the coning
-                                                           term. False is for
-                                                           demonstrating its
-                                                           effect, not for use.
-  RenormalizeEvery  1x1    double   1                      Steps between
-                                                           renormalisations.</pre>
+<pre>Name              Size   Type            Default      Description
+  ----              ----   ----            -------      -----------
+  Convention        1x1    string|struct   "geodetic"   .quaternionOrder is
+                                                        read; see
+                                                        integrateAttitude.
+  ConingCorrection  1x1    logical         true         Include the coning
+                                                        term. False is for
+                                                        demonstrating its
+                                                        effect, not for use.
+  RenormalizeEvery  1x1    double          1            Steps between
+                                                        renormalisations.</pre>
 <h4>OUTPUT ARGUMENTS</h4>
 <pre>Name                       Size   Type      Units  Description
   ----                       ----   ----      -----  -----------
@@ -9284,30 +9325,30 @@ Created: 2026-07-28 00:20 (CEST, UTC+02:00) - session S9, prompt P27b
                                                 vertical. A scalar applies to
                                                 every origin.</pre>
 <h4>OPTIONAL NAME-VALUE ARGUMENTS</h4>
-<pre>Name         Size          Type            Default                Description
-  ----         ----          ----            -------                -----------
-  Velocity     Nx2 or Nx3    double          zeros                  Ground
-                                                                    velocity in
-                                                                    the LOCAL
-                                                                    LEVEL frame
-                                                                    named by the
-                                                                    convention,
-                                                                    m/s. A third
-                                                                    (vertical)
-                                                                    column is
-                                                                    accepted and
-                                                                    not used.
-  Ellipsoid    1x1           string|struct   "GRS80"                Name or
-                                                                    struct.
-  AngleUnit    1x1           string          "rad"                  Unit of the
-                                                                    input angles.
-  Convention   1x1           struct          attitudeConvention()   .localFrame
-                                                                    selects ENU
-                                                                    or NED;
-                                                                    .sense
-                                                                    "vector"
-                                                                    returns R
-                                                                    transposed.</pre>
+<pre>Name         Size          Type            Default      Description
+  ----         ----          ----            -------      -----------
+  Velocity     Nx2 or Nx3    double          zeros        Ground
+                                                          velocity in
+                                                          the LOCAL
+                                                          LEVEL frame
+                                                          named by the
+                                                          convention,
+                                                          m/s. A third
+                                                          (vertical)
+                                                          column is
+                                                          accepted and
+                                                          not used.
+  Ellipsoid    1x1           string|struct   "GRS80"      Name or
+                                                          struct.
+  AngleUnit    1x1           string          "rad"        Unit of the
+                                                          input angles.
+  Convention   1x1           string|struct   "geodetic"   .localFrame
+                                                          selects ENU
+                                                          or NED;
+                                                          .sense
+                                                          "vector"
+                                                          returns R
+                                                          transposed.</pre>
 <h4>OUTPUT ARGUMENTS</h4>
 <pre>Name              Size     Type     Units    Description
   ----              ----     ----     -----    -----------
@@ -9344,8 +9385,8 @@ Created: 2026-07-28 00:20 (CEST, UTC+02:00) - session S9, prompt P27b
   THE FRAME. The wander frame is the local-level frame rotated about the
   local vertical by the wander angle, so
 
-      R = rotationZ(wanderAngle) * rotationEcefToEnu(origin)      (ENU)
-      R = rotationZ(wanderAngle) * rotationEcefToNed(origin)      (NED)
+      R = rotationZ(wanderAngle) * rotationItrsToEnu(origin)      (ENU)
+      R = rotationZ(wanderAngle) * rotationItrsToNed(origin)      (NED)
 
   in the frame (passive) sense, and the elementary rotation comes from
   rotationZ rather than being written out. Under ENU the third axis is Up and a
@@ -9436,7 +9477,7 @@ Created: 2026-07-28 00:20 (CEST, UTC+02:00) - session S9, prompt P27b
 <pre>wander azimuth, free azimuth, local level, transport rate, earth rate,
   strapdown, inertial navigation, polar, ENU, NED, ECEF, ITRS
 
-See also ROTATIONECEFTOENU, ROTATIONECEFTONED, ROTATIONNAVTOBODY,
+See also ROTATIONITRSTOENU, ROTATIONITRSTONED, ROTATIONNAVTOBODY,
   INTEGRATEATTITUDE, IERSCONSTANTS.
 
 -------------------------------------------------------------------------
@@ -10946,9 +10987,9 @@ Created: 2026-07-30 21:40 (CEST, UTC+02:00)
   through the shortest chain of L3 and L4 functions that carries them from
   one frame or representation to the other.
 
-  y = convertCoordinates(x, "ITRF2014", "ITRF2020", 'Epoch', 2020.0) changes
-  the terrestrial realization; an epoch is REQUIRED for such a path and
-  REFUSED for one that has no notion of time.
+  y = convertCoordinates(x, "ITRF2014", "ITRF2020", 'DecimalYear', 2020.0)
+  changes the terrestrial realization; a decimal year is REQUIRED for such a
+  path and REFUSED for one that has no notion of time.
 
   adjacency = convertCoordinates('graph') returns the whole graph, each edge
   carrying the time semantics it declares, for documentation and for testing.
@@ -10978,47 +11019,63 @@ Created: 2026-07-30 21:40 (CEST, UTC+02:00)
                                          "graph" as the only argument.
   toFrame     1x1    string   -          Target frame or representation.</pre>
 <h4>OPTIONAL NAME-VALUE ARGUMENTS</h4>
-<pre>Name           Size          Type            Default      Description
-  ----           ----          ----            -------      -----------
-  Epoch          1x1 or Nx1    double          []           Decimal year,
-                                                            NOT an epoch
-                                                            struct.
-                                                            Required by, and
-                                                            only by, a path
-                                                            containing a
-                                                            realization edge.
-  Origin         1x3 or Nx3    double          []           Local frame origin
-                                                            [lat lon h] on
-                                                            Ellipsoid, lat and
-                                                            lon in AngleUnit,
-                                                            h in m; required
-                                                            by a path through
-                                                            ENU, NED or
-                                                            AZIMUTHELEVATION.
-  Zone           1x1 or Nx1    double          []           UTM zone, required
-                                                            leaving UTM. It
-                                                            does not force the
-                                                            zone of a path
-                                                            INTO UTM.
-  Hemisphere     1x1 or Nx1    double          []           +1 or -1, required
-                                                            leaving UTM.
-                                                            Origin, Zone and
-                                                            Hemisphere are
-                                                            ignored on a path
-                                                            that does not need
-                                                            them.
-  Ellipsoid      1x1           string|struct   "GRS80"      Name or struct.
-  AngleUnit      1x1           string          "rad"        Unit of every
-                                                            angular quantity
-                                                            in and out.
-  Velocity       Nx3           double          zeros(0,3)   Velocities, m/year,
-                                                            carried through a
-                                                            realization edge.
-                                                            Refused on a path
-                                                            without one
-                                                            (velocityNotCarried).
-  Verbose        1x1           logical         false        Add the per-edge
-                                                            record to info.</pre>
+<pre>Name                 Size          Type            Default      Description
+  ----                 ----          ----            -------      -----------
+  DecimalYear          1x1 or Nx1    double          []           Decimal
+                                                                  year, NOT an
+                                                                  epoch struct.
+                                                                  Required by,
+                                                                  and only by,
+                                                                  a path with a
+                                                                  realization
+                                                                  edge.
+  Origin               1x3 or Nx3    double          []           Local frame
+                                                                  origin
+                                                                  [lat lon h]
+                                                                  on Ellipsoid,
+                                                                  lat and lon
+                                                                  in AngleUnit,
+                                                                  h in m;
+                                                                  required by a
+                                                                  path through
+                                                                  ENU, NED or
+                                                                  AZIMUTHELEVATION.
+  Zone                 1x1 or Nx1    double          []           UTM zone,
+                                                                  required
+                                                                  leaving UTM.
+                                                                  Refused on a
+                                                                  path INTO
+                                                                  UTM: call
+                                                                  geodeticToUtm
+                                                                  to force one.
+  Hemisphere           1x1 or Nx1    double          []           +1 or -1,
+                                                                  required
+                                                                  leaving UTM.
+  Ellipsoid            1x1           string|struct   "GRS80"      Name or
+                                                                  struct. Used
+                                                                  by GEODETIC,
+                                                                  ENU and UTM
+                                                                  legs.
+  AngleUnit            1x1           string          "rad"        Unit of every
+                                                                  angular
+                                                                  quantity in
+                                                                  and out.
+  Velocity             Nx3           double          zeros(0,3)   Velocities,
+                                                                  m/year,
+                                                                  carried
+                                                                  through a
+                                                                  realization
+                                                                  edge. Refused
+                                                                  on a path
+                                                                  without one
+                                                                  (velocityNotCarried).
+  IncludeEdgeRecords   1x1           logical         false        Add the
+                                                                  per-edge
+                                                                  record to
+                                                                  info.edge.
+  DecimalYear, Origin, Zone, Hemisphere and Ellipsoid are REFUSED
+  (unusedOption) on a path none of whose legs reads them: accepting and
+  ignoring a supplied option would hide a wrong request.</pre>
 <h4>OUTPUT ARGUMENTS</h4>
 <pre>Name             Size   Type     Units      Description
   ----             ----   ----     -----      -----------
@@ -11030,7 +11087,7 @@ Created: 2026-07-30 21:40 (CEST, UTC+02:00)
                                               only; every other call returns
                                               the seven fields below up to
                                               .velocity, and .edge only with
-                                              'Verbose'.
+                                              'IncludeEdgeRecords'.
   .path            1xM    string   -          Canonical node names traversed.
   .timeKind        1xM-1  string   -          Per-edge time semantics.
   .edgeFunction    1xM-1  string   -          The function each leg called.
@@ -11038,7 +11095,8 @@ Created: 2026-07-30 21:40 (CEST, UTC+02:00)
   .hemisphere      Nx1    double   -          +1 north, -1 south, likewise.
   .latitudeBand    Nx1    string   -          MGRS band, likewise.
   .velocity        Nx3    double   m/year     Velocity, when one was carried.
-  .edge            1xM-1  struct   -          Full edge records, 'Verbose' only.</pre>
+  .edge            1xM-1  struct   -          Full edge records, with
+                                              'IncludeEdgeRecords' only.</pre>
 <h4>METHOD</h4>
 <pre>ITRS IS THE EARTH-FIXED FRAME USUALLY CALLED ECEF, AND GCRS THE INERTIAL
   FRAME USUALLY CALLED ECI. Only the earth-fixed side is routed here; the
@@ -11064,6 +11122,12 @@ Created: 2026-07-30 21:40 (CEST, UTC+02:00)
   of them executes, and a mismatch is an error. Nothing is coerced, no
   missing epoch is defaulted, no supplied one is ignored.
 
+  EVERY EDGE ALSO DECLARES THE OPTIONS IT READS (.uses), and the same rule
+  extends to them: an Origin, Zone, Hemisphere, DecimalYear or Ellipsoid
+  that no leg on the path reads is refused with :unusedOption before any leg
+  runs. The ellipsoid is resolved once, here, under this function's name,
+  and the resolved struct is what every leg receives.
+
   THE GRAPH IS TWO DELIBERATELY DISCONNECTED COMPONENTS, and this is the
   least obvious decision in the file. The geometry nodes hang off the generic
   earth-fixed Cartesian node ITRS; the realization nodes connect only to each
@@ -11077,7 +11141,8 @@ Created: 2026-07-30 21:40 (CEST, UTC+02:00)
   the two therefore raises :noPath, and the message names the two-call
   recipe, which is what the user wanted anyway:
 
-      x2 = convertCoordinates(x1, "ITRF2014", "ITRF2020", 'Epoch', 2020.0);
+      x2 = convertCoordinates(x1, "ITRF2014", "ITRF2020", ...
+          'DecimalYear', 2020.0);
       g  = convertCoordinates(x2, "ITRS", "GEODETIC");
 
   ITRS &lt;-&gt; GCRS IS NOT AN EDGE (decision D29). It is the one transformation
@@ -11119,6 +11184,12 @@ Created: 2026-07-30 21:40 (CEST, UTC+02:00)
 <pre>referenceSystem:convertCoordinates:unknownFrame
   referenceSystem:convertCoordinates:noPath
   referenceSystem:convertCoordinates:missingOption
+  referenceSystem:convertCoordinates:unusedOption
+      DecimalYear, Origin, Zone, Hemisphere or Ellipsoid was supplied on a
+      path none of whose legs reads it.
+  referenceSystem:convertCoordinates:invalidEllipsoid
+      The Ellipsoid struct lacks a, e2 or n, or the value is neither a name
+      nor a struct.
   referenceSystem:convertCoordinates:timeKindMismatch
   referenceSystem:convertCoordinates:useRotationFunction
   referenceSystem:convertCoordinates:unroutableEdge
@@ -11134,7 +11205,7 @@ Created: 2026-07-30 21:40 (CEST, UTC+02:00)
 <pre>x  = [4027894.006 307045.600 4919474.910];        % ITRS, m, one row
   g  = referenceSystem.convertCoordinates(x, "ITRS", "GEODETIC");
   x2 = referenceSystem.convertCoordinates(x, "ITRF2014", "ITRF2020", ...
-      'Epoch', 2020.0);
+      'DecimalYear', 2020.0);
   adjacency = referenceSystem.convertCoordinates('graph');</pre>
 <h4>KEYWORDS</h4>
 <pre>dispatch, frame, ECEF, ITRS, ECI, GCRS, geodetic, ENU, NED, UTM, spherical,
@@ -11244,10 +11315,13 @@ Created: 2026-07-24 12:20 (CEST, UTC+02:00)
 <h3>referenceSystem.mexSourceDigest</h3>
 <p class="h1">Content digest of every C source the gateway is built from.</p>
 <h4>SYNTAX</h4>
-<pre>digest = mexSourceDigest(toolboxRoot) returns a number that changes when
-  any byte of any file under mex/ changes, and when a file is added or
+<pre>digest = mexSourceDigest() returns a number that changes when any byte of
+  any file under mex/ of this toolbox changes, and when a file is added or
   removed. It is what setupReferenceSystem uses to decide whether the
   compiled gateway is stale.
+
+  digest = mexSourceDigest(toolboxRoot) digests the mex/ folder of another
+  distribution folder instead.
 
   WHY NOT TIMESTAMPS
   ------------------
@@ -11264,7 +11338,10 @@ Created: 2026-07-24 12:20 (CEST, UTC+02:00)
 <h4>INPUT ARGUMENTS</h4>
 <pre>Name          Size   Type     Units  Description
   ----          ----   ----     -----  -----------
-  toolboxRoot   1x1    string   -      Distribution folder holding mex/.</pre>
+  toolboxRoot   1x1    string   -      Distribution folder holding mex/.
+                                       Optional; default the folder this
+                                       toolbox is installed in, found from
+                                       this file's own location.</pre>
 <h4>OUTPUT ARGUMENTS</h4>
 <pre>Name     Size   Type     Units  Description
   ----     ----   ----     -----  -----------
@@ -11300,8 +11377,9 @@ Created: 2026-07-24 12:20 (CEST, UTC+02:00)
 <h4>REFERENCES</h4>
 <pre>Handover section C.4 (MEX rules) and C.10 (installation).</pre>
 <h4>EXAMPLE</h4>
-<pre>root = fileparts(fileparts(which('referenceSystem.mexInfo')));
-  digest = referenceSystem.mexSourceDigest(root);</pre>
+<pre>digest = referenceSystem.mexSourceDigest();
+  root = fileparts(fileparts(which('referenceSystem.mexInfo')));
+  sameDigest = referenceSystem.mexSourceDigest(root);</pre>
 <h4>KEYWORDS</h4>
 <pre>build, staleness, digest, checksum, MEX
 
@@ -11757,6 +11835,10 @@ Created: 2026-07-24 12:20 (CEST, UTC+02:00)
                                                METHOD.
   .leftCurrentFolder   1x1    logical   -      Whether the current folder had
                                                to be changed.
+  .previousFolder      1x1    string    -      The current folder when this
+                                               function was called, whether
+                                               or not it was left, so a
+                                               caller can cd back to it.
   .removedFromPath     1xN    string    -      Path entries removed.
   .pathSaved           1x1    logical   -      True if savepath succeeded.
   .folderIsHeld        1x1    logical   -      Measured, see METHOD. Also
