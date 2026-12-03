@@ -61,7 +61,7 @@ function value = evaluateInterpolant(interpolant, mjd, panelIndex)
 % See also EARTHORIENTATIONINTERPOLANT, ROTATIONITRSTOGCRS, READINTERPOLANT.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.0
+% referenceSystem v7.1
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-27 10:40 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------

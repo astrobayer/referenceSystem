@@ -50,6 +50,15 @@ function eopAtEpoch = interpolateEop(eop, epoch, options)
 %                                                    sense is "regularization".
 %                                                    See METHOD before setting
 %                                                    it.
+%   StencilEpoch         1x1   struct    none        Epoch struct, N entries,
+%                                                    UTC. Each epoch is then
+%                                                    evaluated on the stencil
+%                                                    this epoch would use, not
+%                                                    its own, so samples around
+%                                                    one instant lie on one
+%                                                    polynomial (since 7.1.0).
+%                                                    Ignored by "spline". See
+%                                                    METHOD.
 %
 % OUTPUT ARGUMENTS
 %   Name                  Size   Type     Units  Description
@@ -89,6 +98,17 @@ function eopAtEpoch = interpolateEop(eop, epoch, options)
 %   interp.f: for an epoch between rows k and k+1 the cubic through rows k-1
 %   to k+2 is evaluated, the stencil being shifted inwards at the first and
 %   last interval. It needs at least four usable rows.
+%
+%   THE INTERPOLANT IS ONLY CONTINUOUS AT A TABLE ROW, NOT SMOOTH: the cubic
+%   changes there, and so does its slope. A derivative formed by differencing
+%   samples taken on both sides of a row (t - h and t + h around 0h UTC)
+%   averages two slopes and depends on h. StencilEpoch removes that: with the
+%   centre instant given for all three samples they are read from the one
+%   cubic that holds the centre, and their differences are the derivatives of
+%   that cubic. rotationItrsToGcrs passes it for its difference shoulders;
+%   before 7.1.0 its Rddot moved by 1.49e-9 m/s^2 at 7000 km between h = 100 s
+%   and h = 200 s at 0h UTC. Each shoulder still lies inside the four rows
+%   read, so this is interpolation, not extrapolation.
 %
 %   LEAP-SECOND-SAFE UT1. UT1 - UTC steps by one second at a leap second,
 %   while UT1 - TAI is smooth. The integer TAI - UTC of each row's own UTC day
@@ -166,6 +186,8 @@ function eopAtEpoch = interpolateEop(eop, epoch, options)
 %   referenceSystem:interpolateEop:wrongCorrectionSense
 %   referenceSystem:interpolateEop:missingMeta
 %   referenceSystem:interpolateEop:sizeMismatch
+%   referenceSystem:interpolateEop:stencilEpochMismatch
+%       StencilEpoch is not UTC or does not hold one entry per epoch.
 %
 % WARNINGS
 %   referenceSystem:interpolateEop:extrapolatedEop   One per call, however
@@ -194,7 +216,7 @@ function eopAtEpoch = interpolateEop(eop, epoch, options)
 % See also READEOP, SUBDAILYEOPCORRECTION, ZONALTIDEEOPCORRECTION, LEAPSECONDTABLE.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.0
+% referenceSystem v7.1
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-25 11:55 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -212,6 +234,7 @@ function eopAtEpoch = interpolateEop(eop, epoch, options)
         options.Sigma (1,1) logical = false
         options.Correction struct = struct([])
         options.Regularize (1,1) logical = false
+        options.StencilEpoch struct = struct([])
     end
 
     if ~isfield(eop, 'meta') || ~isfield(eop.meta, 'series')
@@ -259,7 +282,14 @@ function eopAtEpoch = interpolateEop(eop, epoch, options)
 
     % The rows each epoch's stencil reads, and the rows any stencil reads. The
     % spline is global and reads every row, so it has no per-epoch stencil.
-    stencil = localStencil(tableMjd, queryMjd, method);
+    % With StencilEpoch the rows are those of that epoch, clamped as the
+    % query is, so a difference shoulder reads its centre's cubic.
+    stencilMjd = queryMjd;
+    if ~isempty(options.StencilEpoch)
+        stencilMjd = localStencilMjd(options.StencilEpoch, numel(queryMjd), ...
+            tableMjd, secondsPerDay);
+    end
+    stencil = localStencil(tableMjd, stencilMjd, method);
     if isempty(stencil)
         used = (1:numel(tableMjd))';
     else
@@ -334,6 +364,23 @@ function eopAtEpoch = interpolateEop(eop, epoch, options)
 end
 
 % =========================== local functions ===========================
+
+function stencilMjd = localStencilMjd(stencilEpoch, queryCount, tableMjd, ...
+        secondsPerDay)
+%LOCALSTENCILMJD The decimal UTC MJD whose stencil each query reads.
+%   Clamped into the table without a policy of its own: the stencil instant
+%   only chooses rows, and the queries themselves have already been held to
+%   ExtrapolationPolicy, so it neither refuses nor warns a second time.
+    stencilEpoch = referenceSystem.normalizeEpoch(stencilEpoch);
+    if stencilEpoch.scale ~= "UTC" || numel(stencilEpoch.day) ~= queryCount
+        error('referenceSystem:interpolateEop:stencilEpochMismatch', ...
+            ['StencilEpoch must be a UTC epoch with one entry per epoch; it ', ...
+            'is %s with %d entries for %d epochs.'], stencilEpoch.scale, ...
+            numel(stencilEpoch.day), queryCount);
+    end
+    stencilMjd = stencilEpoch.day + stencilEpoch.sec / secondsPerDay;
+    stencilMjd = min(max(stencilMjd, tableMjd(1)), tableMjd(end));
+end
 
 function localRefuseQueryBeforeUtcEpoch(queryMjd, firstUtcDay, firstUtcDate, tableMjd)
 %LOCALREFUSEQUERYBEFOREUTCEPOCH Refuse an epoch the toolbox cannot represent.

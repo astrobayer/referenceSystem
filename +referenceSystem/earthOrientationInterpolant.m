@@ -216,7 +216,7 @@ function interpolant = earthOrientationInterpolant(epoch, options)
 %   EVALUATEINTERPOLANT, WRITEINTERPOLANT.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.0
+% referenceSystem v7.1
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-27 10:20 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------

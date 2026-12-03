@@ -85,7 +85,7 @@ function [rotationAxis, rotationAngle, convention] = axisAngleFromRotation(R, op
 % See also ROTATIONFROMAXISANGLE, QUATERNIONFROMROTATION, EULERSEQUENCEFROMROTATION.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.0
+% referenceSystem v7.1
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 03:45 (CEST, UTC+02:00) - session S4, prompt P25
 % -------------------------------------------------------------------------

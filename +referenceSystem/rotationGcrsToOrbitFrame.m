@@ -91,11 +91,20 @@ function [R, info] = rotationGcrsToOrbitFrame(r, v, options)
 %   see it coming.
 %
 % ACCURACY
-%   Exact to machine precision: three normalisations and two cross products, no
-%   series and no iteration. Measured against an independent Python
-%   implementation over the Vallado test state, max|R'R - I| = 3.3e-16 and
-%   det(R) - 1 = 0 for all three frames. The residual is that of the
-%   normalisation, one to two units in the last place.
+%   Exact to machine precision: normalisations, one Gram-Schmidt step and two
+%   cross products, no series and no iteration. Measured against an
+%   independent Python implementation over the Vallado test state,
+%   max|R'R - I| = 3.3e-16 and det(R) - 1 = 0 for all three frames. The
+%   residual is that of the normalisation, one to two units in the last place,
+%   and it stays there down to the refusal threshold: the cross-track axis is
+%   orthogonalised against the radial one (a test holds 500 states at
+%   sin = 1e-10 to 1e-14; without that step the residual was 6.9e-7).
+%
+%   The DIRECTION of the cross-track axis is another matter. r x v is formed
+%   with an absolute rounding error of about eps*|r||v|, so the normal of a
+%   nearly radial state is uncertain by about eps/sin(angle between r and v)
+%   radians: 2.2e-6 rad at sin = 1e-10. That is the conditioning of the
+%   state, reported in info.sineOfPlaneAngle, and no formula removes it.
 %
 %   The accuracy of the FRAME, as opposed to the matrix, is that of the state.
 %   A 1 mm error in r at 7000 km tilts the radial axis by 1.4e-10 rad, which
@@ -131,7 +140,7 @@ function [R, info] = rotationGcrsToOrbitFrame(r, v, options)
 % See also APPLYROTATION, INVERTROTATION, ROTATIONITRSTOGCRS, INTERPOLATEQUATERNIONS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.0
+% referenceSystem v7.1
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 21:10 (CEST, UTC+02:00) - session S5, prompt P14
 % -------------------------------------------------------------------------
@@ -208,6 +217,15 @@ function [R, info] = rotationGcrsToOrbitFrame(r, v, options)
 
     radial = r./positionNorm;
     crossTrack = angularMomentum./momentumNorm;
+    % ONE GRAM-SCHMIDT STEP. r x v carries an absolute rounding error of about
+    % eps*|r||v| in every direction, so for a nearly radial velocity the unit
+    % normal leans towards r by about eps/sine: 6.9e-7 at sine 1e-10, which
+    % until 7.0.2 went straight into |R*R' - I|. Removing the radial
+    % component and renormalising makes the triad orthonormal to a few ulp at
+    % every accepted state; the DIRECTION of the normal keeps its eps/sine
+    % uncertainty, which belongs to the state, not to the rotation.
+    crossTrack = crossTrack - sum(crossTrack.*radial, 1).*radial;
+    crossTrack = crossTrack./sqrt(sum(crossTrack.^2, 1));
     alongTrack = cross(crossTrack, radial, 1);
 
     if strcmp(options.Frame, "LVLH")

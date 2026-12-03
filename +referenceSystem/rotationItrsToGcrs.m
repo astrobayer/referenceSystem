@@ -202,7 +202,14 @@ function [R, Rdot, Rddot, info] = rotationItrsToGcrs(epoch, options)
 %   (7.7e-10 m/s at 7000 km) with the sub-daily tides and 1.05e-16 without,
 %   which is that oracle's own floor. Near midnight, within h of a table row,
 %   the interpolated pole and UT1 change slope, and the 200 s difference
-%   averages across it.
+%   averages across it. Since 7.1.0 the shoulders are read from the
+%   centre's own cubic (interpolateEop StencilEpoch), so Rdot and Rddot are
+%   the derivatives of that cubic and carry no spike at the row; a test holds
+%   Rddot(h = 100 s) - Rddot(h = 200 s) to 1e-10 m/s^2 at 7000 km at 0h, 6h
+%   and 23h59m of MJD 58963. At a row itself the
+%   interpolated series has a kink, Rdot is the one-sided derivative of the
+%   cubic that starts there, and that choice, not h, sets it. On the
+%   Interpolant path the shoulders still read their own Chebyshev panel.
 %
 %   Reproduction of the SOFA cookbook worked example of 2007-04-05
 %   (sofa_pn_c.pdf section 5.5), worst matrix element: 2.6e-15.
@@ -263,7 +270,7 @@ function [R, Rdot, Rddot, info] = rotationItrsToGcrs(epoch, options)
 %   INTERPOLATEEOP, READEOP, EARTHORIENTATIONINTERPOLANT.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.0
+% referenceSystem v7.1
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-25 22:50 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -339,7 +346,11 @@ function [R, Rdot, Rddot, info] = rotationItrsToGcrs(epoch, options)
             options.Interpolant, sampleUtc);
         cipModelName = string(options.Interpolant.meta.cipModel);
     else
-        [sampled, cipModelName] = localSampleSeries(eop, sampleUtc, options);
+        centreUtc = referenceSystem.daySecondToEpoch( ...
+            [repmat(epochUtc.day, sampleCount, 1), ...
+             repmat(epochUtc.sec, sampleCount, 1)], "UTC");
+        [sampled, cipModelName] = localSampleSeries(eop, sampleUtc, ...
+            centreUtc, options);
     end
     cipModel = localCipModelNumber(cipModelName);
 
@@ -374,13 +385,22 @@ end
 
 % -------------------------------------------------------------------------
 
-function [sampled, cipModelName] = localSampleSeries(eop, sampleUtc, options)
+function [sampled, cipModelName] = localSampleSeries(eop, sampleUtc, ...
+        centreUtc, options)
 %LOCALSAMPLESERIES The direct path: the series interpolated at every sample.
 %   interpolateEop with its defaults, or the caller's InterpolationMethod,
 %   plus the sub-daily terms when ApplySubdailyCorrection is true. The CIP model
 %   is the caller's override, else the series' own.
+%
+%   EVERY SAMPLE READS THE STENCIL OF ITS CENTRE EPOCH (StencilEpoch). The
+%   interpolated series is only continuous at a table row, so shoulders on
+%   either side of 0h UTC used to come from two cubics, and the difference of
+%   their slopes entered Rddot as a spike that depended on h: 1.49e-9 m/s^2
+%   at 7000 km between h = 100 s and 200 s at MJD 58963 0h, fifteen times the
+%   1e-10 m/s^2 budget (fixed in 7.1.0). On one cubic the differences are
+%   its derivatives at the centre, and the centre value is unchanged.
 
-    interpolation = {};
+    interpolation = {'StencilEpoch', centreUtc};
     if options.InterpolationMethod ~= ""
         interpolation = {'InterpolationMethod', options.InterpolationMethod};
     end
