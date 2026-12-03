@@ -1,0 +1,23 @@
+# Numerics review probes (review branch only, not for merge).
+# Runs the stages listed in review/numerics/runReview.m on the local MATLAB runner.
+name: numerics-review
+on:
+  pull_request:
+permissions:
+  contents: read
+  pull-requests: read
+jobs:
+  review:
+    uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v1.6.0
+    with:
+      timeout-minutes: 40
+      artifact-name: numericsReview
+      artifacts: review/numerics/out
+      command: |
+        setenv('REFERENCESYSTEM_CI', '1');
+        pool = string(fullfile(getenv("RUNNER_TEMP"), "emptyDatapoolReview"));
+        if isfolder(pool), rmdir(pool, 's'); end
+        mkdir(pool); setenv('DATAPOOL', pool);
+        addpath(pwd); addpath(fullfile(pwd, 'review', 'numerics'));
+        referenceSystem.dataFolder("reset");
+        runReview();
