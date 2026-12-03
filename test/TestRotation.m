@@ -2489,7 +2489,8 @@ classdef TestRotation < matlab.unittest.TestCase
                         referenceSystem.subdailyEopCorrection(shoulder));
                     tt = referenceSystem.convertTimeScale(shoulder, "TT");
                     [X, Y, sValue] = referenceSystem.cipCoordinates(tt, ...
-                        'DX', series.dX, 'DY', series.dY);
+                        'DX', series.dX, 'DY', series.dY, ...
+                        'CipModel', eop.meta.cipModel);
                     directValue = struct('X', X, 'Y', Y, 's', sValue, ...
                         'xp', series.xp, 'yp', series.yp, 'dut1', series.dut1);
 

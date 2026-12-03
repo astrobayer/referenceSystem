@@ -185,6 +185,14 @@ classdef TestEop < matlab.unittest.TestCase
             final = referenceSystem.readEop(scratch, 'Bulletin', "B");
             testCase.verifyEqual(final.meta.lastObservedMjd, ...
                 struct('pole', 57854, 'dut1', 57854, 'nutation', 57854));
+            % Bulletin B came back empty until 7.2.0: the MJD was skipped
+            % with the Bulletin A columns. Oracle: the last row of the file,
+            % characters 135-165 (xp 0.011606", UT1-UTC 0.4554240 s).
+            testCase.verifyEqual(final.meta.nRows, eop.meta.nRows);
+            testCase.verifyEqual(final.mjd(end), 57854);
+            testCase.verifyEqual(final.xp(end), 0.011606* ...
+                referenceSystem.iersConstants().arcsecondsToRadians, 'RelTol', 1e-14);
+            testCase.verifyEqual(final.dut1(end), 0.4554240, 'RelTol', 1e-14);
             c04 = referenceSystem.readEop(testCase.fixture('eop20c04.txt'));
             testCase.verifyEqual(c04.meta.lastObservedMjd.pole, c04.mjd(end));
         end

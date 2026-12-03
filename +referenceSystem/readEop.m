@@ -506,7 +506,10 @@ function [column, rowsRead] = localReadFixedWidth(file, entry, bulletin)
     raw = nan(rowsRead, numel(name));
     for k = 1:numel(name)
         span = entry.index.(name(k));
-        if bulletin == "B"
+        if bulletin == "B" && name(k) ~= "mjd"
+            % The date columns are shared; until 7.2.0 the MJD was skipped
+            % here too, every row failed the completeness test and Bulletin B
+            % came back empty (found by the R-032 test).
             % Bulletin B publishes xp, yp, UT1-UTC, dX and dY, and nothing
             % else. LOD and every formal error are left NaN rather than
             % filled from the Bulletin A columns beside them: quietly
