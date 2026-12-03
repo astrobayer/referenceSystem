@@ -30,6 +30,10 @@ function geodetic = cartesianToGeodetic(cartesian, options)
 %                                          height in metres.
 %
 % METHOD
+%   Frame-agnostic like geodeticToCartesian: the earth-fixed frame commonly
+%   called ECEF is the ITRS, realized by an ITRF; the inertial frame commonly
+%   called ECI is the GCRS and is not involved.
+%
 %   Vermeille's closed form (2002), which solves the quartic exactly rather than
 %   iterating. It is best in class for this problem: non-iterative, so the cost
 %   is fixed and there is no convergence criterion to tune, and accurate at the
@@ -54,12 +58,11 @@ function geodetic = cartesianToGeodetic(cartesian, options)
 %
 %   Near the geocentre the formulation fails rather than degrades: r becomes
 %   negative and s*(2 + s) becomes negative, so the square root would be
-%   complex. The region is the interior of a surface roughly 43 km across
-%   (|X| below a*e2^2 in the equatorial plane), which contains no point any
-%   geodetic or orbital calculation can produce. The condition is tested and
-%   raises nearGeocentre naming the offending row, because returning a complex
-%   or NaN latitude there would propagate silently - v1 returned complex
-%   numbers without a word.
+%   complex. The region is the interior of a surface about 85 km across
+%   (|X| below a*e2, about 43 km, in the equatorial plane), which contains no
+%   point any geodetic or orbital calculation can produce. The condition is
+%   tested and raises nearGeocentre naming the offending row, because
+%   returning a complex or NaN latitude there would propagate silently.
 %
 %   Row layout as geodeticToCartesian: one point per row, Nx3.
 %
@@ -78,6 +81,9 @@ function geodetic = cartesianToGeodetic(cartesian, options)
 % ERRORS
 %   referenceSystem:cartesianToGeodetic:wrongPointSize
 %   referenceSystem:cartesianToGeodetic:nearGeocentre
+%   referenceSystem:cartesianToGeodetic:invalidEllipsoid
+%       The Ellipsoid struct lacks a or e2, or the value is neither a name
+%       nor a struct.
 %
 % REFERENCES
 %   H. Vermeille (2002), Direct transformation from geocentric coordinates to
@@ -86,16 +92,17 @@ function geodetic = cartesianToGeodetic(cartesian, options)
 %   geodetic coordinates, Journal of Geodesy 85, 105-117.
 %
 % EXAMPLE
+%   xyz = [4075532.477 931770.219 4801623.421];
 %   llh = referenceSystem.cartesianToGeodetic(xyz, 'AngleUnit', "deg");
 %
 % KEYWORDS
-%   cartesian, geodetic, ECEF, ITRS, Vermeille, closed form, latitude, height,
-%   pole, degeneracy
+%   cartesian, geodetic, ECEF, ECI, ITRS, Vermeille, closed form, latitude,
+%   height, pole, degeneracy
 %
 % See also GEODETICTOCARTESIAN, CARTESIANTOSPHERICAL, ELLIPSOIDPARAMETERS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 04:35 (CEST, UTC+02:00) - session S4, prompt P12
 % -------------------------------------------------------------------------
@@ -116,11 +123,8 @@ function geodetic = cartesianToGeodetic(cartesian, options)
             mat2str(size(cartesian)));
     end
 
-    if isstruct(options.Ellipsoid)
-        ellipsoid = options.Ellipsoid;
-    else
-        ellipsoid = referenceSystem.ellipsoidParameters(string(options.Ellipsoid));
-    end
+    ellipsoid = resolveEllipsoid(options.Ellipsoid, {'a', 'e2'}, ...
+        "cartesianToGeodetic");
     a = ellipsoid.a;
     e2 = ellipsoid.e2;
 
@@ -142,7 +146,7 @@ function geodetic = cartesianToGeodetic(cartesian, options)
             'across in which the Vermeille formulation is not real. No ', ...
             'geodetic or orbital point lies there; check the units and the ', ...
             'frame of the input.'], bad, ...
-            sqrt(equatorialSquared(bad) + Z(bad)^2), 2*a*e2^2/1e3);
+            sqrt(equatorialSquared(bad) + Z(bad)^2), 2*a*e2/1e3);
     end
 
     t = nthroot(1 + s + sqrt(s.*(2 + s)), 3);

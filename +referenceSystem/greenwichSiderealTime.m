@@ -54,15 +54,16 @@ function gst = greenwichSiderealTime(epochUt1, epochTt, options)
 %
 % ACCURACY
 %   iauGmst06 and iauGst06a are exact evaluations of their published series
-%   given the epochs, so the error is that of the supplied Delta UT1, of order
+%   given the epochs, so the error is that of the supplied dut1 = UT1 - UTC, of order
 %   10 us for an IERS C04 series, that is 7.3e-10 rad.
 %
 %   Consistency with the CIO route, measured over twelve epochs spanning 1990
-%   to 2050: forming Rz(-(ERA - GAST)) times the equinox-based nutation-
-%   precession-bias matrix reproduces the CIO-based GCRS to CIRS matrix to
-%   4.4e-16 rad worst element, which is 9.1e-5 microarcseconds. The two routes
-%   agree at the level of double-precision arithmetic and not merely at the
-%   1 microarcsecond the design asked for.
+%   to 2050: forming Rz(-(ERA - GAST)) times the equinox-based
+%   bias-precession-nutation matrix of rotationGcrsToTrueOfDate reproduces
+%   the CIO-based GCRS to CIRS matrix to 4.4e-16 rad worst element, which is
+%   9.1e-5 microarcseconds. The two routes agree at the level of
+%   double-precision arithmetic and not merely at the 1 microarcsecond the
+%   design asked for.
 %
 %   Note that GAST here uses the unmodified IAU 2006/2000A nutation. Comparing
 %   it against a published value computed with observed pole offsets applied,
@@ -90,10 +91,11 @@ function gst = greenwichSiderealTime(epochUt1, epochTt, options)
 % KEYWORDS
 %   GMST, GAST, sidereal time, equinox, equation of the origins, SOFA
 %
-% See also EARTHROTATIONANGLE, ROTATIONITRSTOGCRS, CONVERTTIMESCALE.
+% See also EARTHROTATIONANGLE, ROTATIONGCRSTOTRUEOFDATE, ROTATIONITRSTOGCRS,
+%   CONVERTTIMESCALE.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-25 22:05 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------

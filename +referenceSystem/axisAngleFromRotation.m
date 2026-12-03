@@ -1,11 +1,11 @@
-function [axis, angle, convention] = axisAngleFromRotation(R, options)
+function [rotationAxis, rotationAngle, convention] = axisAngleFromRotation(R, options)
 %AXISANGLEFROMROTATION Rotation axis and angle of a rotation matrix.
 %
-%   [axis, angle] = axisAngleFromRotation(R) returns the 3xN unit rotation axes
-%   and the 1xN angles in [0, pi] of the 3x3xN rotation.
+%   [rotationAxis, rotationAngle] = axisAngleFromRotation(R) returns the 3xN
+%   unit rotation axes and the 1xN angles in [0, pi] of the 3x3xN rotation.
 %
-%   [axis, angle, convention] = axisAngleFromRotation(R) also returns the
-%   convention used.
+%   [rotationAxis, rotationAngle, convention] = axisAngleFromRotation(R) also
+%   returns the convention used.
 %
 % INPUT ARGUMENTS
 %   Name   Size     Type     Units  Description
@@ -13,21 +13,22 @@ function [axis, angle, convention] = axisAngleFromRotation(R, options)
 %   R      3x3xN    double   -      Rotation matrices, one page each.
 %
 % OPTIONAL NAME-VALUE ARGUMENTS
-%   Name         Size   Type     Default                Description
-%   ----         ----   ----     -------                -----------
-%   AngleUnit    1x1    string   "rad"                  Unit of the output angle.
-%   Convention   1x1    struct   attitudeConvention()   .sense is read.
+%   Name         Size   Type            Default      Description
+%   ----         ----   ----            -------      -----------
+%   AngleUnit    1x1    string          "rad"        Unit of the output angle.
+%   Convention   1x1    string|struct   "geodetic"   .sense is read.
 %
 % OUTPUT ARGUMENTS
-%   Name         Size   Type     Units    Description
-%   ----         ----   ----     -----    -----------
-%   axis         3xN    double   -        Unit rotation axes. At a zero rotation
-%                                         the axis is undefined and is reported
-%                                         as [0; 0; 1]; see ACCURACY.
-%   angle        1xN    double   rad|deg  Rotation angles in [0, pi]. Together
-%                                         with the axis sign this covers every
-%                                         rotation once.
-%   convention   1x1    struct   -        The convention used.
+%   Name            Size   Type     Units    Description
+%   ----            ----   ----     -----    -----------
+%   rotationAxis    3xN    double   -        Unit rotation axes. At a zero
+%                                            rotation the axis is undefined and
+%                                            is reported as [0; 0; 1]; see
+%                                            ACCURACY.
+%   rotationAngle   1xN    double   rad|deg  Rotation angles in [0, pi].
+%                                            Together with the axis sign this
+%                                            covers every rotation once.
+%   convention      1x1    struct   -        The convention used.
 %
 % METHOD
 %   THROUGH THE QUATERNION, not through the trace. The obvious route,
@@ -62,17 +63,10 @@ function [axis, angle, convention] = axisAngleFromRotation(R, options)
 %   documented here and asserted in a contract test; a caller who needs to know
 %   should test the angle, which is the quantity that carries the information.
 %
-%   THE any(turning) GUARD IS NOT DEFENSIVE PADDING. When no page is turning -
-%   the single-page identity being the obvious case - the logical index selects
-%   a 3x0 numerator and an empty denominator whose shapes do not conform, and
-%   the elementwise division raises rather than returning an empty result. The
-%   S4 run found this through axisAngleFromRotation(eye(3)), which is about as
-%   reachable a call as exists in this file. Note that it CANNOT occur when any
-%   page turns, so a mixed array hides it completely: the failing case is the
-%   uniform one, which is the reverse of the usual expectation.
-%
 % ERRORS
 %   referenceSystem:axisAngleFromRotation:wrongMatrixSize
+%   referenceSystem:attitudeConvention:<reason>
+%       Any of attitudeConvention's identifiers, for an invalid 'Convention'.
 %
 % REFERENCES
 %   S. W. Shepperd (1978), Quaternion from rotation matrix, J. Guidance and
@@ -80,8 +74,9 @@ function [axis, angle, convention] = axisAngleFromRotation(R, options)
 %   J. Diebel (2006), Representing Attitude, Stanford University, Sect. 4.
 %
 % EXAMPLE
-%   [axis, angle] = referenceSystem.axisAngleFromRotation(R);
-%   rotationVector = axis.*angle;
+%   R = referenceSystem.rotationFromAxisAngle([1; 2; 2], 0.4);
+%   [rotationAxis, rotationAngle] = referenceSystem.axisAngleFromRotation(R);
+%   rotationVector = rotationAxis.*rotationAngle;
 %
 % KEYWORDS
 %   axis angle, rotation vector, logarithmic map, attitude, Shepperd,
@@ -90,7 +85,7 @@ function [axis, angle, convention] = axisAngleFromRotation(R, options)
 % See also ROTATIONFROMAXISANGLE, QUATERNIONFROMROTATION, EULERSEQUENCEFROMROTATION.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 03:45 (CEST, UTC+02:00) - session S4, prompt P25
 % -------------------------------------------------------------------------
@@ -101,7 +96,7 @@ function [axis, angle, convention] = axisAngleFromRotation(R, options)
         R double {mustBeReal, mustBeFinite}
         options.AngleUnit (1,1) string {mustBeMember(options.AngleUnit, ...
             ["rad", "deg"])} = "rad"
-        options.Convention (1,1) struct = referenceSystem.attitudeConvention()
+        options.Convention = "geodetic"
     end
 
     convention = referenceSystem.attitudeConvention(options.Convention);
@@ -112,19 +107,25 @@ function [axis, angle, convention] = axisAngleFromRotation(R, options)
     end
 
     scalarFirst = convention;
-    scalarFirst.quaternion = "scalarFirst";
+    scalarFirst.quaternionOrder = "scalarFirst";
     q = referenceSystem.quaternionFromRotation(R, 'Convention', scalarFirst);
 
     vectorNorm = sqrt(sum(q(2:4, :).^2, 1));
-    angle = 2*atan2(vectorNorm, q(1, :));
+    rotationAngle = 2*atan2(vectorNorm, q(1, :));
 
-    axis = repmat([0; 0; 1], 1, size(q, 2));
+    rotationAxis = repmat([0; 0; 1], 1, size(q, 2));
     turning = vectorNorm > 0;
+    % THE any(turning) GUARD IS NOT DEFENSIVE PADDING. When no page is
+    % turning - the single-page identity being the obvious case - the logical
+    % index selects a 3x0 numerator and an empty denominator whose shapes do
+    % not conform, and the elementwise division raises rather than returning
+    % an empty result; axisAngleFromRotation(eye(3)) is the reachable call. It
+    % CANNOT occur when any page turns, so a mixed array hides it completely.
     if any(turning)
-        axis(:, turning) = q(2:4, turning)./vectorNorm(turning);
+        rotationAxis(:, turning) = q(2:4, turning)./vectorNorm(turning);
     end
 
     if strcmp(options.AngleUnit, "deg")
-        angle = rad2deg(angle);
+        rotationAngle = rad2deg(rotationAngle);
     end
 end

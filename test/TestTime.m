@@ -11,7 +11,7 @@ classdef TestTime < matlab.unittest.TestCase
 %   out of the namespace, which is exactly what these tests exist to catch.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 11:05 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -161,6 +161,7 @@ classdef TestTime < matlab.unittest.TestCase
             testCase.verifySize(constants, [1 1]);
             testCase.verifyEqual(sort(string(fieldnames(constants))), ...
                 sort(["ttMinusTai"; "lg"; "lb"; "tdb0"; "gpsMinusTai"; "bdtMinusTai"; ...
+                "glonassMinusUtc"; "mjdGpsWeekZero"; "mjdNtpEpoch"; ...
                 "earthRotationRate"; "eraRatePerUt1Second"; ...
                 "arcsecondsToRadians"; "julianDateOffset"; ...
                 "mjdJ2000"; "secondsPerDay"; "mjdTai1977"; "mjdTt1977"; ...
@@ -296,6 +297,24 @@ classdef TestTime < matlab.unittest.TestCase
                 julianDateOfJ2000-constants.julianDateOffset);
             testCase.verifyEqual(constants.arcsecondsToRadians, ...
                 4.848136811095359935899141e-6);                            % SOFA DAS2R
+        end
+
+        function iersConstants_reference_gnssAndNtpOrigins(testCase)
+            % The three origins moved into iersConstants from gpsWeekToEpoch,
+            % epochTo, convertTimeScale, addSeconds and leapSecondTable. Each is
+            % checked against its published calendar date through datetime,
+            % which shares no code with the constant: GPS week 0 begins
+            % 1980-01-06 (IS-GPS-200), the NTP era 0 begins 1900-01-01 (RFC
+            % 5905), and GLONASS time is UTC + 3 h (GLONASS ICD).
+            constants = referenceSystem.iersConstants();
+            mjdZero = datetime(1858, 11, 17);
+
+            testCase.verifyEqual(constants.mjdGpsWeekZero, ...
+                days(datetime(1980, 1, 6) - mjdZero), 'AbsTol', 0);
+            testCase.verifyEqual(constants.mjdNtpEpoch, ...
+                days(datetime(1900, 1, 1) - mjdZero), 'AbsTol', 0);
+            testCase.verifyEqual(constants.glonassMinusUtc, ...
+                seconds(hours(3)), 'AbsTol', 0);
         end
 
         function iersConstants_reference_iauResolutionValues(testCase)
@@ -607,6 +626,25 @@ classdef TestTime < matlab.unittest.TestCase
                 'referenceSystem:epochTo:unrepresentableLeapSecond');
         end
 
+        function epochTo_contract_j2000SecondsRefusesALeapBearingScale(testCase)
+            % 7.0.0: "j2000Seconds" on UTC or GLONASS was plain label arithmetic
+            % that ignored the leap seconds in between, and j2000SecondsToEpoch
+            % refused to read the count back. It is now refused on the way out
+            % as well. Fails on 6.x, which returned a number for both scales.
+            for scale = ["UTC", "GLONASS"]
+                epoch = referenceSystem.daySecondToEpoch([60310 0], scale);
+                testCase.verifyError(@() referenceSystem.epochTo(epoch, ...
+                    "j2000Seconds"), 'referenceSystem:epochTo:leapBearingScale', ...
+                    "j2000Seconds was not refused on " + scale + ".");
+            end
+            % Every uniform scale still answers.
+            for scale = ["TAI", "TT", "GPS", "TDB"]
+                epoch = referenceSystem.daySecondToEpoch([60310 0], scale);
+                testCase.verifyClass(referenceSystem.epochTo(epoch, ...
+                    "j2000Seconds"), 'double');
+            end
+        end
+
         function secondsBetween_contract_rejectsScaleMismatch(testCase)
             a = referenceSystem.daySecondToEpoch([60310 0], "TT");
             b = referenceSystem.daySecondToEpoch([60310 0], "TAI");
@@ -626,18 +664,40 @@ classdef TestTime < matlab.unittest.TestCase
             testCase.verifyEqual(inside.sec, 86370);
         end
 
+        function secondsBetween_contract_refusesToCrossALeapSecond(testCase)
+            % 7.0.0: THE IDENTIFIER NAMES secondsBetween, NOT addSeconds. The
+            % shared rule used to raise addSeconds:leapSecondCrossed from here,
+            % so a caller of secondsBetween had to know an implementation detail
+            % to catch it. Fails on 6.x, which raised the addSeconds identifier.
+            testCase.assumeTrue(referenceSystem.mexInfo().built, ...
+                'The MEX gateway is not built.');
+            % 2016-12-31 23:59:00 UTC to 2017-01-01 00:01:00 UTC spans the leap
+            % second inserted at the end of 2016.
+            a = referenceSystem.daySecondToEpoch([57753 86340], "UTC");
+            b = referenceSystem.daySecondToEpoch([57754 60], "UTC");
+            testCase.verifyError(@() referenceSystem.secondsBetween(a, b), ...
+                'referenceSystem:secondsBetween:leapSecondCrossed');
+            testCase.verifyError(@() referenceSystem.secondsBetween(b, a), ...
+                'referenceSystem:secondsBetween:leapSecondCrossed');
+            % GLONASS is leap-bearing too and raises the same identifier.
+            glonassA = referenceSystem.daySecondToEpoch([57754 10740], "GLONASS");
+            glonassB = referenceSystem.daySecondToEpoch([57754 10860], "GLONASS");
+            testCase.verifyError(@() referenceSystem.secondsBetween( ...
+                glonassA, glonassB), 'referenceSystem:secondsBetween:leapSecondCrossed');
+        end
+
         function convertTimeScale_contract_rejectsUnknownScale(testCase)
             epoch = referenceSystem.daySecondToEpoch([60310 0], "TAI");
             testCase.verifyError(@() referenceSystem.convertTimeScale(epoch, "GAL"), ...
                 'referenceSystem:timeScale:unknownScale');
             testCase.verifyError(@() referenceSystem.convertTimeScale(epoch, "UT1", ...
-                'DeltaUt1', [0.1 0.2]'), ...
+                'Dut1', [0.1 0.2]'), ...
                 'referenceSystem:convertTimeScale:sizeMismatch');
         end
 
-        function convertTimeScale_contract_warnsWhenDeltaUt1IsDefaultedForUt1(testCase)
+        function convertTimeScale_contract_warnsWhenDut1IsDefaultedForUt1(testCase)
             % Decision D113 (rev. 1.184). Delta UT1 reaches +/-0.9 s, which is
-            % 15 arcseconds of Earth rotation, and a UT1 conversion that took
+            % about 13.5 arcseconds of Earth rotation, and a UT1 conversion that took
             % it as zero silently was D67's forbidden shape: a consequential
             % physical choice defaulted with no sign in the result. The rule:
             % an OMISSION warns and proceeds with zero, an EXPLICIT zero is a
@@ -658,16 +718,16 @@ classdef TestTime < matlab.unittest.TestCase
             % [output1, ...] = verifyWarning(___).
             warned = testCase.verifyWarning( ...
                 @() referenceSystem.convertTimeScale(epoch, "UT1"), ...
-                'referenceSystem:convertTimeScale:deltaUt1Defaulted');
+                'referenceSystem:convertTimeScale:dut1Defaulted');
 
             silent = referenceSystem.convertTimeScale(epoch, "UT1", ...
-                'DeltaUt1', 0);
+                'Dut1', 0);
             testCase.verifyEqual(warned.day, silent.day, ...
                 'The warning must not change the arithmetic.');
             testCase.verifyEqual(warned.sec, silent.sec, ...
                 'The warning must not change the arithmetic.');
 
-            % UTC to TT does not touch UT1, so an omitted DeltaUt1 there is
+            % UTC to TT does not touch UT1, so an omitted Dut1 there is
             % not a choice at all and must stay quiet.
             testCase.verifyWarningFree( ...
                 @() referenceSystem.convertTimeScale(epoch, "TT"));
@@ -687,9 +747,9 @@ classdef TestTime < matlab.unittest.TestCase
             stepTable = referenceSystem.leapSecondTable("list");
             testCase.verifyClass(stepTable, 'timetable');
             testCase.verifyEqual(string(stepTable.Properties.VariableNames), ...
-                ["mjd", "deltaAt"]);
+                ["stepDay", "deltaAt"]);
             testCase.verifyGreaterThan(height(stepTable), 20);
-            testCase.verifyTrue(issorted(stepTable.mjd));
+            testCase.verifyTrue(issorted(stepTable.stepDay));
 
             testCase.verifyClass(referenceSystem.leapSecondTable("validThrough"), ...
                 'datetime');
@@ -712,10 +772,10 @@ classdef TestTime < matlab.unittest.TestCase
             end
 
             % validFrom is the first row of the ACTIVE table, so it is also the
-            % day before which deltaAT refuses outright.
+            % day before which deltaAt refuses outright.
             testCase.verifyEqual(referenceSystem.leapSecondTable("validFromDay"), ...
-                stepTable.mjd(1));
-            testCase.verifyError(@() referenceSystem.leapSecondTable("deltaAT", ...
+                stepTable.stepDay(1));
+            testCase.verifyError(@() referenceSystem.leapSecondTable("deltaAt", ...
                 referenceSystem.daySecondToEpoch( ...
                 [referenceSystem.leapSecondTable("validFromDay") - 1, 0], "UTC")), ...
                 'referenceSystem:leapSecondTable:beforeUtcEpoch');
@@ -727,10 +787,10 @@ classdef TestTime < matlab.unittest.TestCase
             testCase.verifyEqual(state.source, "SOFA iauDat");
 
             utc = referenceSystem.daySecondToEpoch([60310 0], "UTC");
-            testCase.verifyError(@() referenceSystem.leapSecondTable("deltaAT", ...
+            testCase.verifyError(@() referenceSystem.leapSecondTable("deltaAt", ...
                 referenceSystem.convertTimeScale(utc, "TAI")), ...
                 'referenceSystem:leapSecondTable:wrongScale');
-            testCase.verifyError(@() referenceSystem.leapSecondTable("deltaAT", ...
+            testCase.verifyError(@() referenceSystem.leapSecondTable("deltaAt", ...
                 referenceSystem.daySecondToEpoch([40000 0], "UTC")), ...
                 'referenceSystem:leapSecondTable:beforeUtcEpoch');
         end
@@ -781,7 +841,7 @@ classdef TestTime < matlab.unittest.TestCase
             % and 57997. Exact equality: TAI - UTC is an integer by definition.
             epoch = referenceSystem.daySecondToEpoch( ...
                 [52791 0; 54482 0; 57997 0], "UTC");
-            testCase.verifyEqual(referenceSystem.leapSecondTable("deltaAT", epoch), ...
+            testCase.verifyEqual(referenceSystem.leapSecondTable("deltaAt", epoch), ...
                 [32; 33; 37]);
         end
 
@@ -991,6 +1051,47 @@ classdef TestTime < matlab.unittest.TestCase
             testCase.verifyEqual(referenceSystem.secondsBetween(b, a), -10*86400);
         end
 
+        function secondsBetween_precision_utcIntervalLongerThanADay(testCase)
+            testCase.assumeTrue(referenceSystem.mexInfo().built, ...
+                'The MEX gateway is not built.');
+            % Ten UTC days with no leap second between them (MJD 60000 is
+            % 2023-02-25, 2022 and 2023 had none) are 864000 s. Until the
+            % leap-crossing check was called directly, secondsBetween reached
+            % it through addSeconds, whose UTC carry refuses any offset beyond
+            % one day, so this call raised normalizeEpoch:secondsOutOfRange.
+            a = referenceSystem.daySecondToEpoch([60000 0.25], "UTC");
+            b = referenceSystem.daySecondToEpoch([60010 0.25], "UTC");
+            testCase.verifyEqual(referenceSystem.secondsBetween(a, b), 864000, ...
+                'AbsTol', 0);
+            testCase.verifyEqual(referenceSystem.secondsBetween(b, a), -864000, ...
+                'AbsTol', 0);
+            % The leap-second refusal itself is unchanged.
+            c = referenceSystem.daySecondToEpoch([57750 0], "UTC");
+            testCase.verifyError(@() referenceSystem.secondsBetween(c, b), ...
+                'referenceSystem:secondsBetween:leapSecondCrossed');
+        end
+
+        function convertTimeScale_precision_tcgOriginIsExact(testCase)
+            % THE 1977 ORIGIN IS FORMED FROM ITS EXACT PARTS. Split from the
+            % decimal mjdTt1977 it read 32.183999894 s, 1.1e-7 s short, and
+            % that moved TCG by one unit in the last place at some epochs.
+            % TT 1977-01-01 00:02:52 is one of them, found by replaying the
+            % double arithmetic of both versions: the old origin returns
+            % 172.00000009744184 s, the exact one 172.0000000974418 s, which
+            % is the closer of the two to the exact rational result. TT to
+            % TAI and back is exact for this epoch, so the expected value is
+            % the definition evaluated in the same order as the code. No MEX
+            % gateway is needed: no leap second and no TDB is involved.
+            constants = referenceSystem.iersConstants();
+            tt = referenceSystem.daySecondToEpoch([43144 172], "TT");
+
+            tcg = referenceSystem.convertTimeScale(tt, "TCG");
+
+            testCase.verifyEqual(tcg.day, 43144);
+            testCase.verifyEqual(tcg.sec, 172 + constants.lg/(1 - constants.lg)* ...
+                (172 - constants.ttMinusTai), 'AbsTol', 0);
+        end
+
         function convertTimeScale_precision_leapSecondRoundTrip(testCase)
             testCase.assumeTrue(referenceSystem.mexInfo().built, ...
                 'The MEX gateway is not built.');
@@ -1033,8 +1134,8 @@ classdef TestTime < matlab.unittest.TestCase
                     "Round trip through " + scaleName + " did not close.");
             end
 
-            ut1 = referenceSystem.convertTimeScale(start, "UT1", 'DeltaUt1', -0.1734);
-            back = referenceSystem.convertTimeScale(ut1, "TAI", 'DeltaUt1', -0.1734);
+            ut1 = referenceSystem.convertTimeScale(start, "UT1", 'Dut1', -0.1734);
+            back = referenceSystem.convertTimeScale(ut1, "TAI", 'Dut1', -0.1734);
             testCase.verifyEqual((back.day - start.day)*86400 + ...
                 (back.sec - start.sec), 0, 'AbsTol', 1e-9);
         end
@@ -1167,7 +1268,7 @@ classdef TestTime < matlab.unittest.TestCase
             epoch = referenceSystem.daySecondToEpoch( ...
                 [beyond zeros(epochCount,1)], "UTC");
 
-            testCase.verifyWarning(@() referenceSystem.leapSecondTable("deltaAT", epoch), ...
+            testCase.verifyWarning(@() referenceSystem.leapSecondTable("deltaAt", epoch), ...
                 'referenceSystem:leapSecondTable:dubiousYear');
 
             % Aggregation is the property under test, not the mere presence of a
@@ -1177,7 +1278,7 @@ classdef TestTime < matlab.unittest.TestCase
             lastwarn('');
             previousState = warning('off', 'referenceSystem:leapSecondTable:dubiousYear');
             restoreWarning = onCleanup(@() warning(previousState));
-            [~] = referenceSystem.leapSecondTable("deltaAT", epoch);
+            [~] = referenceSystem.leapSecondTable("deltaAt", epoch);
             [message, identifier] = lastwarn();
 
             testCase.verifyEqual(identifier, 'referenceSystem:leapSecondTable:dubiousYear');
@@ -1215,7 +1316,7 @@ classdef TestTime < matlab.unittest.TestCase
                 referenceSystem.leapSecondTable("state").source, "override"));
 
             utc = referenceSystem.daySecondToEpoch([58849 0], "UTC");
-            testCase.verifyEqual(referenceSystem.leapSecondTable("deltaAT", utc), 99);
+            testCase.verifyEqual(referenceSystem.leapSecondTable("deltaAt", utc), 99);
 
             tai = referenceSystem.convertTimeScale(utc, "TAI");
             testCase.verifyEqual(tai.sec, 99, 'AbsTol', 1e-9, ...
@@ -1237,7 +1338,7 @@ classdef TestTime < matlab.unittest.TestCase
         function leapSecondTable_contract_derivedColumnsFollowTheActiveTable(testCase)
             testCase.assumeTrue(referenceSystem.mexInfo().built, ...
                 'The MEX gateway is not built.');
-            % PROMPT P28b, rev. 1.122. deltaAT no longer reads the timetable;
+            % PROMPT P28b, rev. 1.122. deltaAt no longer reads the timetable;
             % it reads columns derived when the active table was installed. The
             % hazard a derived cache introduces is staleness on the ONE event
             % that changes the table, and there are exactly two such events.
@@ -1252,7 +1353,7 @@ classdef TestTime < matlab.unittest.TestCase
             restore = onCleanup(@() referenceSystem.leapSecondTable("reset"));
 
             utc = referenceSystem.daySecondToEpoch([58849 0], "UTC");
-            sofaValue = referenceSystem.leapSecondTable("deltaAT", utc);
+            sofaValue = referenceSystem.leapSecondTable("deltaAt", utc);
             testCase.assertEqual(sofaValue, 37, ...
                 'The SOFA table should give TAI - UTC = 37 s in 2020.');
 
@@ -1263,11 +1364,11 @@ classdef TestTime < matlab.unittest.TestCase
                 'FileType', 'text', 'Delimiter', ' ');
 
             referenceSystem.leapSecondTable("load", overrideFile);
-            testCase.verifyEqual(referenceSystem.leapSecondTable("deltaAT", utc), 99, ...
+            testCase.verifyEqual(referenceSystem.leapSecondTable("deltaAt", utc), 99, ...
                 'The derived columns did not follow the loaded override.');
 
             referenceSystem.leapSecondTable("reset");
-            testCase.verifyEqual(referenceSystem.leapSecondTable("deltaAT", utc), ...
+            testCase.verifyEqual(referenceSystem.leapSecondTable("deltaAt", utc), ...
                 sofaValue, 'The derived columns did not follow the reset.');
         end
 
@@ -1286,7 +1387,7 @@ classdef TestTime < matlab.unittest.TestCase
             sofaDay = referenceSystem.leapSecondTable("validThroughDay");
             beyond = referenceSystem.daySecondToEpoch([sofaDay + 400, 0], "UTC");
             testCase.verifyWarning(@() referenceSystem.leapSecondTable( ...
-                "deltaAT", beyond), 'referenceSystem:leapSecondTable:dubiousYear');
+                "deltaAt", beyond), 'referenceSystem:leapSecondTable:dubiousYear');
 
             % NTP stamps: seconds from 1900-01-01, MJD 15020. The expiry is
             % 2000 days past the SOFA coverage.
@@ -1305,7 +1406,7 @@ classdef TestTime < matlab.unittest.TestCase
             testCase.verifyEqual(referenceSystem.leapSecondTable("state").validThrough, ...
                 referenceSystem.leapSecondTable("validThrough"));
             lastwarn('', '');
-            testCase.verifyEqual(referenceSystem.leapSecondTable("deltaAT", beyond), 37);
+            testCase.verifyEqual(referenceSystem.leapSecondTable("deltaAt", beyond), 37);
             [~, raised] = lastwarn;
             testCase.verifyNotEqual(string(raised), ...
                 "referenceSystem:leapSecondTable:dubiousYear", ...
@@ -1322,7 +1423,7 @@ classdef TestTime < matlab.unittest.TestCase
             referenceSystem.leapSecondTable("reset");
             testCase.verifyEqual(referenceSystem.leapSecondTable("validThroughDay"), sofaDay);
             testCase.verifyWarning(@() referenceSystem.leapSecondTable( ...
-                "deltaAT", beyond), 'referenceSystem:leapSecondTable:dubiousYear');
+                "deltaAt", beyond), 'referenceSystem:leapSecondTable:dubiousYear');
         end
 
         function convertTimeScale_contract_everyScaleLabelIsTheCanonicalName(testCase)
@@ -1346,7 +1447,7 @@ classdef TestTime < matlab.unittest.TestCase
 
             for k = 1:numel(scaleName)
                 target = scaleName(k);
-                % 'DeltaUt1', 0 is EXPLICIT since D113 (rev. 1.185): the loop
+                % 'Dut1', 0 is EXPLICIT since D113 (rev. 1.185): the loop
                 % is data-driven and reaches UT1, where an omitted value now
                 % warns. This test checks LABELS, not physics - the value of
                 % UT1 - UTC cannot change what epochOut.scale says - so zero
@@ -1356,13 +1457,13 @@ classdef TestTime < matlab.unittest.TestCase
                 % swept the blast radius and cannot see a loop over
                 % timeScale("list") (obligation O34).
                 forward = referenceSystem.convertTimeScale(utc, target, ...
-                    'DeltaUt1', 0);
+                    'Dut1', 0);
                 testCase.verifyEqual(forward.scale, target, ...
                     "convertTimeScale to " + target + " labelled its output " + ...
                     forward.scale + ".");
 
                 back = referenceSystem.convertTimeScale(forward, "UTC", ...
-                    'DeltaUt1', 0);
+                    'Dut1', 0);
                 testCase.verifyEqual(back.scale, "UTC", ...
                     "The return trip from " + target + " lost the UTC label.");
                 testCase.verifyEqual(back.day, utc.day, ...
@@ -1424,19 +1525,19 @@ classdef TestTime < matlab.unittest.TestCase
             % function does, which is exactly why it needs a test. It is the
             % only thing between a cache and a whole-session defect.
             utc = referenceSystem.daySecondToEpoch([58849 0], "UTC");
-            before = referenceSystem.leapSecondTable("deltaAT", utc);
+            before = referenceSystem.leapSecondTable("deltaAt", utc);
 
             stepTable = referenceSystem.leapSecondTable("list");
             stepTable.deltaAt(:) = -12345;
-            stepTable.mjd(:) = 0;
+            stepTable.stepDay(:) = 0;
 
-            testCase.verifyEqual(referenceSystem.leapSecondTable("deltaAT", utc), ...
+            testCase.verifyEqual(referenceSystem.leapSecondTable("deltaAt", utc), ...
                 before, ...
-                'Corrupting the returned table changed what deltaAT answers.');
+                'Corrupting the returned table changed what deltaAt answers.');
             freshTable = referenceSystem.leapSecondTable("list");
             testCase.verifyNotEqual(freshTable.deltaAt(end), -12345, ...
                 'Corrupting the returned table reached the table itself.');
-            testCase.verifyTrue(all(freshTable.mjd > 0), ...
+            testCase.verifyTrue(all(freshTable.stepDay > 0), ...
                 'Corrupting the returned step days reached the table itself.');
         end
 
@@ -1750,8 +1851,8 @@ classdef TestTime < matlab.unittest.TestCase
 
     methods (Test, TestTags = {'contract'})
 
-        function gpsNanosecondsToEpoch_contract_returnsAGpsEpoch(testCase)
-            epoch = referenceSystem.gpsNanosecondsToEpoch( ...
+        function j2000NanosecondsToEpoch_contract_returnsAGpsEpoch(testCase)
+            epoch = referenceSystem.j2000NanosecondsToEpoch( ...
                 int64([0; 631108800000000000; -1]));
 
             testCase.verifyEqual(sort(string(fieldnames(epoch))), ...
@@ -1759,53 +1860,75 @@ classdef TestTime < matlab.unittest.TestCase
             testCase.verifySize(epoch.day, [3 1]);
             testCase.verifySize(epoch.sec, [3 1]);
             testCase.verifyEqual(epoch.scale, "GPS");
-            testCase.verifyEqual(epoch.source, "gpsNanosecondsToEpoch");
+            testCase.verifyEqual(epoch.source, "j2000NanosecondsToEpoch");
             testCase.verifyClass(epoch.day, 'double');
         end
 
-        function gpsNanosecondsToEpoch_contract_refusesADouble(testCase)
+        function j2000NanosecondsToEpoch_contract_refusesADouble(testCase)
             % THE REFUSAL IS THE FUNCTION'S REASON TO EXIST. An arguments
             % block that declared the type would CONVERT the double instead,
             % which is the silent loss this representation is here to stop.
-            testCase.verifyError(@() referenceSystem.gpsNanosecondsToEpoch( ...
+            testCase.verifyError(@() referenceSystem.j2000NanosecondsToEpoch( ...
                 631108800000000000), 'MATLAB:validators:mustBeA');
-            testCase.verifyError(@() referenceSystem.gpsNanosecondsToEpoch( ...
+            testCase.verifyError(@() referenceSystem.j2000NanosecondsToEpoch( ...
                 int32(0)), 'MATLAB:validators:mustBeA');
         end
 
-        function gpsNanosecondsToEpoch_contract_refusesOutsideTheSpan(testCase)
+        function j2000NanosecondsToEpoch_contract_refusesOutsideTheSpan(testCase)
             % int64 saturates at intmax in MATLAB rather than wrapping, so a
             % count past the span would convert to a plausible wrong epoch.
-            testCase.verifyError(@() referenceSystem.gpsNanosecondsToEpoch( ...
+            testCase.verifyError(@() referenceSystem.j2000NanosecondsToEpoch( ...
                 intmax('int64')), ...
-                'referenceSystem:gpsNanosecondsToEpoch:outsideRepresentableSpan');
-            testCase.verifyError(@() referenceSystem.gpsNanosecondsToEpoch( ...
+                'referenceSystem:j2000NanosecondsToEpoch:outsideRepresentableSpan');
+            testCase.verifyError(@() referenceSystem.j2000NanosecondsToEpoch( ...
                 intmin('int64')), ...
-                'referenceSystem:gpsNanosecondsToEpoch:outsideRepresentableSpan');
+                'referenceSystem:j2000NanosecondsToEpoch:outsideRepresentableSpan');
         end
 
-        function epochTo_contract_gpsNanosecondsRefusesAnotherScale(testCase)
+        function epochTo_contract_j2000NanosecondsRefusesAnotherScale(testCase)
             % A nanosecond count from this origin is a statement about GPS
             % time, exactly as a week number is, and is refused for any other
             % scale rather than converted behind the caller's back.
             epoch = referenceSystem.daySecondToEpoch([58849 0], "TT");
             testCase.verifyError(@() referenceSystem.epochTo(epoch, ...
-                "gpsNanoseconds"), 'referenceSystem:epochTo:wrongScale');
+                "j2000Nanoseconds"), 'referenceSystem:epochTo:wrongScale');
         end
 
-        function epochTo_contract_gpsNanosecondsRefusesOutsideTheSpan(testCase)
+        function epochTo_contract_j2000NanosecondsRefusesOutsideTheSpan(testCase)
             epoch = referenceSystem.daySecondToEpoch([400000 0], "GPS");
             testCase.verifyError(@() referenceSystem.epochTo(epoch, ...
-                "gpsNanoseconds"), ...
+                "j2000Nanoseconds"), ...
                 'referenceSystem:epochTo:outsideRepresentableSpan');
         end
 
-        function epochTo_contract_gpsNanosecondsIsTheOnlyInt64(testCase)
+        function epochTo_contract_j2000NanosecondsSpanMatchesTheInverse(testCase)
+            % BOTH DIRECTIONS ACCEPT EXACTLY THE SAME COUNTS. MJD 158294 is the
+            % last day of the span. Its last double below 86400 s rounds to
+            % 86400e9 ns, one past the largest count j2000NanosecondsToEpoch
+            % reads back. The day guard alone let that count through; the
+            % count guard refuses it. The first instant of the span and the
+            % last whole nanosecond of the last day still convert, and back.
+            lastSecond = 86400 - eps(86400);
+            beyond = referenceSystem.daySecondToEpoch([158294 lastSecond], "GPS");
+            testCase.verifyError(@() referenceSystem.epochTo(beyond, ...
+                "j2000Nanoseconds"), ...
+                'referenceSystem:epochTo:outsideRepresentableSpan');
+
+            edge = referenceSystem.daySecondToEpoch( ...
+                [-55206 0; 158294 86399.999999999], "GPS");
+            count = referenceSystem.epochTo(edge, "j2000Nanoseconds");
+            back = referenceSystem.j2000NanosecondsToEpoch(count);
+            testCase.verifyEqual(back.day, edge.day, 'AbsTol', 0);
+            testCase.verifyEqual(referenceSystem.epochTo(back, "j2000Nanoseconds"), ...
+                count);
+        end
+
+        function epochTo_contract_j2000NanosecondsIsTheOnlyInt64(testCase)
             % The type is the contract: a double return would drop whole
             % nanoseconds above 2^53 and the caller could not tell.
             epoch = referenceSystem.daySecondToEpoch([58849 0], "GPS");
             testCase.verifyClass(referenceSystem.epochTo(epoch, ...
-                "gpsNanoseconds"), 'int64');
+                "j2000Nanoseconds"), 'int64');
             testCase.verifyClass(referenceSystem.epochTo(epoch, ...
                 "j2000Seconds"), 'double');
         end
@@ -1815,7 +1938,7 @@ classdef TestTime < matlab.unittest.TestCase
 
     methods (Test, TestTags = {'reference'})
 
-        function gpsNanosecondsToEpoch_reference_theL1bOrigin(testCase)
+        function j2000NanosecondsToEpoch_reference_theL1bOrigin(testCase)
             % THE LITERALS ARE ARITHMETIC ON THE PUBLISHED ORIGIN, NOT ON THIS
             % TOOLBOX. The GRACE-FO handbook defines the time tag as
             % continuous seconds past 2000-01-01T12:00:00 GPS, which is
@@ -1829,19 +1952,19 @@ classdef TestTime < matlab.unittest.TestCase
             % The last is the value issue #26 quotes as "2020 gpsns ~ 6.3e17",
             % and reproducing it is what fixes the ORIGIN: a count from the
             % 1980 GPS week epoch would be 1.26e18 and would land elsewhere.
-            epoch = referenceSystem.gpsNanosecondsToEpoch(int64( ...
+            epoch = referenceSystem.j2000NanosecondsToEpoch(int64( ...
                 [0; -43200000000000; 43200000000000; 631108800000000000]));
 
             testCase.verifyEqual(epoch.day, [51544; 51544; 51545; 58849]);
             testCase.verifyEqual(epoch.sec, [43200; 0; 0; 0]);
         end
 
-        function epochTo_reference_gpsNanosecondsInvertsTheOrigin(testCase)
+        function epochTo_reference_j2000NanosecondsInvertsTheOrigin(testCase)
             epoch = referenceSystem.daySecondToEpoch( ...
                 [51544 43200; 58849 0; 58849 0.5], "GPS");
 
             testCase.verifyEqual(referenceSystem.epochTo(epoch, ...
-                "gpsNanoseconds"), ...
+                "j2000Nanoseconds"), ...
                 int64([0; 631108800000000000; 631108800500000000]));
         end
 
@@ -1850,7 +1973,7 @@ classdef TestTime < matlab.unittest.TestCase
 
     methods (Test, TestTags = {'precision'})
 
-        function gpsNanosecondsToEpoch_precision_roundTripIsExact(testCase)
+        function j2000NanosecondsToEpoch_precision_roundTripIsExact(testCase)
             % THE CLAIM IS BIT IDENTITY, NOT A TOLERANCE, AND IT IS ASSERTED
             % AT THE ENDS OF THE SPAN AS WELL AS INSIDE IT. The seconds of
             % day carry one rounding of at most 9.6e-12 s, which is 0.0096 ns
@@ -1877,26 +2000,26 @@ classdef TestTime < matlab.unittest.TestCase
                 -86400000000000]); tag2020; tag2020 + 1];
             nanosecond = [random; edge; span; -span];
 
-            epoch = referenceSystem.gpsNanosecondsToEpoch(nanosecond);
-            back = referenceSystem.epochTo(epoch, "gpsNanoseconds");
+            epoch = referenceSystem.j2000NanosecondsToEpoch(nanosecond);
+            back = referenceSystem.epochTo(epoch, "j2000Nanoseconds");
 
             testCase.verifyEqual(back, nanosecond, ...
                 'The round trip must be an identity over the whole span.');
         end
 
-        function gpsNanosecondsToEpoch_precision_resolvesOneNanosecond(testCase)
+        function j2000NanosecondsToEpoch_precision_resolvesOneNanosecond(testCase)
             % Adjacent counts must give distinct epochs a nanosecond apart.
             % At a 2020 tag this is the property a double cannot have.
             base = int64(631108800000000000);
-            epoch = referenceSystem.gpsNanosecondsToEpoch([base; base + 1]);
+            epoch = referenceSystem.j2000NanosecondsToEpoch([base; base + 1]);
 
             testCase.verifyEqual(diff(epoch.sec), 1e-9, 'AbsTol', 1e-20);
             testCase.verifyEqual( ...
-                diff(referenceSystem.epochTo(epoch, "gpsNanoseconds")), ...
+                diff(referenceSystem.epochTo(epoch, "j2000Nanoseconds")), ...
                 int64(1));
         end
 
-        function gpsNanosecondsToEpoch_precision_aDoubleWouldLose(testCase)
+        function j2000NanosecondsToEpoch_precision_aDoubleWouldLose(testCase)
             % THE MEASUREMENT THAT JUSTIFIES THE WHOLE REPRESENTATION, made
             % here rather than asserted in a comment: a 2020 tag is above
             % 2^53, so the nearest double is not the integer and a converter
@@ -1911,12 +2034,12 @@ classdef TestTime < matlab.unittest.TestCase
                 'issue #26 no longer holds on this release.']);
             testCase.verifyGreaterThan(double(exact), 2^53);
 
-            epoch = referenceSystem.gpsNanosecondsToEpoch(exact);
+            epoch = referenceSystem.j2000NanosecondsToEpoch(exact);
             testCase.verifyEqual( ...
-                referenceSystem.epochTo(epoch, "gpsNanoseconds"), exact);
+                referenceSystem.epochTo(epoch, "j2000Nanoseconds"), exact);
         end
 
-        function epochTo_precision_gpsNanosecondsAgreesWithJ2000(testCase)
+        function epochTo_precision_j2000NanosecondsAgreesWithJ2000(testCase)
             % The two formats share one origin - 2000-01-01T12:00 of the
             % scale - so they must describe the same instant. j2000Seconds
             % collapses the split form into a double and loses about 0.1 us
@@ -1927,7 +2050,7 @@ classdef TestTime < matlab.unittest.TestCase
                 [58849 0; 58849 0.5; 51544 43200], "GPS");
 
             fromNanoseconds = double(referenceSystem.epochTo(epoch, ...
-                "gpsNanoseconds"))/1e9;
+                "j2000Nanoseconds"))/1e9;
 
             testCase.verifyEqual(fromNanoseconds, ...
                 referenceSystem.epochTo(epoch, "j2000Seconds"), ...
@@ -1939,7 +2062,7 @@ classdef TestTime < matlab.unittest.TestCase
 
     methods (Test, TestTags = {'vectorization'})
 
-        function gpsNanosecondsToEpoch_vectorization_batchEqualsTheLoop(testCase)
+        function j2000NanosecondsToEpoch_vectorization_batchEqualsTheLoop(testCase)
             % Integer arithmetic throughout, so bit identity is the claim and
             % AbsTol 0 is what states it.
             % 123456789012345678 is not a double either; the last two
@@ -1947,9 +2070,9 @@ classdef TestTime < matlab.unittest.TestCase
             nanosecond = [int64([0; 631108800000000000; -43200000000000; ...
                 86399999999999]); int64(123456789012345600) + 78];
 
-            batch = referenceSystem.gpsNanosecondsToEpoch(nanosecond);
+            batch = referenceSystem.j2000NanosecondsToEpoch(nanosecond);
             for k = 1:numel(nanosecond)
-                single = referenceSystem.gpsNanosecondsToEpoch(nanosecond(k));
+                single = referenceSystem.j2000NanosecondsToEpoch(nanosecond(k));
                 testCase.verifyEqual(single.day, batch.day(k), 'AbsTol', 0, ...
                     sprintf('Day of entry %d differs from the batch.', k));
                 testCase.verifyEqual(single.sec, batch.sec(k), 'AbsTol', 0, ...

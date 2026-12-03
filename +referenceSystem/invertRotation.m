@@ -14,8 +14,10 @@ function [Rinv, RdotInv, RddotInv] = invertRotation(R, Rdot, Rddot, options)
 %   Name    Size     Type     Units    Description
 %   ----    ----     ----     -----    -----------
 %   R       3x3xN    double   -        Rotation, one page per epoch.
-%   Rdot    3x3xN    double   1/s      First time derivative, optional.
-%   Rddot   3x3xN    double   1/s^2    Second time derivative, optional.
+%   Rdot    3x3xN    double   1/s      First time derivative, optional. Same
+%                                      number of pages as R.
+%   Rddot   3x3xN    double   1/s^2    Second time derivative, optional. Same
+%                                      number of pages as R.
 %
 % OPTIONAL NAME-VALUE ARGUMENTS
 %   Name     Size   Type      Default   Description
@@ -32,6 +34,13 @@ function [Rinv, RdotInv, RddotInv] = invertRotation(R, Rdot, Rddot, options)
 %   RddotInv   3x3xN    double   1/s^2    Transposed second derivative.
 %
 % METHOD
+%   With R from rotationItrsToGcrs the result maps the GCRS, commonly called
+%   ECI, to the ITRS, the terrestrial frame commonly called ECEF.
+%
+%   Every array supplied is validated, whatever outputs are requested: a
+%   function checks what it was handed, and what it was asked for decides
+%   only what it computes.
+%
 %   R is a product of plane rotations, so R' R = I to about 1e-16 and R' is the
 %   inverse with nothing to solve. Differentiating R' R = I gives
 %   Rdot' R + R' Rdot = 0, from which d(R')/dt = (dR/dt)' - that is, the
@@ -81,22 +90,28 @@ function [Rinv, RdotInv, RddotInv] = invertRotation(R, Rdot, Rddot, options)
 %
 % ERRORS
 %   referenceSystem:invertRotation:wrongMatrixSize
+%   referenceSystem:invertRotation:sizeMismatch
 %   referenceSystem:invertRotation:notOrthogonal
 %
 % REFERENCES
 %   IERS Conventions (2010), IERS Technical Note 36, Ch. 5.1.
 %
 % EXAMPLE
-%   [R, Rdot] = referenceSystem.rotationItrsToGcrs(epoch, 'Eop', eop);
-%   [Rgcrs2itrs, RdotGcrs2itrs] = referenceSystem.invertRotation(R, Rdot);
+%   file = fullfile(fileparts(which("setupReferenceSystem")), "data", "eopc04.1962-now");
+%   eop = referenceSystem.readEop(file);
+%   % This series begins in 1962, so interpolateEop warns preUtcRowsIgnored.
+%   utc = referenceSystem.daySecondToEpoch([57754 43200], "UTC");
+%   [R, Rdot] = referenceSystem.rotationItrsToGcrs(utc, 'Eop', eop);
+%   [rGcrsToItrs, rDotGcrsToItrs] = referenceSystem.invertRotation(R, Rdot);
 %
 % KEYWORDS
-%   rotation, inverse, transpose, orthogonality, pagetranspose
+%   rotation, inverse, transpose, orthogonality, pagetranspose, ITRS, GCRS,
+%   ECEF, ECI
 %
 % See also APPLYROTATION, ROTATIONITRSTOGCRS, ROTATIONGCRSTOCIRS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-25 22:35 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -109,6 +124,8 @@ function [Rinv, RdotInv, RddotInv] = invertRotation(R, Rdot, Rddot, options)
     end
 
     localCheck(R, "R");
+    localCheckPages(Rdot, "Rdot", R);
+    localCheckPages(Rddot, "Rddot", R);
     if options.Verify
         product = pagemtimes(R, 'transpose', R, 'none');
         residual = max(abs(product - eye(3)), [], 'all');
@@ -125,12 +142,29 @@ function [Rinv, RdotInv, RddotInv] = invertRotation(R, Rdot, Rddot, options)
     Rinv = pagetranspose(R);
 
     if nargout >= 2
-        localCheck(Rdot, "Rdot");
         RdotInv = pagetranspose(Rdot);
     end
     if nargout >= 3
-        localCheck(Rddot, "Rddot");
         RddotInv = pagetranspose(Rddot);
+    end
+end
+
+% -------------------------------------------------------------------------
+
+function localCheckPages(derivative, name, R)
+%LOCALCHECKPAGES A supplied derivative is 3x3xN with the pages of R.
+%   An omitted derivative is the empty 3x3x0 default, which passes the shape
+%   check and has no pages to compare.
+
+    localCheck(derivative, name);
+    if isempty(derivative)
+        return
+    end
+    if size(derivative, 3) ~= size(R, 3)
+        error('referenceSystem:invertRotation:sizeMismatch', ...
+            ['%s has %d pages and R has %d. A derivative belongs to the ', ...
+            'rotation at the same epochs, page for page.'], ...
+            name, size(derivative, 3), size(R, 3));
     end
 end
 

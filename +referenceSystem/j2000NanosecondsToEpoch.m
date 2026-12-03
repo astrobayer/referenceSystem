@@ -1,29 +1,34 @@
-function epoch = gpsNanosecondsToEpoch(nanosecond)
-%GPSNANOSECONDSTOEPOCH Epoch from int64 GPS nanoseconds past 2000-01-01 12:00.
+function epoch = j2000NanosecondsToEpoch(nanosecondsSinceJ2000)
+%J2000NANOSECONDSTOEPOCH Epoch from int64 GPS nanoseconds since 2000-01-01 12:00 GPS.
 %
-%   epoch = gpsNanosecondsToEpoch(nanosecond) converts the exact integer time
-%   tag of the GRACE and GRACE-FO Level-1B products to the canonical epoch
-%   struct of handover section B.3. The returned scale is "GPS" by
-%   construction, and the conversion is exact: no intermediate double ever
-%   holds the full count.
+%   epoch = j2000NanosecondsToEpoch(nanosecondsSinceJ2000) converts the exact
+%   integer time tag of the GRACE and GRACE-FO Level-1B products to the
+%   canonical epoch struct of handover section B.3. The returned scale is
+%   "GPS" by construction, and the conversion is exact: no intermediate double
+%   ever holds the full count.
+%
+%   The count starts at 2000-01-01T12:00:00 GPS, NOT at the GPS week epoch of
+%   1980-01-06; for week and seconds of week use gpsWeekToEpoch. It is the
+%   count j2000SecondsToEpoch(..., "GPS") takes, scaled to nanoseconds.
 %
 % INPUT ARGUMENTS
-%   Name         Size   Type    Units  Description
-%   ----         ----   ----    -----  -----------
-%   nanosecond   Nx1    int64   ns     Nanoseconds elapsed since
-%                                      2000-01-01T12:00:00 GPS. int64 and
-%                                      nothing else; a double argument is
-%                                      refused rather than converted, see
-%                                      METHOD.
+%   Name                    Size   Type    Units  Description
+%   ----                    ----   ----    -----  -----------
+%   nanosecondsSinceJ2000   Nx1    int64   ns     Nanoseconds elapsed since
+%                                                 2000-01-01T12:00:00 GPS.
+%                                                 int64 and nothing else; a
+%                                                 double argument is refused
+%                                                 rather than converted, see
+%                                                 METHOD.
 %
 % OUTPUT ARGUMENTS
 %   Name       Size   Type      Units  Description
 %   ----       ----   ----      -----  -----------
 %   epoch      1x1    struct    -      Canonical epoch, N entries.
-%   .day       Nx1    double    d      Integer day number.
-%   .sec       Nx1    double    s      Seconds of day, [0, 86400).
+%   .day       Nx1    double    d      Integer MJD at 0h GPS.
+%   .sec       Nx1    double    s      Seconds since that 0h, [0, 86400).
 %   .scale     1x1    string    -      "GPS".
-%   .source    1x1    string    -      "gpsNanosecondsToEpoch".
+%   .source    1x1    string    -      "j2000NanosecondsToEpoch".
 %
 % METHOD
 %   THE ORIGIN IS 2000-01-01 12:00:00 GPS AND NOT THE GPS WEEK EPOCH. The
@@ -52,7 +57,7 @@ function epoch = gpsNanosecondsToEpoch(nanosecond)
 %   THE SPAN IS BOUNDED AND THE BOUND IS DERIVED. int64 arithmetic saturates
 %   at intmax in MATLAB rather than wrapping, so a count near the limit would
 %   otherwise produce a plausible, monotone, wrong epoch. The inclusive bounds
-%   come from gpsNanosecondSpan, which is also what epochTo bounds its epoch
+%   come from j2000NanosecondSpan, which is also what epochTo bounds its epoch
 %   with, so the two directions describe one span and not two.
 %
 %   No scale argument is offered. This representation names its own scale, as
@@ -68,7 +73,7 @@ function epoch = gpsNanosecondsToEpoch(nanosecond)
 %   bit, which is asserted rather than claimed.
 %
 % ERRORS
-%   referenceSystem:gpsNanosecondsToEpoch:outsideRepresentableSpan
+%   referenceSystem:j2000NanosecondsToEpoch:outsideRepresentableSpan
 %   MATLAB:validators:mustBeA
 %
 % REFERENCES
@@ -78,7 +83,7 @@ function epoch = gpsNanosecondsToEpoch(nanosecond)
 %   IERS Conventions (2010), IERS Technical Note 36, Ch. 1.
 %
 % EXAMPLE
-%   epoch = referenceSystem.gpsNanosecondsToEpoch(int64(631108800000000000));
+%   epoch = referenceSystem.j2000NanosecondsToEpoch(int64(631108800000000000));
 %   assert(epoch.day == 58849 && epoch.sec == 0);   % 2020-01-01 00:00 GPS
 %
 % KEYWORDS
@@ -87,33 +92,34 @@ function epoch = gpsNanosecondsToEpoch(nanosecond)
 % See also EPOCHTO, GPSWEEKTOEPOCH, J2000SECONDSTOEPOCH, CONVERTTIMESCALE.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-09-21 16:25 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
     arguments
-        nanosecond (:,1) {mustBeA(nanosecond, "int64"), mustBeNonempty}
+        nanosecondsSinceJ2000 (:,1) {mustBeA(nanosecondsSinceJ2000, "int64"), ...
+            mustBeNonempty}
     end
 
-    span = gpsNanosecondSpan();
+    span = j2000NanosecondSpan();
 
-    outside = nanosecond < span.lowerNanosecond | ...
-        nanosecond > span.upperNanosecond;
+    outside = nanosecondsSinceJ2000 < span.lowerNanosecond | ...
+        nanosecondsSinceJ2000 > span.upperNanosecond;
     if any(outside)
         first = find(outside, 1);
-        error('referenceSystem:gpsNanosecondsToEpoch:outsideRepresentableSpan', ...
+        error('referenceSystem:j2000NanosecondsToEpoch:outsideRepresentableSpan', ...
             ['Index %d holds %d ns, outside the representable span [%d, %d] ', ...
             'ns, that is MJD %d to MJD %d. int64 arithmetic saturates rather ', ...
             'than wrapping, so a count beyond the span would convert to a ', ...
             'plausible and wrong epoch instead of failing.'], ...
-            first, nanosecond(first), span.lowerNanosecond, ...
+            first, nanosecondsSinceJ2000(first), span.lowerNanosecond, ...
             span.upperNanosecond, span.originDay - span.maxDayOffset, ...
             span.originDay + span.maxDayOffset);
     end
 
     % The add cannot saturate: the span above is exactly what bounds it.
-    sinceOriginDay = nanosecond + span.halfDayNanosecond;
+    sinceOriginDay = nanosecondsSinceJ2000 + span.originNanosecondOfDay;
     dayOffset = idivide(sinceOriginDay, span.nanosecondPerDay, 'floor');
     withinDay = sinceOriginDay - dayOffset*span.nanosecondPerDay;
 
@@ -121,5 +127,5 @@ function epoch = gpsNanosecondsToEpoch(nanosecond)
         'day', span.originDay + double(dayOffset), ...
         'sec', double(withinDay)/1e9, ...
         'scale', "GPS", ...
-        'source', "gpsNanosecondsToEpoch"));
+        'source', "j2000NanosecondsToEpoch"));
 end

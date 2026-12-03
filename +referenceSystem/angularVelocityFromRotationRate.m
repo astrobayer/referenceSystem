@@ -5,11 +5,14 @@ function [omega, info, convention] = angularVelocityFromRotationRate(R, Rdot, op
 %   velocity of the BODY frame relative to the NAVIGATION frame, RESOLVED IN
 %   THE BODY FRAME, that produces the given rate of the 3x3xN rotation R.
 %
-%   omega = angularVelocityFromRotationRate(R, Rdot, 'Resolution', "reference")
-%   resolves it in the navigation frame instead.
+%   omega = angularVelocityFromRotationRate(R, Rdot, 'Resolution', "navigation")
+%   resolves it in the navigation frame instead, the frame R maps FROM.
 %
 %   [omega, info] = angularVelocityFromRotationRate(R, Rdot) also returns how
 %   far the supplied pair was from a consistent rotation and rate.
+%
+%   [omega, info, convention] = angularVelocityFromRotationRate(...) also
+%   returns the convention used.
 %
 % INPUT ARGUMENTS
 %   Name   Size     Type     Units  Description
@@ -19,10 +22,12 @@ function [omega, info, convention] = angularVelocityFromRotationRate(R, Rdot, op
 %                                   single page applies to every rotation.
 %
 % OPTIONAL NAME-VALUE ARGUMENTS
-%   Name         Size   Type     Default                Description
-%   ----         ----   ----     -------                -----------
-%   Resolution   1x1    string   "body"                 "body" or "reference".
-%   Convention   1x1    struct   attitudeConvention()   .sense is read.
+%   Name         Size   Type            Default      Description
+%   ----         ----   ----            -------      -----------
+%   Resolution   1x1    string          "body"       "body" or "navigation":
+%                                                    the frame omega is
+%                                                    resolved in.
+%   Convention   1x1    string|struct   "geodetic"   .sense is read.
 %
 % OUTPUT ARGUMENTS
 %   Name                   Size   Type     Units    Description
@@ -32,7 +37,8 @@ function [omega, info, convention] = angularVelocityFromRotationRate(R, Rdot, op
 %   info                   1x1    struct   -        Diagnostics.
 %   .resolution            1x1    string   -        The frame omega is in.
 %   .symmetricResidual     1xN    double   1/s      Norm of the symmetric part
-%                                                   of Rdot*R', which is zero
+%                                                   of the recovered Omega
+%                                                   (see METHOD), which is zero
 %                                                   for a consistent pair and
 %                                                   is DISCARDED, not used.
 %   .orthogonalityResidual 1xN    double   -        max|R'R - I| per page.
@@ -45,7 +51,7 @@ function [omega, info, convention] = angularVelocityFromRotationRate(R, Rdot, op
 %       resolution   from            Omega recovered as
 %       ----------   ----            ------------------
 %       body         Rdot = -Omega R  -Rdot * R'
-%       reference    Rdot = -R Omega  -R' * Rdot
+%       navigation   Rdot = -R Omega  -R' * Rdot
 %
 %   and omega is read out of the skew matrix as [S(3,2); S(1,3); S(2,1)].
 %
@@ -62,11 +68,11 @@ function [omega, info, convention] = angularVelocityFromRotationRate(R, Rdot, op
 %   finite-differenced rate, and there is no threshold that is right for both
 %   an analytic rate and a differenced one.
 %
-%   THE INPUT IS NOT A PARTNER OPTION ON THE FORWARD FUNCTION. Section C.7
-%   rule 2 makes direction part of the name and admits no flag, and a shape
-%   test would not serve here either: a 3xN angular velocity and a 3x3xN rate
-%   are distinguishable only until N is 3, which is exactly the D65 ambiguity
-%   this toolbox refuses to resolve by inspection. Hence two files (D74).
+%   THE INPUT IS NOT A PARTNER OPTION ON THE FORWARD FUNCTION. In this
+%   toolbox direction is part of a function's name and never a flag, and a
+%   shape test would not serve here either: a 3xN angular velocity and a
+%   3x3xN rate are distinguishable only until N is 3, an ambiguity this
+%   toolbox refuses to resolve by inspection. Hence two files.
 %
 % ACCURACY
 %   Exact to machine precision for a consistent pair: one page product and a
@@ -86,8 +92,13 @@ function [omega, info, convention] = angularVelocityFromRotationRate(R, Rdot, op
 %   invariant applied to the terrestrial-to-celestial rotation.
 %
 % EXAMPLE
-%   [R, Rdot] = referenceSystem.rotationItrsToGcrs(t, 'Eop', eop);
-%   omega = referenceSystem.angularVelocityFromRotationRate(R, Rdot);
+%   convention = referenceSystem.attitudeConvention("aerospace");
+%   R = referenceSystem.rotationNavigationToBody([0.01; 0.02; 0.03], ...
+%       'Convention', convention);
+%   Rdot = referenceSystem.angularVelocityToRotationRate(R, [0.1; 0; 0], ...
+%       'Convention', convention);
+%   omega = referenceSystem.angularVelocityFromRotationRate(R, Rdot, ...
+%       'Convention', convention);          % [0.1; 0; 0], body resolved
 %
 % KEYWORDS
 %   strapdown, gyro, angular velocity, kinematics, attitude, rotation rate,
@@ -96,7 +107,7 @@ function [omega, info, convention] = angularVelocityFromRotationRate(R, Rdot, op
 % See also ANGULARVELOCITYTOROTATIONRATE, INTEGRATEATTITUDE, INVERTROTATION.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 22:20 (CEST, UTC+02:00) - session S5, prompt P26
 % -------------------------------------------------------------------------
@@ -105,8 +116,8 @@ function [omega, info, convention] = angularVelocityFromRotationRate(R, Rdot, op
         R double {mustBeReal, mustBeFinite}
         Rdot double {mustBeReal, mustBeFinite}
         options.Resolution (1,1) string {mustBeMember(options.Resolution, ...
-            ["body", "reference"])} = "body"
-        options.Convention (1,1) struct = referenceSystem.attitudeConvention()
+            ["body", "navigation"])} = "body"
+        options.Convention = "geodetic"
     end
 
     convention = referenceSystem.attitudeConvention(options.Convention);

@@ -1,9 +1,13 @@
 function digest = mexSourceDigest(toolboxRoot)
 %MEXSOURCEDIGEST Content digest of every C source the gateway is built from.
-%   digest = mexSourceDigest(toolboxRoot) returns a number that changes when
-%   any byte of any file under mex/ changes, and when a file is added or
+%
+%   digest = mexSourceDigest() returns a number that changes when any byte of
+%   any file under mex/ of this toolbox changes, and when a file is added or
 %   removed. It is what setupReferenceSystem uses to decide whether the
 %   compiled gateway is stale.
+%
+%   digest = mexSourceDigest(toolboxRoot) digests the mex/ folder of another
+%   distribution folder instead.
 %
 %   WHY NOT TIMESTAMPS
 %   ------------------
@@ -22,6 +26,9 @@ function digest = mexSourceDigest(toolboxRoot)
 %   Name          Size   Type     Units  Description
 %   ----          ----   ----     -----  -----------
 %   toolboxRoot   1x1    string   -      Distribution folder holding mex/.
+%                                        Optional; default the folder this
+%                                        toolbox is installed in, found from
+%                                        this file's own location.
 %
 % OUTPUT ARGUMENTS
 %   Name     Size   Type     Units  Description
@@ -53,26 +60,39 @@ function digest = mexSourceDigest(toolboxRoot)
 %
 % ERRORS
 %   referenceSystem:mexSourceDigest:noSources
+%       No .c or .h file under <toolboxRoot>/mex.
+%   referenceSystem:mexSourceDigest:unreadableSource
+%       A path matching *.c or *.h cannot be read as a file (a folder of
+%       that name, or no read permission). It is refused rather than
+%       skipped: a skipped file would let a changed source read as current.
 %
 % REFERENCES
 %   Handover section C.4 (MEX rules) and C.10 (installation).
 %
 % EXAMPLE
-%   digest = referenceSystem.mexSourceDigest(pwd);
+%   digest = referenceSystem.mexSourceDigest();
+%   root = fileparts(fileparts(which('referenceSystem.mexInfo')));
+%   sameDigest = referenceSystem.mexSourceDigest(root);
 %
 % KEYWORDS
 %   build, staleness, digest, checksum, MEX
 %
-% See also buildMex, setupReferenceSystem, mexInfo
+% See also BUILDMEX, SETUPREFERENCESYSTEM, MEXINFO.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-27 18:30 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
     arguments
-        toolboxRoot (1,1) string
+        % "" stands for this toolbox; resolved below rather than in a default
+        % expression, which would be evaluated on every call.
+        toolboxRoot (1,1) string = ""
+    end
+
+    if strlength(toolboxRoot) == 0
+        toolboxRoot = string(fileparts(fileparts(mfilename('fullpath'))));
     end
 
     mexFolder = fullfile(toolboxRoot, 'mex');
@@ -89,9 +109,19 @@ function digest = mexSourceDigest(toolboxRoot)
 
     digest = 0;
     for k = 1:numel(sourcePath)
-        fileId = fopen(sourcePath(k), 'r');
+        % A FILE THAT CANNOT BE READ IS REFUSED, NEVER SKIPPED. Skipping it
+        % left its bytes out of the digest, so a changed but unreadable source
+        % read as unchanged and the stale gateway was kept.
+        fileId = -1;
+        if ~isfolder(sourcePath(k))
+            fileId = fopen(sourcePath(k), 'r');
+        end
         if fileId < 0
-            continue
+            error('referenceSystem:mexSourceDigest:unreadableSource', ...
+                ['%s matches a C source pattern but cannot be read as a ', ...
+                'file. It is refused rather than left out of the digest, ', ...
+                'which would let a changed source read as current. Make it ', ...
+                'readable or remove it.'], sourcePath(k));
         end
         byte = fread(fileId, inf, '*uint8');
         fclose(fileId);

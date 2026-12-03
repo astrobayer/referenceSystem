@@ -10,15 +10,18 @@ function [rightAscension, declination, primeMeridian, info] = ...
 %   pole direction in the ICRF and the angle from the node Q to the prime
 %   meridian, measured along the body equator.
 %
-%   TWO PROVIDERS, AND WHICH ONE IS RIGHT DEPENDS ON THE BODY.
+%   TWO PROVIDERS, AND WHICH ONE IS RIGHT DEPENDS ON THE BODY. The Ephemeris
+%   option selects them:
 %
-%     Source "iau"  (default)  WGCCRE Table 1, transcribed and bundled: the Sun
-%                              and the eight planets. Needs nothing installed.
-%     Source "pck"             Any body a furnished SPICE text PCK covers,
-%                              which is Tables 1, 2 and 3. Needs MICE and
-%                              pck00011.tpc.
+%     Ephemeris "iau"     (default)  WGCCRE Table 1, transcribed and bundled:
+%                                    the Sun and the eight planets. Needs
+%                                    nothing installed.
+%     Ephemeris struct               Any body a furnished SPICE text PCK
+%                                    covers, which is Tables 1, 2 and 3: the
+%                                    struct readEphemeris returns selects the
+%                                    PCK. Needs MICE and pck00011.tpc.
 %
-%   TABLES 2 AND 3 ARE DELIBERATELY NOT TRANSCRIBED (decision D100). They hold
+%   TABLES 2 AND 3 ARE DELIBERATELY NOT TRANSCRIBED. They hold
 %   more than six hundred tabulated numbers against Table 1's ninety, and -
 %   this is the deciding fact - THERE IS NO INDEPENDENT ORACLE FOR THEM. Table
 %   1 was validated against orbital poles computed from barycentricBodyState,
@@ -27,7 +30,7 @@ function [rightAscension, declination, primeMeridian, info] = ...
 %   the very file a transcription would be copying. Shipping six hundred
 %   numbers whose only check is their own source is precisely what this project
 %   refuses, so those tables are READ FROM THE KERNEL instead. This is the same
-%   split barycentricBodyState already makes between "sofa" and "mice".
+%   split barycentricBodyState already makes between "sofa" and the kernels.
 %
 % INPUT ARGUMENTS
 %   Name    Size   Type            Units  Description
@@ -37,16 +40,18 @@ function [rightAscension, declination, primeMeridian, info] = ...
 %                                         except UT1.
 %
 % OPTIONAL NAME-VALUE ARGUMENTS
-%   Name         Size   Type     Default     Description
-%   ----         ----   ----     -------     -----------
-%   Source       1x1    string   "iau"       "iau" or "pck".
-%   Ephemeris    1x1    struct   struct([])  Furnished kernels from
-%                                            readEphemeris; required for "pck".
-%   Frame        1x1    string   ""          Explicit SPICE frame name for
-%                                            Source "pck", overriding
-%                                            IAU_<BODY>. This is how the Moon
-%                                            and the Earth are reached; see
-%                                            ERRORS.
+%   Name         Size   Type            Default   Description
+%   ----         ----   ----            -------   -----------
+%   Ephemeris    1x1    string|struct   "iau"     "iau" for the bundled
+%                                                 WGCCRE Table 1, or the
+%                                                 struct readEphemeris returns
+%                                                 for the furnished PCK.
+%   SpiceFrame   1x1    string          ""        Explicit SPICE frame name
+%                                                 for an Ephemeris struct,
+%                                                 overriding IAU_<BODY>. This
+%                                                 is how the Moon and the
+%                                                 Earth are reached; see
+%                                                 ERRORS. Not read for "iau".
 %
 % OUTPUT ARGUMENTS
 %   Name              Size   Type     Units  Description
@@ -61,7 +66,8 @@ function [rightAscension, declination, primeMeridian, info] = ...
 %   .sense            1x1    string   -      "prograde" or "retrograde".
 %   .siderealPeriod   1x1    double   d      360/|Wdot|.
 %   .poleDefinition   1x1    string   -      Which pole this is. See ACCURACY.
-%   .source           1x1    string   -      Provider actually used.
+%   .source           1x1    string   -      Provider actually used: "iau",
+%                                            or "pck" for an Ephemeris struct.
 %   .frame            1x1    string   -      SPICE frame, or "" for "iau".
 %   .reference        1x1    string   -      The table implemented.
 %   .epochScale       1x1    string   -      "TDB".
@@ -83,18 +89,17 @@ function [rightAscension, declination, primeMeridian, info] = ...
 %   its own unit rather than inheriting one.
 %
 % ACCURACY
-%   THE "iau" SOURCE COVERS WGCCRE TABLE 1 ONLY - THE SUN AND THE EIGHT
-%   PLANETS - AND THE "pck" SOURCE COVERS FAR MORE (open item B6, decision
-%   D100). Tables 2 and 3, which hold the satellites, dwarf planets and minor
+%   EPHEMERIS "iau" COVERS WGCCRE TABLE 1 ONLY - THE SUN AND THE EIGHT
+%   PLANETS - AND THE FURNISHED PCK COVERS FAR MORE. Tables 2 and 3, which
+%   hold the satellites, dwarf planets and minor
 %   planets, are deliberately not transcribed: section 6 of the report uses the
 %   OPPOSITE pole convention for dwarf planets, minor planets and comets, so
 %   folding them into one table would put two conventions behind one argument
-%   value. The consequence a caller must know is that the two sources have
+%   value. The consequence a caller must know is that the two providers have
 %   DIFFERENT DOMAINS, not merely different accuracies: Phobos, Io, Titan,
-%   Ceres and Vesta resolve under Source = "pck" and are refused under
-%   Source = "iau". Until now only the error message said so; it is stated
-%   here as well, because a domain limit discovered from an error is a limit
-%   discovered late.
+%   Ceres and Vesta resolve with an Ephemeris struct and are refused under
+%   Ephemeris = "iau". The unknownBody error says so too, but a domain limit
+%   discovered from an error is a limit discovered late.
 %
 %   The report states its expressions are generally accurate to ONE TENTH OF A
 %   DEGREE, with Mercury, Mars, Saturn and Uranus carrying more digits to
@@ -134,7 +139,9 @@ function [rightAscension, declination, primeMeridian, info] = ...
 %   is the kind of thing only a check against an outside quantity can tell you.
 %
 % ERRORS
-%   referenceSystem:bodyRotationElements:unknownSource
+%   referenceSystem:bodyRotationElements:unknownEphemeris
+%       Ephemeris is neither "iau" nor a struct. There is no name for the PCK
+%       path; the readEphemeris struct itself selects it.
 %   referenceSystem:bodyRotationElements:unknownBody
 %   referenceSystem:bodyRotationElements:earthNotTabulated
 %       The 2015 report REMOVED the approximate expressions for the Earth
@@ -144,14 +151,21 @@ function [rightAscension, declination, primeMeridian, info] = ...
 %   referenceSystem:bodyRotationElements:moonNotTabulated
 %       The report also removed the low-precision lunar series (section 10,
 %       item 3): it is accurate to only about 150 m and the mean-Earth/polar
-%       axis frame must come from a lunar ephemeris. This is decision D14's
-%       non-defaulting lunar frame arriving from the authority rather than from
-%       a scoping choice.
+%       axis frame must come from a lunar ephemeris. Name one explicitly
+%       with an Ephemeris struct and SpiceFrame = "MOON_ME" or "MOON_PA";
+%       the lunar frame is never chosen by default.
 %   referenceSystem:bodyRotationElements:wrongScale
 %   referenceSystem:bodyRotationElements:staleEphemeris
-%       Source "pck": the SPICE pool does not hold exactly the kernels the
-%       Ephemeris struct names - a later readEphemeris replaced them, or other
-%       code loaded an SPK beside them. Call readEphemeris again.
+%       An Ephemeris struct: the SPICE pool does not hold exactly the kernels
+%       the struct names - a later readEphemeris replaced them, or other code
+%       loaded an SPK beside them. Call readEphemeris again.
+%   referenceSystem:bodyRotationElements:ephemerisRequired
+%       Ephemeris is an empty struct or not a readEphemeris result.
+%   referenceSystem:bodyRotationElements:miceUnavailable
+%       An Ephemeris struct with MICE (cspice_pxform) not on the path.
+%   referenceSystem:bodyRotationElements:frameNotFound
+%       An Ephemeris struct: SPICE could not build the frame from the
+%       furnished kernels.
 %
 % REFERENCES
 %   Archinal, B. A. et al., 2018, Celest. Mech. Dyn. Astron. 130, 22:
@@ -173,7 +187,7 @@ function [rightAscension, declination, primeMeridian, info] = ...
 % See also ROTATIONICRFTOBODYFIXED, BARYCENTRICBODYSTATE, ROTATIONITRSTOGCRS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-30 20:15 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -181,19 +195,18 @@ function [rightAscension, declination, primeMeridian, info] = ...
     arguments
         body (1,1) string
         epoch (1,1) struct
-        options.Source (1,1) string = "iau"
-        options.Ephemeris struct = struct([])
-        options.Frame (1,1) string = ""
+        options.Ephemeris = "iau"
+        options.SpiceFrame (1,1) string = ""
     end
 
-    if ~ismember(options.Source, ["iau", "pck"])
-        error('referenceSystem:bodyRotationElements:unknownSource', ...
-            'Source is "%s"; it must be "iau" or "pck".', options.Source);
-    end
-    if options.Source == "iau"
-        element = localTableOne(lower(body));
+    % A struct selects the furnished PCK, "iau" the bundled Table 1; anything
+    % else is refused there under this function's name.
+    usePck = resolveEphemeris(options.Ephemeris, "iau", ...
+        "bodyRotationElements") == "kernels";
+    if usePck
+        localRefuseAmbiguousFrame(lower(body), options.SpiceFrame);
     else
-        localRefuseAmbiguousFrame(lower(body), options.Frame);
+        element = localTableOne(lower(body));
     end
 
     epoch = referenceSystem.normalizeEpoch(epoch);
@@ -205,9 +218,10 @@ function [rightAscension, declination, primeMeridian, info] = ...
     end
     tdb = referenceSystem.convertTimeScale(epoch, "TDB");
 
-    if options.Source == "pck"
+    if usePck
         [~, rightAscension, declination, primeMeridian] = bodyFrameFromPck( ...
-            body, tdb, options.Frame, options.Ephemeris, "bodyRotationElements");
+            body, tdb, options.SpiceFrame, options.Ephemeris, ...
+            "bodyRotationElements");
         info = localPckInfo(body, options, tdb);
         return
     end
@@ -218,12 +232,12 @@ function [rightAscension, declination, primeMeridian, info] = ...
     dayFromJ2000 = dayFromJ2000(:).';
     century = century(:).';
 
-    degree = pi/180;
-    rightAscension = degree*(element.alpha(1) + element.alpha(2)*century + ...
+    radiansPerDegree = pi/180;
+    rightAscension = radiansPerDegree*(element.alpha(1) + element.alpha(2)*century + ...
         localPeriodic(element.alphaTerms, dayFromJ2000, century, @sin));
-    declination = degree*(element.delta(1) + element.delta(2)*century + ...
+    declination = radiansPerDegree*(element.delta(1) + element.delta(2)*century + ...
         localPeriodic(element.deltaTerms, dayFromJ2000, century, @cos));
-    primeMeridian = degree*(element.w(1) + element.w(2)*dayFromJ2000 + ...
+    primeMeridian = radiansPerDegree*(element.w(1) + element.w(2)*dayFromJ2000 + ...
         localPeriodic(element.wTerms, dayFromJ2000, century, @sin));
     primeMeridian = mod(primeMeridian, 2*pi);
 
@@ -235,7 +249,7 @@ function [rightAscension, declination, primeMeridian, info] = ...
 
     info = struct( ...
         'body', element.name, ...
-        'rotationRate', degree*element.w(2), ...
+        'rotationRate', radiansPerDegree*element.w(2), ...
         'sense', sense, ...
         'siderealPeriod', 360/abs(element.w(2)), ...
         'poleDefinition', "north of the invariable plane (WGCCRE section 2), " + ...
@@ -275,14 +289,14 @@ function element = localTableOne(name)
 %   day]. The periodic term arrays are [amplitude, phase, rate, unit] with
 %   unit 0 for days and 1 for centuries, as localPeriodic documents.
 
-    none = zeros(0, 4);
+    noTerms = zeros(0, 4);
 
     switch name
         case "sun"
             element = struct('name', "sun", ...
-                'alpha', [286.13, 0], 'alphaTerms', none, ...
-                'delta', [63.87, 0], 'deltaTerms', none, ...
-                'w', [84.176, 14.1844000], 'wTerms', none);
+                'alpha', [286.13, 0], 'alphaTerms', noTerms, ...
+                'delta', [63.87, 0], 'deltaTerms', noTerms, ...
+                'w', [84.176, 14.1844000], 'wTerms', noTerms);
 
         case "mercury"
             % M1..M5 advance in DAYS. See localPeriodic.
@@ -293,15 +307,15 @@ function element = localTableOne(name)
                 -0.00002539, 339.1643429, 16.369340, 0; ...
                 -0.00000571, 153.9554286, 20.461675, 0];
             element = struct('name', "mercury", ...
-                'alpha', [281.0103, -0.0328], 'alphaTerms', none, ...
-                'delta', [61.4155, -0.0049], 'deltaTerms', none, ...
+                'alpha', [281.0103, -0.0328], 'alphaTerms', noTerms, ...
+                'delta', [61.4155, -0.0049], 'deltaTerms', noTerms, ...
                 'w', [329.5988, 6.1385108], 'wTerms', mercuryTerm);
 
         case "venus"
             element = struct('name', "venus", ...
-                'alpha', [272.76, 0], 'alphaTerms', none, ...
-                'delta', [67.16, 0], 'deltaTerms', none, ...
-                'w', [160.20, -1.4813688], 'wTerms', none);
+                'alpha', [272.76, 0], 'alphaTerms', noTerms, ...
+                'delta', [67.16, 0], 'deltaTerms', noTerms, ...
+                'w', [160.20, -1.4813688], 'wTerms', noTerms);
 
         case "earth"
             error('referenceSystem:bodyRotationElements:earthNotTabulated', ...
@@ -362,19 +376,19 @@ function element = localTableOne(name)
             element = struct('name', "jupiter", ...
                 'alpha', [268.056595, -0.006499], 'alphaTerms', jupiterAlpha, ...
                 'delta', [64.495303, 0.002413], 'deltaTerms', jupiterDelta, ...
-                'w', [284.95, 870.5360000], 'wTerms', none);
+                'w', [284.95, 870.5360000], 'wTerms', noTerms);
 
         case "saturn"
             element = struct('name', "saturn", ...
-                'alpha', [40.589, -0.036], 'alphaTerms', none, ...
-                'delta', [83.537, -0.004], 'deltaTerms', none, ...
-                'w', [38.90, 810.7939024], 'wTerms', none);
+                'alpha', [40.589, -0.036], 'alphaTerms', noTerms, ...
+                'delta', [83.537, -0.004], 'deltaTerms', noTerms, ...
+                'w', [38.90, 810.7939024], 'wTerms', noTerms);
 
         case "uranus"
             element = struct('name', "uranus", ...
-                'alpha', [257.311, 0], 'alphaTerms', none, ...
-                'delta', [-15.175, 0], 'deltaTerms', none, ...
-                'w', [203.81, -501.1600928], 'wTerms', none);
+                'alpha', [257.311, 0], 'alphaTerms', noTerms, ...
+                'delta', [-15.175, 0], 'deltaTerms', noTerms, ...
+                'w', [203.81, -501.1600928], 'wTerms', noTerms);
 
         case "neptune"
             % N = 357.85 + 52.316 T, shared by all three elements.
@@ -394,7 +408,9 @@ function element = localTableOne(name)
                 'planets and comets - are not implemented; the small-body ', ...
                 'pole convention in section 6 is the RIGHT-HAND-RULE pole ', ...
                 'and differs from the one used here, so folding them into ', ...
-                'one function would put two meanings behind one output.'], ...
+                'one function would put two meanings behind one output. ', ...
+                'Bodies in a furnished PCK resolve with Ephemeris set to ', ...
+                'the struct readEphemeris returns.'], ...
                 name);
     end
 end
@@ -404,11 +420,10 @@ function localRefuseAmbiguousFrame(name, frameName)
 %
 %   pck00011.tpc STILL CARRIES IAU_EARTH AND IAU_MOON, and both are the
 %   low-precision models the 2015 report removed (section 10, items 2 and 3).
-%   Letting Source "pck" answer for them would quietly reintroduce exactly what
-%   Source "iau" refuses, through a different door. So the refusal follows the
+%   Letting the PCK answer for them would quietly reintroduce exactly what
+%   Ephemeris "iau" refuses, through a different door. So the refusal follows the
 %   body into the kernel provider, and is lifted only when the caller names a
-%   frame explicitly - which is decision D14's rule that the lunar frame must
-%   be chosen, never defaulted.
+%   frame explicitly, so the lunar frame is always chosen, never defaulted.
 
     if frameName ~= ""
         return
@@ -419,15 +434,15 @@ function localRefuseAmbiguousFrame(name, frameName)
                 ['IAU_EARTH exists in the PCK but is the low-precision ', ...
                 'model the 2015 report removed (section 10, item 2). Use ', ...
                 'rotationItrsToGcrs, or name the frame deliberately with ', ...
-                'Frame = "ITRF93" if a SPICE frame is what you want.']);
+                'SpiceFrame = "ITRF93" if a SPICE frame is what you want.']);
         case "moon"
             error('referenceSystem:bodyRotationElements:moonNotTabulated', ...
                 ['IAU_MOON exists in the PCK but is the low-precision ', ...
                 'series the 2015 report removed (section 10, item 3), ', ...
                 'accurate to about 150 m. THE LUNAR FRAME MUST BE CHOSEN ', ...
-                'AND NEVER DEFAULTED (decision D14): pass Frame = ', ...
+                'AND NEVER DEFAULTED (decision D14): pass SpiceFrame = ', ...
                 '"MOON_ME" for the mean-Earth/polar-axis frame that ', ...
-                'cartographic products use, or Frame = "MOON_PA" for the ', ...
+                'cartographic products use, or SpiceFrame = "MOON_PA" for the ', ...
                 'principal-axis frame the ephemeris integrates. They differ ', ...
                 'by about 860 m on the surface. Both need ', ...
                 'moon_pa_de440_200625.bpc and moon_de440_250416.tf.']);
@@ -442,7 +457,7 @@ function info = localPckInfo(body, options, tdb)
 %   to report the sense of rotation and a sidereal period, and info says the
 %   figure is estimated so that nobody mistakes it for a tabulated constant.
 
-    frameName = options.Frame;
+    frameName = options.SpiceFrame;
     if frameName == ""
         frameName = "IAU_" + upper(body);
     end
@@ -451,7 +466,7 @@ function info = localPckInfo(body, options, tdb)
     probe.day = tdb.day(1) + [0; 0];
     probe.sec = tdb.sec(1) + [0; 3600];
     [~, ~, ~, probeW] = bodyFrameFromPck(body, referenceSystem.normalizeEpoch( ...
-        probe), options.Frame, options.Ephemeris, "bodyRotationElements");
+        probe), options.SpiceFrame, options.Ephemeris, "bodyRotationElements");
     step = mod(probeW(2) - probeW(1) + pi, 2*pi) - pi;
     rotationRate = step*24;
 

@@ -18,19 +18,19 @@ function epoch = mjdToEpoch(mjd, scale)
 %   Name       Size   Type      Units  Description
 %   ----       ----   ----      -----  -----------
 %   epoch      1x1    struct    -      Canonical epoch, N entries.
-%   .day       Nx1    double    d      Integer day number.
-%   .sec       Nx1    double    s      Seconds of day.
+%   .day       Nx1    double    d      Integer MJD at 0h of the scale.
+%   .sec       Nx1    double    s      Seconds since that 0h.
 %   .scale     1x1    string    -      Canonical scale name.
 %   .source    1x1    string    -      "mjdToEpoch".
 %
 % METHOD
 %   day = floor(mjd) and sec = (mjd - day)*86400. There is no shape guessing
-%   and no Format argument: this function takes decimal MJD and nothing else,
-%   which is what makes finding M-1 structurally impossible. In v1 the input
-%   [60310 43200] was ambiguous between two epochs and one day-plus-seconds
-%   pair, and mjd_normalize guessed. Here mjdToEpoch([60310 43200]) is
-%   unambiguously two epochs and daySecondToEpoch([60310 43200]) is
-%   unambiguously one. Do not add a wrapper that accepts either.
+%   and no Format argument: this function takes decimal MJD and nothing else.
+%   A numeric array cannot say what it is, so a function that guessed would
+%   read [60310 43200] either as two epochs or as one day-plus-seconds pair
+%   and be wrong some of the time (finding M-1). Here mjdToEpoch([60310 43200])
+%   is always two epochs and daySecondToEpoch([60310 43200]) is always one.
+%   Do not add a wrapper that accepts either.
 %
 %   For a UTC input the leap second itself is not reachable through this
 %   constructor, because a decimal MJD has no room for a 86400.5 s day; use
@@ -63,7 +63,7 @@ function epoch = mjdToEpoch(mjd, scale)
 % See also DAYSECONDTOEPOCH, DATETIMETOEPOCH, EPOCHTO, NORMALIZEEPOCH.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 19:20 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -73,13 +73,11 @@ function epoch = mjdToEpoch(mjd, scale)
         scale (1,1) string
     end
 
-    secondsPerDay = referenceSystem.iersConstants().secondsPerDay;
-    mjd = double(mjd(:));
-    day = floor(mjd);
+    [day, second] = splitDecimalMjd(double(mjd(:)));
 
     epoch = referenceSystem.normalizeEpoch(struct( ...
         'day', day, ...
-        'sec', (mjd - day)*secondsPerDay, ...
+        'sec', second, ...
         'scale', scale, ...
         'source', "mjdToEpoch"));
 end

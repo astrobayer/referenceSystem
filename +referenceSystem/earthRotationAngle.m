@@ -1,9 +1,9 @@
-function [era, eraRate] = earthRotationAngle(epoch, options)
+function [era, eraRate] = earthRotationAngle(epochUt1, options)
 %EARTHROTATIONANGLE Earth rotation angle and its rate of advance.
 %
 %   era = earthRotationAngle(epochUt1)
 %   [era, eraRate] = earthRotationAngle(epochUt1)
-%   [era, eraRate] = earthRotationAngle(epochUt1, 'LengthOfDay', lod)
+%   [era, eraRate] = earthRotationAngle(epochUt1, 'Lod', lod)
 %
 %   Returns the Earth rotation angle, the angle between the Celestial and the
 %   Terrestrial Intermediate Origin measured along the CIP equator, and its
@@ -12,15 +12,16 @@ function [era, eraRate] = earthRotationAngle(epoch, options)
 %   to UT1, which sidereal time is not.
 %
 % INPUT ARGUMENTS
-%   Name    Size   Type     Units  Description
-%   ----    ----   ----     -----  -----------
-%   epoch   1x1    struct   -      Epoch struct, N entries, scale UT1.
+%   Name      Size   Type     Units  Description
+%   ----      ----   ----     -----  -----------
+%   epochUt1  1x1    struct   -      Epoch struct, N entries, scale UT1.
 %
 % OPTIONAL NAME-VALUE ARGUMENTS
 %   Name          Size        Type     Default  Description
 %   ----          ----        ----     -------  -----------
-%   LengthOfDay   1x1 | Nx1   double   0        Excess length of day in
-%                                               seconds, the IERS quantity LOD.
+%   Lod           1x1 | Nx1   double   0        Excess length of day in
+%                                               seconds, the IERS quantity LOD
+%                                               and the eop field lod.
 %                                               Corrects the rate; does not
 %                                               affect the angle.
 %
@@ -65,8 +66,10 @@ function [era, eraRate] = earthRotationAngle(epoch, options)
 %   which reproduces the IERS relation 72921151.467064 - 0.843994809 * LOD
 %   picoradians per second with LOD in milliseconds, to the last digit of both
 %   coefficients. Over the supplied 20 C04 fixture LOD reaches 2.18 ms, worth
-%   12.5 micrometres per second at 7000 km, so the correction is applied by
-%   default wherever a rate is used in this toolbox.
+%   12.5 micrometres per second at 7000 km. The default here is 0, the
+%   uncorrected rate. rotationItrsToGcrs does not call this function for its
+%   rate: it differences the interpolated UT1 - TAI, which carries the length
+%   of day and the tides without reading the series' lod column.
 %
 %   The angle is unaffected by LOD. LOD describes how fast the Earth is turning
 %   now; where it has turned to is already in UT1.
@@ -74,7 +77,7 @@ function [era, eraRate] = earthRotationAngle(epoch, options)
 % ACCURACY
 %   The angle is that of iauEra00, exact to the last place of the defining
 %   expression given UT1, so its accuracy is entirely that of the supplied
-%   Delta UT1: of order 10 us for an IERS C04 series, which is 7.3e-10 rad of
+%   dut1 = UT1 - UTC: of order 10 us for an IERS C04 series, which is 7.3e-10 rad of
 %   rotation, or 4.6 mm at the equator.
 %
 %   The derived rate measures 7.292115146706913e-5 rad/s on R2026a/PCWIN64
@@ -105,28 +108,28 @@ function [era, eraRate] = earthRotationAngle(epoch, options)
 % See also GREENWICHSIDEREALTIME, ROTATIONITRSTOGCRS, INTERPOLATEEOP.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-25 21:55 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
     arguments
-        epoch (1,1) struct
-        options.LengthOfDay (:,1) double = 0
+        epochUt1 (1,1) struct
+        options.Lod (:,1) double = 0
     end
 
-    epoch = referenceSystem.normalizeEpoch(epoch);
-    if epoch.scale ~= "UT1"
+    epochUt1 = referenceSystem.normalizeEpoch(epochUt1);
+    if epochUt1.scale ~= "UT1"
         error('referenceSystem:earthRotationAngle:wrongScale', ...
             ['The Earth rotation angle is defined on UT1 and this epoch is ', ...
             '%s. Convert it deliberately with convertTimeScale; substituting ', ...
             'UTC would be wrong by up to 0.9 s of rotation, that is 12 ', ...
-            'arcseconds.'], epoch.scale);
+            'arcseconds.'], epochUt1.scale);
     end
-    epochCount = numel(epoch.day);
+    epochCount = numel(epochUt1.day);
 
     try
-        era = mexGateway('era00', epoch.day, epoch.sec);
+        era = mexGateway('era00', epochUt1.day, epochUt1.sec);
     catch cause
         if strcmp(cause.identifier, 'MATLAB:UndefinedFunction')
             error('referenceSystem:earthRotationAngle:gatewayMissing', ...
@@ -137,19 +140,15 @@ function [era, eraRate] = earthRotationAngle(epoch, options)
         rethrow(cause);
     end
 
-    % THE OPTION IS VALIDATED BEFORE THE NARGOUT GATE, NOT AFTER IT. The
-    % length of day affects only the rate, so the check used to sit below the
-    % early return - and a one-output call therefore accepted a wrongly sized
-    % LengthOfDay in silence, which made the documented sizeMismatch error
-    % unreachable on the toolbox's most common call shape. A function
-    % validates what it was handed; what it was asked for decides only what it
-    % computes. Found by the P17 category audit in the first S6 run.
-    lod = options.LengthOfDay;
+    % THE OPTION IS VALIDATED BEFORE THE NARGOUT GATE, NOT AFTER IT: a
+    % function validates what it was handed, and what it was asked for decides
+    % only what it computes (P17).
+    lod = options.Lod;
     if isscalar(lod)
         lod = repmat(lod, epochCount, 1);
     elseif numel(lod) ~= epochCount
         error('referenceSystem:earthRotationAngle:sizeMismatch', ...
-            'LengthOfDay must be scalar or hold %d values; it holds %d.', ...
+            'Lod must be scalar or hold %d values; it holds %d.', ...
             epochCount, numel(lod));
     end
 

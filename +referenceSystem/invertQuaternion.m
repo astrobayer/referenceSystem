@@ -13,9 +13,9 @@ function [q, convention] = invertQuaternion(q, options)
 %                                 named by the convention.
 %
 % OPTIONAL NAME-VALUE ARGUMENTS
-%   Name         Size   Type     Default                Description
-%   ----         ----   ----     -------                -----------
-%   Convention   1x1    struct   attitudeConvention()   .quaternion is read.
+%   Name         Size   Type            Default      Description
+%   ----         ----   ----            -------      -----------
+%   Convention   1x1    string|struct   "geodetic"   .quaternionOrder is read.
 %
 % OUTPUT ARGUMENTS
 %   Name         Size   Type     Units  Description
@@ -26,9 +26,10 @@ function [q, convention] = invertQuaternion(q, options)
 %
 % METHOD
 %   For a unit quaternion the inverse is the conjugate: the scalar part is kept
-%   and the vector part is negated. The input is normalised first, so a
-%   quaternion that has drifted off the unit sphere gets its true inverse
-%   q*/|q|^2 rather than a conjugate that is only nearly an inverse.
+%   and the vector part is negated. The input is normalised first, so what is
+%   returned is the inverse of the normalised quaternion, q*/|q|, of unit norm:
+%   the inverse ROTATION, exactly. It is not the algebraic inverse q*/|q|^2 of
+%   a non-unit input, whose norm would be 1/|q|.
 %
 %   THE CONJUGATE IS THE SAME UNDER BOTH PRODUCTS. Hamilton and Shuster differ
 %   in the sign of the cross-product term of the product, not in the conjugate,
@@ -49,11 +50,14 @@ function [q, convention] = invertQuaternion(q, options)
 % ERRORS
 %   referenceSystem:invertQuaternion:wrongQuaternionSize
 %   referenceSystem:invertQuaternion:zeroQuaternion
+%   referenceSystem:attitudeConvention:<reason>
+%       Any of attitudeConvention's identifiers, for an invalid 'Convention'.
 %
 % REFERENCES
 %   M. D. Shuster (1993), A Survey of Attitude Representations, JAS 41(4).
 %
 % EXAMPLE
+%   qNavToBody = [cos(0.4); 0; 0; sin(0.4)];   % 0.8 rad about z
 %   qBodyToNav = referenceSystem.invertQuaternion(qNavToBody);
 %
 % KEYWORDS
@@ -62,7 +66,7 @@ function [q, convention] = invertQuaternion(q, options)
 % See also MULTIPLYQUATERNIONS, NORMALIZEQUATERNION, INVERTROTATION.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 03:15 (CEST, UTC+02:00) - session S4, prompt P25
 % -------------------------------------------------------------------------
@@ -71,7 +75,7 @@ function [q, convention] = invertQuaternion(q, options)
 
     arguments
         q double {mustBeReal, mustBeFinite}
-        options.Convention (1,1) struct = referenceSystem.attitudeConvention()
+        options.Convention = "geodetic"
     end
 
     convention = referenceSystem.attitudeConvention(options.Convention);
@@ -82,14 +86,17 @@ function [q, convention] = invertQuaternion(q, options)
             mat2str(size(q)));
     end
 
+    % Below this norm the four components are rounding noise and their
+    % direction means nothing; it is far below any real attitude record.
+    zeroNorm = 1e-12;
     norms = sqrt(sum(q.^2, 1));
-    if any(norms < 1e-12)
-        bad = find(norms < 1e-12, 1);
+    if any(norms < zeroNorm)
+        bad = find(norms < zeroNorm, 1);
         error('referenceSystem:invertQuaternion:zeroQuaternion', ...
             'Quaternion %d has norm %.3e and has no inverse.', bad, norms(bad));
     end
 
-    if strcmp(convention.quaternion, "scalarLast")
+    if strcmp(convention.quaternionOrder, "scalarLast")
         vectorRow = [1 2 3];
     else
         vectorRow = [2 3 4];

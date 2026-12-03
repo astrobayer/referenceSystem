@@ -25,6 +25,10 @@ function cartesian = sphericalToCartesian(spherical, options)
 %   cartesian   Nx3    double   m      One point per row: X, Y, Z.
 %
 % METHOD
+%   No ellipsoid enters; the function is frame-agnostic. In the terrestrial
+%   frame commonly called ECEF (the ITRS) the result is earth-fixed, in the
+%   inertial frame commonly called ECI (the GCRS) it is celestial.
+%
 %       X = radius*cos(latitude)*cos(longitude)
 %       Y = radius*cos(latitude)*sin(longitude)
 %       Z = radius*sin(latitude)
@@ -34,8 +38,6 @@ function cartesian = sphericalToCartesian(spherical, options)
 %   by up to 21 km along the meridian while leaving a perfectly plausible
 %   Cartesian triple. Convert with geodeticToCartesian instead, which takes the
 %   ellipsoid the geodetic latitude is referred to.
-%
-%   No ellipsoid enters; the function is frame-agnostic.
 %
 % ACCURACY
 %   Exact to machine precision. Round trip through cartesianToSpherical
@@ -52,12 +54,12 @@ function cartesian = sphericalToCartesian(spherical, options)
 %       'AngleUnit', "deg");
 %
 % KEYWORDS
-%   spherical, geocentric latitude, radius, cartesian, ECEF, ITRS
+%   spherical, geocentric latitude, radius, cartesian, ECEF, ECI, ITRS
 %
 % See also CARTESIANTOSPHERICAL, GEODETICTOCARTESIAN, CARTESIANTOGEODETIC.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 05:28 (CEST, UTC+02:00) - session S4, prompt P12
 % -------------------------------------------------------------------------

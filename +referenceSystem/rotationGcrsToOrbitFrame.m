@@ -1,29 +1,34 @@
-function [R, info] = rotationGcrsToRsw(r, v, options)
-%ROTATIONGCRSTORSW Inertial to orbit frame rotation from a satellite state.
+function [R, info] = rotationGcrsToOrbitFrame(r, v, options)
+%ROTATIONGCRSTOORBITFRAME Inertial to orbit frame rotation from a satellite state.
 %
-%   R = rotationGcrsToRsw(r, v) returns the 3x3xN rotation from the geocentric
-%   celestial frame to the radial / along-track / cross-track frame defined by
-%   each of the N inertial states.
+%   R = rotationGcrsToOrbitFrame(r, v, 'Frame', "RSW") returns the 3x3xN
+%   rotation from the geocentric celestial frame to the radial / along-track /
+%   cross-track frame defined by each of the N inertial states.
 %
-%   R = rotationGcrsToRsw(r, v, 'Frame', "LVLH") returns the local-vertical
-%   local-horizontal frame instead; "NTW" gives the velocity-aligned frame.
+%   R = rotationGcrsToOrbitFrame(r, v, 'Frame', "LVLH") returns the
+%   local-vertical local-horizontal frame instead; "NTW" gives the
+%   velocity-aligned frame. Frame is REQUIRED and has no default; see METHOD.
 %
-%   [R, info] = rotationGcrsToRsw(r, v) also returns what each row means and
-%   how far the state is from the degenerate radial case.
+%   [R, info] = rotationGcrsToOrbitFrame(r, v, 'Frame', frame) also returns
+%   what each row means and how far the state is from the degenerate radial
+%   case.
 %
 % INPUT ARGUMENTS
 %   Name   Size   Type     Units  Description
 %   ----   ----   ----     -----  -----------
-%   r      3xN    double   m      Inertial position, one state per COLUMN. The
-%                                 column layout is L2's and applyRotation's, not
-%                                 L4's row layout (decision D65).
+%   r      3xN    double   m      Inertial position, one state per COLUMN, as
+%                                 applyRotation takes it (the coordinate
+%                                 functions such as geodeticToCartesian take
+%                                 Nx3 rows instead). A single column is
+%                                 applied to every velocity.
 %   v      3xN    double   m/s    Inertial velocity, one state per column. A
 %                                 single column is applied to every position.
 %
 % OPTIONAL NAME-VALUE ARGUMENTS
 %   Name    Size   Type     Default   Description
 %   ----    ----   ----     -------   -----------
-%   Frame   1x1    string   "RSW"     "RSW", "LVLH" or "NTW".
+%   Frame   1x1    string   REQUIRED  "RSW", "LVLH" or "NTW". No default:
+%                                     the three differ silently; see METHOD.
 %
 % OUTPUT ARGUMENTS
 %   Name                 Size     Type     Units  Description
@@ -55,10 +60,10 @@ function [R, info] = rotationGcrsToRsw(r, v, options)
 %
 %   ALONGTRACK IS NOT THE VELOCITY DIRECTION except on a circular orbit. It is
 %   the in-plane direction perpendicular to the radius, and it differs from the
-%   velocity by the flight path angle, which reaches 4.7 degrees at e = 0.1 and
-%   is zero only at apsis. Choosing RSW when NTW was meant is therefore a small,
-%   plausible and entirely silent error, which is why the two frames are named
-%   options and not a default.
+%   velocity by the flight path angle, whose largest value is asin(e), 5.74
+%   degrees at e = 0.1, and which is zero only at apsis. Choosing RSW when NTW
+%   was meant is therefore a small, plausible and entirely silent error, which
+%   is why Frame has no default and the caller names the frame on every call.
 %
 %   Row layout of the three frames:
 %
@@ -80,9 +85,10 @@ function [R, info] = rotationGcrsToRsw(r, v, options)
 %   DEGENERACY. r x v vanishes when the velocity is purely radial, which is a
 %   rectilinear trajectory rather than an orbit, and the cross-track direction
 %   is then undefined rather than merely ill conditioned. The function errors
-%   instead of returning a plausible triad built on rounding noise. The margin
-%   is reported in info.sineOfPlaneAngle so a caller integrating towards that
-%   condition can see it coming.
+%   instead of returning a plausible triad built on rounding noise, once
+%   |r x v| / (|r| |v|) falls below 1e-12. The margin is reported in
+%   info.sineOfPlaneAngle so a caller integrating towards that condition can
+%   see it coming.
 %
 % ACCURACY
 %   Exact to machine precision: three normalisations and two cross products, no
@@ -97,10 +103,13 @@ function [R, info] = rotationGcrsToRsw(r, v, options)
 %   orbit normal by about 1.3e-7 rad near a 7.5 km/s speed.
 %
 % ERRORS
-%   referenceSystem:rotationGcrsToRsw:wrongStateSize
-%   referenceSystem:rotationGcrsToRsw:sizeMismatch
-%   referenceSystem:rotationGcrsToRsw:zeroState
-%   referenceSystem:rotationGcrsToRsw:degenerateOrbitPlane
+%   referenceSystem:rotationGcrsToOrbitFrame:frameRequired
+%       Frame was not given. RSW, LVLH and NTW are all orthonormal and all
+%       plausible, so nothing downstream could catch the wrong one.
+%   referenceSystem:rotationGcrsToOrbitFrame:wrongStateSize
+%   referenceSystem:rotationGcrsToOrbitFrame:sizeMismatch
+%   referenceSystem:rotationGcrsToOrbitFrame:zeroState
+%   referenceSystem:rotationGcrsToOrbitFrame:degenerateOrbitPlane
 %
 % REFERENCES
 %   D. A. Vallado (2013), Fundamentals of Astrodynamics and Applications,
@@ -110,8 +119,10 @@ function [R, info] = rotationGcrsToRsw(r, v, options)
 %   line-of-sight and orbit frames used for the KBR and accelerometer products.
 %
 % EXAMPLE
-%   R = referenceSystem.rotationGcrsToRsw(rGcrs, vGcrs);
-%   residualRsw = referenceSystem.applyRotation(R, rGcrs - rReference);
+%   rGcrs = [6878137; 0; 0];                  % 500 km circular orbit
+%   vGcrs = [0; 5381; 5381];                  % 7.61 km/s, 45 deg inclination
+%   R = referenceSystem.rotationGcrsToOrbitFrame(rGcrs, vGcrs, 'Frame', "RSW");
+%   offsetRsw = referenceSystem.applyRotation(R, [10; 0; 0]);   % [10; 0; 0]
 %
 % KEYWORDS
 %   RSW, RTN, LVLH, NTW, orbit frame, radial, along-track, cross-track, nadir,
@@ -120,7 +131,7 @@ function [R, info] = rotationGcrsToRsw(r, v, options)
 % See also APPLYROTATION, INVERTROTATION, ROTATIONITRSTOGCRS, INTERPOLATEQUATERNIONS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 21:10 (CEST, UTC+02:00) - session S5, prompt P14
 % -------------------------------------------------------------------------
@@ -131,24 +142,35 @@ function [R, info] = rotationGcrsToRsw(r, v, options)
         r double {mustBeReal, mustBeFinite}
         v double {mustBeReal, mustBeFinite}
         options.Frame (1,1) string {mustBeMember(options.Frame, ...
-            ["RSW", "LVLH", "NTW"])} = "RSW"
+            ["RSW", "LVLH", "NTW", ""])} = ""
+    end
+
+    % The sentinel is the empty name, which no frame is. Same pattern as the
+    % required 'HelmertConvention' of applyHelmert7.
+    if strcmp(options.Frame, "")
+        error('referenceSystem:rotationGcrsToOrbitFrame:frameRequired', ...
+            ['Frame must be named: "RSW" (radial, along-track, cross-track; ', ...
+            'also called RTN), "LVLH" (x forward, z nadir) or "NTW" (y along ', ...
+            'the velocity). All three are orthonormal and plausible, and RSW ', ...
+            'and NTW differ by the flight path angle, so the wrong one would ', ...
+            'pass unnoticed.']);
     end
 
     if size(r, 1) ~= 3 || ~ismatrix(r)
-        error('referenceSystem:rotationGcrsToRsw:wrongStateSize', ...
-            ['r must be 3xN, one state per column; it is %s. Layer L5 uses ', ...
-            'the column layout of L2 and applyRotation, not the row layout ', ...
-            'of L4 (decision D65).'], mat2str(size(r)));
+        error('referenceSystem:rotationGcrsToOrbitFrame:wrongStateSize', ...
+            ['r must be 3xN, one state per column; it is %s. A 3x3 array ', ...
+            'is three states. Transpose an Nx3 array of row vectors first.'], ...
+            mat2str(size(r)));
     end
     if size(v, 1) ~= 3 || ~ismatrix(v)
-        error('referenceSystem:rotationGcrsToRsw:wrongStateSize', ...
+        error('referenceSystem:rotationGcrsToOrbitFrame:wrongStateSize', ...
             'v must be 3xN, one state per column; it is %s.', mat2str(size(v)));
     end
 
     nPosition = size(r, 2);
     nVelocity = size(v, 2);
     if nPosition ~= nVelocity && nPosition ~= 1 && nVelocity ~= 1
-        error('referenceSystem:rotationGcrsToRsw:sizeMismatch', ...
+        error('referenceSystem:rotationGcrsToOrbitFrame:sizeMismatch', ...
             ['%d positions and %d velocities: one of them must be a single ', ...
             'state or the counts must agree.'], nPosition, nVelocity);
     end
@@ -163,7 +185,7 @@ function [R, info] = rotationGcrsToRsw(r, v, options)
     velocityNorm = sqrt(sum(v.^2, 1));
     if any(positionNorm == 0) || any(velocityNorm == 0)
         bad = find(positionNorm == 0 | velocityNorm == 0, 1);
-        error('referenceSystem:rotationGcrsToRsw:zeroState', ...
+        error('referenceSystem:rotationGcrsToOrbitFrame:zeroState', ...
             ['State %d has |r| = %.3e m and |v| = %.3e m/s. A vanishing ', ...
             'position or velocity defines no orbit frame.'], bad, ...
             positionNorm(bad), velocityNorm(bad));
@@ -172,9 +194,11 @@ function [R, info] = rotationGcrsToRsw(r, v, options)
     angularMomentum = cross(r, v, 1);
     momentumNorm = sqrt(sum(angularMomentum.^2, 1));
     sineOfPlaneAngle = momentumNorm./(positionNorm.*velocityNorm);
-    if any(sineOfPlaneAngle < 1e-12)
-        bad = find(sineOfPlaneAngle < 1e-12, 1);
-        error('referenceSystem:rotationGcrsToRsw:degenerateOrbitPlane', ...
+    % Below this sine the orbit normal is rounding noise, not geometry.
+    degeneracyThreshold = 1e-12;
+    if any(sineOfPlaneAngle < degeneracyThreshold)
+        bad = find(sineOfPlaneAngle < degeneracyThreshold, 1);
+        error('referenceSystem:rotationGcrsToOrbitFrame:degenerateOrbitPlane', ...
             ['State %d has r x v within %.3e of zero relative to |r||v|: the ', ...
             'velocity is radial, the trajectory is rectilinear and the orbit ', ...
             'normal is undefined. info.sineOfPlaneAngle reports this margin ', ...

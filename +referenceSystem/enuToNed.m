@@ -18,16 +18,16 @@ function ned = enuToNed(enu)
 %
 % METHOD
 %   ned = [n, e, -u]. As a matrix the transformation is
-%   P = [0 1 0; 1 0 0; 0 0 -1], which is its own inverse and has determinant -1
-%   because it exchanges two axes and reflects the third; the composition with
-%   an earth-fixed rotation is still a proper rotation, which is why
-%   rotationEcefToNed has determinant +1.
+%   P = [0 1 0; 1 0 0; 0 0 -1], which is its own inverse and has determinant +1:
+%   exchanging two axes contributes -1 and reversing the third another -1, so
+%   P is a proper rotation between two right-handed frames, and
+%   rotationItrsToNed = P*rotationItrsToEnu is proper as well.
 %
-%   ENU AND NED ARE DISTINCT FRAMES, NEVER A FLAG (decision D36). This function
-%   and its partner nedToEnu exist as two names so that a call site says which
-%   frame it produces. A boolean would leave a reader unable to tell which
-%   convention a variable holds, and every wrong choice yields plausible numbers
-%   of the right magnitude with two components exchanged and one sign wrong.
+%   ENU AND NED ARE DISTINCT FRAMES, NEVER A FLAG. This function and its
+%   partner nedToEnu exist as two names so that a call site says which frame
+%   it produces. A boolean would leave a reader unable to tell which convention
+%   a variable holds, and every wrong choice yields plausible numbers of the
+%   right magnitude with two components exchanged and one sign wrong.
 %
 %   No time, no ellipsoid and no origin enter: the exchange is the same
 %   everywhere on Earth.
@@ -44,15 +44,16 @@ function ned = enuToNed(enu)
 %   Integrated Navigation Systems, 2nd ed., Sect. 2.1.
 %
 % EXAMPLE
+%   enu = [44606.56 95294.77 -333.11];
 %   ned = referenceSystem.enuToNed(enu);
 %
 % KEYWORDS
 %   ENU, NED, local level, navigation frame, axis exchange, topocentric
 %
-% See also NEDTOENU, ROTATIONECEFTONED, CARTESIANTOENU.
+% See also NEDTOENU, ROTATIONITRSTONED, CARTESIANTOENU.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 05:15 (CEST, UTC+02:00) - session S4, prompt P12
 % -------------------------------------------------------------------------

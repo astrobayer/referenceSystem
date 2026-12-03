@@ -2,13 +2,14 @@ function [rotation, rightAscension, declination, primeMeridian] = ...
         bodyFrameFromPck(body, epoch, frameName, ephemeris, functionName)
 %BODYFRAMEFROMPCK Body-fixed frame from a furnished SPICE PCK.
 %
-%   [rotation, alpha0, delta0, w] = bodyFrameFromPck(body, epoch, frame, eph, name)
+%   [rotation, rightAscension, declination, primeMeridian] = ...
+%       bodyFrameFromPck(body, epoch, frameName, ephemeris, functionName)
 %
-%   PACKAGE-PRIVATE. The "pck" provider of bodyRotationElements and
-%   rotationIcrfToBodyFixed. It asks cspice_pxform for the rotation and derives
-%   the three elements from it, which is the OPPOSITE direction of travel from
-%   the "iau" provider, where the elements are primary and the rotation is
-%   assembled from them. That asymmetry is the point: each provider produces
+%   PACKAGE-PRIVATE. The PCK provider of bodyRotationElements and
+%   rotationIcrfToBodyFixed, selected by an Ephemeris struct. It asks
+%   cspice_pxform for the rotation and derives the three elements from it,
+%   which is the OPPOSITE direction of travel from the "iau" provider, where
+%   the elements are primary and the rotation is assembled from them. That asymmetry is the point: each provider produces
 %   what its source actually holds, and the two are compared against each other
 %   by the kernel-backed tests.
 %
@@ -67,7 +68,7 @@ function [rotation, rightAscension, declination, primeMeridian] = ...
 %   NAIF SPICE Toolkit, cspice_pxform; generic text PCK pck00011.tpc.
 %
 % EXAMPLE
-%   % Not called directly; see rotationIcrfToBodyFixed(..., Source = "pck").
+%   % Not called directly; see rotationIcrfToBodyFixed(..., Ephemeris = eph).
 %
 % KEYWORDS
 %   SPICE, PCK, pxform, body-fixed, IAU frame, private
@@ -75,23 +76,24 @@ function [rotation, rightAscension, declination, primeMeridian] = ...
 % See also BODYROTATIONELEMENTS, ROTATIONICRFTOBODYFIXED, READEPHEMERIS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-31 17:30 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
     if isempty(ephemeris)
         error(sprintf('referenceSystem:%s:ephemerisRequired', functionName), ...
-            ['Source "pck" reads the frame from furnished kernels, so an ', ...
+            ['The PCK path reads the frame from furnished kernels, so an ', ...
             'Ephemeris struct from readEphemeris is required. Fetch the ', ...
             'kernels with downloadData("SPICE", Set = "orientation") and ', ...
             'furnish pck00011.tpc.']);
     end
     if exist('cspice_pxform', 'file') ~= 2 && exist('cspice_pxform', 'file') ~= 3
         error(sprintf('referenceSystem:%s:miceUnavailable', functionName), ...
-            ['Source "pck" needs the NAIF MICE toolkit on the MATLAB path ', ...
-            'and cspice_pxform was not found. Source "iau" is bundled and ', ...
-            'needs nothing, but covers WGCCRE Table 1 only.']);
+            ['An Ephemeris struct selects the furnished PCK, which needs the ', ...
+            'NAIF MICE toolkit on the MATLAB path, and cspice_pxform was not ', ...
+            'found. Ephemeris "iau" is bundled and needs nothing, but covers ', ...
+            'WGCCRE Table 1 only.']);
     end
     requireFurnished(ephemeris, functionName);
 

@@ -1,41 +1,50 @@
 function [cartesian, velocity] = convertItrf(cartesian, fromFrame, toFrame, ...
-        epoch, options)
+        decimalYear, options)
 %CONVERTITRF Convert positions and velocities between ITRF realizations.
 %
-%   cartesian = convertItrf(cartesian, fromFrame, toFrame, epoch) converts the
-%   Nx3 earth-fixed positions from one realization of the ITRS to another,
+%   cartesian = convertItrf(cartesian, fromFrame, toFrame, decimalYear) converts
+%   the Nx3 earth-fixed positions from one realization of the ITRS to another,
 %   evaluated at the given decimal year.
 %
 %   [cartesian, velocity] = convertItrf(..., 'Velocity', v) also converts the
 %   Nx3 velocities in metres per year.
 %
 % INPUT ARGUMENTS
-%   Name        Size          Type     Units   Description
-%   ----        ----          ----     -----   -----------
-%   cartesian   Nx3           double   m       Positions, one point per ROW.
-%   fromFrame   1x1           string   -       Source realization or IGS alias.
-%   toFrame     1x1           string   -       Target realization or IGS alias.
-%   epoch       1x1 or Nx1    double   year    DECIMAL YEAR at which the
-%                                              time-dependent parameters are
-%                                              evaluated, for example 2020.5.
-%                                              Not an epoch struct: L3 is the one
-%                                              layer whose time is a year.
+%   Name          Size          Type     Units   Description
+%   ----          ----          ----     -----   -----------
+%   cartesian     Nx3           double   m       Positions, one point per ROW.
+%   fromFrame     1x1           string   -       Source realization or IGS
+%                                                alias; case and surrounding
+%                                                blanks are ignored.
+%   toFrame       1x1           string   -       Target realization or IGS
+%                                                alias, likewise.
+%   decimalYear   1x1 or Nx1    double   year    DECIMAL YEAR at which the
+%                                                time-dependent parameters are
+%                                                evaluated, for example 2020.5.
+%                                                Not an epoch struct. The time
+%                                                scale does not matter: the
+%                                                69 s between UTC and TT move a
+%                                                point by under 0.1 um.
 %
 % OPTIONAL NAME-VALUE ARGUMENTS
-%   Name       Size   Type     Default   Description
-%   ----       ----   ----     -------   -----------
-%   Velocity   Nx3    double   []        Station velocities in m/year, converted
-%                                        with the exact time derivative of the
-%                                        position model.
+%   Name       Size   Type     Default      Description
+%   ----       ----   ----     -------      -----------
+%   Velocity   Nx3    double   zeros(0,3)   Station velocities in m/year,
+%                                           converted with the exact time
+%                                           derivative of the position model.
 %
 % OUTPUT ARGUMENTS
 %   Name        Size   Type     Units     Description
 %   ----        ----   ----     -----     -----------
 %   cartesian   Nx3    double   m         Positions in toFrame.
-%   velocity    Nx3    double   m/year    Velocities in toFrame, or [] when none
-%                                         was supplied.
+%   velocity    Nx3    double   m/year    Velocities in toFrame, or zeros(0,3)
+%                                         when none was supplied.
 %
 % METHOD
+%   Every realization here is a realization of the ITRS, the terrestrial frame
+%   commonly called ECEF; the inertial frame commonly called ECI, the GCRS, is
+%   not involved.
+%
 %   The published parameters go from ITRF2020 to each past realization, so
 %   ITRF2020 IS THE PIVOT: a conversion between two past frames runs
 %   fromFrame -> ITRF2020 -> toFrame, and either leg is skipped when one of the
@@ -50,25 +59,27 @@ function [cartesian, velocity] = convertItrf(cartesian, fromFrame, toFrame, ...
 %   small, but the exact solve costs one 3x3 factorisation for the whole array
 %   and removes an approximation that would otherwise have to be documented and
 %   re-argued every time the parameters grow. Measured on the ITRF93 entry, the
-%   only one with arcsecond-level rotations, the exact round trip closes to
-%   1.0e-09 m.
+%   one with the largest rotations (milliarcsecond level, up to 4.33 mas), the
+%   exact round trip closes to 1.0e-09 m.
 %
-%   VECTORISATION (finding M-3). The v1 function looped over points with a 3x3
-%   backslash inside the loop, which is unusable for the million-point arrays
-%   this sees. Here the parameters depend only on the epoch, so for a scalar
-%   epoch M is formed once and applied as a single matrix product over the whole
-%   array; for per-point epochs the points are GROUPED BY UNIQUE EPOCH and each
-%   group gets one matrix. A station list at one epoch, which is the common case,
-%   costs two matrix products regardless of N.
+%   VECTORISATION. A loop over points with a 3x3 solve inside it is unusable for
+%   the million-point arrays this sees. The parameters depend only on the
+%   decimal year, so for a scalar year M is formed once and applied as a single
+%   matrix product over the whole array; for per-point years the points are
+%   GROUPED BY UNIQUE YEAR and each group gets one matrix. A station list at
+%   one year, which is the common case, costs two matrix products regardless
+%   of N.
 %
 %   VELOCITY IS EXACT, including both cross terms:
 %
 %       VS = V + Tdot + Mdot*X + M*V
 %
 %   Mdot*X is the rotation and scale rates acting on the position, M*V the
-%   parameters acting on the velocity. Both are far below any realistic velocity
-%   uncertainty - the largest is 0.2 mm/year from Tdot - but they cost nothing
-%   and a truncated derivative would be an approximation with no benefit. In the
+%   parameters acting on the velocity. On a 6.4e6 m position Mdot*X reaches
+%   about 6 mm/year for ITRF93 (rotation rates up to 0.19 mas/year) and under
+%   1 mm/year elsewhere (scale rates up to 0.12 ppb/year); M*V stays below
+%   1e-8 m/year. They cost nothing, and a truncated derivative would be an
+%   approximation with no benefit. In the
 %   inverse direction the position in ITRF2020 is needed first and is used,
 %   never the input position.
 %
@@ -78,9 +89,10 @@ function [cartesian, velocity] = convertItrf(cartesian, fromFrame, toFrame, ...
 %   They are not independent frames with their own published parameters. If a
 %   separately published IGS-minus-ITRF difference must be accounted for, apply
 %   it explicitly before or after this call; this function cannot know about it.
-%   The alias table is a validated registry that errors on an unknown name,
-%   replacing v1's struct-abused-as-a-map, which silently passed anything
-%   unrecognised through as if it were a canonical ITRF name (finding m-6).
+%   The alias table is a validated registry that errors on an unknown name
+%   rather than passing anything unrecognised through as if it were a
+%   canonical ITRF name. Names are matched ignoring case and surrounding
+%   blanks; itrfParameters, which reads the table itself, matches exactly.
 %
 % ACCURACY
 %   The arithmetic is exact to machine precision: agreement with an independent
@@ -107,18 +119,21 @@ function [cartesian, velocity] = convertItrf(cartesian, fromFrame, toFrame, ...
 %   IERS Conventions (2010), IERS Technical Note 36, Ch. 4.
 %
 % EXAMPLE
+%   x2014 = [4027894.006 307045.600 4919474.910];
+%   v = [-0.0152 0.0191 0.0115];
 %   x2020 = referenceSystem.convertItrf(x2014, "ITRF2014", "ITRF2020", 2020.0);
+%   x = x2014;
 %   [x, v] = referenceSystem.convertItrf(x, "IGS14", "ITRF2020", 2020.0, ...
 %       'Velocity', v);
 %
 % KEYWORDS
-%   ITRF, ITRS, realization, Helmert, datum, IGS, pivot, station coordinates,
-%   plate motion
+%   ITRF, ITRS, ECEF, ECI, realization, Helmert, datum, IGS, pivot, station
+%   coordinates, plate motion
 %
 % See also ITRFPARAMETERS, APPLYHELMERT7, CARTESIANTOGEODETIC.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 06:00 (CEST, UTC+02:00) - session S4, prompt P10
 % -------------------------------------------------------------------------
@@ -127,7 +142,7 @@ function [cartesian, velocity] = convertItrf(cartesian, fromFrame, toFrame, ...
         cartesian double {mustBeReal, mustBeFinite}
         fromFrame (1,1) string
         toFrame (1,1) string
-        epoch double {mustBeReal, mustBeFinite}
+        decimalYear double {mustBeReal, mustBeFinite}
         options.Velocity double {mustBeReal} = zeros(0, 3)
     end
 
@@ -146,11 +161,11 @@ function [cartesian, velocity] = convertItrf(cartesian, fromFrame, toFrame, ...
             mat2str(size(cartesian)), mat2str(size(velocity)));
     end
 
-    epoch = epoch(:);
-    if ~isscalar(epoch) && numel(epoch) ~= nPoint
+    decimalYear = decimalYear(:);
+    if ~isscalar(decimalYear) && numel(decimalYear) ~= nPoint
         error('referenceSystem:convertItrf:epochCountMismatch', ...
-            '%d epochs for %d points: supply one epoch or one per point.', ...
-            numel(epoch), nPoint);
+            ['%d decimal years for %d points: supply one decimal year or one ', ...
+            'per point.'], numel(decimalYear), nPoint);
     end
 
     canonicalFrom = canonicalFrame(fromFrame);
@@ -162,24 +177,24 @@ function [cartesian, velocity] = convertItrf(cartesian, fromFrame, toFrame, ...
         return
     end
 
-    if isscalar(epoch)
+    if isscalar(decimalYear)
         [cartesian, velocity] = convertGroup(cartesian, velocity, ...
-            hasVelocity, canonicalFrom, canonicalTo, epoch);
+            hasVelocity, canonicalFrom, canonicalTo, decimalYear);
         return
     end
 
-    % Per-point epochs: the parameters depend only on the epoch, so each
-    % distinct epoch costs one matrix rather than each point costing one.
-    [uniqueEpoch, ~, groupOfPoint] = unique(epoch);
-    for k = 1:numel(uniqueEpoch)
+    % Per-point years: the parameters depend only on the year, so each
+    % distinct year costs one matrix rather than each point costing one.
+    [uniqueYear, ~, groupOfPoint] = unique(decimalYear);
+    for k = 1:numel(uniqueYear)
         inGroup = groupOfPoint == k;
         if hasVelocity
             [cartesian(inGroup, :), velocity(inGroup, :)] = convertGroup( ...
                 cartesian(inGroup, :), velocity(inGroup, :), true, ...
-                canonicalFrom, canonicalTo, uniqueEpoch(k));
+                canonicalFrom, canonicalTo, uniqueYear(k));
         else
             cartesian(inGroup, :) = convertGroup(cartesian(inGroup, :), ...
-                zeros(0, 3), false, canonicalFrom, canonicalTo, uniqueEpoch(k));
+                zeros(0, 3), false, canonicalFrom, canonicalTo, uniqueYear(k));
         end
     end
 end
@@ -187,45 +202,47 @@ end
 % -------------------------------------------------------------------------
 
 function [cartesian, velocity] = convertGroup(cartesian, velocity, ...
-        hasVelocity, canonicalFrom, canonicalTo, epoch)
-%CONVERTGROUP One realization change for points sharing a single epoch.
+        hasVelocity, canonicalFrom, canonicalTo, decimalYear)
+%CONVERTGROUP One realization change for points sharing a single decimal year.
 
     if ~strcmp(canonicalFrom, "ITRF2020")
         [cartesian, velocity] = applyLeg(cartesian, velocity, hasVelocity, ...
-            canonicalFrom, epoch, true);
+            canonicalFrom, decimalYear, true);
     end
     if ~strcmp(canonicalTo, "ITRF2020")
         [cartesian, velocity] = applyLeg(cartesian, velocity, hasVelocity, ...
-            canonicalTo, epoch, false);
+            canonicalTo, decimalYear, false);
     end
 end
 
 function [cartesian, velocity] = applyLeg(cartesian, velocity, hasVelocity, ...
-        frameName, epoch, inverse)
+        frameName, decimalYear, inverse)
 %APPLYLEG One published transformation, forward from ITRF2020 or back to it.
 
-    parameter = referenceSystem.itrfParameters(frameName);
-    elapsed = epoch - parameter.epoch;
+    frameParameters = referenceSystem.itrfParameters(frameName);
+    elapsed = decimalYear - frameParameters.epoch;
 
-    translation = parameter.translation + parameter.translationRate*elapsed;
-    scale = parameter.scale + parameter.scaleRate*elapsed;
-    rotation = parameter.rotation + parameter.rotationRate*elapsed;
+    translation = frameParameters.translation + ...
+        frameParameters.translationRate*elapsed;
+    scale = frameParameters.scale + frameParameters.scaleRate*elapsed;
+    rotation = frameParameters.rotation + frameParameters.rotationRate*elapsed;
     M = deformation(scale, rotation);
 
     if hasVelocity
-        Mrate = deformation(parameter.scaleRate, parameter.rotationRate);
+        Mrate = deformation(frameParameters.scaleRate, ...
+            frameParameters.rotationRate);
     end
 
     if ~inverse
         if hasVelocity
-            velocity = velocity + parameter.translationRate + ...
+            velocity = velocity + frameParameters.translationRate + ...
                 cartesian*Mrate.' + velocity*M.';
         end
         cartesian = cartesian + translation + cartesian*M.';
     else
         cartesian = (cartesian - translation)/(eye(3) + M).';
         if hasVelocity
-            velocity = (velocity - parameter.translationRate - ...
+            velocity = (velocity - frameParameters.translationRate - ...
                 cartesian*Mrate.')/(eye(3) + M).';
         end
     end
@@ -241,9 +258,9 @@ end
 
 function canonical = canonicalFrame(name)
 %CANONICALFRAME Resolve an IGS alias, validate, and refuse anything else.
-%   A validated registry, not a lookup that passes the unknown through: v1
-%   returned upper(name) for anything it did not recognise, so a typo became a
-%   frame name and failed later, somewhere else (finding m-6).
+%   A validated registry, not a lookup that passes the unknown through: an
+%   earlier version returned upper(name) for anything it did not recognise, so
+%   a typo became a frame name and failed later, somewhere else.
 
     itrfName = ["ITRF2020", "ITRF2014", "ITRF2008", "ITRF2005", "ITRF2000", ...
         "ITRF97", "ITRF96", "ITRF94", "ITRF93", "ITRF92", "ITRF91", ...

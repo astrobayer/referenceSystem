@@ -1,8 +1,8 @@
-function [day, sec] = carryEpoch(day, sec, isLeapBearing)
+function [day, sec] = carryEpoch(day, sec, hasLeapSecondDays)
 %CARRYEPOCH Fold seconds of day into the canonical range, leap-second aware.
 %
-%   [day, sec] = carryEpoch(day, sec, isLeapBearing) moves whole days between
-%   sec and day so that sec ends in [0, 86400) - or in [0, 86401) on a UTC day
+%   [day, sec] = carryEpoch(day, sec, hasLeapSecondDays) moves whole days
+%   between sec and day so that sec ends in [0, 86400) - or in [0, 86401) on a UTC day
 %   that ends in a positive leap second - and returns the pair unchanged in
 %   every other respect.
 %
@@ -16,21 +16,23 @@ function [day, sec] = carryEpoch(day, sec, isLeapBearing)
 %
 %   IT VALIDATES NOTHING AND MUST NOT BE CALLED WITH UNCHECKED INPUT. day must
 %   already be an integer-valued Nx1 double, sec an Nx1 double of the same
-%   length, and isLeapBearing a logical scalar that is true only for UTC. A
+%   length, and hasLeapSecondDays a logical scalar that is true only for UTC. A
 %   caller that cannot guarantee those calls normalizeEpoch instead.
 %
 % INPUT ARGUMENTS
-%   Name            Size   Type      Units  Description
-%   ----            ----   ----      -----  -----------
-%   day             Nx1    double    d      Integer day number, MJD at 0h of
-%                                           the scale. Not checked.
-%   sec             Nx1    double    s      Seconds since 0h of that day, any
-%                                           value within one day either side
-%                                           for a leap-bearing scale. Not
-%                                           checked.
-%   isLeapBearing   1x1    logical   -      True for UTC and for nothing else.
-%                                           A wrong value here is a silent
-%                                           one-second error; see METHOD.
+%   Name                Size   Type      Units  Description
+%   ----                ----   ----      -----  -----------
+%   day                 Nx1    double    d      Integer day number, MJD at 0h
+%                                               of the scale. Not checked.
+%   sec                 Nx1    double    s      Seconds since 0h of that day,
+%                                               any value within one day
+%                                               either side for UTC. Not
+%                                               checked.
+%   hasLeapSecondDays   1x1    logical   -      True when a day of the scale
+%                                               may be 86401 s long: UTC and
+%                                               nothing else. A wrong value is
+%                                               a silent one-second error; see
+%                                               METHOD.
 %
 % OUTPUT ARGUMENTS
 %   Name   Size   Type     Units  Description
@@ -55,20 +57,21 @@ function [day, sec] = carryEpoch(day, sec, isLeapBearing)
 %   THE FLAG IS DERIVED BY THE CALLER AND NEVER GUESSED HERE. Both callers
 %   take it from a comparison of the canonical scale name against "UTC":
 %   normalizeEpoch after the registry lookup it already made, convertTimeScale
-%   at a site where the scale is a literal in the source. Passing it in rather than looking it up is the whole point:
-%   the registry lookup was 2.84 us of an 8.13 us normalizeEpoch call, made
-%   seventeen times per single-epoch rotation, and twelve of those seventeen
-%   were re-deriving what the caller already knew (prompt P28b).
+%   at a site where the scale is a literal in the source. Passing it in rather
+%   than looking it up is the whole point: the registry lookup was 2.84 us of
+%   an 8.13 us normalizeEpoch call, made seventeen times per single-epoch
+%   rotation, and twelve of those seventeen were re-deriving what the caller
+%   already knew (prompt P28b).
 %
 %   GLONASS is UTC advanced by three hours, so a leap second falls in the middle
 %   of a GLONASS day rather than at its end and has no distinct representation
 %   in the day-and-second form. GLONASS is therefore carried as a uniform scale
 %   and convertTimeScale refuses to produce a GLONASS epoch inside a leap
-%   second. Callers must pass isLeapBearing = false for it. That is NOT the
-%   registry's isLeapBearing field, which timeScale sets true for GLONASS
-%   because a GLONASS interval can span an inserted second (addSeconds
-%   refuses one): the flag here means "a UTC day may be 86401 s long", and
-%   only UTC has such days.
+%   second. Callers must pass hasLeapSecondDays = false for it. The flag is
+%   therefore narrower than the registry's isLeapBearing field, which
+%   timeScale sets true for GLONASS as well, because a GLONASS interval can
+%   span an inserted second (addSeconds refuses one): hasLeapSecondDays means
+%   "a day of this scale may be 86401 s long", and only UTC has such days.
 %
 % ACCURACY
 %   Exact. No rounding is introduced beyond that already present in the inputs,
@@ -79,7 +82,7 @@ function [day, sec] = carryEpoch(day, sec, isLeapBearing)
 %
 %   THE IDENTIFIER DELIBERATELY NAMES normalizeEpoch AND NOT THIS FUNCTION. It
 %   is the identifier this condition has always raised, it is the one the help
-%   of normalizeEpoch and convertTimeScale documents, and a package-private
+%   of normalizeEpoch and addSeconds documents, and a package-private
 %   function is not a name a caller can act on. Moving the check here must not
 %   change what a caller catches.
 %
@@ -98,14 +101,14 @@ function [day, sec] = carryEpoch(day, sec, isLeapBearing)
 % See also NORMALIZEEPOCH, CONVERTTIMESCALE, LEAPSECONDTABLE.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-28 11:20 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
     secondsPerDay = referenceSystem.iersConstants().secondsPerDay;
 
-    if isLeapBearing
+    if hasLeapSecondDays
         [day, sec] = localCarryUtc(day, sec, secondsPerDay);
         return
     end
@@ -144,16 +147,16 @@ function [day, sec] = localCarryUtc(day, sec, secondsPerDay)
     end
 
     leapTable = referenceSystem.leapSecondTable('list');
-    changeDay = leapTable.mjd;
+    stepDay = leapTable.stepDay;
     % The first row is the initial TAI-UTC offset at 1972-01-01, not an
     % inserted second, so its step is zero.
     stepSize = [0; diff(leapTable.deltaAt)];
 
     for pass = 1:2
-        over = sec >= secondsPerDay + localLeapAtEndOfDay(day, changeDay, stepSize);
+        over = sec >= secondsPerDay + localLeapAtEndOfDay(day, stepDay, stepSize);
         if any(over)
             sec(over) = sec(over) - secondsPerDay - ...
-                localLeapAtEndOfDay(day(over), changeDay, stepSize);
+                localLeapAtEndOfDay(day(over), stepDay, stepSize);
             day(over) = day(over) + 1;
         end
 
@@ -161,7 +164,7 @@ function [day, sec] = localCarryUtc(day, sec, secondsPerDay)
         if any(under)
             day(under) = day(under) - 1;
             sec(under) = sec(under) + secondsPerDay + ...
-                localLeapAtEndOfDay(day(under), changeDay, stepSize);
+                localLeapAtEndOfDay(day(under), stepDay, stepSize);
         end
 
         if ~any(over) && ~any(under)
@@ -170,12 +173,12 @@ function [day, sec] = localCarryUtc(day, sec, secondsPerDay)
     end
 end
 
-function leap = localLeapAtEndOfDay(day, changeDay, stepSize)
+function leap = localLeapAtEndOfDay(day, stepDay, stepSize)
 %LOCALLEAPATENDOFDAY Seconds inserted at the end of each given UTC day.
 %   A step recorded at change day d takes effect at 0h of d, so it is the
 %   second inserted at the end of day d-1.
     leap = zeros(size(day));
-    for k = 1:numel(changeDay)
-        leap(day == changeDay(k) - 1) = stepSize(k);
+    for k = 1:numel(stepDay)
+        leap(day == stepDay(k) - 1) = stepSize(k);
     end
 end

@@ -1,17 +1,18 @@
-function npb = equinoxNutationMatrix(epoch)
-%EQUINOXNUTATIONMATRIX Classical nutation-precession-bias matrix, IAU 2006/2000A.
+function npb = rotationGcrsToTrueOfDate(epochTt)
+%ROTATIONGCRSTOTRUEOFDATE Bias-precession-nutation matrix GCRS to true of date, IAU 2006/2000A.
 %
-%   npb = equinoxNutationMatrix(epochTt)
+%   npb = rotationGcrsToTrueOfDate(epochTt)
 %
 %   Returns the equinox-based rotation from the GCRS to the true equatorial
-%   system of date. This is the classical counterpart of the CIO-based
-%   rotationGcrsToCirs, and it exists as a VALIDATION ASSET rather than as an
-%   alternative transformation path.
+%   system of date: frame bias, precession and nutation in one matrix. This
+%   is the classical counterpart of the CIO-based rotationGcrsToCirs, and it
+%   exists as a VALIDATION ASSET rather than as an alternative transformation
+%   path.
 %
 % INPUT ARGUMENTS
-%   Name    Size   Type     Units  Description
-%   ----    ----   ----     -----  -----------
-%   epoch   1x1    struct   -      Epoch struct, N entries, scale TT.
+%   Name     Size   Type     Units  Description
+%   ----     ----   ----     -----  -----------
+%   epochTt  1x1    struct   -      Epoch struct, N entries, scale TT.
 %
 % OUTPUT ARGUMENTS
 %   Name   Size     Type     Units  Description
@@ -21,6 +22,8 @@ function npb = equinoxNutationMatrix(epoch)
 %                                   is 3x3.
 %
 % METHOD
+%   GCRS is the celestial frame commonly called ECI.
+%
 %   SOFA iauPnm06a, unmodified: frame bias, IAU 2006 precession and IAU 2000A
 %   nutation composed into one matrix.
 %
@@ -63,8 +66,8 @@ function npb = equinoxNutationMatrix(epoch)
 %   Orthogonality better than 1.1e-16 in max |npb'npb - I|.
 %
 % ERRORS
-%   referenceSystem:equinoxNutationMatrix:wrongScale
-%   referenceSystem:equinoxNutationMatrix:gatewayMissing
+%   referenceSystem:rotationGcrsToTrueOfDate:wrongScale
+%   referenceSystem:rotationGcrsToTrueOfDate:gatewayMissing
 %
 % REFERENCES
 %   IERS Conventions (2010), IERS Technical Note 36, Ch. 5.4.5 and 5.5.7.
@@ -73,37 +76,38 @@ function npb = equinoxNutationMatrix(epoch)
 %
 % EXAMPLE
 %   tt = referenceSystem.daySecondToEpoch([54195 43265.184], "TT");
-%   npb = referenceSystem.equinoxNutationMatrix(tt);
+%   npb = referenceSystem.rotationGcrsToTrueOfDate(tt);
 %   assert(norm(npb' * npb - eye(3)) < 1e-15);
 %
 % KEYWORDS
-%   nutation, precession, frame bias, equinox, NPB, cross-check, SOFA
+%   nutation, precession, frame bias, equinox, NPB, cross-check, SOFA, GCRS,
+%   ECI
 %
 % See also ROTATIONGCRSTOCIRS, GREENWICHSIDEREALTIME, ROTATIONITRSTOGCRS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-25 23:00 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
     arguments
-        epoch (1,1) struct
+        epochTt (1,1) struct
     end
 
-    epoch = referenceSystem.normalizeEpoch(epoch);
-    if epoch.scale ~= "TT"
-        error('referenceSystem:equinoxNutationMatrix:wrongScale', ...
+    epochTt = referenceSystem.normalizeEpoch(epochTt);
+    if epochTt.scale ~= "TT"
+        error('referenceSystem:rotationGcrsToTrueOfDate:wrongScale', ...
             ['Precession and nutation are functions of TT and this epoch ', ...
             'is %s. Convert it deliberately with convertTimeScale.'], ...
-            epoch.scale);
+            epochTt.scale);
     end
 
     try
-        npb = mexGateway('pnm06a', epoch.day, epoch.sec);
+        npb = mexGateway('pnm06a', epochTt.day, epochTt.sec);
     catch cause
         if strcmp(cause.identifier, 'MATLAB:UndefinedFunction')
-            error('referenceSystem:equinoxNutationMatrix:gatewayMissing', ...
+            error('referenceSystem:rotationGcrsToTrueOfDate:gatewayMissing', ...
                 ['The nutation series is evaluated in C through the MEX ', ...
                 'gateway, which is not built. Run referenceSystem.buildMex ', ...
                 'once.']);

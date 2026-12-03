@@ -2,7 +2,7 @@
 % A station coordinate is meaningless without its realization and its epoch.
 % This example moves one between two of them and shows what each step is worth.
 %
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 23:05 (CEST, UTC+02:00)
 
@@ -42,6 +42,14 @@ fprintf('velocity change: %.6f m/yr\n', norm(velocityOut - velocityItrf2008));
 back = referenceSystem.convertItrf(stationItrf2020, "ITRF2020", "ITRF2008", ...
     epochDecimalYear);
 fprintf('round trip closure: %.3e m\n', norm(back - stationItrf2008));
+
+%% Through the dispatcher
+% convertCoordinates routes the same leg and names the decimal year
+% 'DecimalYear', so it cannot be mistaken for an epoch struct. A path that has
+% no realization edge refuses one rather than ignoring it.
+viaDispatcher = referenceSystem.convertCoordinates(stationItrf2008, ...
+    "ITRF2008", "ITRF2020", 'DecimalYear', epochDecimalYear);
+fprintf('dispatcher agrees to %.3e m\n', norm(viaDispatcher - stationItrf2020));
 
 %% And in geodetic coordinates
 % The default ellipsoid is GRS80, the ITRS ellipsoid of IERS Conventions Table

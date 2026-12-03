@@ -7,12 +7,15 @@ function [q, info, convention] = integrateAttitude(initialQuaternion, omega, ...
 %   frame relative to the NAVIGATION frame, RESOLVED IN THE BODY FRAME, tagged
 %   by the N epochs, and returns the 4xN attitude at each of them.
 %
-%   q = integrateAttitude(..., 'Method', "quaternionRk4") integrates the
+%   q = integrateAttitude(..., 'Method', "rungeKutta4") integrates the
 %   quaternion differential equation instead of exponentiating a rotation
 %   vector. See ACCURACY: on a sampled rate series the two agree closely, and
 %   the reason is worth reading before choosing.
 %
 %   [q, info] = integrateAttitude(...) also returns what the integration did.
+%
+%   [q, info, convention] = integrateAttitude(...) also returns the convention
+%   used.
 %
 % INPUT ARGUMENTS
 %   Name                Size   Type     Units  Description
@@ -27,17 +30,18 @@ function [q, info, convention] = integrateAttitude(initialQuaternion, omega, ...
 %                                              spacing need not be uniform.
 %
 % OPTIONAL NAME-VALUE ARGUMENTS
-%   Name              Size   Type     Default                Description
-%   ----              ----   ----     -------                -----------
-%   Method            1x1    string   "rotationVector"       "rotationVector"
-%                                                            or "quaternionRk4".
-%   Convention        1x1    struct   attitudeConvention()   .quaternion is read.
-%   ConingCorrection  1x1    logical  true                   Include the coning
-%                                                            term. False is for
-%                                                            demonstrating its
-%                                                            effect, not for use.
-%   RenormalizeEvery  1x1    double   1                      Steps between
-%                                                            renormalisations.
+%   Name              Size   Type            Default            Description
+%   ----              ----   ----            -------            -----------
+%   Method            1x1    string          "rotationVector"   "rotationVector"
+%                                                               or "rungeKutta4".
+%   Convention        1x1    string|struct   "geodetic"         .quaternionOrder is
+%                                                               read; see METHOD.
+%   ConingCorrection  1x1    logical         true               Include the coning
+%                                                               term. False is for
+%                                                               demonstrating its
+%                                                               effect, not for use.
+%   RenormalizeEvery  1x1    double          1                  Steps between
+%                                                               renormalisations.
 %
 % OUTPUT ARGUMENTS
 %   Name                  Size   Type     Units  Description
@@ -80,7 +84,7 @@ function [q, info, convention] = integrateAttitude(initialQuaternion, omega, ...
 %   sweeps a cone and successive increments do not commute. Dropping the term
 %   leaves a rectified error that grows linearly with time rather than
 %   averaging out, which is the regime a real IMU sees and the reason a
-%   single-step test of an attitude integrator proves nothing (risk R21).
+%   single-step test of an attitude integrator proves nothing.
 %
 %   RENORMALISATION. Every step by default. The exponential is a unit
 %   quaternion and the product of two unit quaternions is unit, so the norm
@@ -89,6 +93,14 @@ function [q, info, convention] = integrateAttitude(initialQuaternion, omega, ...
 %   because it costs one square root against several trigonometric evaluations
 %   and because a cadence that is tuned is a parameter that can be set wrong.
 %   'RenormalizeEvery' exists so the claim can be tested rather than believed.
+%
+%   THE CONVENTION FIXES THE ROW ORDER AND NOTHING ELSE. The quaternion-to-
+%   matrix map of this toolbox depends on .sense and not on .product, and the
+%   same physical attitude has the same quaternion under every .sense, so the
+%   body-frame increment always joins as q (x) exp(phi) in the Hamilton
+%   product. Under the Shuster product of the "aerospace" preset the same
+%   composition is written exp(phi) (x) q; the numbers are identical, which a
+%   test asserts against the rotation matrices.
 %
 %   TIME. Intervals come from secondsBetween, so its leap-second rule applies
 %   unchanged: a UTC series that CROSSES a leap second is refused rather than
@@ -108,7 +120,7 @@ function [q, info, convention] = integrateAttitude(initialQuaternion, omega, ...
 %       method                          error [rad]   drift [arcsec/h]
 %       ------                          -----------   ----------------
 %       rotationVector                  8.85e-06      65.7
-%       quaternionRk4                   8.85e-06      65.7
+%       rungeKutta4                     8.85e-06      65.7
 %       rotationVector, coning dropped  1.77e-05      131.4
 %
 %   THE HEADLINE FIGURE IS NOT THE INTERESTING ONE, AND QUOTING IT ALONE WOULD
@@ -152,7 +164,10 @@ function [q, info, convention] = integrateAttitude(initialQuaternion, omega, ...
 %   referenceSystem:integrateAttitude:wrongVelocitySize
 %   referenceSystem:integrateAttitude:sizeMismatch
 %   referenceSystem:integrateAttitude:tooFewSamples
-%   referenceSystem:integrateAttitude:samplesNotIncreasing
+%   referenceSystem:integrateAttitude:epochsNotIncreasing
+%   referenceSystem:addSeconds:leapSecondCrossed
+%       Raised on this function's behalf for a leap-bearing scale whose span
+%       crosses a leap second.
 %
 % REFERENCES
 %   J. E. Bortz (1971), A New Mathematical Formulation for Strapdown Inertial
@@ -165,16 +180,17 @@ function [q, info, convention] = integrateAttitude(initialQuaternion, omega, ...
 % EXAMPLE
 %   t = referenceSystem.daySecondToEpoch([repmat(60310, 1001, 1), ...
 %       (0:1000)'*0.01], "TAI");
+%   gyroRate = repmat([0; 0; 0.01], 1, 1001);       % 0.01 rad/s about z
 %   q = referenceSystem.integrateAttitude([1; 0; 0; 0], gyroRate, t);
 %
 % KEYWORDS
 %   strapdown, attitude, gyro, coning, rotation vector, quaternion, IMU,
 %   inertial navigation, propagation
 %
-% See also ANGULARVELOCITYTOROTATIONRATE, INTERPOLATEQUATERNIONS, ROTATIONNAVTOBODY.
+% See also ANGULARVELOCITYTOROTATIONRATE, INTERPOLATEQUATERNIONS, ROTATIONNAVIGATIONTOBODY.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 22:25 (CEST, UTC+02:00) - session S5, prompt P26
 % -------------------------------------------------------------------------
@@ -184,15 +200,14 @@ function [q, info, convention] = integrateAttitude(initialQuaternion, omega, ...
         omega double {mustBeReal, mustBeFinite}
         epoch (1,1) struct
         options.Method (1,1) string {mustBeMember(options.Method, ...
-            ["rotationVector", "quaternionRk4"])} = "rotationVector"
-        options.Convention (1,1) struct = referenceSystem.attitudeConvention()
+            ["rotationVector", "rungeKutta4"])} = "rotationVector"
+        options.Convention = "geodetic"
         options.ConingCorrection (1,1) logical = true
         options.RenormalizeEvery (1,1) double {mustBeInteger, ...
             mustBeGreaterThanOrEqual(options.RenormalizeEvery, 1)} = 1
     end
 
     convention = referenceSystem.attitudeConvention(options.Convention);
-    internalConvention = referenceSystem.attitudeConvention();
 
     if ~isequal(size(initialQuaternion), [4 1])
         error('referenceSystem:integrateAttitude:wrongQuaternionSize', ...
@@ -220,23 +235,8 @@ function [q, info, convention] = integrateAttitude(initialQuaternion, omega, ...
     end
     firstEpoch.day = firstEpoch.day(1);
     firstEpoch.sec = firstEpoch.sec(1);
-    sampleTime = reshape(referenceSystem.secondsBetween(firstEpoch, epoch), 1, []);
-
-    step = diff(sampleTime);
-    if any(step <= 0)
-        bad = find(step <= 0, 1);
-        error('referenceSystem:integrateAttitude:samplesNotIncreasing', ...
-            ['Sample epochs must be strictly increasing; sample %d is ', ...
-            '%.9f s and sample %d is %.9f s after the first.'], bad, ...
-            sampleTime(bad), bad+1, sampleTime(bad+1));
-    end
-
-    startQuaternion = initialQuaternion;
-    if strcmp(convention.quaternion, "scalarLast")
-        startQuaternion = startQuaternion([4 1 2 3]);
-    end
-    startQuaternion = referenceSystem.normalizeQuaternion(startQuaternion, ...
-        'Convention', internalConvention);
+    [startQuaternion, step] = prepareAttitudePropagation(initialQuaternion, ...
+        epoch, firstEpoch, convention, "integrateAttitude");
 
     rateBefore = omega(:, 1:end-1);
     rateAfter = omega(:, 2:end);
@@ -273,13 +273,13 @@ function [q, info, convention] = integrateAttitude(initialQuaternion, omega, ...
         end
     end
 
-    % Sign continuity is a property of the series, not of each step: the
-    % propagation never flips a sign, so any flip would be a defect and is
-    % asserted rather than repaired. The canonical q0 >= 0 form of
-    % normalizeQuaternion is deliberately NOT imposed, for the reason given in
+    % Sign continuity is a property of the series, not of each step: neither
+    % branch ever flips a sign, so the series is continuous by construction
+    % and no check is made. The canonical q0 >= 0 form of normalizeQuaternion
+    % is deliberately NOT imposed, for the reason given in
     % interpolateQuaternions: it would reintroduce a discontinuity at every
     % passage through a 180 degree rotation.
-    if strcmp(convention.quaternion, "scalarLast")
+    if strcmp(convention.quaternionOrder, "scalarLast")
         q = q([2 3 4 1], :);
     end
 
@@ -313,7 +313,7 @@ end
 function qdot = quaternionDerivative(q, omega)
 %QUATERNIONDERIVATIVE The rate 0.5 q (x) [0; omega], body-resolved omega.
 %   The same tangent-vector object as in angularVelocityToRotationRate, and
-%   local for the same reason (decision D73): it is not a rotation product.
+%   local for the same reason: it is not a rotation product.
 
     qdot = 0.5*[-q(2:4).'*omega; q(1)*omega + cross(q(2:4), omega)];
 end

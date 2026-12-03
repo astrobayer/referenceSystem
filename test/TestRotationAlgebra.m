@@ -19,7 +19,7 @@ classdef TestRotationAlgebra < matlab.unittest.TestCase
 %   explicitly; it must never import the package (handover section C.5 rule 4).
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 12:20 (CEST, UTC+02:00)
 % Populated: 2026-07-26 08:10 (CEST, UTC+02:00) by prompt P25
@@ -73,7 +73,7 @@ classdef TestRotationAlgebra < matlab.unittest.TestCase
             testCase.verifyEqual(c.sequence, "ZYX");
             testCase.verifyEqual(c.rotationType, "intrinsic");
             testCase.verifyEqual(c.sense, "frame");
-            testCase.verifyEqual(c.quaternion, "scalarFirst");
+            testCase.verifyEqual(c.quaternionOrder, "scalarFirst");
             testCase.verifyEqual(c.product, "hamilton");
             testCase.verifyEqual(c.localFrame, "ENU");
         end
@@ -82,7 +82,7 @@ classdef TestRotationAlgebra < matlab.unittest.TestCase
             geodetic = referenceSystem.attitudeConvention("geodetic");
             aerospace = referenceSystem.attitudeConvention("aerospace");
 
-            testCase.verifyEqual(aerospace.quaternion, "scalarLast");
+            testCase.verifyEqual(aerospace.quaternionOrder, "scalarLast");
             testCase.verifyEqual(aerospace.product, "shuster");
             testCase.verifyEqual(aerospace.localFrame, "NED");
             testCase.verifyEqual(aerospace.sequence, geodetic.sequence, ...
@@ -156,6 +156,27 @@ classdef TestRotationAlgebra < matlab.unittest.TestCase
                 'referenceSystem:quaternionFromRotation:wrongMatrixSize');
         end
 
+        function quaternionFromRotation_contract_halfTurnSignMatchesNormalize(testCase)
+            % An exact half turn about n = [0.6; -0.8; 0] gives a symmetric R
+            % whose (3,1) and (1,3) entries are exactly zero, so Shepperd's
+            % third branch returns q0 EXACTLY zero and the sign rule needs its
+            % tie-break. The pivot q2 = +0.8 is positive, which leaves
+            % q1 = -0.6 as the first nonzero component. Before the rule was
+            % shared, quaternionFromRotation returned [0; -0.6; 0.8; 0] and
+            % normalizeQuaternion its negative; both must give [0; 0.6; -0.8; 0].
+            n = [0.6; -0.8; 0];
+            R = 2*(n*n') - eye(3);
+
+            q = referenceSystem.quaternionFromRotation(R);
+
+            testCase.verifyEqual(q(1), 0, ...
+                'The case needs an exactly zero scalar part.');
+            testCase.verifyGreaterThan(q(2), 0, ...
+                'At q0 = 0 the first nonzero of q1, q2, q3 must be positive.');
+            testCase.verifyEqual(q, referenceSystem.normalizeQuaternion(q), ...
+                'AbsTol', 1e-15);
+        end
+
         function rotationFromQuaternion_contract_rejectsAZeroQuaternion(testCase)
             testCase.verifyError(@() ...
                 referenceSystem.rotationFromQuaternion(zeros(4, 1)), ...
@@ -214,6 +235,92 @@ classdef TestRotationAlgebra < matlab.unittest.TestCase
             testCase.verifyError(@() ...
                 referenceSystem.rotationFromAxisAngle([0; 0; 0], 1.0), ...
                 'referenceSystem:rotationFromAxisAngle:zeroAxis');
+        end
+
+        function rotationFromAxisAngle_contract_rejectsAMatrixOfAngles(testCase)
+            % 7.0.0. A 2x2 angle array used to be flattened silently into four
+            % angles, so a caller's layout error became four rotations. Fails
+            % on 6.x, which returned a 3x3x4 result.
+            testCase.verifyError(@() referenceSystem.rotationFromAxisAngle( ...
+                [0; 0; 1], [0.1 0.2; 0.3 0.4]), ...
+                'referenceSystem:rotationFromAxisAngle:wrongAngleSize');
+        end
+
+        function attitudeConvention_contract_presetNameEqualsItsStruct(testCase)
+            % 7.0.0. Every 'Convention' option takes a preset name as well as
+            % the struct, and routes either through attitudeConvention once.
+            % The two spellings must give bit-identical results and return
+            % the same convention. Fails on 6.x, whose options accepted a
+            % struct only.
+            preset = referenceSystem.attitudeConvention("aerospace");
+            R = TestRotationAlgebra.EulerRotation;
+
+            [byName, nameConvention] = referenceSystem.quaternionFromRotation(R, ...
+                'Convention', "aerospace");
+            [byStruct, structConvention] = referenceSystem.quaternionFromRotation( ...
+                R, 'Convention', preset);
+            testCase.verifyTrue(isequal(byName, byStruct), 'quaternionFromRotation');
+            testCase.verifyEqual(nameConvention, structConvention);
+
+            testCase.verifyTrue(isequal( ...
+                referenceSystem.rotationFromEulerSequence([0.1; 0.2; 0.3], ...
+                'Convention', "aerospace"), ...
+                referenceSystem.rotationFromEulerSequence([0.1; 0.2; 0.3], ...
+                'Convention', preset)), 'rotationFromEulerSequence');
+            testCase.verifyTrue(isequal( ...
+                referenceSystem.multiplyQuaternions(byName, byName, ...
+                'Convention', "aerospace"), ...
+                referenceSystem.multiplyQuaternions(byName, byName, ...
+                'Convention', preset)), 'multiplyQuaternions');
+            testCase.verifyTrue(isequal( ...
+                referenceSystem.angularVelocityToRotationRate(R, [1e-3; 2e-3; 3e-3], ...
+                'Convention', "aerospace"), ...
+                referenceSystem.angularVelocityToRotationRate(R, [1e-3; 2e-3; 3e-3], ...
+                'Convention', preset)), 'angularVelocityToRotationRate');
+        end
+
+        function rotationX_contract_everyConstructorReturnsItsConventionLast(testCase)
+            % 7.0.0. The elementary, Euler-sequence and roll-pitch-yaw
+            % builders now return the convention they used as their last
+            % output, as the quaternion and axis-angle builders already did.
+            % Fails on 6.x, where each had a single output.
+            preset = referenceSystem.attitudeConvention("aerospace");
+            angles = [0.1; 0.2; 0.3];
+
+            [~, cX] = referenceSystem.rotationX(0.3, 'Convention', "aerospace");
+            [~, cY] = referenceSystem.rotationY(0.3, 'Convention', "aerospace");
+            [~, cZ] = referenceSystem.rotationZ(0.3, 'Convention', "aerospace");
+            [~, cEuler] = referenceSystem.rotationFromEulerSequence(angles, ...
+                'Convention', "aerospace");
+            [~, cRpy] = referenceSystem.rotationFromRollPitchYaw(angles, ...
+                'Convention', "aerospace");
+
+            testCase.verifyEqual(cX, preset, 'rotationX');
+            testCase.verifyEqual(cY, preset, 'rotationY');
+            testCase.verifyEqual(cZ, preset, 'rotationZ');
+            testCase.verifyEqual(cEuler, preset, 'rotationFromEulerSequence');
+            testCase.verifyEqual(cRpy, preset, 'rotationFromRollPitchYaw');
+        end
+
+        function multiplyQuaternions_contract_mismatchNamesBothSources(testCase)
+            % 7.0.0. The refusal names which two sources disagree, so a call
+            % with a 'Convention' option and two tagged operands says which
+            % one to convert.
+            [qa, geodetic] = referenceSystem.quaternionFromRotation( ...
+                TestRotationAlgebra.EulerRotation);
+            first = struct('quaternion', qa, 'convention', geodetic);
+            failure = MException.empty;
+            try
+                referenceSystem.multiplyQuaternions(first, qa, ...
+                    'Convention', "aerospace");
+            catch caught
+                failure = caught;
+            end
+            testCase.assertNotEmpty(failure, 'No error was raised at all.');
+            testCase.verifyEqual(failure.identifier, ...
+                'referenceSystem:multiplyQuaternions:conventionMismatch');
+            testCase.verifyTrue(contains(failure.message, "'Convention' option") ...
+                && contains(failure.message, "operand first"), failure.message);
         end
 
     end
@@ -631,7 +738,7 @@ classdef TestRotationAlgebra < matlab.unittest.TestCase
             [~, c] = referenceSystem.quaternionFromRotation(eye(3), ...
                 'Convention', referenceSystem.attitudeConvention("aerospace"));
 
-            testCase.verifyEqual(c.quaternion, "scalarLast");
+            testCase.verifyEqual(c.quaternionOrder, "scalarLast");
         end
 
     end

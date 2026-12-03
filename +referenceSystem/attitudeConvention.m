@@ -5,13 +5,14 @@ function convention = attitudeConvention(specification)
 %   Hamilton quaternions, ENU local frame, frame (passive) rotations and the
 %   intrinsic ZYX Euler sequence.
 %
-%   convention = attitudeConvention(presetName) returns a named preset,
-%   "geodetic" or "aerospace".
+%   convention = attitudeConvention(specification), with specification a
+%   preset name, returns that preset: "geodetic" or "aerospace".
 %
-%   convention = attitudeConvention(userStruct) validates a struct the caller
-%   built and returns it in canonical form. Any unknown field, any missing
-%   field and any unknown value is an error; nothing is silently ignored and
-%   nothing is silently filled in.
+%   convention = attitudeConvention(specification), with specification a struct
+%   the caller built, validates it and returns it in canonical form. Any
+%   unknown field, any unknown value and any missing field other than .source
+%   is an error; nothing is silently ignored. The one field filled in when
+%   absent is .source, the free-text provenance, which becomes "user struct".
 %
 % INPUT ARGUMENTS
 %   Name            Size   Type            Units  Description
@@ -19,44 +20,46 @@ function convention = attitudeConvention(specification)
 %   specification   1x1    string|struct   -      Preset name or a convention
 %                                                 struct to validate. A char row
 %                                                 vector is accepted for the
-%                                                 name and converted.
+%                                                 name and converted. Optional;
+%                                                 default "geodetic".
 %
 % OUTPUT ARGUMENTS
-%   Name             Size   Type     Units  Description
-%   ----             ----   ----     -----  -----------
-%   convention       1x1    struct   -      Validated convention.
-%   .sequence        1x1    string   -      Euler sequence, one of the twelve
-%                                           "XYZ".."ZYZ", or "" where none
-%                                           applies.
-%   .rotationType    1x1    string   -      "intrinsic" (body-fixed axes) or
-%                                           "extrinsic" (space-fixed axes).
-%   .sense           1x1    string   -      "frame" (passive, alias) or
-%                                           "vector" (active, alibi).
-%   .quaternion      1x1    string   -      "scalarFirst" [q0 q1 q2 q3] or
-%                                           "scalarLast" [q1 q2 q3 q0].
-%   .product         1x1    string   -      "hamilton" or "shuster".
-%   .localFrame      1x1    string   -      "ENU", "NED" or "none".
-%   .source          1x1    string   -      Provenance, free text.
+%   Name                Size   Type     Units  Description
+%   ----                ----   ----     -----  -----------
+%   convention          1x1    struct   -      Validated convention.
+%   .sequence           1x1    string   -      Euler sequence, one of the twelve
+%                                              "XYZ".."ZYZ", or "" where none
+%                                              applies.
+%   .rotationType       1x1    string   -      "intrinsic" (body-fixed axes) or
+%                                              "extrinsic" (space-fixed axes).
+%   .sense              1x1    string   -      "frame" (passive, alias) or
+%                                              "vector" (active, alibi).
+%   .quaternionOrder    1x1    string   -      "scalarFirst" [q0 q1 q2 q3] or
+%                                              "scalarLast" [q1 q2 q3 q0].
+%   .product            1x1    string   -      "hamilton" or "shuster".
+%   .localFrame         1x1    string   -      "ENU", "NED" or "none".
+%   .source             1x1    string   -      Provenance, free text. The only
+%                                              optional field of a user struct;
+%                                              "user struct" when absent.
 %
 % METHOD
 %   Navigation and geodesy disagree on every line of that table, and every
 %   wrong combination produces a matrix that is still orthogonal, still of unit
 %   determinant, and still round trips through its own inverse. There is no
 %   runtime symptom. The error appears only when the result meets somebody
-%   else's data, which is finding C-2's failure mode exactly, and it is why the
-%   convention is a struct carried with the data rather than ten name-value
-%   flags spread over the call sites.
+%   else's data, and that is why the convention is a struct carried with the
+%   data rather than ten name-value flags spread over the call sites.
 %
 %   The two presets:
 %
-%     field          geodetic (default)   aerospace
-%     -----          ------------------   ---------
-%     sequence       ZYX                  ZYX
-%     rotationType   intrinsic            intrinsic
-%     sense          frame                frame
-%     quaternion     scalarFirst          scalarLast
-%     product        hamilton             shuster
-%     localFrame     ENU                  NED
+%     field             geodetic (default)   aerospace
+%     -----             ------------------   ---------
+%     sequence          ZYX                  ZYX
+%     rotationType      intrinsic            intrinsic
+%     sense             frame                frame
+%     quaternionOrder   scalarFirst          scalarLast
+%     product           hamilton             shuster
+%     localFrame        ENU                  NED
 %
 %   The geodetic default agrees with SOFA's matrix conventions, with the
 %   GRACE-FO SCA1B quaternion convention and with the rest of this toolbox.
@@ -64,10 +67,18 @@ function convention = attitudeConvention(specification)
 %   choice wherever roll, pitch and yaw are meant, and naming a sequence at all
 %   is meaningless without one.
 %
-%   THE DEFAULT IS A DEFAULT, NEVER AN ASSUMPTION. Every function that returns
-%   a rotation object records the convention it used; every function that
-%   consumes one reads it. Functions taking two rotation objects compare their
-%   conventions and error on a mismatch rather than composing across it.
+%   THE DEFAULT IS A DEFAULT, NEVER AN ASSUMPTION. Every function that
+%   consumes a rotation object reads the convention it is given rather than
+%   assuming one, and takes it as either a preset name or a struct: each
+%   passes its 'Convention' option through this function once, at the top, so
+%   "aerospace" and attitudeConvention("aerospace") give identical results.
+%   Every rotation-algebra function that builds or converts a rotation object
+%   - the elementary rotations, the Euler-sequence, roll-pitch-yaw, axis-angle
+%   and quaternion builders and extractors - also returns the convention it
+%   used, as its LAST output (inside info for the Euler extractors), so that it
+%   can travel with the result. multiplyQuaternions, the function that takes
+%   two rotation objects, compares their conventions and errors on a mismatch
+%   rather than composing across it.
 %
 %   Validation is exhaustive in MATLAB. The scan for unknown fields uses
 %   fieldnames and is therefore guarded by coder.target, so it is eliminated
@@ -97,6 +108,7 @@ function convention = attitudeConvention(specification)
 %
 % EXAMPLE
 %   c = referenceSystem.attitudeConvention();
+%   R = referenceSystem.rotationZ(deg2rad(30));
 %   q = referenceSystem.quaternionFromRotation(R, 'Convention', c);
 %   navigationConvention = referenceSystem.attitudeConvention("aerospace");
 %
@@ -107,7 +119,7 @@ function convention = attitudeConvention(specification)
 % See also QUATERNIONFROMROTATION, ROTATIONFROMEULERSEQUENCE, MULTIPLYQUATERNIONS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 02:05 (CEST, UTC+02:00) - session S4, prompt P25
 % -------------------------------------------------------------------------
@@ -153,14 +165,14 @@ end
 % -------------------------------------------------------------------------
 
 function convention = buildConvention(sequence, rotationType, sense, ...
-        quaternion, product, localFrame, source)
+        quaternionOrder, product, localFrame, source)
 %BUILDCONVENTION Assemble the struct in its canonical field order.
 
     convention = struct( ...
         'sequence', sequence, ...
         'rotationType', rotationType, ...
         'sense', sense, ...
-        'quaternion', quaternion, ...
+        'quaternionOrder', quaternionOrder, ...
         'product', product, ...
         'localFrame', localFrame, ...
         'source', source);
@@ -175,7 +187,7 @@ function convention = validateConvention(candidate)
             mat2str(size(candidate)));
     end
 
-    knownField = ["sequence", "rotationType", "sense", "quaternion", ...
+    knownField = ["sequence", "rotationType", "sense", "quaternionOrder", ...
         "product", "localFrame", "source"];
 
     % fieldnames is a compile-time constant under codegen but the set
@@ -197,7 +209,7 @@ function convention = validateConvention(candidate)
     requireField(candidate, "sequence");
     requireField(candidate, "rotationType");
     requireField(candidate, "sense");
-    requireField(candidate, "quaternion");
+    requireField(candidate, "quaternionOrder");
     requireField(candidate, "product");
     requireField(candidate, "localFrame");
 
@@ -207,7 +219,7 @@ function convention = validateConvention(candidate)
     rotationType = checkValue(candidate.rotationType, "rotationType", ...
         ["intrinsic", "extrinsic"]);
     sense = checkValue(candidate.sense, "sense", ["frame", "vector"]);
-    quaternion = checkValue(candidate.quaternion, "quaternion", ...
+    quaternionOrder = checkValue(candidate.quaternionOrder, "quaternionOrder", ...
         ["scalarFirst", "scalarLast"]);
     product = checkValue(candidate.product, "product", ["hamilton", "shuster"]);
     localFrame = checkValue(candidate.localFrame, "localFrame", ...
@@ -219,8 +231,8 @@ function convention = validateConvention(candidate)
         source = "user struct";
     end
 
-    convention = buildConvention(sequence, rotationType, sense, quaternion, ...
-        product, localFrame, source);
+    convention = buildConvention(sequence, rotationType, sense, ...
+        quaternionOrder, product, localFrame, source);
 end
 
 function requireField(candidate, name)
@@ -228,10 +240,11 @@ function requireField(candidate, name)
 
     if ~isfield(candidate, name)
         error('referenceSystem:attitudeConvention:missingField', ...
-            ['The convention has no field "%s". Every field is required, ', ...
-            'because a field filled in silently is an assumption the caller ', ...
-            'never made. Start from referenceSystem.attitudeConvention() and ', ...
-            'change what you need.'], name);
+            ['The convention has no field "%s". Every field except .source ', ...
+            'is required, because a field filled in silently is an ', ...
+            'assumption the caller never made. Start from ', ...
+            'referenceSystem.attitudeConvention() and change what you need.'], ...
+            name);
     end
 end
 

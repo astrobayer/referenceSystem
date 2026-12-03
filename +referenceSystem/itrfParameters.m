@@ -9,7 +9,8 @@ function itrfInfo = itrfParameters(name)
 %
 %   Supported names, case sensitive: "ITRF2014", "ITRF2008", "ITRF2005",
 %   "ITRF2000", "ITRF97", "ITRF96", "ITRF94", "ITRF93", "ITRF92", "ITRF91",
-%   "ITRF90", "ITRF89", "ITRF88".
+%   "ITRF90", "ITRF89", "ITRF88". The match is exact: no IGS aliases and no
+%   change of case, unlike convertItrf, which accepts both.
 %
 % INPUT ARGUMENTS
 %   Name   Size   Type     Units  Description
@@ -26,7 +27,8 @@ function itrfInfo = itrfParameters(name)
 %                                               parameters, decimal year.
 %   .translation       1x3    double   m        Tx, Ty, Tz at .epoch.
 %   .translationRate   1x3    double   m/year   Their rates.
-%   .scale             1x1    double   1        Scale factor D at .epoch,
+%   .scale             1x1    double   1        Scale correction D at
+%                                               .epoch (model 1 + D),
 %                                               dimensionless, NOT ppb.
 %   .scaleRate         1x1    double   1/year   Its rate.
 %   .rotation          1x3    double   rad      Rx, Ry, Rz at .epoch.
@@ -36,10 +38,16 @@ function itrfInfo = itrfParameters(name)
 %   .sourceUrl         1x1    string   -        Where the table was fetched from.
 %   .retrieved         1x1    string   -        Date it was fetched and checked.
 %
-%   For name = "list" the output is a 13x12 table with the same variables, the
-%   vector quantities split into their three components.
+%   For name = "list" the output is a 13x8 table with variables name, epoch,
+%   translation, translationRate, scale, scaleRate, rotation and rotationRate;
+%   the four vector quantities are 1x3 multi-column variables. convention,
+%   sourceUrl and retrieved are in the table's Properties.UserData.
 %
 % METHOD
+%   The parameters relate realizations of the ITRS, the terrestrial frame
+%   commonly called ECEF; the inertial frame commonly called ECI, the GCRS, is
+%   not involved.
+%
 %   The table is the IGN publication Transfo-ITRF2020_TRFs.txt, transcribed
 %   verbatim and converted to SI once, here, so that nothing downstream ever
 %   sees millimetres, parts per billion or milliarcseconds. The published model
@@ -58,12 +66,12 @@ function itrfInfo = itrfParameters(name)
 %   EPSG registry classifies these same parameters as "Time-dependent Position
 %   Vector transformation" for the same reason. Applying them under the
 %   Coordinate Frame convention reverses all three rotation signs, which for
-%   ITRF93 - the only entry with nonzero rotations - moves a surface point by
-%   about 27 cm. applyHelmert7 therefore requires the convention to be named and
+%   ITRF93 - the entry with the largest rotations, up to 4.33 mas - moves a
+%   surface point by about 27 cm. applyHelmert7 therefore requires the convention to be named and
 %   has no default.
 %
-%   The values were re-fetched from the source URL and compared against the v1
-%   transcription line by line on 2026-07-26: all thirteen rows and all
+%   The values were re-fetched from the source URL and compared against an
+%   earlier transcription line by line on 2026-07-26: all thirteen rows and all
 %   fourteen parameters agree exactly, and the unit conversion is correct. The
 %   published rotations are in units of 0.001 arcsecond, that is milliarcseconds,
 %   which is the one conversion in the table that is easy to lose by a factor of
@@ -100,13 +108,13 @@ function itrfInfo = itrfParameters(name)
 %   allFrames = referenceSystem.itrfParameters("list");
 %
 % KEYWORDS
-%   ITRF, ITRS, Helmert, transformation parameters, realization, IGN, IERS,
-%   position vector, datum
+%   ITRF, ITRS, ECEF, ECI, Helmert, transformation parameters, realization,
+%   IGN, IERS, position vector, datum
 %
 % See also CONVERTITRF, APPLYHELMERT7, ELLIPSOIDPARAMETERS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 05:40 (CEST, UTC+02:00) - session S4, prompt P10
 % -------------------------------------------------------------------------

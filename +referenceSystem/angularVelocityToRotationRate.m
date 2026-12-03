@@ -7,12 +7,16 @@ function [Rdot, qdot, convention] = angularVelocityToRotationRate(R, omega, opti
 %   resolved in is the single most common error in strapdown code, so it is
 %   named here and not left to the reader.
 %
-%   Rdot = angularVelocityToRotationRate(R, omega, 'Resolution', "reference")
-%   takes omega resolved in the navigation frame instead.
+%   Rdot = angularVelocityToRotationRate(R, omega, 'Resolution', "navigation")
+%   takes omega resolved in the navigation frame instead, the frame R maps
+%   FROM.
 %
 %   [Rdot, qdot] = angularVelocityToRotationRate(R, omega) also returns the
 %   quaternion rate of the same motion. It costs one quaternion extraction and
 %   one product, so it is computed only when it is asked for.
+%
+%   [Rdot, qdot, convention] = angularVelocityToRotationRate(...) also returns
+%   the convention used.
 %
 % INPUT ARGUMENTS
 %   Name    Size          Type     Units  Description
@@ -23,13 +27,13 @@ function [Rdot, qdot, convention] = angularVelocityToRotationRate(R, omega, opti
 %                                         single column applies to every page.
 %
 % OPTIONAL NAME-VALUE ARGUMENTS
-%   Name         Size   Type     Default                Description
-%   ----         ----   ----     -------                -----------
-%   Resolution   1x1    string   "body"                 "body" or "reference":
-%                                                       the frame omega is
-%                                                       resolved in.
-%   Convention   1x1    struct   attitudeConvention()   .sense and .quaternion
-%                                                       are read.
+%   Name         Size   Type            Default      Description
+%   ----         ----   ----            -------      -----------
+%   Resolution   1x1    string          "body"       "body" or "navigation":
+%                                                    the frame omega is
+%                                                    resolved in.
+%   Convention   1x1    string|struct   "geodetic"   .sense and .quaternionOrder
+%                                                    are read.
 %
 % OUTPUT ARGUMENTS
 %   Name         Size     Type     Units    Description
@@ -48,11 +52,11 @@ function [Rdot, qdot, convention] = angularVelocityToRotationRate(R, omega, opti
 %       resolution   Rdot            because
 %       ----------   ----            -------
 %       body         -Omega * R      omega is expressed in the frame R maps TO
-%       reference    -R * Omega      [R*w]x = R [w]x R' for a proper rotation
+%       navigation   -R * Omega      [R*w]x = R [w]x R' for a proper rotation
 %
 %   Both satisfy Rdot' * R + R' * Rdot = 0 identically, which is the same
-%   invariant asserted for rotationItrsToGcrs in P9 and the cheapest available
-%   check that omega is resolved in the frame this help text claims.
+%   invariant the test suite asserts for rotationItrsToGcrs and the cheapest
+%   available check that omega is resolved in the frame this help text claims.
 %
 %   THE TWO SENSES DIFFER BY A TRANSPOSE AND NOTHING ELSE. The vector (active)
 %   matrix is the transpose of the frame one, so its derivative is the transpose
@@ -66,11 +70,12 @@ function [Rdot, qdot, convention] = angularVelocityToRotationRate(R, omega, opti
 %
 %       qdot = 0.5 * q (x) [0; omega]        omega resolved in the body frame
 %
-%   and the quaternion is obtained from quaternionFromRotation and the product
-%   from multiplyQuaternions, never rebuilt here (seam item 5): the quaternion
-%   algebra of this toolbox lives in L4b and L5 consumes it.
+%   and the quaternion is obtained from quaternionFromRotation. The product is
+%   written out locally, because the rate is a tangent vector and not a
+%   rotation: multiplyQuaternions normalises and canonicalises its result,
+%   which is right for a rotation and destroys a rate.
 %
-%   For a reference-resolved omega the quaternion rule becomes
+%   For a navigation-resolved omega the quaternion rule becomes
 %   qdot = 0.5 * [0; omega] (x) q, the operands exchanged, which is the same
 %   left-versus-right distinction as the matrix form above.
 %
@@ -95,7 +100,7 @@ function [Rdot, qdot, convention] = angularVelocityToRotationRate(R, omega, opti
 %   Design Part 1: Attitude Algorithms, J. Guidance 21(1), 19-28.
 %
 % EXAMPLE
-%   R = referenceSystem.rotationNavToBody([0.01; 0.02; 0.03], ...
+%   R = referenceSystem.rotationNavigationToBody([0.01; 0.02; 0.03], ...
 %       'Convention', referenceSystem.attitudeConvention("aerospace"));
 %   Rdot = referenceSystem.angularVelocityToRotationRate(R, [0.1; 0; 0], ...
 %       'Convention', referenceSystem.attitudeConvention("aerospace"));
@@ -104,10 +109,10 @@ function [Rdot, qdot, convention] = angularVelocityToRotationRate(R, omega, opti
 %   strapdown, gyro, angular velocity, kinematics, attitude, rotation rate,
 %   skew symmetric, body frame, navigation frame, IMU
 %
-% See also ANGULARVELOCITYFROMROTATIONRATE, INTEGRATEATTITUDE, ROTATIONNAVTOBODY.
+% See also ANGULARVELOCITYFROMROTATIONRATE, INTEGRATEATTITUDE, ROTATIONNAVIGATIONTOBODY.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 22:15 (CEST, UTC+02:00) - session S5, prompt P26
 % -------------------------------------------------------------------------
@@ -116,8 +121,8 @@ function [Rdot, qdot, convention] = angularVelocityToRotationRate(R, omega, opti
         R double {mustBeReal, mustBeFinite}
         omega double {mustBeReal, mustBeFinite}
         options.Resolution (1,1) string {mustBeMember(options.Resolution, ...
-            ["body", "reference"])} = "body"
-        options.Convention (1,1) struct = referenceSystem.attitudeConvention()
+            ["body", "navigation"])} = "body"
+        options.Convention = "geodetic"
     end
 
     convention = referenceSystem.attitudeConvention(options.Convention);
@@ -130,7 +135,7 @@ function [Rdot, qdot, convention] = angularVelocityToRotationRate(R, omega, opti
         error('referenceSystem:angularVelocityToRotationRate:wrongVelocitySize', ...
             ['omega must be 3xN, one angular velocity per column; it is %s. ', ...
             'A 3x3 array is three angular velocities, never one transposed ', ...
-            'triple (decision D65).'], mat2str(size(omega)));
+            'triple.'], mat2str(size(omega)));
     end
 
     nRotation = size(R, 3);
@@ -180,31 +185,31 @@ function [Rdot, qdot, convention] = angularVelocityToRotationRate(R, omega, opti
     end
 
     q = referenceSystem.quaternionFromRotation(R, 'Convention', convention);
-    if strcmp(convention.quaternion, "scalarLast")
+    if strcmp(convention.quaternionOrder, "scalarLast")
         q = q([4 1 2 3], :);
     end
     if strcmp(options.Resolution, "body")
-        qdot = quaternionRate(q, omega);
+        qdot = bodyResolvedRate(q, omega);
     else
-        qdot = referenceRate(q, omega);
+        qdot = navigationResolvedRate(q, omega);
     end
-    if strcmp(convention.quaternion, "scalarLast")
+    if strcmp(convention.quaternionOrder, "scalarLast")
         qdot = qdot([2 3 4 1], :);
     end
 end
 
 % -------------------------------------------------------------------------
 
-function qdot = quaternionRate(q, omega)
-%QUATERNIONRATE Rate 0.5*q(x)[0;omega], scalar first, body-resolved omega.
+function qdot = bodyResolvedRate(q, omega)
+%BODYRESOLVEDRATE Rate 0.5*q(x)[0;omega], scalar first, body-resolved omega.
 %   THIS IS NOT A DUPLICATE OF multiplyQuaternions AND MUST NOT BE REPLACED BY
-%   ONE (seam item 5). The L4b product is specified for ROTATION quaternions:
+%   ONE. That product is specified for ROTATION quaternions:
 %   it normalises its result and imposes the canonical sign, both of which are
 %   correct for a rotation and destroy a rate, which is a tangent vector of
 %   arbitrary norm whose scalar term is signed. Calling it here and then
 %   undoing its postconditions would need the true scalar term anyway, so it
 %   would be the same arithmetic wrapped in a detour. Same reasoning as the
-%   exponential and logarithm local to interpolateQuaternions (decision D73).
+%   exponential and logarithm local to interpolateQuaternions.
 
     scalarPart = q(1, :);
     vectorPart = q(2:4, :);
@@ -212,10 +217,10 @@ function qdot = quaternionRate(q, omega)
         scalarPart.*omega + cross(vectorPart, omega, 1)];
 end
 
-function qdot = referenceRate(q, omega)
-%REFERENCERATE Rate 0.5*[0;omega](x)q, for an omega resolved in the reference
-%   frame. The operands are exchanged, which reverses the sign of the cross
-%   term and nothing else.
+function qdot = navigationResolvedRate(q, omega)
+%NAVIGATIONRESOLVEDRATE Rate 0.5*[0;omega](x)q, for an omega resolved in the
+%   navigation frame. The operands are exchanged, which reverses the sign of
+%   the cross term and nothing else.
 
     scalarPart = q(1, :);
     vectorPart = q(2:4, :);

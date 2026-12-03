@@ -1,26 +1,30 @@
-function [R, convention] = rotationFromAxisAngle(axis, angle, options)
+function [R, convention] = rotationFromAxisAngle(rotationAxis, rotationAngle, options)
 %ROTATIONFROMAXISANGLE Rotation matrix from an axis and an angle, Rodrigues.
 %
-%   R = rotationFromAxisAngle(axis, angle) returns the 3x3xN rotation about each
-%   3xN axis through each of the N angles. The axis need not be a unit vector.
+%   R = rotationFromAxisAngle(rotationAxis, rotationAngle) returns the 3x3xN
+%   rotation about each 3xN axis through each of the N angles. The axis need
+%   not be a unit vector.
 %
-%   [R, convention] = rotationFromAxisAngle(axis, angle) also returns the
-%   convention used.
+%   [R, convention] = rotationFromAxisAngle(rotationAxis, rotationAngle) also
+%   returns the convention used.
 %
 % INPUT ARGUMENTS
-%   Name    Size          Type     Units    Description
-%   ----    ----          ----     -----    -----------
-%   axis    3xN or 3x1    double   -        Rotation axes, one column each. A
-%                                           single column is used for every
-%                                           angle. Normalised internally.
-%   angle   1xN or 1x1    double   rad|deg  Rotation angles. A single angle is
-%                                           used for every axis.
+%   Name            Size          Type     Units    Description
+%   ----            ----          ----     -----    -----------
+%   rotationAxis    3xN or 3x1    double   -        Rotation axes, one column
+%                                                   each. A single column is
+%                                                   used for every angle.
+%                                                   Normalised internally.
+%   rotationAngle   1xN or 1x1    double   rad|deg  Rotation angles, a row or
+%                                                   column vector. A single
+%                                                   angle is used for every
+%                                                   axis.
 %
 % OPTIONAL NAME-VALUE ARGUMENTS
-%   Name         Size   Type     Default                Description
-%   ----         ----   ----     -------                -----------
-%   AngleUnit    1x1    string   "rad"                  "rad" or "deg".
-%   Convention   1x1    struct   attitudeConvention()   .sense is read.
+%   Name         Size   Type            Default      Description
+%   ----         ----   ----            -------      -----------
+%   AngleUnit    1x1    string          "rad"        "rad" or "deg".
+%   Convention   1x1    string|struct   "geodetic"   .sense is read.
 %
 % OUTPUT ARGUMENTS
 %   Name         Size     Type     Units  Description
@@ -44,12 +48,11 @@ function [R, convention] = rotationFromAxisAngle(axis, angle, options)
 %   value of 5e-13, that is three digits, while 2 sin(t/2)^2 is correctly
 %   rounded.
 %
-%   The handover asked for a series expansion below a threshold. It is not used,
-%   and the reason is recorded here rather than in a commit message: the
-%   half-angle identity is exact over the whole range, so it needs no threshold,
-%   no branch and no tuning, and a threshold that must be chosen is a parameter
-%   that can be chosen wrong. The series and the identity agree to 1e-16 for
-%   t below 1e-3 rad, which is the region the series was proposed for.
+%   A series expansion below a threshold is the usual alternative. It is not
+%   used, because the half-angle identity is exact over the whole range, so it
+%   needs no threshold, no branch and no tuning, and a threshold that must be
+%   chosen is a parameter that can be chosen wrong. The series and the identity
+%   agree to 1e-16 for t below 1e-3 rad, the region a series would serve.
 %
 % ACCURACY
 %   Orthogonality residual max|R'R - I| measured 1.8e-15 over random axes and
@@ -63,8 +66,12 @@ function [R, convention] = rotationFromAxisAngle(axis, angle, options)
 %
 % ERRORS
 %   referenceSystem:rotationFromAxisAngle:wrongAxisSize
+%   referenceSystem:rotationFromAxisAngle:wrongAngleSize
+%       rotationAngle is a matrix rather than a vector of angles.
 %   referenceSystem:rotationFromAxisAngle:sizeMismatch
 %   referenceSystem:rotationFromAxisAngle:zeroAxis
+%   referenceSystem:attitudeConvention:<reason>
+%       Any of attitudeConvention's identifiers, for an invalid 'Convention'.
 %
 % REFERENCES
 %   O. Rodrigues (1840), Des lois geometriques qui regissent les deplacements
@@ -73,8 +80,9 @@ function [R, convention] = rotationFromAxisAngle(axis, angle, options)
 %
 % EXAMPLE
 %   R = referenceSystem.rotationFromAxisAngle([0; 0; 1], deg2rad(30));
-%   R = referenceSystem.rotationFromAxisAngle(rotationVector./vecnorm(rotationVector), ...
-%       vecnorm(rotationVector));
+%   rotationVector = [1e-3; -2e-3; 5e-4];      % rad
+%   R = referenceSystem.rotationFromAxisAngle(rotationVector, ...
+%       vecnorm(rotationVector));             % axis is normalised internally
 %
 % KEYWORDS
 %   axis angle, Rodrigues, rotation vector, exponential map, attitude,
@@ -83,7 +91,7 @@ function [R, convention] = rotationFromAxisAngle(axis, angle, options)
 % See also AXISANGLEFROMROTATION, ROTATIONFROMQUATERNION, ATTITUDECONVENTION.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 03:35 (CEST, UTC+02:00) - session S4, prompt P25
 % -------------------------------------------------------------------------
@@ -91,48 +99,56 @@ function [R, convention] = rotationFromAxisAngle(axis, angle, options)
 %#codegen
 
     arguments
-        axis double {mustBeReal, mustBeFinite}
-        angle double {mustBeReal, mustBeFinite}
+        rotationAxis double {mustBeReal, mustBeFinite}
+        rotationAngle double {mustBeReal, mustBeFinite}
         options.AngleUnit (1,1) string {mustBeMember(options.AngleUnit, ...
             ["rad", "deg"])} = "rad"
-        options.Convention (1,1) struct = referenceSystem.attitudeConvention()
+        options.Convention = "geodetic"
     end
 
     convention = referenceSystem.attitudeConvention(options.Convention);
 
-    if size(axis, 1) ~= 3 || ~ismatrix(axis)
+    if size(rotationAxis, 1) ~= 3 || ~ismatrix(rotationAxis)
         error('referenceSystem:rotationFromAxisAngle:wrongAxisSize', ...
-            'axis must be 3xN, one column per rotation; it is %s.', ...
-            mat2str(size(axis)));
+            'rotationAxis must be 3xN, one column per rotation; it is %s.', ...
+            mat2str(size(rotationAxis)));
     end
-    angle = reshape(angle, 1, []);
-    nAxis = size(axis, 2);
-    nAngle = numel(angle);
+    if ~isempty(rotationAngle) && ~isvector(rotationAngle)
+        error('referenceSystem:rotationFromAxisAngle:wrongAngleSize', ...
+            ['rotationAngle must be a vector of N angles, or a single ', ...
+            'angle; it is %s.'], mat2str(size(rotationAngle)));
+    end
+    rotationAngle = reshape(rotationAngle, 1, []);
+    nAxis = size(rotationAxis, 2);
+    nAngle = numel(rotationAngle);
     if nAxis ~= nAngle && nAxis ~= 1 && nAngle ~= 1
         error('referenceSystem:rotationFromAxisAngle:sizeMismatch', ...
             ['%d axes and %d angles: one of them must be single or the ', ...
             'counts must agree.'], nAxis, nAngle);
     end
 
-    norms = sqrt(sum(axis.^2, 1));
-    if any(norms < 1e-12)
-        bad = find(norms < 1e-12, 1);
+    % Below this norm the components are rounding noise and the direction
+    % means nothing.
+    zeroNorm = 1e-12;
+    norms = sqrt(sum(rotationAxis.^2, 1));
+    if any(norms < zeroNorm)
+        bad = find(norms < zeroNorm, 1);
         error('referenceSystem:rotationFromAxisAngle:zeroAxis', ...
             ['Axis %d has norm %.3e and defines no rotation. Use the ', ...
             'identity explicitly if that is what is meant.'], bad, norms(bad));
     end
-    axis = axis./norms;
+    rotationAxis = rotationAxis./norms;
 
     if strcmp(options.AngleUnit, "deg")
-        angle = deg2rad(angle);
+        rotationAngle = deg2rad(rotationAngle);
     end
 
-    a1 = axis(1, :);
-    a2 = axis(2, :);
-    a3 = axis(3, :);
-    cosAngle = cos(angle);
-    sinAngle = sin(angle);
-    versine = 2*sin(angle/2).^2;              % 1 - cos(angle), without the loss
+    a1 = rotationAxis(1, :);
+    a2 = rotationAxis(2, :);
+    a3 = rotationAxis(3, :);
+    cosAngle = cos(rotationAngle);
+    sinAngle = sin(rotationAngle);
+    versine = 2*sin(rotationAngle/2).^2;              % 1 - cos(rotationAngle), without the loss
 
     nPage = max(nAxis, nAngle);
     R = zeros(3, 3, nPage);

@@ -9,9 +9,9 @@ function report = buildDocumentation(options)
 %   report = buildDocumentation('Steps', "reference") does only the first.
 %
 %   This is the single point of access for building documentation, beside
-%   buildMex for the gateway and runTestSuite for the suite. Together those
-%   three are every build step the toolbox has, and setupReferenceSystem drives
-%   all of them.
+%   buildMex for the gateway. Those two are the build steps the toolbox has,
+%   and setupReferenceSystem drives both; runTestSuite runs the suite and is
+%   not a build step.
 %
 % INPUT ARGUMENTS
 %   Name   Size   Type   Units  Description
@@ -21,8 +21,13 @@ function report = buildDocumentation(options)
 % OPTIONAL NAME-VALUE ARGUMENTS
 %   Name          Size   Type      Default              Description
 %   ----          ----   ----      -------              -----------
-%   ToolboxRoot   1x1    string    the installed root   Distribution folder.
-%   Output        1x1    string    the doc folder page  Reference page path.
+%   ToolboxRoot   1x1    string    ""                   Distribution folder;
+%                                                       "" means the folder
+%                                                       this file belongs to.
+%   Output        1x1    string    ""                   Reference page path;
+%                                                       "" means <root>/doc/
+%                                                       referenceSystem_
+%                                                       functionReference.html.
 %   Steps         1xM    string    both                 "reference", "search".
 %   Force         1x1    logical   false                Rebuild even if current.
 %
@@ -30,16 +35,18 @@ function report = buildDocumentation(options)
 %   Name                Size   Type     Units  Description
 %   ----                ----   ----     -----  -----------
 %   report              1x1    struct   -      What each step did.
-%   report.referenceFile 1x1   string   -      Path of the reference page.
-%   report.referenceAction 1x1 string   -      "written", "current", "skipped".
-%   report.searchFolder 1x1    string   -      Path of the search database.
-%   report.searchAction 1x1    string   -      "built", "current", "skipped",
+%   .referenceFile      1x1    string   -      Path of the reference page.
+%   .referenceAction    1x1    string   -      "written", "current", "skipped".
+%   .searchFolder       1x1    string   -      Path of the search database.
+%   .searchAction       1x1    string   -      "built", "current", "skipped",
 %                                              "failed".
-%   report.reason       1x1    string   -      Why, in one sentence.
+%   .reason             1x1    string   -      Why the REFERENCE step did what
+%                                              it did, in one sentence; ""
+%                                              when that step was skipped.
 %
 % METHOD
 %   DECISION D33: THE FUNCTION REFERENCE IS GENERATED AND NEVER HAND-WRITTEN.
-%   Maintaining prose for eighty functions beside eighty help blocks saying the
+%   Maintaining prose for every function beside its help block saying the
 %   same thing is the two-sources-of-truth pattern this toolbox rejects
 %   everywhere else, and it is the copy that rots first, because the help text
 %   is what developers actually read.
@@ -62,11 +69,12 @@ function report = buildDocumentation(options)
 %   is missing from the reference and fails a test rather than disappearing
 %   quietly.
 %
-%   STALENESS IS DECIDED BY MODIFICATION TIME, not by a stored hash. A hash
-%   would be a fourth artefact to keep current and would itself go stale; the
-%   file system already answers the question. The reference is rebuilt when any
-%   package file is newer than the page, and the search database when any page
-%   or helptoc.xml is newer than the database.
+%   STALENESS IS DECIDED BY CONTENT FIRST AND BY THE CLOCK SECOND, with no
+%   stored hash. The reference page is current only when it indexes exactly
+%   the functions Contents.m lists AND no package file is newer than it; a
+%   regenerated page whose text equals the one on disk (line endings
+%   ignored) is not rewritten. The search database is rebuilt when any page
+%   or helptoc.xml is newer than the database. Force skips every gate.
 %
 %   A FAILED SEARCH DATABASE WARNS AND DOES NOT ERROR. Search is a convenience
 %   on top of pages that are already readable, so its absence is a degraded
@@ -100,7 +108,7 @@ function report = buildDocumentation(options)
 % See also BUILDMEX, RUNTESTSUITE, MEXINFO.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-27 09:40 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -184,6 +192,7 @@ function [action, reason] = localBuildReference(packageFolder, outputFile, force
         reason = "the reference page indexes every function and is newer";
         return
     end
+    reason = localRebuildReason(force, existing, newest);
 
     % The whole document is built in memory and written once. fopen with 'w'
     % TRUNCATES BEFORE ITS ARGUMENT IS EVALUATED, so a formatting error while
@@ -227,7 +236,20 @@ function [action, reason] = localBuildReference(packageFolder, outputFile, force
     closer = onCleanup(@() fclose(fid));
     fwrite(fid, text, 'char');
     action = "written";
-    reason = "a package file is newer than the reference page";
+end
+
+function reason = localRebuildReason(force, existing, newest)
+%LOCALREBUILDREASON Which gate sent the reference page to be rebuilt.
+
+    if force
+        reason = "Force was set";
+    elseif isempty(existing)
+        reason = "there was no reference page";
+    elseif newest > existing.datenum
+        reason = "a package file is newer than the reference page";
+    else
+        reason = "the page does not index exactly the functions of Contents.m";
+    end
 end
 
 function matches = localIndexMatchesContents(outputFile, layer)
@@ -252,8 +274,9 @@ function matches = localIndexMatchesContents(outputFile, layer)
 
     wanted = strings(0, 1);
     for k = 1:numel(layer)
-        for j = 1:numel(layer(k).functionName)
-            wanted(end+1, 1) = localAnchor(layer(k).functionName(j)); %#ok<AGROW>
+        for functionIndex = 1:numel(layer(k).functionName)
+            wanted(end+1, 1) = localAnchor( ...
+                layer(k).functionName(functionIndex)); %#ok<AGROW>
         end
     end
 
@@ -493,8 +516,8 @@ function html = localContentsList(layer)
     for k = 1:numel(layer)
         html = [html, sprintf(['<p class="layer"><b>%s</b></p>\n', ...
             '<ul class="index">\n'], localEscape(layer(k).name))]; %#ok<AGROW>
-        for j = 1:numel(layer(k).functionName)
-            name = layer(k).functionName(j);
+        for functionIndex = 1:numel(layer(k).functionName)
+            name = layer(k).functionName(functionIndex);
             html = [html, sprintf('<li><a href="#%s">%s</a></li>\n', ...
                 localAnchor(name), localEscape(name))]; %#ok<AGROW>
         end

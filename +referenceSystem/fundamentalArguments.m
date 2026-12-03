@@ -28,7 +28,8 @@ function fa = fundamentalArguments(epoch, options)
 %   fa          1x1    struct   -      Fields below, IERS symbols verbatim.
 %   .l          Nx1    double   rad    Delaunay: mean anomaly of the Moon.
 %   .lPrime     Nx1    double   rad    Delaunay: mean anomaly of the Sun.
-%   .F          Nx1    double   rad    Delaunay: L - Omega.
+%   .F          Nx1    double   rad    Delaunay: L - Omega, with L the mean
+%                                      longitude of the Moon.
 %   .D          Nx1    double   rad    Delaunay: mean elongation of the Moon
 %                                      from the Sun.
 %   .Omega      Nx1    double   rad    Delaunay: mean longitude of the
@@ -86,7 +87,7 @@ function fa = fundamentalArguments(epoch, options)
 %   undefined-but-valid value permitted by section C.6 rule 5, chosen over an
 %   error so that a caller wanting only the Delaunay set is not obstructed, and
 %   over a silent substitution of UTC for UT1, which would be wrong by up to
-%   0.9 s of Earth rotation, that is 12 arcseconds. The other five Doodson
+%   0.9 s of Earth rotation, about 13.5 arcseconds. The other five Doodson
 %   arguments do not depend on UT1 and are always filled.
 %
 %   pA is the one field not wrapped to [0, 2*pi) (decision D52). It is the
@@ -141,8 +142,9 @@ function fa = fundamentalArguments(epoch, options)
 %   models as under 1e-9 microarcseconds of polar motion, which is nothing.
 %
 %   tau inherits the accuracy of the supplied Delta UT1, of order 10 us for the
-%   IERS C04 series, which is 4.4e-9 rad of Earth rotation; that dominates
-%   everything else in this function by six orders of magnitude.
+%   IERS C04 series, which is 7.3e-10 rad of Earth rotation (10 us times
+%   7.29e-5 rad/s). That is about fifty times the physical accuracy of the
+%   series and six orders of magnitude above the evaluation error.
 %
 %   The wrap to [0, 2*pi) is exact in the sense that it adds a multiple of
 %   2*pi; near the wrap point the relative resolution of the result is
@@ -153,6 +155,7 @@ function fa = fundamentalArguments(epoch, options)
 %   referenceSystem:fundamentalArguments:wrongScale
 %   referenceSystem:fundamentalArguments:sizeMismatch
 %   referenceSystem:fundamentalArguments:gatewayMissing
+%   The identifiers of normalizeEpoch, which validates epoch and Ut1Epoch.
 %
 % REFERENCES
 %   IERS Conventions (2010), IERS Technical Note 36, Ch. 5.7.1 to 5.7.2 and
@@ -162,6 +165,7 @@ function fa = fundamentalArguments(epoch, options)
 %   IERS Conventions software FUNDARG.F, published test case.
 %
 % EXAMPLE
+%   % Needs the MEX gateway (referenceSystem.buildMex).
 %   tt = referenceSystem.daySecondToEpoch([54465 0], "TT");
 %   fa = referenceSystem.fundamentalArguments(tt);
 %   assert(abs(fa.l - 2.291187512612069) < 1e-12);
@@ -172,7 +176,7 @@ function fa = fundamentalArguments(epoch, options)
 % See also CONVERTTIMESCALE, NORMALIZEEPOCH, TIMESCALE.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 20:10 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------

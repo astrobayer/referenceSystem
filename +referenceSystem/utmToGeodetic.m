@@ -28,16 +28,22 @@ function geodetic = utmToGeodetic(eastingNorthing, zone, hemisphere, options)
 %   Name       Size   Type     Units    Description
 %   ----       ----   ----     -----    -----------
 %   geodetic   Nx2    double   rad|deg  Column 1 geodetic latitude, column 2
-%                                       longitude. No height: UTM does not carry
+%                                       longitude in (-pi, pi] (-180 to 180
+%                                       degrees). No height: UTM does not carry
 %                                       one, and inventing a zero would be a
 %                                       quiet assumption about the datum.
 %
 % METHOD
-%   The inverse Krueger n-series, truncated at n^3 exactly as geodeticToUtm, so
-%   that the two are consistent to machine precision even where both share the
-%   truncation error against a higher-order formulation. The beta coefficients
-%   invert the alpha series and the delta series maps the conformal latitude
-%   back to the geodetic one.
+%   The inverse Krueger n-series, truncated at n^3 like geodeticToUtm. The two
+%   truncated series are not exact inverses of each other, so the pair closes
+%   to 7.4e-04 m and not to machine precision; see ACCURACY. The beta
+%   coefficients invert the alpha series and the delta series maps the
+%   conformal latitude back to the geodetic one.
+%
+%   A scalar zone or hemisphere applies to every point. The longitude is
+%   wrapped to (-pi, pi], so a point east of 180 degrees in zone 60 or west of
+%   -180 degrees in zone 1 is returned in range; a longitude already in range
+%   is left untouched.
 %
 %   THE HEMISPHERE IS A REQUIRED ARGUMENT AND IS NOT INFERRED. A northing of
 %   5450815 m is a valid coordinate in both hemispheres - in the north it is
@@ -54,11 +60,9 @@ function geodetic = utmToGeodetic(eastingNorthing, zone, hemisphere, options)
 %   is the inverse truncation on its own, and it is the LARGER HALF of the pair:
 %   the forward series contributes 1.7e-04 m. The full round trip against
 %   geodeticToUtm therefore closes to 7.4e-04 m worst case, peaking near +-55
-%   degrees latitude, and not at machine precision - an earlier revision of this
-%   block claimed 1.4e-10 m, which was wrong by six orders and was corrected
-%   when the S4 run failed a round-trip test written to that claim.
+%   degrees latitude, and not at machine precision.
 %
-%   The dominant term is the delta series that maps the rectifying latitude back
+%   The dominant term is the delta series that maps the conformal latitude back
 %   to the geodetic one. If an extra order is ever wanted, that is the series to
 %   extend, and extending it alone would buy most of the available improvement -
 %   which is a more useful thing to know than the aggregate figure.
@@ -74,6 +78,9 @@ function geodetic = utmToGeodetic(eastingNorthing, zone, hemisphere, options)
 %   referenceSystem:utmToGeodetic:zoneCountMismatch
 %   referenceSystem:utmToGeodetic:hemisphereCountMismatch
 %   referenceSystem:utmToGeodetic:invalidHemisphere
+%   referenceSystem:utmToGeodetic:invalidEllipsoid
+%       The Ellipsoid struct lacks a or n, or the value is neither a name nor
+%       a struct.
 %
 % REFERENCES
 %   L. Krueger (1912), Konforme Abbildung des Erdellipsoids in der Ebene,
@@ -82,7 +89,7 @@ function geodetic = utmToGeodetic(eastingNorthing, zone, hemisphere, options)
 %   nanometers, Journal of Geodesy 85, 475-485.
 %
 % EXAMPLE
-%   llh = referenceSystem.utmToGeodetic([782787.19 5450815.03], 32, 1, ...
+%   latLon = referenceSystem.utmToGeodetic([782787.19 5450815.03], 32, 1, ...
 %       'AngleUnit', "deg");
 %
 % KEYWORDS
@@ -92,7 +99,7 @@ function geodetic = utmToGeodetic(eastingNorthing, zone, hemisphere, options)
 % See also GEODETICTOUTM, CARTESIANTOGEODETIC, ELLIPSOIDPARAMETERS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 07:15 (CEST, UTC+02:00) - session S4, prompt P13
 % -------------------------------------------------------------------------
@@ -122,9 +129,12 @@ function geodetic = utmToGeodetic(eastingNorthing, zone, hemisphere, options)
             '%d zones for %d points: supply one zone or one per point.', ...
             numel(zone), nPoint);
     end
-    if any(zone < 1 | zone > 60 | mod(zone, 1) ~= 0)
+    badZone = zone < 1 | zone > 60 | mod(zone, 1) ~= 0;
+    if any(badZone)
+        bad = find(badZone, 1);
         error('referenceSystem:utmToGeodetic:zoneOutOfRange', ...
-            'Zone must be an integer from 1 to 60.');
+            'Zone must be an integer from 1 to 60; entry %d is %g.', ...
+            bad, zone(bad));
     end
 
     hemisphere = hemisphere(:);
@@ -139,20 +149,25 @@ function geodetic = utmToGeodetic(eastingNorthing, zone, hemisphere, options)
             'derived from the northing, because the southern false northing ', ...
             'of 10000000 m makes the two overlap.']);
     end
-
-    if isstruct(options.Ellipsoid)
-        ellipsoid = options.Ellipsoid;
-    else
-        ellipsoid = referenceSystem.ellipsoidParameters(string(options.Ellipsoid));
+    if isscalar(hemisphere)
+        % One hemisphere for every point. Expanded here because it is used
+        % below as a logical index, where a scalar would select point 1 only.
+        hemisphere = repmat(hemisphere, nPoint, 1);
     end
+
+    ellipsoid = resolveEllipsoid(options.Ellipsoid, {'a', 'n'}, ...
+        "utmToGeodetic");
 
     n = ellipsoid.n;
     scaleFactor = 0.9996;
     falseEasting = 500000;
     rectifyingRadius = ellipsoid.a/(1 + n)*(1 + n^2/4 + n^4/64);
 
-    beta = [n/2 - 2/3*n^2 + 37/96*n^3, n^2/48 + n^3/15, 17/480*n^3];
-    delta = [2*n - 2/3*n^2 - 2*n^3, 7/3*n^2 - 8/5*n^3, 56/15*n^3];
+    % Karney (2011): beta inverts the forward alpha series, delta maps the
+    % conformal latitude chi to the geodetic latitude.
+    betaCoefficient = [n/2 - 2/3*n^2 + 37/96*n^3, n^2/48 + n^3/15, ...
+        17/480*n^3];
+    deltaCoefficient = [2*n - 2/3*n^2 - 2*n^3, 7/3*n^2 - 8/5*n^3, 56/15*n^3];
 
     falseNorthing = zeros(nPoint, 1);
     falseNorthing(hemisphere < 0) = 10000000;
@@ -160,24 +175,31 @@ function geodetic = utmToGeodetic(eastingNorthing, zone, hemisphere, options)
     xi = (eastingNorthing(:, 2) - falseNorthing)/(scaleFactor*rectifyingRadius);
     eta = (eastingNorthing(:, 1) - falseEasting)/(scaleFactor*rectifyingRadius);
 
-    conformalLatitude = xi;
-    conformalLongitude = eta;
+    % xi' and eta': the Gauss-Schreiber (spherical transverse Mercator)
+    % coordinates.
+    xiPrime = xi;
+    etaPrime = eta;
     for term = 1:3
-        conformalLatitude = conformalLatitude - ...
-            beta(term)*sin(2*term*xi).*cosh(2*term*eta);
-        conformalLongitude = conformalLongitude - ...
-            beta(term)*cos(2*term*xi).*sinh(2*term*eta);
+        xiPrime = xiPrime - ...
+            betaCoefficient(term)*sin(2*term*xi).*cosh(2*term*eta);
+        etaPrime = etaPrime - ...
+            betaCoefficient(term)*cos(2*term*xi).*sinh(2*term*eta);
     end
 
-    auxiliary = asin(sin(conformalLatitude)./cosh(conformalLongitude));
-    latitude = auxiliary;
+    conformalLatitude = asin(sin(xiPrime)./cosh(etaPrime));
+    latitude = conformalLatitude;
     for term = 1:3
-        latitude = latitude + delta(term)*sin(2*term*auxiliary);
+        latitude = latitude + deltaCoefficient(term)*sin(2*term*conformalLatitude);
     end
 
     centralMeridian = deg2rad(zone*6 - 183);
-    longitude = centralMeridian + atan2(sinh(conformalLongitude), ...
-        cos(conformalLatitude));
+    longitude = centralMeridian + atan2(sinh(etaPrime), ...
+        cos(xiPrime));
+
+    % Wrap only what left (-pi, pi], so an in-range longitude keeps its bits.
+    outOfRange = longitude > pi | longitude <= -pi;
+    longitude(outOfRange) = longitude(outOfRange) - ...
+        2*pi*ceil((longitude(outOfRange) - pi)/(2*pi));
 
     if strcmp(options.AngleUnit, "deg")
         latitude = rad2deg(latitude);

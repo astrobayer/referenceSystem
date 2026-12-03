@@ -1,9 +1,12 @@
-function R = rotationFromRollPitchYaw(rollPitchYaw, options)
+function [R, convention] = rotationFromRollPitchYaw(rollPitchYaw, options)
 %ROTATIONFROMROLLPITCHYAW Rotation matrix from roll, pitch and yaw.
 %
 %   R = rotationFromRollPitchYaw(rollPitchYaw) builds the 3x3xN rotation from
 %   the 3xN angles [roll; pitch; yaw]. This is the intrinsic ZYX Euler sequence
 %   under the names navigation users expect.
+%
+%   [R, convention] = rotationFromRollPitchYaw(...) also returns the
+%   convention used, with .sequence "ZYX" and .rotationType "intrinsic".
 %
 % INPUT ARGUMENTS
 %   Name           Size   Type     Units    Description
@@ -14,17 +17,23 @@ function R = rotationFromRollPitchYaw(rollPitchYaw, options)
 %                                           the ZYX sequence order.
 %
 % OPTIONAL NAME-VALUE ARGUMENTS
-%   Name         Size   Type     Default                Description
-%   ----         ----   ----     -------                -----------
-%   AngleUnit    1x1    string   "rad"                  "rad" or "deg".
-%   Convention   1x1    struct   attitudeConvention()   .sense is read; the
-%                                                       sequence must be ZYX
-%                                                       intrinsic or empty.
+%   Name         Size   Type            Default      Description
+%   ----         ----   ----            -------      -----------
+%   AngleUnit    1x1    string          "rad"        "rad" or "deg".
+%   Convention   1x1    string|struct   "geodetic"   .sense is read.
+%                                                    .sequence must be "ZYX"
+%                                                    or "", and
+%                                                    .rotationType must be
+%                                                    "intrinsic".
 %
 % OUTPUT ARGUMENTS
-%   Name   Size     Type     Units  Description
-%   ----   ----     ----     -----  -----------
-%   R      3x3xN    double   -      Rotation matrices, one page per angle set.
+%   Name         Size     Type     Units  Description
+%   ----         ----     ----     -----  -----------
+%   R            3x3xN    double   -      Rotation matrices, one page per angle
+%                                         set.
+%   convention   1x1      struct   -      The convention used: the one given,
+%                                         with .sequence set to "ZYX" where it
+%                                         was "".
 %
 % METHOD
 %   A NAMED SPECIAL CASE, NOT A SECOND IMPLEMENTATION. Roll, pitch and yaw are
@@ -53,6 +62,8 @@ function R = rotationFromRollPitchYaw(rollPitchYaw, options)
 % ERRORS
 %   referenceSystem:rotationFromRollPitchYaw:wrongAngleSize
 %   referenceSystem:rotationFromRollPitchYaw:conventionMismatch
+%   referenceSystem:attitudeConvention:<reason>
+%       Any of attitudeConvention's identifiers, for an invalid 'Convention'.
 %
 % REFERENCES
 %   P. D. Groves (2013), Principles of GNSS, Inertial and Multisensor
@@ -61,6 +72,7 @@ function R = rotationFromRollPitchYaw(rollPitchYaw, options)
 %
 % EXAMPLE
 %   R = referenceSystem.rotationFromRollPitchYaw([0.01; -0.02; 1.57]);
+%   rpy = deg2rad([2; -1; 135]);              % roll, pitch, yaw
 %   Rned = referenceSystem.rotationFromRollPitchYaw(rpy, ...
 %       'Convention', referenceSystem.attitudeConvention("aerospace"));
 %
@@ -70,7 +82,7 @@ function R = rotationFromRollPitchYaw(rollPitchYaw, options)
 % See also ROLLPITCHYAWFROMROTATION, ROTATIONFROMEULERSEQUENCE, ATTITUDECONVENTION.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 02:40 (CEST, UTC+02:00) - session S4, prompt P25
 % -------------------------------------------------------------------------
@@ -81,7 +93,7 @@ function R = rotationFromRollPitchYaw(rollPitchYaw, options)
         rollPitchYaw double {mustBeReal, mustBeFinite}
         options.AngleUnit (1,1) string {mustBeMember(options.AngleUnit, ...
             ["rad", "deg"])} = "rad"
-        options.Convention (1,1) struct = referenceSystem.attitudeConvention()
+        options.Convention = "geodetic"
     end
 
     convention = referenceSystem.attitudeConvention(options.Convention);
@@ -103,6 +115,7 @@ function R = rotationFromRollPitchYaw(rollPitchYaw, options)
 
     convention.sequence = "ZYX";
     convention.rotationType = "intrinsic";
-    R = referenceSystem.rotationFromEulerSequence(rollPitchYaw(3:-1:1, :), ...
-        'AngleUnit', options.AngleUnit, 'Convention', convention);
+    [R, convention] = referenceSystem.rotationFromEulerSequence( ...
+        rollPitchYaw(3:-1:1, :), 'AngleUnit', options.AngleUnit, ...
+        'Convention', convention);
 end

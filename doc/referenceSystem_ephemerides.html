@@ -24,14 +24,17 @@ two must not be combined and then quoted at the smaller number.</p>
 
 <h2 id="providers">L5e &mdash; two ephemeris tiers, and which one you have</h2>
 
-<p><code>barycentricBodyState</code> and <code>geocentricBodyState</code> take a
-<code>Source</code> option with two values. They are not two speeds of the same
+<p><code>barycentricBodyState</code> and <code>geocentricBodyState</code> take an
+<code>Ephemeris</code> option with two kinds of value: the name
+<code>"sofa"</code>, or the struct <code>readEphemeris</code> returns (one
+option since 7.0.0, which merged the former <code>Source</code> and
+<code>Ephemeris</code>). They are not two speeds of the same
 thing; they are different theories with different error budgets, and
 <code>info.positionError</code> carries the figure for the body actually asked
 for on every call, so it never has to be looked up.</p>
 
 <table>
-<tr><th>Source</th><th>What it is</th><th>Needs</th><th>Position error</th></tr>
+<tr><th>Ephemeris</th><th>What it is</th><th>Needs</th><th>Position error</th></tr>
 <tr><td><code>"sofa"</code> <i>(default)</i></td>
     <td>IAU SOFA <code>iauEpv00</code> (Earth), <code>iauMoon98</code> (Moon)
         and <code>iauPlan94</code> (planets). Analytic series, bundled with the
@@ -39,7 +42,8 @@ for on every call, so it never has to be looked up.</p>
     <td>nothing</td>
     <td>Earth ~4.6&nbsp;km; Moon ~10.7&nbsp;km; Mercury ~339&nbsp;km; Neptune
         ~158&nbsp;000&nbsp;km</td></tr>
-<tr><td><code>"mice"</code></td>
+<tr><td>the <code>readEphemeris</code> struct (<code>info.source</code>
+        <code>"mice"</code>)</td>
     <td>JPL DE440 through NAIF SPICE, read by <code>readEphemeris</code>.</td>
     <td>MICE on the path and a kernel in <code>&lt;pool&gt;/SPICE</code>; see
         <code>dataCatalogue</code> and <code>downloadData</code></td>
@@ -50,7 +54,7 @@ for on every call, so it never has to be looked up.</p>
 work</b> (decision D95). The toolbox cannot know what a caller intends, and a
 warning that fires on the wrong criterion is worse than the table above.</p>
 
-<h3>What the <code>"mice"</code> tier has actually been checked against</h3>
+<h3>What the kernel tier has actually been checked against</h3>
 <p>Four bodies &mdash; Sun, Moon, Mars barycentre, Jupiter barycentre &mdash; at
 three epochs, against a committed JPL&nbsp;HORIZONS fixture retrieved
 2026-07-29. HORIZONS serves DE441 while the bundled kernel is DE440, so the test
@@ -112,7 +116,7 @@ Conventions state their own uncertainty for the position as <b>below
 <tr><td>U/c&sup2; potential term</td><td>&minus;0.0631&nbsp;m</td></tr>
 <tr><td>Lorentz term (maximum, r along V)</td><td>+0.0322&nbsp;m</td></tr>
 <tr><td><b>total, <code>"tdbCompatible"</code></b></td><td><b>&minus;0.1715&nbsp;m</b></td></tr>
-<tr><td><b>total, <code>"none"</code></b></td><td><b>&minus;0.0769&nbsp;m</b></td></tr>
+<tr><td><b>total, <code>"tcbCompatible"</code></b></td><td><b>&minus;0.0769&nbsp;m</b></td></tr>
 </table>
 
 <p><code>Scale</code> has <b>no default</b>. The two choices differ by 9.5&nbsp;cm
@@ -130,7 +134,7 @@ dT/dt from the resolution's time part, with no L<sub>C</sub>, because a velocity
 carries none. It is held to the resolution itself &mdash; the change of the GCRS
 vector between two events over the GCRS time elapsed between them &mdash; at
 1.9e-10&nbsp;m/s on a 7.6&nbsp;km/s trajectory. Without the dT/dt factor it
-missed that oracle by 1.3e-4&nbsp;m/s under <code>"none"</code> and
+missed that oracle by 1.3e-4&nbsp;m/s under <code>"tcbCompatible"</code> and
 2.0e-5&nbsp;m/s under <code>"tdbCompatible"</code>.</p>
 
 <p><code>geocentricBodyState</code> returns a <b>coordinate difference in the
@@ -146,12 +150,14 @@ vector would give a smooth, plausible, wrong answer.</p>
 <code>rotationIcrfToBodyFixed</code> assembles them into a rotation.</p>
 
 <div class="warn">
-<p><b>The two sources have different domains, not merely different
-accuracies.</b> <code>Source = "iau"</code> covers <b>Table&nbsp;1 only</b>
-&mdash; the Sun and the eight planets. Satellites, dwarf planets and minor
-planets (Phobos, Io, Titan, Ceres, Vesta &hellip;) resolve only through
-<code>Source = "pck"</code>. Tables&nbsp;2 and 3 are deliberately not
-transcribed, because section&nbsp;6 of the report uses the <i>opposite</i> pole
+<p><b>The two providers have different domains, not merely different
+accuracies.</b> <code>Ephemeris = "iau"</code>, the default, covers
+<b>Table&nbsp;1 only</b> &mdash; the Sun and the eight planets. Satellites,
+dwarf planets and minor planets (Phobos, Io, Titan, Ceres, Vesta &hellip;)
+resolve only through the furnished PCK, selected by passing the
+<code>readEphemeris</code> struct as <code>Ephemeris</code>; an explicit SPICE
+frame such as <code>"MOON_ME"</code> goes in <code>SpiceFrame</code>.
+Tables&nbsp;2 and 3 are deliberately not transcribed, because section&nbsp;6 of the report uses the <i>opposite</i> pole
 convention for dwarf planets, minor planets and comets, and folding them in
 would put two conventions behind one argument value (decision D100).</p>
 </div>

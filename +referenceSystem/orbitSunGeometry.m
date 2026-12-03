@@ -13,24 +13,25 @@ function [beta, u, info] = orbitSunGeometry(r, v, epoch, options)
 % INPUT ARGUMENTS
 %   Name    Size   Type     Units  Description
 %   ----    ----   ----     -----  -----------
-%   r       3xN    double   m      GCRS position, one state per COLUMN. The
-%                                  column layout is L2's and rotationGcrsToRsw's,
-%                                  not L4's row layout (decision D65).
+%   r       3xN    double   m      GCRS position, one state per COLUMN, as
+%                                  rotationGcrsToOrbitFrame takes it. A single
+%                                  column is applied to every state.
 %   v       3xN    double   m/s    GCRS velocity, one state per column. A
 %                                  single column is applied to every state.
 %   epoch   1x1    struct   -      Epoch struct, N entries or one, any scale
 %                                  except UT1.
 %
 % OPTIONAL NAME-VALUE ARGUMENTS
-%   Name        Size   Type     Default     Description
-%   ----        ----   ----     -------     -----------
-%   Equator     1x1    string   "cip"       Equator whose pole defines the
-%                                           ascending node: "cip", the true
-%                                           equator of date, or "gcrs".
-%   Source      1x1    string   "sofa"      Sun provider, forwarded to
-%                                           geocentricBodyState.
-%   Ephemeris   1x1    struct   struct([])  Furnished kernels, forwarded to
-%                                           geocentricBodyState.
+%   Name        Size   Type            Default   Description
+%   ----        ----   ----            -------   -----------
+%   Equator     1x1    string          "cip"     Equator whose pole defines
+%                                                the ascending node: "cip",
+%                                                the true equator of date, or
+%                                                "gcrs".
+%   Ephemeris   1x1    string|struct   "sofa"    Sun provider, forwarded to
+%                                                geocentricBodyState: "sofa",
+%                                                or the struct readEphemeris
+%                                                returns.
 %
 % OUTPUT ARGUMENTS
 %   Name                Size   Type     Units  Description
@@ -48,7 +49,8 @@ function [beta, u, info] = orbitSunGeometry(r, v, epoch, options)
 %   .equator            1x1    string   -      The equator that was used.
 %   .sineOfPlaneAngle   1xN    double   -      |r x v|/(|r||v|), the margin
 %                                              against a rectilinear state, as
-%                                              rotationGcrsToRsw reports it.
+%                                              rotationGcrsToOrbitFrame
+%                                              reports it.
 %   .sineOfNodeAngle    1xN    double   -      |k x h|, the margin against an
 %                                              orbit in the chosen equator, for
 %                                              which the node is undefined.
@@ -59,7 +61,7 @@ function [beta, u, info] = orbitSunGeometry(r, v, epoch, options)
 %   nothing is an orbit propagation.
 %
 %       h = (r x v)/|r x v|         orbit normal, the cross-track axis of
-%                                   rotationGcrsToRsw and taken from it
+%                                   rotationGcrsToOrbitFrame and taken from it
 %       s = Sun/|Sun|               GEOCENTRIC Sun direction, from
 %                                   geocentricBodyState("sun", epoch)
 %       beta = asin(h . s)          positive towards the orbit normal
@@ -70,9 +72,10 @@ function [beta, u, info] = orbitSunGeometry(r, v, epoch, options)
 %   with uSun the same expression evaluated on s, which is the argument of
 %   latitude of the Sun's projection into the orbit plane.
 %
-%   THE TRIAD IS NOT REBUILT HERE. rotationGcrsToRsw already owns the orbit
-%   frame, its degeneracy criterion and its margin, so this function calls it
-%   and reads the cross-track row rather than forming r x v a second time. A
+%   THE TRIAD IS NOT REBUILT HERE. rotationGcrsToOrbitFrame already owns the
+%   orbit frame, its degeneracy criterion and its margin, so this function
+%   calls it with Frame "RSW" and reads the cross-track row rather than
+%   forming r x v a second time. A
 %   rectilinear state is therefore refused with that function's identifier and
 %   its message, which is the behaviour a caller has already read about.
 %
@@ -122,11 +125,27 @@ function [beta, u, info] = orbitSunGeometry(r, v, epoch, options)
 %   referenceSystem:orbitSunGeometry:sizeMismatch
 %   referenceSystem:orbitSunGeometry:wrongScale
 %   referenceSystem:orbitSunGeometry:undefinedNode
-%   referenceSystem:rotationGcrsToRsw:zeroState
-%   referenceSystem:rotationGcrsToRsw:degenerateOrbitPlane
+%       undefinedNode is raised when |k x h| < 1e-12.
+%   referenceSystem:rotationGcrsToOrbitFrame:zeroState
+%   referenceSystem:rotationGcrsToOrbitFrame:degenerateOrbitPlane
 %       Raised on this function's behalf by the orbit frame it calls: a
 %       vanishing state, and a radial velocity for which the orbit normal
 %       itself does not exist.
+%   referenceSystem:geocentricBodyState:gatewayMissing
+%   referenceSystem:geocentricBodyState:miceUnavailable
+%   referenceSystem:geocentricBodyState:staleEphemeris
+%   referenceSystem:ephemerisBodies:unknownEphemeris
+%   referenceSystem:ephemerisBodies:ephemerisRequired
+%       Raised on this function's behalf by the Sun ephemeris it calls, for
+%       an unbuilt MEX gateway, an Ephemeris that is neither "sofa" nor a
+%       readEphemeris struct, an Ephemeris struct without MICE on the path,
+%       and a stale kernel set.
+%
+% WARNINGS
+%   referenceSystem:geocentricBodyState:outsideModelRange
+%   referenceSystem:geocentricBodyState:seriesNotConverged
+%       Issued on this function's behalf by the Sun ephemeris; see
+%       geocentricBodyState.
 %
 % REFERENCES
 %   D. A. Vallado (2013), Fundamentals of Astrodynamics and Applications,
@@ -137,6 +156,8 @@ function [beta, u, info] = orbitSunGeometry(r, v, epoch, options)
 %   GRACE-FO Level-1 Data Product User Handbook, JPL D-56935.
 %
 % EXAMPLE
+%   rGcrs = [6878137; 0; 0];                  % near-polar 500 km orbit
+%   vGcrs = [0; 133; 7611];
 %   t = referenceSystem.datetimeToEpoch(datetime(2020, 1, 1), "GPS");
 %   [beta, u] = referenceSystem.orbitSunGeometry(rGcrs, vGcrs, t);
 %   fprintf('beta = %.2f deg\n', rad2deg(beta(1)));
@@ -145,11 +166,11 @@ function [beta, u, info] = orbitSunGeometry(r, v, epoch, options)
 %   beta angle, argument of latitude, orbit plane, Sun, eclipse season,
 %   orbit noon, GCRS, CIP, GRACE, satellite
 %
-% See also ROTATIONGCRSTORSW, GEOCENTRICBODYSTATE, CIPCOORDINATES,
+% See also ROTATIONGCRSTOORBITFRAME, GEOCENTRICBODYSTATE, CIPCOORDINATES,
 %   ROTATIONGCRSTOCIRS, CONVERTTIMESCALE.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-09-21 17:05 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -160,15 +181,14 @@ function [beta, u, info] = orbitSunGeometry(r, v, epoch, options)
         epoch (1,1) struct
         options.Equator (1,1) string {mustBeMember(options.Equator, ...
             ["cip", "gcrs"])} = "cip"
-        options.Source (1,1) string = "sofa"
-        options.Ephemeris struct = struct([])
+        options.Ephemeris = "sofa"
     end
 
     if size(r, 1) ~= 3 || ~ismatrix(r)
         error('referenceSystem:orbitSunGeometry:wrongStateSize', ...
-            ['r must be 3xN, one state per column; it is %s. Layer L5 uses ', ...
-            'the column layout of L2 and rotationGcrsToRsw, not the row ', ...
-            'layout of L4 (decision D65).'], mat2str(size(r)));
+            ['r must be 3xN, one state per column; it is %s. A 3x3 array ', ...
+            'is three states. Transpose an Nx3 array of row vectors first.'], ...
+            mat2str(size(r)));
     end
     if size(v, 1) ~= 3 || ~ismatrix(v)
         error('referenceSystem:orbitSunGeometry:wrongStateSize', ...
@@ -204,19 +224,23 @@ function [beta, u, info] = orbitSunGeometry(r, v, epoch, options)
     end
 
     % The orbit frame owns the normal, the degeneracy test and the margin.
-    [orbitRotation, rswInfo] = referenceSystem.rotationGcrsToRsw(r, v);
+    % The cross-track row is the orbit normal in RSW.
+    [orbitRotation, rswInfo] = referenceSystem.rotationGcrsToOrbitFrame(r, v, ...
+        'Frame', "RSW");
     orbitNormal = permute(orbitRotation(3, :, :), [2 3 1]);
 
     sunPosition = referenceSystem.geocentricBodyState("sun", epoch, ...
-        'Source', options.Source, 'Ephemeris', options.Ephemeris);
+        'Ephemeris', options.Ephemeris);
     sunDirection = sunPosition./sqrt(sum(sunPosition.^2, 1));
 
     pole = localEquatorPole(options.Equator, epoch, nState);
 
     nodeVector = cross(pole, orbitNormal, 1);
     sineOfNodeAngle = sqrt(sum(nodeVector.^2, 1));
-    if any(sineOfNodeAngle < 1e-12)
-        bad = find(sineOfNodeAngle < 1e-12, 1);
+    % Below this sine the node direction is rounding noise, not geometry.
+    degeneracyThreshold = 1e-12;
+    if any(sineOfNodeAngle < degeneracyThreshold)
+        bad = find(sineOfNodeAngle < degeneracyThreshold, 1);
         error('referenceSystem:orbitSunGeometry:undefinedNode', ...
             ['State %d has |k x h| = %.3e: the orbit lies in the %s ', ...
             'equator, so it has no ascending node and the argument of ', ...

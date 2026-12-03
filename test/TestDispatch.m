@@ -12,7 +12,7 @@ classdef TestDispatch < matlab.unittest.TestCase
 %   anyway, which is precisely the defect being tested for.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 12:20 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -128,6 +128,9 @@ classdef TestDispatch < matlab.unittest.TestCase
             testCase.verifyGreaterThanOrEqual(first, 0);
             testCase.verifyEqual(referenceSystem.mexSourceDigest(root), first, ...
                 'The digest must be a function of content alone.');
+            % 7.0.0: the root is optional and defaults to this toolbox.
+            testCase.verifyEqual(referenceSystem.mexSourceDigest(), first, ...
+                'The default root must be the installed toolbox.');
 
             scratch = fullfile(tempname(), 'mex');
             cleanup = onCleanup(@() rmdir(fileparts(scratch), 's'));
@@ -163,6 +166,123 @@ classdef TestDispatch < matlab.unittest.TestCase
             testCase.verifyNotEqual(referenceSystem.mexSourceDigest( ...
                 fileparts(scratch)), base, ...
                 'Adding a source must change the digest.');
+        end
+
+        function mexSourceDigest_contract_refusesASourceItCannotRead(testCase)
+            % A SKIPPED SOURCE IS A STALE GATEWAY READ AS CURRENT. The digest
+            % used to `continue` past any file fopen could not open, so its
+            % bytes never reached the sum and an edit to it could not change
+            % the digest. A folder named like a source is the one portable way
+            % to present a path fopen cannot read as a file.
+            scratch = fullfile(tempname(), 'mex');
+            cleanup = onCleanup(@() rmdir(fileparts(scratch), 's'));
+            mkdir(scratch);
+            fileId = fopen(fullfile(scratch, 'aFile.c'), 'w');
+            fprintf(fileId, 'int a = 1;\n');
+            fclose(fileId);
+            mkdir(fullfile(scratch, 'notAFile.c'));
+
+            testCase.verifyError(@() referenceSystem.mexSourceDigest( ...
+                fileparts(scratch)), ...
+                'referenceSystem:mexSourceDigest:unreadableSource', ...
+                'An unreadable source must be refused, not left out of the digest.');
+        end
+
+        function buildMex_contract_aManifestItCannotWriteIsReported(testCase)
+            % A MISSING MANIFEST SENDS SETUP BACK TO TIMESTAMPS, the check the
+            % digest exists to replace, so a manifest that could not be written
+            % must be said. A static check for the reason given in
+            % aLockedOutputIsNotBlamedOnOpenMp: reaching the line needs a full
+            % build. What is asserted is that the branch where fopen fails
+            % raises the documented warning instead of passing silently.
+            source = string(fileread(which('referenceSystem.buildMex')));
+            manifestBlock = extractBetween(source, ...
+                "fileId = fopen(manifestFile, 'w');", "fprintf(fileId,");
+            testCase.assertNotEmpty(manifestBlock, ...
+                'The manifest write was not found; this test is stale.');
+            testCase.verifyTrue(contains(manifestBlock(1), ...
+                "referenceSystem:buildMex:manifestNotWritten"), ...
+                'A manifest that could not be written must raise manifestNotWritten.');
+            testCase.verifyNotEmpty(regexp(source, ['% WARNINGS\s+%\s+', ...
+                'referenceSystem:buildMex:manifestNotWritten'], 'once'), ...
+                'The warning must be documented under WARNINGS.');
+        end
+
+        function buildMex_contract_theCompilerLogIsCapturedNotPrinted(testCase)
+            % LIBRARY CODE DOES NOT PRINT (section C.1), and mex prints its own
+            % progress and the compiler's. Every mex call in buildMex must go
+            % through a handle evaluated by evalc, and the log of the gateway
+            % build is returned in the report. Static, because a real build
+            % takes a minute and a compiler.
+            source = string(fileread(which('referenceSystem.buildMex')));
+            code = regexprep(source, '(?m)%.*$', '');
+            direct = regexp(code, '(?<!@\(\) )\<mex\(', 'match');
+            testCase.verifyEmpty(direct, ...
+                'buildMex calls mex directly, so the compiler log reaches the console.');
+            testCase.verifyTrue(contains(code, "evalc('compileGateway()')"), ...
+                'The gateway build must be captured with evalc.');
+            testCase.verifyTrue(contains(code, "'compilerLog', compilerLog"), ...
+                'The captured log must be returned in the build report.');
+        end
+
+        function downloadData_contract_smallBodiesLeavesTheLegacyKernelToAll(testCase)
+            % D134: "all" is the ONLY Set that reaches the legacy de421.bsp.
+            % downloadData treated "smallBodies" as a synonym of "all" and
+            % fetched de421.bsp with it, against dataCatalogue's own statement
+            % and the comment above the switch. Read from the manifest in a
+            % scratch pool, with a Downloader that refuses every transfer.
+            pool = string(tempname());
+            cleanupPool = onCleanup(@() TestDispatch.removeIfPresent(pool));
+            previousState = warning('off', 'referenceSystem:downloadData:incompleteFetch');
+            restoreWarning = onCleanup(@() warning(previousState));
+            consumeWarning = onCleanup(@() lastwarn('', ''));
+
+            smallBodies = referenceSystem.downloadData("SPICE", Set = "smallBodies", ...
+                Span = "short", DataPool = pool, Verbose = false, ...
+                Downloader = @TestDispatch.refuseDownload);
+            everything = referenceSystem.downloadData("SPICE", Set = "all", ...
+                Span = "short", DataPool = pool, Verbose = false, ...
+                Downloader = @TestDispatch.refuseDownload);
+
+            testCase.verifyTrue(any(smallBodies.File == "sb441-n16.bsp"), ...
+                '"smallBodies" must include the small-body kernel.');
+            testCase.verifyFalse(any(smallBodies.File == "de421.bsp"), ...
+                '"smallBodies" must not reach the legacy de421.bsp (D134).');
+            testCase.verifyEqual(setdiff(everything.File, smallBodies.File), ...
+                "de421.bsp", '"all" must be "smallBodies" plus de421.bsp exactly.');
+        end
+
+        function setupReferenceSystem_contract_aFailedSetupTakesBackItsPathEntry(testCase)
+            % SETUP ADDED ITS FOLDER AND THEN RAISED, AND THE ENTRY STAYED: a
+            % refused call left a half-configured path, which its own help
+            % said it never does. The folder is taken off the path, the call
+            % is made from inside it so setupReferenceSystem resolves, and a
+            % DataPool that is a file makes it raise after the addpath.
+            previousFolder = pwd;
+            previousPath = path();
+            restore = onCleanup(@() TestDispatch.restoreEnvironment( ...
+                previousFolder, previousPath));
+            root = string(testCase.toolboxRoot());
+
+            occupied = string(tempname()) + ".txt";
+            fileId = fopen(occupied, 'w');
+            testCase.assertNotEqual(fileId, -1, "Could not create " + occupied);
+            fclose(fileId);
+            cleanupFile = onCleanup(@() delete(occupied));
+
+            isRoot = @() TestDispatch.normalizePath(split(string(path()), pathsep)) == ...
+                TestDispatch.normalizePath(root);
+            if any(isRoot())
+                rmpath(char(root));
+            end
+            cd(root);
+
+            testCase.verifyError(@() setupReferenceSystem( ...
+                TestDispatch.setupOptionsForTesting{:}, 'Build', "never", ...
+                'DataPool', occupied), ...
+                'referenceSystem:setupReferenceSystem:dataFolderIsAFile');
+            testCase.verifyFalse(any(isRoot()), ...
+                'A setup that raised left its folder on the path.');
         end
 
         function namespace_contract_packageResolvesUniquely(testCase)
@@ -401,7 +521,7 @@ classdef TestDispatch < matlab.unittest.TestCase
             testCase.verifySize(status, [1 1]);
             testCase.verifyEqual(sort(string(fieldnames(status))), ...
                 sort(["toolboxRoot"; "version"; "matlabRelease"; "pathAdded"; ...
-                "pathSaved"; "removedFromPath"; "unlistedFiles"; "dataFolder"; ...
+                "pathSaved"; "removedFromPath"; "unlistedFiles"; ...
                 "dataPool"; "eopSources"; "kernels"; "toolkit"; "data"; ...
                 "mex"; ...
                 "leapSecondTable"; "documentation"; "build"; "ready"]));
@@ -714,8 +834,8 @@ classdef TestDispatch < matlab.unittest.TestCase
                 'The committed EOP 20 C04 copy still carries the retired name.');
         end
 
-        function setupReferenceSystem_contract_dataFolderIsResolvedAndStored(testCase)
-            % D118: A NAMED DataFolder IS RESOLVED, CREATED AND STORED before
+        function setupReferenceSystem_contract_dataPoolIsResolvedAndStored(testCase)
+            % D118: A NAMED DataPool IS RESOLVED, CREATED AND STORED before
             % any report reads it. Since D135 nothing is fetched, so what is
             % asserted is the resolution, the folder creation and the stored
             % shared preference.
@@ -727,10 +847,10 @@ classdef TestDispatch < matlab.unittest.TestCase
             cleanupFolder = onCleanup(@() TestDispatch.removeIfPresent(wanted));
 
             status = setupReferenceSystem(TestDispatch.setupOptionsForTesting{:}, ...
-                'DataFolder', wanted);
+                'DataPool', wanted);
 
             testCase.verifyTrue(isfolder(wanted), ...
-                "Setup did not create the DataFolder it was given: " + wanted);
+                "Setup did not create the DataPool it was given: " + wanted);
 
             % ABSOLUTE, AND COMPARED AFTER what() HAS SEEN BOTH SIDES. A
             % verbatim string comparison would fail on macOS, where tempname
@@ -739,32 +859,31 @@ classdef TestDispatch < matlab.unittest.TestCase
             resolved = what(char(wanted));
             testCase.assertNotEmpty(resolved, ...
                 "The created folder did not resolve: " + wanted);
-            testCase.verifyEqual(status.dataFolder, string(resolved(1).path), ...
-                ['status.dataFolder must be the resolved DataFolder, not the ', ...
+            testCase.verifyEqual(status.dataPool.root, string(resolved(1).path), ...
+                ['status.dataPool.root must be the resolved DataPool, not the ', ...
                 'default and not the string as it was passed in.']);
 
-            testCase.verifyNotEqual(status.dataFolder, ...
+            testCase.verifyNotEqual(status.dataPool.root, ...
                 string(fullfile(testCase.toolboxRoot(), 'data')), ...
-                'DataFolder was accepted and then ignored in favour of data/.');
+                'DataPool was accepted and then ignored in favour of data/.');
 
-            % D133: DataFolder IS THE POOL ROOT, and the products sit under
+            % D133: DataPool IS THE POOL ROOT, and the products sit under
             % it with the names dataFolder spells. D134: it is STORED, as the
             % shared astrobayer/dataPool every toolbox reads.
             testCase.verifyEqual(status.dataPool.source, "argument");
-            testCase.verifyEqual(referenceSystem.dataFolder(), status.dataFolder, ...
+            testCase.verifyEqual(referenceSystem.dataFolder(), status.dataPool.root, ...
                 'A named pool must be stored for the next call.');
             testCase.verifyTrue(ispref('astrobayer', 'dataPool'));
-            testCase.verifyEqual(status.dataPool.root, status.dataFolder);
             testCase.verifyEqual(status.dataPool.SPICE, ...
-                string(fullfile(status.dataFolder, 'SPICE')));
+                string(fullfile(status.dataPool.root, 'SPICE')));
             testCase.verifyEqual(status.dataPool.EOP, ...
-                string(fullfile(status.dataFolder, 'EOP')));
-            testCase.verifyTrue(all(startsWith(status.data.Path, status.dataFolder)), ...
+                string(fullfile(status.dataPool.root, 'EOP')));
+            testCase.verifyTrue(all(startsWith(status.data.Path, status.dataPool.root)), ...
                 'The data check must read the pool setup resolved.');
         end
 
         function setupReferenceSystem_contract_omittedPoolIsNeverTheToolbox(testCase)
-            % D113's idiom: an OMITTED DataFolder is not the same argument as
+            % D113's idiom: an OMITTED DataPool is not the same argument as
             % one naming a folder. The omission follows the stored preference,
             % then DATAPOOL, and with neither it is "" - reported, never
             % <toolboxRoot>/data (D133).
@@ -776,8 +895,8 @@ classdef TestDispatch < matlab.unittest.TestCase
             cleanupFolder = onCleanup(@() TestDispatch.removeIfPresent(wanted));
             preferred = referenceSystem.dataFolder(wanted);
             status = setupReferenceSystem(TestDispatch.setupOptionsForTesting{:});
-            testCase.verifyEqual(status.dataFolder, preferred, ...
-                ['An omitted DataFolder must follow a stored preference, ', ...
+            testCase.verifyEqual(status.dataPool.root, preferred, ...
+                ['An omitted DataPool must follow a stored preference, ', ...
                 'or setup reports a pool the user did not choose.']);
             testCase.verifyEqual(status.dataPool.source, "preference");
 
@@ -788,12 +907,12 @@ classdef TestDispatch < matlab.unittest.TestCase
             setenv('DATAPOOL', char(fromEnvironment));
             status = setupReferenceSystem(TestDispatch.setupOptionsForTesting{:});
             testCase.verifyEqual(status.dataPool.source, "DATAPOOL");
-            testCase.verifyTrue(endsWith(status.dataFolder, "rsEnvironmentDefault"), ...
-                status.dataFolder);
+            testCase.verifyTrue(endsWith(status.dataPool.root, "rsEnvironmentDefault"), ...
+                status.dataPool.root);
 
             unsetenv('DATAPOOL');
             status = setupReferenceSystem(TestDispatch.setupOptionsForTesting{:});
-            testCase.verifyEqual(status.dataFolder, "", ...
+            testCase.verifyEqual(status.dataPool.root, "", ...
                 ['Without any pool setup must report none, not fall back to ', ...
                 'the toolbox folder.']);
             testCase.verifyEqual(status.dataPool.source, "");
@@ -862,7 +981,8 @@ classdef TestDispatch < matlab.unittest.TestCase
             testCase.verifyEqual(state("gm_de440.tpc"), "ok");
             testCase.verifyEqual(state("pck00011.tpc"), "size differs");
             testCase.verifyEqual(state("de440s.bsp"), "missing");
-            testCase.verifyTrue(contains(printed, "Data (pool " + status.dataFolder), printed);
+            testCase.verifyTrue(contains(printed, "Data (pool " + status.dataPool.root), ...
+                printed);
             testCase.verifyTrue(contains(printed, "[ok]      SPICE  gm_de440.tpc"), printed);
             testCase.verifyTrue(contains(printed, "[size differs] SPICE  pck00011.tpc"), printed);
             testCase.verifyTrue(contains(printed, "[missing] SPICE  de440s.bsp"), printed);
@@ -902,17 +1022,30 @@ classdef TestDispatch < matlab.unittest.TestCase
             end
         end
 
-        function setupReferenceSystem_contract_twoDifferentPoolsAreRefused(testCase)
+        function setupReferenceSystem_contract_dataFolderOptionIsRemoved(testCase)
+            % 7.0.0. DataFolder, the older name of DataPool, is gone; one
+            % option has one name. Passing it is refused with optionRemoved,
+            % naming where the pool is set now, before the path is touched.
+            % Fails on 6.x, which accepted DataFolder as a synonym.
             originalPath = path();
             restorePath = onCleanup(@() path(originalPath));
             isolation = TestDispatch.isolatedFromThePool(); %#ok<NASGU>
-            testCase.verifyError(@() setupReferenceSystem( ...
-                TestDispatch.setupOptionsForTesting{:}, 'Build', "never", ...
-                'DataPool', string(tempname()), 'DataFolder', string(tempname())), ...
-                'referenceSystem:setupReferenceSystem:twoPools');
+            failure = MException.empty;
+            try
+                setupReferenceSystem(TestDispatch.setupOptionsForTesting{:}, ...
+                    'Build', "never", 'DataFolder', string(tempname()));
+            catch caught
+                failure = caught;
+            end
+            testCase.assertNotEmpty(failure, 'DataFolder was accepted.');
+            testCase.verifyEqual(string(failure.identifier), ...
+                "referenceSystem:setupReferenceSystem:optionRemoved");
+            testCase.verifyTrue(contains(failure.message, "DataPool") && ...
+                contains(failure.message, "referenceSystem.dataFolder(") && ...
+                contains(failure.message, "DATAPOOL"), failure.message);
         end
 
-        function setupReferenceSystem_contract_dataFolderRefusesAnExistingFile(testCase)
+        function setupReferenceSystem_contract_dataPoolRefusesAnExistingFile(testCase)
             % A PATH THAT IS ALREADY A FILE FAILS EARLY OR IT FAILS LATE. Late
             % means inside a transfer, reported as whichever download happened
             % to go first, and the caller reads about a kernel when the defect
@@ -927,7 +1060,7 @@ classdef TestDispatch < matlab.unittest.TestCase
             cleanupFile = onCleanup(@() delete(wanted));
 
             testCase.verifyError(@() setupReferenceSystem( ...
-                TestDispatch.setupOptionsForTesting{:}, 'DataFolder', wanted), ...
+                TestDispatch.setupOptionsForTesting{:}, 'DataPool', wanted), ...
                 'referenceSystem:setupReferenceSystem:dataFolderIsAFile');
         end
 
@@ -1076,6 +1209,9 @@ classdef TestDispatch < matlab.unittest.TestCase
                 'The toolbox root must not remain on the path.');
             testCase.verifyFalse(status.pathSaved, ...
                 'savepath must not be called unless Save was asked for.');
+            % 7.0.0: the folder it was called from is reported, so a caller
+            % whose folder was left can return to it.
+            testCase.verifyEqual(status.previousFolder, string(previousFolder));
         end
 
         function namespace_contract_siblingCallsAreQualified(testCase)
@@ -1488,8 +1624,44 @@ classdef TestDispatch < matlab.unittest.TestCase
             % path, the ITRF2014 -> GEODETIC -> ITRF2020 reinterpretation is
             % reachable again and D29 is defeated from inside the graph.
             testCase.verifyError(@() referenceSystem.convertCoordinates( ...
-                TestDispatch.Station, "ITRF2014", "GEODETIC", 'Epoch', 2020.0), ...
+                TestDispatch.Station, "ITRF2014", "GEODETIC", ...
+                'DecimalYear', 2020.0), ...
                 'referenceSystem:convertCoordinates:noPath');
+        end
+
+        function convertCoordinates_contract_unusedOptionIsRefused(testCase)
+            % 7.0.0. An option no leg on the path reads used to be accepted
+            % and ignored, so a caller who meant something by it got a
+            % plausible answer to a different question. Fails on 6.x, which
+            % returned a result for every one of these calls.
+            origin = [0.9075712110370513 0.22689280275926285 100];
+            testCase.verifyError(@() referenceSystem.convertCoordinates( ...
+                TestDispatch.Station, "ITRS", "GEODETIC", 'Origin', origin), ...
+                'referenceSystem:convertCoordinates:unusedOption');
+            testCase.verifyError(@() referenceSystem.convertCoordinates( ...
+                [0.9 0.2 100], "GEODETIC", "UTM", 'Zone', 32), ...
+                'referenceSystem:convertCoordinates:unusedOption');
+            testCase.verifyError(@() referenceSystem.convertCoordinates( ...
+                [1 2 3], "ENU", "NED", 'Ellipsoid', "WGS84"), ...
+                'referenceSystem:convertCoordinates:unusedOption');
+            testCase.verifyError(@() referenceSystem.convertCoordinates( ...
+                TestDispatch.Station, "ITRF2014", "ITRF2020", ...
+                'DecimalYear', 2020.0, 'Hemisphere', 1), ...
+                'referenceSystem:convertCoordinates:unusedOption');
+        end
+
+        function convertCoordinates_contract_invalidEllipsoidNamesTheRouter(testCase)
+            % 7.0.0. The ellipsoid is resolved once, under the router's own
+            % name; 6.x let the first leg refuse it under ITS name, an
+            % identifier from a function the caller never called.
+            incomplete = struct('e2', 0.00669438002290, 'n', 0.00167922039);
+            testCase.verifyError(@() referenceSystem.convertCoordinates( ...
+                TestDispatch.Station, "ITRS", "GEODETIC", ...
+                'Ellipsoid', incomplete), ...
+                'referenceSystem:convertCoordinates:invalidEllipsoid');
+            testCase.verifyError(@() referenceSystem.convertCoordinates( ...
+                TestDispatch.Station, "ITRS", "GEODETIC", 'Ellipsoid', 42), ...
+                'referenceSystem:convertCoordinates:invalidEllipsoid');
         end
 
         function convertCoordinates_contract_reportsThePathItTook(testCase)
@@ -1540,13 +1712,14 @@ classdef TestDispatch < matlab.unittest.TestCase
                 'referenceSystem:convertCoordinates:timeKindMismatch');
         end
 
-        function convertCoordinates_diagnostics_geometryPathRefusesAnEpoch(testCase)
+        function convertCoordinates_diagnostics_geometryPathRefusesADecimalYear(testCase)
             % Never silently ignore a supplied epoch (seam item 2). A caller
             % who passes one on a geometry path has misunderstood something,
-            % and accepting it would leave them believing otherwise.
+            % and accepting it would leave them believing otherwise. Since
+            % 7.0.0 it is refused as an unused option, like every other.
             testCase.verifyError(@() referenceSystem.convertCoordinates( ...
-                TestDispatch.Station, "ITRS", "GEODETIC", 'Epoch', 2020.0), ...
-                'referenceSystem:convertCoordinates:timeKindMismatch');
+                TestDispatch.Station, "ITRS", "GEODETIC", 'DecimalYear', 2020.0), ...
+                'referenceSystem:convertCoordinates:unusedOption');
         end
 
         function convertCoordinates_diagnostics_celestialEndpointNamesTheCure(testCase)
@@ -1593,8 +1766,37 @@ classdef TestDispatch < matlab.unittest.TestCase
             testCase.verifyEqual(failure.identifier, ...
                 'referenceSystem:convertCoordinates:useRotationFunction');
 
-            testCase.verifyTrue(contains(failure.message, "rotationGcrsToRsw"), ...
-                "The message must name rotationGcrsToRsw: " + failure.message);
+            testCase.verifyTrue(contains(failure.message, ...
+                "rotationGcrsToOrbitFrame"), ...
+                "The message must name rotationGcrsToOrbitFrame: " + ...
+                failure.message);
+        end
+
+        function convertCoordinates_diagnostics_rtnRecipeNamesAnAcceptedFrame(testCase)
+            % RTN is refused by name, and the recipe in the message used to
+            % pass "RTN" on as rotationGcrsToOrbitFrame's Frame, which accepts only
+            % RSW, LVLH and NTW: the cure itself failed when copied.
+            failure = MException.empty;
+            try
+                referenceSystem.convertCoordinates(TestDispatch.Station, ...
+                    "ITRS", "RTN");
+            catch caught
+                failure = caught;
+            end
+            testCase.assertNotEmpty(failure, 'No error was raised at all.');
+            testCase.verifyTrue(contains(failure.message, "'Frame', ""RSW"""), ...
+                "The recipe must name a Frame rotationGcrsToOrbitFrame accepts: " + ...
+                failure.message);
+        end
+
+        function convertCoordinates_diagnostics_velocityOnAGeometryPathIsRefused(testCase)
+            % Only convertItrf carries a velocity. On a geometry path the
+            % supplied Velocity used to come back unchanged in info.velocity,
+            % reading as converted when nothing had touched it.
+            testCase.verifyError(@() referenceSystem.convertCoordinates( ...
+                TestDispatch.Station, "ITRS", "GEODETIC", ...
+                'Velocity', [0.01 0.02 0.03]), ...
+                'referenceSystem:convertCoordinates:velocityNotCarried');
         end
 
     end
@@ -1658,9 +1860,9 @@ classdef TestDispatch < matlab.unittest.TestCase
             expected = TestDispatch.Station;
 
             there = referenceSystem.convertCoordinates(expected, "ITRF2020", ...
-                "ITRF93", 'Epoch', 2015.5);
+                "ITRF93", 'DecimalYear', 2015.5);
             actual = referenceSystem.convertCoordinates(there, "ITRF93", ...
-                "ITRF2020", 'Epoch', 2015.5);
+                "ITRF2020", 'DecimalYear', 2015.5);
 
             testCase.verifyLessThan(norm(actual - expected), 1e-8);
             testCase.verifyGreaterThan(norm(there - expected), 1e-3, ...
@@ -1800,7 +2002,7 @@ classdef TestDispatch < matlab.unittest.TestCase
                 argument = [argument, {'Zone', 33, 'Hemisphere', 1}];
             end
             if strcmp(edge.timeKind, "decimalYear")
-                argument = [argument, {'Epoch', 2015.5}];
+                argument = [argument, {'DecimalYear', 2015.5}];
             end
         end
 

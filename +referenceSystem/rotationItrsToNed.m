@@ -1,11 +1,11 @@
-function R = rotationEcefToNed(origin, options)
-%ROTATIONECEFTONED Earth-fixed to local North-East-Down rotation.
+function R = rotationItrsToNed(origin, options)
+%ROTATIONITRSTONED ITRS (ECEF) to local North-East-Down rotation.
 %
-%   R = rotationEcefToNed(origin) returns the 3x3xN rotation from the earth-
-%   fixed frame to the local North-East-Down frame at each of the N geodetic
-%   origins.
+%   R = rotationItrsToNed(origin) returns the 3x3xN rotation from the ITRS,
+%   the earth-fixed frame commonly called ECEF, to the local North-East-Down
+%   frame at each of the N geodetic origins.
 %
-%   R = rotationEcefToNed(origin, 'AngleUnit', "deg")
+%   R = rotationItrsToNed(origin, 'AngleUnit', "deg")
 %
 % INPUT ARGUMENTS
 %   Name     Size          Type     Units    Description
@@ -27,25 +27,27 @@ function R = rotationEcefToNed(origin, options)
 %                                   East, row 3 Down.
 %
 % METHOD
-%   Composed from elementary rotations, as rotationEcefToEnu:
+%   The earth-fixed frame is the ITRS, commonly called ECEF; the inertial frame
+%   commonly called ECI is the GCRS and is not involved here.
+%
+%   Composed from elementary rotations, as rotationItrsToEnu:
 %
 %       R = rotationY(-(latitude + pi/2)) * rotationZ(longitude)
 %
-%   NED IS A DISTINCT FRAME, NEVER A FLAG ON ENU (decision D36). The two differ
-%   by an axis exchange composed with a reflection of the third axis, so a
-%   boolean argument would make them indistinguishable at a call site: a reader
-%   could not tell which one a variable holds, and both give plausible numbers.
-%   Two named functions make the frame part of the name, which is the same rule
+%   NED IS A DISTINCT FRAME, NEVER A FLAG ON ENU. The two differ by an exchange
+%   of the first two axes composed with a reversal of the third, so a boolean
+%   argument would make them indistinguishable at a call site: a reader could
+%   not tell which one a variable holds, and both give plausible numbers. Two
+%   named functions make the frame part of the name, which is the same rule
 %   that gives this toolbox geodeticToCartesian rather than a direction flag.
 %
-%   NED is left handed in the sense that navigation uses it - North, East, Down
-%   with Down positive towards the ellipsoid - and the matrix is still a proper
-%   rotation with determinant +1, because the axis exchange and the sign flip
-%   each contribute -1. Check the determinant if in doubt; it is asserted in a
-%   precision test.
+%   NED and ENU are both right-handed (North x East = Down, East x North = Up),
+%   so the matrix is a proper rotation with determinant +1. The change from ENU
+%   to NED is itself proper: the axis exchange and the sign flip each
+%   contribute -1. The determinant is asserted in a precision test.
 %
-%   The earth-fixed frame is the ITRS, commonly called ECEF; the inertial frame
-%   commonly called ECI is the GCRS and is not involved here.
+%   R multiplies 3xN column vectors, the layout of applyRotation; the
+%   coordinate functions hold points as Nx3 rows, so transpose at the boundary.
 %
 % ACCURACY
 %   Exact to machine precision. Orthogonality residual max|R'R - I| measured
@@ -54,8 +56,8 @@ function R = rotationEcefToNed(origin, options)
 %   2.8e-16.
 %
 % ERRORS
-%   referenceSystem:rotationEcefToNed:wrongOriginSize
-%   referenceSystem:rotationEcefToNed:latitudeOutOfRange
+%   referenceSystem:rotationItrsToNed:wrongOriginSize
+%   referenceSystem:rotationItrsToNed:latitudeOutOfRange
 %
 % REFERENCES
 %   P. D. Groves (2013), Principles of GNSS, Inertial and Multisensor
@@ -63,16 +65,17 @@ function R = rotationEcefToNed(origin, options)
 %   W. Torge and J. Mueller (2012), Geodesy, 4th ed., Sect. 4.1.
 %
 % EXAMPLE
-%   R = referenceSystem.rotationEcefToNed([49.145 12.878], 'AngleUnit', "deg");
+%   R = referenceSystem.rotationItrsToNed([49.145 12.878], 'AngleUnit', "deg");
+%   ned = referenceSystem.applyRotation(R, [100; 0; 0]);
 %
 % KEYWORDS
-%   NED, North East Down, local level, navigation frame, ECEF, ITRS, GCRS,
-%   rotation
+%   NED, North East Down, local level, navigation frame, ECEF, ECI, ITRS,
+%   GCRS, rotation
 %
-% See also ROTATIONECEFTOENU, ENUTONED, ROTATIONY, ROTATIONZ.
+% See also ROTATIONITRSTOENU, ENUTONED, APPLYROTATION, ROTATIONY, ROTATIONZ.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 04:55 (CEST, UTC+02:00) - session S4, prompt P12
 % -------------------------------------------------------------------------
@@ -86,7 +89,7 @@ function R = rotationEcefToNed(origin, options)
     end
 
     if ~ismatrix(origin) || (size(origin, 2) ~= 2 && size(origin, 2) ~= 3)
-        error('referenceSystem:rotationEcefToNed:wrongOriginSize', ...
+        error('referenceSystem:rotationItrsToNed:wrongOriginSize', ...
             ['origin must be Nx2 or Nx3, one origin per row as [lat lon] or ', ...
             '[lat lon h]; it is %s.'], mat2str(size(origin)));
     end
@@ -99,7 +102,7 @@ function R = rotationEcefToNed(origin, options)
     end
     if any(abs(latitude) > pi/2 + 1e-12)
         bad = find(abs(latitude) > pi/2 + 1e-12, 1);
-        error('referenceSystem:rotationEcefToNed:latitudeOutOfRange', ...
+        error('referenceSystem:rotationItrsToNed:latitudeOutOfRange', ...
             'Latitude of origin %d is %.6g rad, outside [-pi/2, pi/2].', ...
             bad, latitude(bad));
     end

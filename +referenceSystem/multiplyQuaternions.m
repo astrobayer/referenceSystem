@@ -4,7 +4,11 @@ function [q, convention] = multiplyQuaternions(first, second, options)
 %   q = multiplyQuaternions(first, second) returns the 4xN quaternion product.
 %   Each operand is either a 4xN array or a tagged struct with fields
 %   .quaternion and .convention; when both carry a convention the two are
-%   compared and a mismatch is an error, never a silent composition.
+%   compared and a mismatch is an error, never a silent composition. The
+%   tagged operand's .quaternion is the 4xN array; the row order is
+%   .convention.quaternionOrder, "scalarFirst" or "scalarLast". The product is
+%   returned as a bare array; tag it again with the second output to keep the
+%   convention with it.
 %
 %   [q, convention] = multiplyQuaternions(first, second) also returns the
 %   convention the product is expressed in.
@@ -21,13 +25,14 @@ function [q, convention] = multiplyQuaternions(first, second, options)
 %                                              other.
 %
 % OPTIONAL NAME-VALUE ARGUMENTS
-%   Name         Size   Type     Default   Description
-%   ----         ----   ----     -------   -----------
-%   Convention   1x1    struct   absent    Convention for untagged operands. If
-%                                          omitted it is taken from the tagged
-%                                          operands, or defaults to
-%                                          attitudeConvention() when neither is
-%                                          tagged.
+%   Name         Size   Type            Default   Description
+%   ----         ----   ----            -------   -----------
+%   Convention   1x1    string|struct   absent    Preset name or convention
+%                                                 struct for untagged operands.
+%                                                 If omitted it is taken from
+%                                                 the tagged operands, or
+%                                                 defaults to "geodetic" when
+%                                                 neither is tagged.
 %
 % OUTPUT ARGUMENTS
 %   Name         Size   Type     Units  Description
@@ -57,9 +62,13 @@ function [q, convention] = multiplyQuaternions(first, second, options)
 %   caller who wanted the other order: every one of the four is a valid rotation
 %   and none is distinguishable from the result.
 %
-%   CONVENTION COMPARISON IS THE STRUCTURAL PROTECTION (decision D35), not the
-%   flag. The fields compared are .quaternion, .product, .sense and .localFrame,
-%   which are the four that change the answer. The .sequence and .rotationType
+%   The product is then passed through normalizeQuaternion: rescaled to unit
+%   norm and given the canonical sign q0 >= 0. It may therefore be the negative
+%   of the formula above, which is the same rotation.
+%
+%   CONVENTION COMPARISON IS THE STRUCTURAL PROTECTION, not the flag. The
+%   fields compared are .quaternionOrder, .product, .sense and .localFrame, which
+%   are the four that change the answer. The .sequence and .rotationType
 %   fields are deliberately NOT compared: they do not enter a quaternion product
 %   at all, and two quaternions legitimately derived through different Euler
 %   sequences are the same kind of object.
@@ -75,6 +84,9 @@ function [q, convention] = multiplyQuaternions(first, second, options)
 %   referenceSystem:multiplyQuaternions:sizeMismatch
 %   referenceSystem:multiplyQuaternions:conventionMismatch
 %   referenceSystem:multiplyQuaternions:malformedOperand
+%   referenceSystem:normalizeQuaternion:zeroQuaternion
+%   referenceSystem:attitudeConvention:<reason>
+%       Any of attitudeConvention's identifiers, for an invalid 'Convention'.
 %
 % REFERENCES
 %   M. D. Shuster (1993), A Survey of Attitude Representations, JAS 41(4).
@@ -82,10 +94,16 @@ function [q, convention] = multiplyQuaternions(first, second, options)
 %   arXiv:1711.02508, Sect. 1.4 on the Hamilton and JPL conventions.
 %
 % EXAMPLE
+%   qa = [cos(0.2); 0; 0; sin(0.2)];           % 0.4 rad about z
+%   qb = [cos(0.1); sin(0.1); 0; 0];           % 0.2 rad about x
 %   q = referenceSystem.multiplyQuaternions(qa, qb);
 %
+%   Ra = referenceSystem.rotationZ(0.4);
 %   [qa, ca] = referenceSystem.quaternionFromRotation(Ra);
 %   taggedA = struct('quaternion', qa, 'convention', ca);
+%   [qb, cb] = referenceSystem.quaternionFromRotation( ...
+%       referenceSystem.rotationX(0.2));
+%   taggedB = struct('quaternion', qb, 'convention', cb);
 %   q = referenceSystem.multiplyQuaternions(taggedA, taggedB);
 %
 % KEYWORDS
@@ -95,41 +113,27 @@ function [q, convention] = multiplyQuaternions(first, second, options)
 % See also INVERTQUATERNION, NORMALIZEQUATERNION, ATTITUDECONVENTION.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 03:25 (CEST, UTC+02:00) - session S4, prompt P25
 % -------------------------------------------------------------------------
 
+% Not marked %#codegen: the convention handling below grows a cell array of
+% structs, which is MATLAB only.
+
     arguments
         first
         second
-        options.Convention (1,1) struct = struct('source', "not supplied")
+        % No default: an omitted 'Convention' is absent from options, which
+        % is how "not supplied" is told apart from the default convention.
+        % A preset name or a struct; attitudeConvention resolves either.
+        options.Convention
     end
-
-    supplied = ~(isscalar(fieldnames(options.Convention)) && ...
-        isfield(options.Convention, 'source') && ...
-        strcmp(options.Convention.source, "not supplied"));
 
     [qFirst, conventionFirst, taggedFirst] = unpackOperand(first, "first");
     [qSecond, conventionSecond, taggedSecond] = unpackOperand(second, "second");
-
-    convention = referenceSystem.attitudeConvention();
-    stated = {};
-    if supplied
-        stated{end+1} = referenceSystem.attitudeConvention(options.Convention);
-    end
-    if taggedFirst
-        stated{end+1} = conventionFirst;
-    end
-    if taggedSecond
-        stated{end+1} = conventionSecond;
-    end
-    if ~isempty(stated)
-        convention = stated{1};
-        for k = 2:numel(stated)
-            requireAgreement(convention, stated{k});
-        end
-    end
+    convention = resolveConvention(options, conventionFirst, taggedFirst, ...
+        conventionSecond, taggedSecond);
 
     nFirst = size(qFirst, 2);
     nSecond = size(qSecond, 2);
@@ -139,7 +143,7 @@ function [q, convention] = multiplyQuaternions(first, second, options)
             'be a single quaternion or the counts must agree.'], nFirst, nSecond);
     end
 
-    if strcmp(convention.quaternion, "scalarLast")
+    if strcmp(convention.quaternionOrder, "scalarLast")
         qFirst = qFirst([4 1 2 3], :);
         qSecond = qSecond([4 1 2 3], :);
     end
@@ -165,7 +169,7 @@ function [q, convention] = multiplyQuaternions(first, second, options)
     q = [a0.*b0 - sum(av.*bv, 1); ...
         a0.*bv + b0.*av + crossSign*cross(av, bv, 1)];
 
-    if strcmp(convention.quaternion, "scalarLast")
+    if strcmp(convention.quaternionOrder, "scalarLast")
         q = q([2 3 4 1], :);
     end
     q = referenceSystem.normalizeQuaternion(q, 'Convention', convention);
@@ -199,24 +203,67 @@ function [q, convention, tagged] = unpackOperand(operand, name)
     end
 
     if size(q, 1) ~= 4 || ~ismatrix(q) || ~isreal(q) || ~all(isfinite(q), 'all')
+        % The size is printed in every case, with what else is wrong after
+        % it, so a complex or NaN 4xN operand is not reported as a bare
+        % "[4 N]" that reads like the size it was asked for.
+        defect = "";
+        if ~isreal(q)
+            defect = defect + ", complex";
+        end
+        if ~all(isfinite(q), 'all')
+            defect = defect + ", with non-finite entries";
+        end
         error('referenceSystem:multiplyQuaternions:wrongQuaternionSize', ...
             ['Operand %s must be a real finite 4xN array of quaternions; ', ...
-            'it is %s.'], name, mat2str(size(q)));
+            'it is %s%s.'], name, mat2str(size(q)), defect);
     end
 end
 
-function requireAgreement(reference, candidate)
+function convention = resolveConvention(options, conventionFirst, ...
+        taggedFirst, conventionSecond, taggedSecond)
+%RESOLVECONVENTION The convention every stated source agrees on.
+%   The sources are the 'Convention' option and the tagged operands, in that
+%   order; all that are present must agree. With none, the default
+%   attitudeConvention() is used.
+
+    convention = referenceSystem.attitudeConvention();
+    stated = {};
+    sourceName = strings(1, 0);
+    if isfield(options, 'Convention')
+        stated{end+1} = referenceSystem.attitudeConvention(options.Convention);
+        sourceName(end+1) = "the 'Convention' option";
+    end
+    if taggedFirst
+        stated{end+1} = conventionFirst;
+        sourceName(end+1) = "operand first";
+    end
+    if taggedSecond
+        stated{end+1} = conventionSecond;
+        sourceName(end+1) = "operand second";
+    end
+    if ~isempty(stated)
+        convention = stated{1};
+        for k = 2:numel(stated)
+            requireAgreement(convention, sourceName(1), stated{k}, ...
+                sourceName(k));
+        end
+    end
+end
+
+function requireAgreement(reference, referenceName, candidate, candidateName)
 %REQUIREAGREEMENT Refuse to compose across a convention mismatch (D35).
 
-    compared = ["quaternion", "product", "sense", "localFrame"];
+    compared = ["quaternionOrder", "product", "sense", "localFrame"];
     for k = 1:numel(compared)
         field = compared(k);
         if ~strcmp(reference.(field), candidate.(field))
             error('referenceSystem:multiplyQuaternions:conventionMismatch', ...
-                ['The operands disagree on .%s: "%s" against "%s". Composing ', ...
-                'across it would give an orthogonal matrix that is silently ', ...
-                'the wrong rotation, so it is refused. Convert one operand ', ...
-                'first.'], field, reference.(field), candidate.(field));
+                ['The convention of %s and that of %s disagree on .%s: ', ...
+                '"%s" against "%s". Composing across it would give an ', ...
+                'orthogonal matrix that is silently the wrong rotation, so ', ...
+                'it is refused. Convert one operand first.'], ...
+                referenceName, candidateName, field, reference.(field), ...
+                candidate.(field));
         end
     end
 end

@@ -36,11 +36,16 @@ function status = teardownReferenceSystem(options)
 %                                                METHOD.
 %   .leftCurrentFolder   1x1    logical   -      Whether the current folder had
 %                                                to be changed.
+%   .previousFolder      1x1    string    -      The current folder when this
+%                                                function was called, whether
+%                                                or not it was left, so a
+%                                                caller can cd back to it.
 %   .removedFromPath     1xN    string    -      Path entries removed.
 %   .pathSaved           1x1    logical   -      True if savepath succeeded.
-%   .folderIsHeld        1x1    logical   -      Measured, see METHOD. NaN-free:
-%                                                false also when the test does
-%                                                not apply, and .heldBy says so.
+%   .folderIsHeld        1x1    logical   -      Measured, see METHOD. Also
+%                                                false where the probe does not
+%                                                apply (Linux, macOS); .heldBy
+%                                                then says so.
 %   .heldBy              1x1    string    -      Plain-language account of what
 %                                                still holds the folder, or ""
 %                                                when nothing does.
@@ -61,10 +66,10 @@ function status = teardownReferenceSystem(options)
 %      R2025a and raises on R2026a; see listOpenFiles for the shim. The first
 %      version of this function closed them, on the reasoning that a file inside
 %      the tree is the toolbox's business. THAT WAS WRONG AND THE SUITE PROVED
-%      IT ON THE FIRST RUN: runTestSuite writes testReport.txt into the current
-%      folder, which during a run is the toolbox root, so this function closed
-%      the report file of the harness that was calling it, out from under a live
-%      fprintf. Both of its own contract tests errored.
+%      IT ON THE FIRST RUN: runTestSuite writes referenceSystem_testReport.txt
+%      into the toolbox root, so this function closed the report file of the
+%      harness that was calling it, out from under a live fprintf. Both of its
+%      own contract tests errored.
 %
 %      The rule that replaces it: A TEARDOWN CLOSES WHAT IT OPENED AND NOTHING
 %      ELSE. A file handle belongs to the code that created it, which alone
@@ -79,7 +84,9 @@ function status = teardownReferenceSystem(options)
 %
 %   3. Unload the MEX. `clear mex` is used and NOT `clear all`: they are not
 %      synonyms for this purpose, `clear all` additionally destroys the caller's
-%      workspace, and this function has no business doing that.
+%      workspace, and this function has no business doing that. Note that
+%      `clear mex` unloads EVERY MEX file of the session, the caller's own
+%      included, not only this toolbox's gateway.
 %
 %   4. Remove from the path, optionally saving.
 %
@@ -101,8 +108,9 @@ function status = teardownReferenceSystem(options)
 %   WHAT THIS FUNCTION CANNOT RELEASE, and will name in .heldBy instead:
 %
 %     - A file from the tree open in the MATLAB Editor. The Editor holds its own
-%       handle and nothing in the language can close it. testReport.txt is the
-%       usual offender, because it is the file one has just been reading.
+%       handle and nothing in the language can close it. The test report,
+%       referenceSystem_testReport.txt, is the usual offender, because it is
+%       the file one has just been reading.
 %     - Any file another part of the program has open under the tree. These are
 %       listed in .filesOpenInTree rather than closed, for the reason in step 1.
 %     - The Current Folder browser pointed inside the tree, which is a separate
@@ -128,17 +136,6 @@ function status = teardownReferenceSystem(options)
 %   and it is the one place in the toolbox where a matched pair of operations
 %   does not live in a matched pair of places.
 %
-%   STEP 3 HAS NOW BEEN MEASURED AND THE ANSWER IS NO. The first version of this
-%   help said that whether "clear mex" unloads a MEX-file in every release and
-%   state was a MATLAB semantic its author had not measured, and that step 5
-%   existed so the function would ask rather than claim. It asked, on R2026a
-%   with OpenMP live on 16 threads, and "clear mex" did not release the gateway:
-%   a rebuild in the same session still failed to link, and only restarting
-%   MATLAB freed it. The function is unchanged by that - it already reported
-%   what it found - but the help no longer implies the unload usually works.
-%   This is what building the measurement into the function bought, and it is
-%   the argument for doing so again elsewhere.
-%
 % ACCURACY
 %   Not a numerical function. The one quantitative claim is the fopen probe, and
 %   its meaning is exact on Windows and absent elsewhere: a loaded DLL is mapped
@@ -153,12 +150,6 @@ function status = teardownReferenceSystem(options)
 % ERRORS
 %   referenceSystem:teardownReferenceSystem:rootNotFound
 %
-% EXAMPLE
-%   status = referenceSystem.teardownReferenceSystem();
-%   if status.folderIsHeld
-%       disp(status.heldBy)
-%   end
-%
 % REFERENCES
 %   MathWorks, clear - Remove items from workspace, freeing up system memory,
 %   MATLAB documentation; note that "clear all" and "clear mex" are not
@@ -167,13 +158,19 @@ function status = teardownReferenceSystem(options)
 %   Microsoft, LoadLibrary and DLL locking: a mapped image is opened with
 %   FILE_SHARE_READ, so the file cannot be written or deleted while mapped.
 %
+% EXAMPLE
+%   status = referenceSystem.teardownReferenceSystem();
+%   if status.folderIsHeld
+%       disp(status.heldBy)
+%   end
+%
 % KEYWORDS
 %   teardown, uninstall, unload, MEX, DLL, file lock, Windows, path, cleanup
 %
 % See also SETUPREFERENCESYSTEM, BUILDMEX, MEXINFO.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 12:30 (CEST, UTC+02:00) - session S4, folder-lock report
 % -------------------------------------------------------------------------
@@ -204,15 +201,16 @@ function status = teardownReferenceSystem(options)
     end
 
     % 2. a process cannot delete its own current directory on Windows
+    previousFolder = string(pwd);
     leftCurrentFolder = false;
-    if startsWith(string(pwd), toolboxRoot)
+    if startsWith(previousFolder, toolboxRoot)
         cd(fileparts(toolboxRoot));
         leftCurrentFolder = true;
     end
 
     % 3. clear mex, deliberately not clear all: they are not synonyms here, and
-    %    destroying the caller's workspace is not this function's business
-    % clear mex UNLOADS the gateway. Windows locks a loaded MEX file, so
+    %    destroying the caller's workspace is not this function's business.
+    %    clear mex UNLOADS the gateway, which Windows locks while it is loaded.
     clear mex %#ok<CLMEX>
 
     % 4. leave the search path as it was before setupReferenceSystem
@@ -246,6 +244,7 @@ function status = teardownReferenceSystem(options)
         'mexStillLoaded', mexStillLoaded, ...
         'filesOpenInTree', filesOpenInTree, ...
         'leftCurrentFolder', leftCurrentFolder, ...
+        'previousFolder', previousFolder, ...
         'removedFromPath', removedFromPath, ...
         'pathSaved', pathSaved, ...
         'folderIsHeld', folderIsHeld, ...

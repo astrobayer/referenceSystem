@@ -1,12 +1,6 @@
 function referenceSystemCiGate(options)
 %REFERENCESYSTEMCIGATE The ONE CI entry point: install, run the suite, judge, or error.
 %
-%   RENAMED FROM ciGate AT REV. 1.229. Two projects on the development machine
-%   both put a file called ciGate.m on the MATLAB path, the other one won, and
-%   TestDispatch/namespace_contract_noBaseMatlabCollision was red on every
-%   local run from rev. 1.216 to 1.228 - so the local gate could never be
-%   green there. A name that carries the toolbox's cannot collide that way.
-%
 %   referenceSystemCiGate()
 %   referenceSystemCiGate(Suite="realdata")
 %   referenceSystemCiGate(Suite="speed")
@@ -18,36 +12,37 @@ function referenceSystemCiGate(options)
 %   merely checks for an exception treats a red run as a pass. The judgement
 %   is this file's job and is made in one place.
 %
+%   It prints its verdict: the root-level CI gate is one of the four places
+%   the toolbox's printing rule (section C.1) allows, beside setup's
+%   installer summary, downloadData's plan and progress under Verbose and
+%   runTestSuite's opt-in framework output.
+%
 % INPUT ARGUMENTS
 %   (none)      CI policy is decided HERE and nowhere else. Mechanism lives in
 %               setupReferenceSystem and referenceSystem.runTestSuite; the
 %               choice of what CI installs and what it tolerates is local.
 %
-% NAME-VALUE ARGUMENTS
-%   Suite   1x1   string   -   The tier (D135, the organisation's D5):
-%                              "fast" (default): every test WITHOUT the tags
-%                              speed and realdata - what a pull request runs;
-%                              committed data only, 5 min or less on A8.
-%                              "realdata": the tests that read the user's
-%                              data pool (tag realdata); a skip for absent
-%                              data is intended (runTestSuite's allow-list).
-%                              "speed": the speed tests, with the BENCHMARKS
-%                              table. Both are started by hand
-%                              (workflow_dispatch, input tier). A class with
-%                              no test in the chosen tier is expected to
-%                              contribute nothing and is not reported missing.
+% OPTIONAL NAME-VALUE ARGUMENTS
+%   Name    Size  Type     Default  Description
+%   ----    ----  ----     -------  -----------
+%   Suite   1x1   string   "fast"   The tier (D135, the organisation's D5):
+%                                   "fast": every test WITHOUT the tags
+%                                   speed and realdata - what a pull request
+%                                   runs; committed data only, 5 min or less
+%                                   on A8. "realdata": the tests that read the
+%                                   user's data pool (tag realdata); a skip for
+%                                   absent data is intended (runTestSuite's
+%                                   allow-list). "speed": the speed tests, with
+%                                   the BENCHMARKS table. Both are started by
+%                                   hand (workflow_dispatch, input tier). A
+%                                   class with no test in the chosen tier is
+%                                   expected to contribute nothing and is not
+%                                   reported missing.
 %
 % OUTPUT ARGUMENTS
 %   (none)      Side effects: console summary, the test report written by
 %               runTestSuite (uploaded as the CI artefact), and an error on
 %               red so that `matlab -batch` exits non-zero.
-%
-% ERRORS
-%   referenceSystem:referenceSystemCiGate:red
-%       The run is not green. Raised for any of: a failed test; a filtered
-%       test that is NOT on the runTestSuite allow-list; a test class on disk
-%       that contributed nothing to the run; a report file that was not
-%       written. The message lists every reason, not the first one.
 %
 % METHOD
 %   THE ALLOW-LIST IS NOT COPIED HERE. runTestSuite owns the catalogue of
@@ -71,15 +66,22 @@ function referenceSystemCiGate(options)
 %   Not applicable; the function judges a run and computes no numerical
 %   quantity. The figures it prints are counts taken from the results.
 %
-% EXAMPLE
-%   % exactly what the CI runs:
-%   %   matlab -batch "referenceSystemCiGate"
-%   referenceSystemCiGate();
+% ERRORS
+%   referenceSystem:referenceSystemCiGate:red
+%       The run is not green. Raised for any of: a failed test; a filtered
+%       test that is NOT on the runTestSuite allow-list; a test class on disk
+%       that contributed nothing to the run; a report file that was not
+%       written. The message lists every reason, not the first one.
 %
 % REFERENCES
 %   Handover section C.10 (installation and entry points), decision D116
 %   (the intended-filter allow-list). The workflow that calls this function
 %   is .github/workflows/ci.yml.
+%
+% EXAMPLE
+%   % exactly what the CI runs:
+%   %   matlab -batch "referenceSystemCiGate"
+%   referenceSystemCiGate();
 %
 % KEYWORDS
 %   ci, gate, continuous integration, test suite, verdict
@@ -87,7 +89,7 @@ function referenceSystemCiGate(options)
 % See also SETUPREFERENCESYSTEM, REFERENCESYSTEM.RUNTESTSUITE
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-08-21 15:20 (CEST, UTC+02:00)
 % Revised: 2026-11-30 21:45 (CET, UTC+01:00) - rev. 1.262, Suite tiers, no fetch
@@ -103,7 +105,8 @@ function referenceSystemCiGate(options)
     isCi = strcmp(getenv('REFERENCESYSTEM_CI'), '1');
     if isCi
         % Headless runner: MATLAB -batch has no display, so any test that
-        % opens a figure must not try to show one.
+        % opens a figure must not try to show one. Deliberately session-wide
+        % and not restored: the CI session ends with this function.
         set(groot, 'DefaultFigureVisible', 'off');
     end
 
@@ -174,11 +177,11 @@ function referenceSystemCiGate(options)
     % fast run that is a class of speed or realdata tests only, in an optional
     % tier every class without one of its tag. The parse check (a class contributing NO test at
     % all) is runTestSuite's and runs before the selection, so it holds.
-    full = matlab.unittest.TestSuite.fromFolder(char(fullfile(toolboxRoot, 'test')));
+    fullSuite = matlab.unittest.TestSuite.fromFolder(char(fullfile(toolboxRoot, 'test')));
     inScope = arrayfun(@(t) (selected == "all" || ...
         any(ismember(string(t.Tags), selected))) && ...
-        ~any(ismember(string(t.Tags), excluded)), full);
-    expected = unique(regexprep(extractBefore(string({full(inScope).Name}) + "/", "/"), ...
+        ~any(ismember(string(t.Tags), excluded)), fullSuite);
+    expected = unique(regexprep(extractBefore(string({fullSuite(inScope).Name}) + "/", "/"), ...
         '[\[\(][^\]\)]*[\]\)]', ''));
     missingClass = setdiff(intersect(onDisk, expected), ranClass);
     if ~isempty(missingClass)

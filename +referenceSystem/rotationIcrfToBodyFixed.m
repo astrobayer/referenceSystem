@@ -20,16 +20,19 @@ function [rotation, info] = rotationIcrfToBodyFixed(body, epoch, options)
 %                                         except UT1.
 %
 % OPTIONAL NAME-VALUE ARGUMENTS
-%   Name         Size   Type     Default     Description
-%   ----         ----   ----     -------     -----------
-%   Source       1x1    string   "iau"       "iau" for the bundled WGCCRE
-%                                            Table 1, "pck" for any body a
-%                                            furnished SPICE PCK covers -
-%                                            Tables 1, 2 and 3.
-%   Ephemeris    1x1    struct   struct([])  Furnished kernels; needed for "pck".
-%   Frame        1x1    string   ""          Explicit SPICE frame, overriding
-%                                            IAU_<BODY>. Required for the Moon:
-%                                            "MOON_ME" or "MOON_PA".
+%   Name         Size   Type            Default   Description
+%   ----         ----   ----            -------   -----------
+%   Ephemeris    1x1    string|struct   "iau"     "iau" for the bundled
+%                                                 WGCCRE Table 1, or the
+%                                                 struct readEphemeris returns
+%                                                 for any body a furnished
+%                                                 SPICE PCK covers - Tables
+%                                                 1, 2 and 3.
+%   SpiceFrame   1x1    string          ""        Explicit SPICE frame for an
+%                                                 Ephemeris struct, overriding
+%                                                 IAU_<BODY>. Required for the
+%                                                 Moon: "MOON_ME" or
+%                                                 "MOON_PA".
 %
 % OUTPUT ARGUMENTS
 %   Name       Size     Type     Units  Description
@@ -42,14 +45,15 @@ function [rotation, info] = rotationIcrfToBodyFixed(body, epoch, options)
 %
 % METHOD
 %   THE TWO PROVIDERS TRAVEL IN OPPOSITE DIRECTIONS, AND THAT IS DELIBERATE.
-%   With Source "iau" the three angles are primary and this rotation is
-%   assembled from them; with Source "pck" the ROTATION is primary, because
-%   that is what cspice_pxform returns, and bodyRotationElements derives the
-%   angles from it instead. Each provider produces what its source actually
-%   holds, and a kernel-backed test compares the two for the Table 1 bodies
-%   where both are available - a check neither provider could perform alone.
+%   With Ephemeris "iau" the three angles are primary and this rotation is
+%   assembled from them; with an Ephemeris struct (the furnished PCK) the
+%   ROTATION is primary, because that is what cspice_pxform returns, and
+%   bodyRotationElements derives the angles from it instead. Each provider
+%   produces what its source actually holds, and a kernel-backed test
+%   compares the two for the Table 1 bodies where both are available - a
+%   check neither provider could perform alone.
 %
-%   For Source "iau" the three angles come from bodyRotationElements, which is
+%   For Ephemeris "iau" the three angles come from bodyRotationElements, which is
 %   the single place the table is encoded. The geometry is the report's own Figure 1: the node Q
 %   of the body equator on the ICRF equator lies at alpha0 + 90 degrees, the
 %   inclination of the body equator to the celestial equator is 90 - delta0,
@@ -89,13 +93,17 @@ function [rotation, info] = rotationIcrfToBodyFixed(body, epoch, options)
 %   referenceSystem:bodyRotationElements:earthNotTabulated
 %   referenceSystem:bodyRotationElements:moonNotTabulated
 %   referenceSystem:bodyRotationElements:wrongScale
-%       All raised by bodyRotationElements, which resolves the body. The
-%       identifiers name that function because that is where the refusal is
-%       decided; section C.2 binds an identifier to the deciding function.
-%   referenceSystem:rotationIcrfToBodyFixed:staleEphemeris
-%       Source "pck": the SPICE pool does not hold exactly the kernels the
-%       Ephemeris struct names - a later readEphemeris replaced them, or other
-%       code loaded an SPK beside them. Call readEphemeris again.
+%   referenceSystem:bodyRotationElements:unknownEphemeris
+%   referenceSystem:bodyRotationElements:staleEphemeris
+%   referenceSystem:bodyRotationElements:ephemerisRequired
+%   referenceSystem:bodyRotationElements:miceUnavailable
+%   referenceSystem:bodyRotationElements:frameNotFound
+%       All raised by bodyRotationElements, which resolves the body and, for
+%       an Ephemeris struct, checks the kernels before this function reads the
+%       rotation from them. The identifiers name that function because that
+%       is where the refusal is decided. The kernel check here runs on the
+%       same kernels a moment later and so cannot fail where that one passed;
+%       see bodyRotationElements for when each is raised.
 %
 % REFERENCES
 %   Archinal, B. A. et al., 2018, Celest. Mech. Dyn. Astron. 130, 22,
@@ -104,7 +112,9 @@ function [rotation, info] = rotationIcrfToBodyFixed(body, epoch, options)
 % EXAMPLE
 %   t = referenceSystem.datetimeToEpoch(datetime(2023, 3, 1), "TT");
 %   R = referenceSystem.rotationIcrfToBodyFixed("mars", t);
-%   rBodyFixed = R*rIcrf;          % and rIcrf = R.'*rBodyFixed
+%   rIcrf = [1; 0; 0];                               % ICRF x axis
+%   rBodyFixed = referenceSystem.applyRotation(R, rIcrf);
+%   back = referenceSystem.applyRotation(R, rBodyFixed, 'Inverse', true);
 %
 % KEYWORDS
 %   WGCCRE, IAU, body-fixed, planetocentric, rotation, ICRF, pole, prime meridian
@@ -112,7 +122,7 @@ function [rotation, info] = rotationIcrfToBodyFixed(body, epoch, options)
 % See also BODYROTATIONELEMENTS, ROTATIONITRSTOGCRS, APPLYROTATION.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-30 21:40 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -120,23 +130,23 @@ function [rotation, info] = rotationIcrfToBodyFixed(body, epoch, options)
     arguments
         body (1,1) string
         epoch (1,1) struct
-        options.Source (1,1) string = "iau"
-        options.Ephemeris struct = struct([])
-        options.Frame (1,1) string = ""
+        options.Ephemeris = "iau"
+        options.SpiceFrame (1,1) string = ""
     end
 
+    % bodyRotationElements validates Ephemeris, so past this call it is either
+    % "iau" or a readEphemeris struct.
     [rightAscension, declination, primeMeridian, info] = ...
         referenceSystem.bodyRotationElements(body, epoch, ...
-        Source = options.Source, Ephemeris = options.Ephemeris, ...
-        Frame = options.Frame);
+        Ephemeris = options.Ephemeris, SpiceFrame = options.SpiceFrame);
 
-    if options.Source == "pck"
+    if isstruct(options.Ephemeris)
         % The kernel supplies the rotation directly; rebuilding it from the
         % derived angles would throw away the thing that was measured and
         % return a round trip through a decomposition instead.
         epoch = referenceSystem.convertTimeScale( ...
             referenceSystem.normalizeEpoch(epoch), "TDB");
-        rotation = bodyFrameFromPck(body, epoch, options.Frame, ...
+        rotation = bodyFrameFromPck(body, epoch, options.SpiceFrame, ...
             options.Ephemeris, "rotationIcrfToBodyFixed");
         info.composition = "cspice_pxform('J2000', '" + info.frame + "')";
         return

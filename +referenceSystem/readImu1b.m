@@ -29,27 +29,30 @@ function [imu, info] = readImu1b(fileName)
 %   .meta.file          1x1    string   -      Absolute path read.
 %   .meta.product       1x1    string   -      "IMU1B".
 %   .meta.timeReference 1x1    string   -      "G", the value of column 3.
-%   .meta.angleUnit     1x1    string   -      "degrees".
+%   .meta.angleUnit     1x1    string   -      "deg", as the AngleUnit options.
 %   .meta.declaredRecordCount 1x1 double -     num_records from the header.
 %   info                1x1    struct   -      Diagnostics.
 %   .recordCount        1x1    double   -      Records read.
-%   .gyroIdPresent      1xG    double   -      Sorted gyro numbers found.
+%   .gyroPresent        1xG    double   -      Sorted gyro numbers found.
 %   .recordsPerGyro     1xG    double   -      Count for each of them.
-%   .sampleIntervalMedian 1x1  double   s      Median spacing per gyro series.
+%   .sampleIntervalMedian 1x1  double   s      Median, over the gyros, of each
+%                                              gyro series' median spacing.
 %   .sampleIntervalRange 1x2   double   s      Smallest and largest spacing.
-%   .largestGap         1x1    double   s      Largest spacing in any series.
+%   .largestGap         1x1    double   s      Largest spacing in any series;
+%                                              equal to sampleIntervalRange(2).
 %   .flaggedRecordCount 1x1    double   -      Records whose qualflg is not
 %                                              all zeros.
 %
 % METHOD
-%   THE RECORD LAYOUT IS ASSERTED IN TWO INDEPENDENT WAYS AND TRUSTED IN
-%   NEITHER ALONE. Handbook section 3.4.2 warns that a reader should not be
-%   built to depend on the header, and a reader that ignores the header cannot
-%   notice a layout change at all. So the seven expected column names are held
-%   here, the header's variables block must agree with them in order when it is
-%   present, and the first data record must independently have seven fields of
-%   the right kinds. A file that fails either check is refused rather than
-%   indexed.
+%   THE RECORD LAYOUT IS CHECKED AGAINST THE HEADER AND AGAINST THE PARSER.
+%   Handbook section 3.4.2 warns that a reader should not be built to depend
+%   on the header, and a reader that ignores the header cannot notice a layout
+%   change at all. So the seven expected column names are held here and the
+%   header's variables block is required and must list them in order; a
+%   header without one is refused. The data records are then parsed with a
+%   fixed seven-field format, so a record whose fields are not of the right
+%   kinds stops textscan with MATLAB's own error rather than being indexed.
+%   No separate check of the first record is made.
 %
 %   THE TIME SCALE IS READ FROM COLUMN 3 AND NOT FROM THE HEADER, BECAUSE THE
 %   HEADER OF A REAL FILE IS WRONG ABOUT IT. IMU1B shares its format with
@@ -61,11 +64,14 @@ function [imu, info] = readImu1b(fileName)
 %   needs TIM1B and CLK1B to reach GPS time and this toolbox does not do that
 %   conversion, so it is refused by name rather than read as if it were 1B.
 %
-%   THE EPOCH IS BUILT THROUGH THE PACKAGE CONSTRUCTOR. GRACE-FO counts GPS
-%   seconds from 2000-01-01T12:00:00 GPS, which is exactly what
-%   j2000SecondsToEpoch means by its "GPS" scale, so the integer and fractional
-%   columns are recombined and handed over without any leap-second arithmetic
-%   here.
+%   THE EPOCH IS BUILT IN INTEGER NANOSECONDS. GRACE-FO counts GPS seconds
+%   from 2000-01-01T12:00:00 GPS, which is exactly the origin of
+%   j2000NanosecondsToEpoch. The integer seconds and the integer microseconds
+%   are combined in int64 as nanoseconds and handed over, so no double ever
+%   holds the full count and no leap-second arithmetic is done here. A 2020
+%   tag is about 6.3e8 s, where one unit in the last place of a double is
+%   1.2e-7 s, so adding the two columns as doubles first would round away the
+%   microsecond the file states.
 %
 %   THE DECLARED RECORD COUNT IS CHECKED. A truncated file parses perfectly and
 %   yields a shorter arc, which is a defect that looks like a short day.
@@ -77,8 +83,10 @@ function [imu, info] = readImu1b(fileName)
 %   printed precision.
 %
 %   The epoch is exact to the microsecond the file states: the fractional
-%   column is an integer number of microseconds, and it enters the seconds
-%   field of the split epoch, where one unit in the last place is 1.5e-11 s.
+%   column is an integer number of microseconds, the sum is formed exactly in
+%   int64 nanoseconds, and j2000NanosecondsToEpoch splits it exactly into whole
+%   days and seconds of day. The only rounding is that of the seconds of day
+%   to a double, at most 7.3e-12 s.
 %
 % ERRORS
 %   referenceSystem:readImu1b:fileNotFound
@@ -94,17 +102,19 @@ function [imu, info] = readImu1b(fileName)
 %   JPL D-56935, sections 3.4.2, 3.4.3 and 4.2.10.
 %
 % EXAMPLE
-%   fileName = fullfile("test", "fixtures", "imu1bGraceC.txt");
+%   root = fileparts(which("setupReferenceSystem"));
+%   fileName = fullfile(root, "test", "fixtures", "imu1bGraceC.txt");
 %   [imu, info] = referenceSystem.readImu1b(fileName);
 %   disp(info.recordsPerGyro);
 %
 % KEYWORDS
 %   GRACE-FO, IMU1B, gyro, filtered angle, delta-theta, attitude
 %
-% See also GRACEFOIMUINCREMENTS, GRACEFOIMUALIGNMENT, READEOP.
+% See also GRACEFOIMUINCREMENTS, GRACEFOIMUALIGNMENT, J2000NANOSECONDSTOEPOCH,
+%          READEOP.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-27 21:20 (CEST, UTC+02:00) - session S9, prompt P27
 % -------------------------------------------------------------------------
@@ -161,9 +171,14 @@ function [imu, info] = readImu1b(fileName)
             resolved, strjoin("""" + satellite + """", ", "));
     end
 
-    gpsSecond = columns{1} + columns{2}*1e-6;
+    % Integer seconds and integer microseconds are combined exactly in int64
+    % nanoseconds; their double sum would round at 1.2e-7 s for a 2020 tag.
+    integerSecond = columns{1};
+    microsecond = columns{2};
+    nanosecond = int64(integerSecond)*int64(1000000000) ...
+        + int64(microsecond)*int64(1000);
     imu = struct( ...
-        'epoch', referenceSystem.j2000SecondsToEpoch(gpsSecond, "GPS"), ...
+        'epoch', referenceSystem.j2000NanosecondsToEpoch(nanosecond), ...
         'gyroId', columns{5}, ...
         'filteredAngle', columns{6}, ...
         'qualityFlag', string(columns{7}), ...
@@ -172,10 +187,10 @@ function [imu, info] = readImu1b(fileName)
             'file', string(resolved), ...
             'product', "IMU1B", ...
             'timeReference', timeReference, ...
-            'angleUnit', "degrees", ...
+            'angleUnit', "deg", ...
             'declaredRecordCount', declaredCount));
 
-    info = localSummarize(imu, gpsSecond, recordCount);
+    info = localSummarize(imu, integerSecond, microsecond, recordCount);
 end
 
 % -------------------------------------------------------------------------
@@ -251,14 +266,19 @@ function localCheckLayout(headerVariable, expectedVariable, resolved)
 end
 
 % -------------------------------------------------------------------------
-function info = localSummarize(imu, gpsSecond, recordCount)
-    gyroIdPresent = unique(imu.gyroId(:))';
-    recordsPerGyro = zeros(1, numel(gyroIdPresent));
-    intervalMedian = NaN(1, numel(gyroIdPresent));
+function info = localSummarize(imu, integerSecond, microsecond, recordCount)
+    % Spacings are formed from times relative to the first record, with the
+    % integer and microsecond parts differenced separately, so no full-size
+    % tag is ever held in one double.
+    secondsFromFirst = (integerSecond - integerSecond(1)) ...
+        + (microsecond - microsecond(1))*1e-6;
+    gyroPresent = unique(imu.gyroId(:))';
+    recordsPerGyro = zeros(1, numel(gyroPresent));
+    intervalMedian = NaN(1, numel(gyroPresent));
     smallest = Inf;
     largest = 0;
-    for k = 1:numel(gyroIdPresent)
-        selected = sort(gpsSecond(imu.gyroId == gyroIdPresent(k)));
+    for k = 1:numel(gyroPresent)
+        selected = sort(secondsFromFirst(imu.gyroId == gyroPresent(k)));
         recordsPerGyro(k) = numel(selected);
         spacing = diff(selected);
         if ~isempty(spacing)
@@ -273,7 +293,7 @@ function info = localSummarize(imu, gpsSecond, recordCount)
     end
     info = struct( ...
         'recordCount', recordCount, ...
-        'gyroIdPresent', gyroIdPresent, ...
+        'gyroPresent', gyroPresent, ...
         'recordsPerGyro', recordsPerGyro, ...
         'sampleIntervalMedian', median(intervalMedian, 'omitnan'), ...
         'sampleIntervalRange', [smallest, largest], ...

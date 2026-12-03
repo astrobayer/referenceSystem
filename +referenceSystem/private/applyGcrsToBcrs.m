@@ -3,13 +3,9 @@ function [position, velocity] = applyGcrsToBcrs(ingredient, position, velocity)
 %
 %   [position, velocity] = applyGcrsToBcrs(ingredient, position, velocity)
 %
-%   PACKAGE-PRIVATE, AND ITS OWN FILE FOR A REASON. Both appliers were first
-%   written as LOCAL functions at the end of bcrsTransform.m, where they were
-%   invisible to gcrsToBcrs and bcrsToGcrs and every call raised
-%   MATLAB:UndefinedFunction - eight tests at once. A private FILE is shared
-%   across the whole package; a local function is scoped to the file that holds
-%   it. Section C.5 rule 2 says a helper used by more than one public function
-%   is a private file, and this is why.
+%   PACKAGE-PRIVATE, AND A FILE RATHER THAN A LOCAL FUNCTION, because both
+%   gcrsToBcrs and bcrsToGcrs call it: a local function is visible only inside
+%   the file that holds it, and a private file is shared across the package.
 %
 % INPUT ARGUMENTS
 %   Name         Size   Type      Units  Description
@@ -51,7 +47,7 @@ function [position, velocity] = applyGcrsToBcrs(ingredient, position, velocity)
 % See also BCRSTRANSFORM, GCRSTOBCRS, BCRSTOGCRS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-08-02 09:20 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------

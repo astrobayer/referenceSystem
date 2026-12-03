@@ -13,15 +13,15 @@ function versionInfo = toolboxVersion()
 %   Name                     Size   Type     Units  Description
 %   ----                     ----   ----     -----  -----------
 %   versionInfo              1x1    struct   -      Fields listed below.
-%   .version                 1x1    string   -      Semantic version, release plus
-%                                                  patch, e.g. '2.3.0'.
-%   .release                 1x1    string   -      Major and minor only, '2.3'.
-%   .patch                   1x1    string   -      Patch component, e.g. '0'. A
-%                                                  SEMANTIC patch counter and
-%                                                  not a revision number (D132).
-%   .handoverRevision        1x1    string   -      Revision of the handover
-%                                                  these sources were written
-%                                                  at, e.g. '246'. Provenance,
+%   .version                 1x1    string   -      Semantic version
+%                                                  "MAJOR.MINOR.PATCH".
+%   .release                 1x1    string   -      "MAJOR.MINOR" only.
+%   .patch                   1x1    string   -      "PATCH" only. A SEMANTIC
+%                                                  patch counter and not a
+%                                                  revision number (D132).
+%   .handoverRevision        1x1    string   -      Minor part x of the handover
+%                                                  revision 1.x these sources
+%                                                  were written at. Provenance,
 %                                                  and no part of the version.
 %   .buildDate               1x1    string   -      Source revision date, ISO 8601.
 %   .sofaRelease             1x1    string   -      Bundled IAU SOFA release, '20231011'.
@@ -94,7 +94,7 @@ function versionInfo = toolboxVersion()
 % See also IERSCONSTANTS, ELLIPSOIDPARAMETERS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 11:05 (CEST, UTC+02:00)
 % Revised: 2026-08-09 10:15 (CEST, UTC+02:00)
@@ -102,16 +102,16 @@ function versionInfo = toolboxVersion()
 
 %#codegen
 
-    majorMinorVersion = "6.0";
+    majorMinorVersion = "7.0";
     % D132: A SEMANTIC PATCH COUNTER. It rises for fixes and resets when the
     % minor rises; it is not a revision counter and nothing edits it because a
     % document changed. 2.3.0 is the first version chosen under that rule.
-    patchVersion = "1";
+    patchVersion = "0";
     % D132: THE HANDOVER REVISION, WHICH IS NO LONGER PART OF THE VERSION.
     % Bump this in the same edit that writes the revision log entry; the two
     % are checked against each other by a test and by auditPackage.py.
-    handoverRevision = "265";
-    buildDate = "2026-12-01";
+    handoverRevision = "266";
+    buildDate = "2026-12-03";
     toolboxAuthor = "Matthias Weigelt";
     generatorModel = "Claude Opus 5 (Anthropic)";
     toolboxName = "referenceSystem";

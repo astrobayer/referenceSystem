@@ -28,16 +28,19 @@ function manifest = downloadData(products, options)
 % OPTIONAL NAME-VALUE ARGUMENTS
 %   Name        Size  Type              Default   Description
 %   ----        ----  ----              -------   -----------
-%   Set         1x1   string            "all"     Kernel content: "minimal",
-%                                                 "orientation", "smallBodies"
-%                                                 or "all"; they accumulate.
-%                                                 "all" adds the 646 MB
-%                                                 sb441-n16.bsp and de421.bsp.
+%   Set         1x1   string            "all"     Kernel content, cumulative
+%                                                 in this order: "minimal",
+%                                                 "orientation",
+%                                                 "smallBodies" (adds the
+%                                                 646 MB sb441-n16.bsp) or
+%                                                 "all" (adds also the
+%                                                 legacy de421.bsp, which no
+%                                                 other value reaches, D134).
 %   Span        1x1   string            "both"    Planetary ephemeris issue:
 %                                                 "short" (de440s.bsp),
 %                                                 "full" (de440.bsp) or
 %                                                 "both".
-%   Series      1xS   string            []        EOP series to download, by
+%   Series      1xS   string            empty     EOP series to download, by
 %                                                 readEop's names. Empty means
 %                                                 the catalogue's defaults,
 %                                                 "EOP 20 C04" and
@@ -122,10 +125,14 @@ function manifest = downloadData(products, options)
 %   directory listing holds with the same extension, which turns a renamed
 %   file into a fix rather than a dead end.
 %
-%   THIS FUNCTION PRINTS, AND IS THE SECOND OF TWO THAT MAY (section C.1,
-%   D135). Library code does not print, but the convention requires the size
-%   to be stated before anything moves, and a 646 MB transfer that shows
-%   nothing is indistinguishable from a hang. Verbose = false silences it.
+%   THIS FUNCTION PRINTS ITS PLAN AND PROGRESS UNDER Verbose (D135). The
+%   toolbox's printing rule (section C.1): the installer summary of
+%   setupReferenceSystem, these plan and progress lines of downloadData
+%   under Verbose, the opt-in framework output of runTestSuite and the
+%   root-level CI gate referenceSystemCiGate may print; nothing else does.
+%   The size has to be stated before anything moves, and a 646 MB transfer
+%   that shows nothing is indistinguishable from a hang. Verbose = false
+%   silences it.
 %
 % ACCURACY
 %   Not applicable; the function transfers files and computes no quantity.
@@ -184,7 +191,7 @@ function manifest = downloadData(products, options)
 % See also DATACATALOGUE, DATAFOLDER, SETUPREFERENCESYSTEM, READEOP, READEPHEMERIS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-11-30 20:45 (CET, UTC+01:00)
 % -------------------------------------------------------------------------
@@ -204,8 +211,8 @@ function manifest = downloadData(products, options)
         options.Catalogue table = table()
     end
 
-    builtIn = isempty(options.Downloader);
-    if builtIn
+    isBuiltInDownloader = isempty(options.Downloader);
+    if isBuiltInDownloader
         options.Downloader = @localWebsave;
     end
     if ~isa(options.Downloader, 'function_handle') || ~isscalar(options.Downloader)
@@ -214,6 +221,51 @@ function manifest = downloadData(products, options)
             'Downloader(url, target, timeout), or [] for the built-in ', ...
             'websave transfer; it is a %s.'], class(options.Downloader));
     end
+
+    rows = localSelectRows(products, options);
+
+    % THE POOL, BEFORE ANYTHING ELSE TOUCHES THE DISK OR THE NETWORK.
+    [~, location] = referenceSystem.dataFolder(DataPool = options.DataPool);
+    count = height(rows);
+    target = strings(count, 1);
+    for k = 1:count
+        target(k) = string(fullfile(location.(rows.Product(k)), rows.File(k)));
+    end
+    for product = unique(rows.Product).'
+        localRequireFolder(location.(product));
+    end
+
+    manifest = table(rows.Product, rows.Series, rows.File, rows.Url, target, ...
+        rows.Bytes, rows.Sha256, strings(count, 1), nan(count, 1), ...
+        strings(count, 1), 'VariableNames', ["Product", "Series", "File", ...
+        "Url", "Path", "Bytes", "Sha256", "Status", "BytesOnDisk", "Digest"]);
+
+    manifest = localMarkPresent(manifest, options);
+    pending = find(strlength(manifest.Status) == 0);
+    if options.Verbose
+        localAnnouncePlan(manifest, pending, count, location.root);
+    end
+
+    manifest = localFetchPending(manifest, pending, options, isBuiltInDownloader);
+
+    failed = startsWith(manifest.Status, "FAILED");
+    if options.Verbose
+        localAnnounceOutcome(manifest, failed);
+    end
+    if any(failed)
+        warning('referenceSystem:downloadData:incompleteFetch', ...
+            ['%d of %d file(s) could not be fetched; the other %d are fine. The ', ...
+            'returned manifest carries a FAILED row for each. First failure: %s'], ...
+            sum(failed), count, sum(~failed), manifest.Status(find(failed, 1)));
+    end
+end
+
+% =========================== local functions ===========================
+
+function rows = localSelectRows(products, options)
+%LOCALSELECTROWS The catalogue rows this call selects, after the D89 and D137 checks.
+%   Nothing here touches the disk or the network: the catalogue is held to
+%   its rules and filtered by products, Set, Span and Series.
 
     products = unique(products, 'stable');
     catalogue = referenceSystem.dataCatalogue();
@@ -245,25 +297,15 @@ function manifest = downloadData(products, options)
     end
     selected = selected | localSelectSeries(catalogue, products, options.Series);
     rows = catalogue(selected, :);
+end
 
-    % THE POOL, BEFORE ANYTHING ELSE TOUCHES THE DISK OR THE NETWORK.
-    [~, location] = referenceSystem.dataFolder(DataPool = options.DataPool);
-    count = height(rows);
-    target = strings(count, 1);
-    for k = 1:count
-        target(k) = string(fullfile(location.(rows.Product(k)), rows.File(k)));
-    end
-    for product = unique(rows.Product).'
-        localRequireFolder(location.(product));
-    end
+function manifest = localMarkPresent(manifest, options)
+%LOCALMARKPRESENT Status of every file already in the pool, before any transfer.
+%   A kernel is "present" with the recorded digest and FAILED with another;
+%   an EOP series is "present" while younger than MaxAge. Anything left with
+%   an empty Status is to be fetched.
 
-    manifest = table(rows.Product, rows.Series, rows.File, rows.Url, target, ...
-        rows.Bytes, rows.Sha256, strings(count, 1), nan(count, 1), ...
-        strings(count, 1), 'VariableNames', ["Product", "Series", "File", ...
-        "Url", "Path", "Bytes", "Sha256", "Status", "BytesOnDisk", "Digest"]);
-
-    % --- what is already there ---------------------------------------------
-    for k = 1:count
+    for k = 1:height(manifest)
         if options.Overwrite || ~isfile(manifest.Path(k))
             continue
         end
@@ -274,7 +316,8 @@ function manifest = downloadData(products, options)
                 manifest.Status(k) = "present";
             end
         else
-            [manifest.BytesOnDisk(k), manifest.Digest(k)] = localDescribe(manifest.Path(k));
+            [manifest.BytesOnDisk(k), manifest.Digest(k)] = ...
+                localDescribe(manifest.Path(k));
             if manifest.Digest(k) == manifest.Sha256(k)
                 manifest.Status(k) = "present";
             else
@@ -284,62 +327,69 @@ function manifest = downloadData(products, options)
             end
         end
     end
+end
 
-    pending = find(strlength(manifest.Status) == 0);
-    if options.Verbose
-        fprintf(['referenceSystem.downloadData: %d of %d file(s) to fetch, ', ...
-            '~%.0f MB, into %s; %d already present.\n'], numel(pending), count, ...
-            sum(manifest.Bytes(pending), 'omitnan')/1e6, location.root, ...
-            sum(manifest.Status == "present"));
-    end
+function manifest = localFetchPending(manifest, pending, options, isBuiltInDownloader)
+%LOCALFETCHPENDING Attempt every pending transfer and record each outcome (D98).
 
-    % --- the transfers -----------------------------------------------------
     for n = 1:numel(pending)
         k = pending(n);
         if options.Verbose
-            fprintf('  fetching %d/%d  %-34s ~%.0f MB\n', n, numel(pending), ...
-                manifest.File(k), manifest.Bytes(k)/1e6);
+            localAnnounceTransfer(n, numel(pending), manifest.File(k), ...
+                manifest.Bytes(k));
         end
         try
             localFetch(manifest(k, :), options.Downloader, options.Timeout);
             manifest.Status(k) = "fetched";
-            [manifest.BytesOnDisk(k), manifest.Digest(k)] = localDescribe(manifest.Path(k));
+            [manifest.BytesOnDisk(k), manifest.Digest(k)] = ...
+                localDescribe(manifest.Path(k));
         catch failure
             manifest.Status(k) = "FAILED | " + string(failure.message);
-            if builtIn
+            if isBuiltInDownloader
                 manifest.Status(k) = manifest.Status(k) + ...
                     localSuggestAlternatives(manifest.Url(k), options.Timeout);
             end
         end
     end
-
-    failed = startsWith(manifest.Status, "FAILED");
-    if options.Verbose
-        fprintf('referenceSystem.downloadData: %d fetched, %d present, %d failed.\n', ...
-            sum(manifest.Status == "fetched"), sum(manifest.Status == "present"), ...
-            sum(failed));
-    end
-    if any(failed)
-        warning('referenceSystem:downloadData:incompleteFetch', ...
-            ['%d of %d file(s) could not be fetched; the other %d are fine. The ', ...
-            'returned manifest carries a FAILED row for each. First failure: %s'], ...
-            sum(failed), count, sum(~failed), manifest.Status(find(failed, 1)));
-    end
 end
 
-% =========================== local functions ===========================
+function localAnnouncePlan(manifest, pending, count, poolRoot)
+%LOCALANNOUNCEPLAN The size stated before anything moves (Verbose only, D135).
+
+    fprintf(['referenceSystem.downloadData: %d of %d file(s) to fetch, ', ...
+        '~%.0f MB, into %s; %d already present.\n'], numel(pending), count, ...
+        sum(manifest.Bytes(pending), 'omitnan')/1e6, poolRoot, ...
+        sum(manifest.Status == "present"));
+end
+
+function localAnnounceTransfer(n, pendingCount, file, bytes)
+%LOCALANNOUNCETRANSFER One progress line per transfer (Verbose only).
+
+    fprintf('  fetching %d/%d  %-34s ~%.0f MB\n', n, pendingCount, file, bytes/1e6);
+end
+
+function localAnnounceOutcome(manifest, failed)
+%LOCALANNOUNCEOUTCOME The closing count line (Verbose only).
+
+    fprintf('referenceSystem.downloadData: %d fetched, %d present, %d failed.\n', ...
+        sum(manifest.Status == "fetched"), sum(manifest.Status == "present"), ...
+        sum(failed));
+end
 
 function selected = localSelectKernels(catalogue, setName, spanName)
 %LOCALSELECTKERNELS Kernel rows of a cumulative Set and an exclusive Span.
 %   "all" MEANS ALL (D99): every content group, the legacy de421.bsp
-%   included, which no other value of Set reaches (D134).
+%   included, which no other value of Set reaches (D134). "smallBodies" is
+%   everything but that legacy kernel.
 
     switch setName
         case "minimal"
             wanted = "minimal";
         case "orientation"
             wanted = ["minimal", "orientation"];
-        case {"smallBodies", "all"}
+        case "smallBodies"
+            wanted = ["minimal", "orientation", "smallBodies"];
+        case "all"
             wanted = ["minimal", "orientation", "smallBodies", "legacy"];
         otherwise
             error('referenceSystem:downloadData:unknownSet', ...

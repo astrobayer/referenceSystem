@@ -1,11 +1,11 @@
-function R = rotationEcefToEnu(origin, options)
-%ROTATIONECEFTOENU Earth-fixed to local East-North-Up rotation.
+function R = rotationItrsToEnu(origin, options)
+%ROTATIONITRSTOENU ITRS (ECEF) to local East-North-Up rotation.
 %
-%   R = rotationEcefToEnu(origin) returns the 3x3xN rotation from the earth-
-%   fixed frame to the local East-North-Up frame at each of the N geodetic
-%   origins.
+%   R = rotationItrsToEnu(origin) returns the 3x3xN rotation from the ITRS,
+%   the earth-fixed frame commonly called ECEF, to the local East-North-Up
+%   frame at each of the N geodetic origins.
 %
-%   R = rotationEcefToEnu(origin, 'AngleUnit', "deg")
+%   R = rotationItrsToEnu(origin, 'AngleUnit', "deg")
 %
 % INPUT ARGUMENTS
 %   Name     Size          Type     Units    Description
@@ -30,28 +30,32 @@ function R = rotationEcefToEnu(origin, options)
 %                                   North, row 3 Up.
 %
 % METHOD
+%   The earth-fixed frame is the ITRS, commonly called ECEF and realized here
+%   by whichever ITRF the input coordinates belong to; the inertial frame
+%   commonly called ECI is the GCRS and is not involved - a local level frame
+%   is a rotation of the terrestrial frame and never of the celestial one.
+%
 %   THE MATRIX IS COMPOSED FROM ELEMENTARY ROTATIONS, not written out as sines
 %   and cosines:
 %
 %       R = rotationX(pi/2 - latitude) * rotationZ(longitude + pi/2)
 %
 %   The first turn about the polar axis carries the x axis to East, the second
-%   about the new East axis carries z to Up. Duplicating the nine trigonometric
-%   entries here would be the two-sources-of-truth pattern in miniature; L4
-%   calling L4b is the intended direction (decision D34), and the agreement with
-%   the explicit form is a reference test rather than an assumption.
+%   about the new East axis carries z to Up. Writing the nine trigonometric
+%   entries out here would give the toolbox two sources for one matrix; the
+%   coordinate functions call the rotation-algebra functions instead, and the
+%   agreement with the explicit form is a reference test rather than an
+%   assumption.
 %
 %   The result satisfies enu = R*(x - x0), with x and x0 in the same earth-fixed
-%   frame. The earth-fixed frame is the ITRS, commonly called ECEF and realized
-%   here by whichever ITRF the input coordinates belong to; the inertial frame
-%   commonly called ECI is the GCRS and is not involved - a local level frame is
-%   a rotation of the terrestrial frame and never of the celestial one.
+%   frame, as COLUMNS: R is 3x3xN and multiplies 3xN vectors, the layout of
+%   applyRotation, while the coordinate functions hold points as Nx3 rows.
 %
 %   THE LATITUDE MUST BE GEODETIC. A geocentric latitude differs by up to
 %   11.5 arcminutes, which tilts the local frame by that much and puts up to
 %   3.3e-3 of the range into the wrong component; nothing downstream can detect
 %   it, which is why cartesianToEnu takes the origin once and derives both the
-%   position and the orientation from it (finding M-7).
+%   position and the orientation from it.
 %
 % ACCURACY
 %   Exact to machine precision. Orthogonality residual max|R'R - I| measured
@@ -59,8 +63,8 @@ function R = rotationEcefToEnu(origin, options)
 %   explicit trigonometric matrix to 2.8e-16.
 %
 % ERRORS
-%   referenceSystem:rotationEcefToEnu:wrongOriginSize
-%   referenceSystem:rotationEcefToEnu:latitudeOutOfRange
+%   referenceSystem:rotationItrsToEnu:wrongOriginSize
+%   referenceSystem:rotationItrsToEnu:latitudeOutOfRange
 %
 % REFERENCES
 %   W. Torge and J. Mueller (2012), Geodesy, 4th ed., de Gruyter, Sect. 4.1.
@@ -68,16 +72,22 @@ function R = rotationEcefToEnu(origin, options)
 %   Integrated Navigation Systems, 2nd ed., Sect. 2.1.
 %
 % EXAMPLE
-%   R = referenceSystem.rotationEcefToEnu([49.145 12.878], 'AngleUnit', "deg");
-%   enu = (R*(xyz - xyz0).').';
+%   xyz0 = referenceSystem.geodeticToCartesian([49.145 12.878 665], ...
+%       'AngleUnit', "deg");
+%   xyz = referenceSystem.geodeticToCartesian([50.0 13.5 1200], ...
+%       'AngleUnit', "deg");
+%   R = referenceSystem.rotationItrsToEnu([49.145 12.878], 'AngleUnit', "deg");
+%   enu = referenceSystem.applyRotation(R, (xyz - xyz0).').';
 %
 % KEYWORDS
-%   ENU, East North Up, local level, topocentric, ECEF, ITRS, GCRS, rotation
+%   ENU, East North Up, local level, topocentric, ECEF, ECI, ITRS, GCRS,
+%   rotation
 %
-% See also ROTATIONECEFTONED, CARTESIANTOENU, ROTATIONX, ROTATIONZ.
+% See also ROTATIONITRSTONED, CARTESIANTOENU, APPLYROTATION, ROTATIONX,
+%   ROTATIONZ.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 04:50 (CEST, UTC+02:00) - session S4, prompt P12
 % -------------------------------------------------------------------------
@@ -91,7 +101,7 @@ function R = rotationEcefToEnu(origin, options)
     end
 
     if ~ismatrix(origin) || (size(origin, 2) ~= 2 && size(origin, 2) ~= 3)
-        error('referenceSystem:rotationEcefToEnu:wrongOriginSize', ...
+        error('referenceSystem:rotationItrsToEnu:wrongOriginSize', ...
             ['origin must be Nx2 or Nx3, one origin per row as [lat lon] or ', ...
             '[lat lon h]; it is %s.'], mat2str(size(origin)));
     end
@@ -104,7 +114,7 @@ function R = rotationEcefToEnu(origin, options)
     end
     if any(abs(latitude) > pi/2 + 1e-12)
         bad = find(abs(latitude) > pi/2 + 1e-12, 1);
-        error('referenceSystem:rotationEcefToEnu:latitudeOutOfRange', ...
+        error('referenceSystem:rotationItrsToEnu:latitudeOutOfRange', ...
             'Latitude of origin %d is %.6g rad, outside [-pi/2, pi/2].', ...
             bad, latitude(bad));
     end

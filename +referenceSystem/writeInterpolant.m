@@ -1,8 +1,11 @@
 function file = writeInterpolant(interpolant, file)
 %WRITEINTERPOLANT Write an Earth orientation interpolant to a portable file.
-%   file = writeInterpolant(interpolant, file) writes the panels produced by
-%   earthOrientationInterpolant in the format mex/rsApi.h reads, so an orbit
-%   integrator written in C can obtain the rotation with no MATLAB in its loop.
+%
+%   file = writeInterpolant(interpolant, file)
+%
+%   Writes the panels produced by earthOrientationInterpolant in the format
+%   mex/rsApi.h reads, so an orbit integrator written in C can obtain the
+%   rotation with no MATLAB in its loop.
 %
 % INPUT ARGUMENTS
 %   Name          Size   Type     Units  Description
@@ -49,18 +52,20 @@ function file = writeInterpolant(interpolant, file)
 %   mex/rsApi.h for the same layout on the C side; handover D82.
 %
 % EXAMPLE
-%   eop = referenceSystem.readEop('eop20c04.txt');
+%   file = fullfile(fileparts(which("setupReferenceSystem")), "data", "eopc04.1962-now");
+%   eop = referenceSystem.readEop(file);
+%   % This series begins in 1962, so interpolateEop warns preUtcRowsIgnored.
 %   span = referenceSystem.daySecondToEpoch([57754 0; 57757 0], "UTC");
 %   ip = referenceSystem.earthOrientationInterpolant(span, 'Eop', eop);
-%   referenceSystem.writeInterpolant(ip, "arc.eopi");
+%   written = referenceSystem.writeInterpolant(ip, fullfile(tempdir, "arc.eopi"));
 %
 % KEYWORDS
 %   interpolant, serialisation, Chebyshev, C interface, Earth orientation
 %
-% See also earthOrientationInterpolant, readInterpolant, evaluateInterpolant
+% See also EARTHORIENTATIONINTERPOLANT, READINTERPOLANT, EVALUATEINTERPOLANT.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-27 21:10 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -86,12 +91,11 @@ function file = writeInterpolant(interpolant, file)
     cleanup = onCleanup(@() fclose(fileId));
 
     panelCount = numel(interpolant.panelStartMjd);
-    % FORMAT 2 SINCE P19c: SEVEN CHANNELS, THE SEVENTH BEING THE EXCESS LENGTH
-    % OF DAY. The version is bumped rather than the channel count being left to
-    % be inferred, and BOTH readers accept 1 and 2 - the committed arc.eopi
-    % fixture is format 1 and is the only end-to-end evidence that the C side
-    % reads what MATLAB wrote, so a bump that invalidated it would have
-    % destroyed that check while claiming to extend the format.
+    % FORMAT 2. Introduced at P19c for a seventh channel, lod, which
+    % earthOrientationInterpolant no longer fits (rev. 1.239); the header
+    % stays 2 and the channel count is whatever the quantity line lists. BOTH
+    % readers accept 1 and 2: the committed arc.eopi fixture is format 1 and
+    % is the end-to-end evidence that the C side reads what MATLAB wrote.
     fprintf(fileId, 'referenceSystemInterpolant 2\n');
     fprintf(fileId, 'degree %d\n', interpolant.degree);
     fprintf(fileId, 'panelCount %d\n', panelCount);
@@ -109,10 +113,10 @@ function file = writeInterpolant(interpolant, file)
     fprintf(fileId, ' %.17g', interpolant.taiMinusUtc);
     fprintf(fileId, '\ncoefficient\n');
 
-    for panel = 1:panelCount
-        for quantity = 1:numel(interpolant.quantity)
+    for panelIndex = 1:panelCount
+        for quantityIndex = 1:numel(interpolant.quantity)
             fprintf(fileId, '%.17g\n', ...
-                interpolant.coefficient(:, quantity, panel));
+                interpolant.coefficient(:, quantityIndex, panelIndex));
         end
     end
     clear cleanup

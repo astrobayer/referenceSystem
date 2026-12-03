@@ -53,10 +53,10 @@ function digest = fileSha256(fileName)
 % KEYWORDS
 %   SHA-256, digest, hash, provenance, kernel, file
 %
-% See also DOWNLOADKERNELS, READEPHEMERIS.
+% See also DOWNLOADDATA, READEPHEMERIS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-11-30 18:58 (CET, UTC+01:00)
 % -------------------------------------------------------------------------

@@ -17,7 +17,7 @@ classdef TestRotation < matlab.unittest.TestCase
 %   explicitly; it must never import the package (handover section C.5 rule 4).
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 12:20 (CEST, UTC+02:00)
 % Populated: 2026-07-25 23:05 (CEST, UTC+02:00) by prompts P8 and P9
@@ -39,10 +39,10 @@ classdef TestRotation < matlab.unittest.TestCase
         CookbookDay = 54195
 
         % Offsets in milliarcseconds, as the cookbook prints them.
-        CookbookDeltaX2006 = 0.1750
-        CookbookDeltaY2006 = -0.2259
-        CookbookDeltaX2000 = 0.1725
-        CookbookDeltaY2000 = -0.2650
+        CookbookDX2006 = 0.1750
+        CookbookDY2006 = -0.2259
+        CookbookDX2000 = 0.1725
+        CookbookDY2000 = -0.2650
 
         % Section 5.5 results, IAU 2006/2000A.
         CookbookX = 0.000712264729599
@@ -61,7 +61,7 @@ classdef TestRotation < matlab.unittest.TestCase
 
         CookbookPolarX = 0.0349282
         CookbookPolarY = 0.4833163
-        CookbookDeltaUt1 = -0.072073685
+        CookbookDut1 = -0.072073685
 
         % P17 reference literals, assembled in Python from the IERS Conventions
         % (2010) formulae and NOT taken from SOFA, so they check the assembly
@@ -69,7 +69,7 @@ classdef TestRotation < matlab.unittest.TestCase
         %
         % PolarMotionAtCookbook is equation 5.3, W = R3(-s') R2(xp) R1(yp),
         % TRANSPOSED, because equation 5.1 uses that W as the ITRS to TIRS
-        % rotation while rotationTirsToItrs is named for the other direction.
+        % rotation while rotationTirsToItrs returns TIRS to ITRS, as named.
         % Transposed it agrees with iauPom00 to 0.0; untransposed it differs by
         % 4.7e-06, which is the defect this literal exists to pin.
         PolarMotionAtCookbook = [ ...
@@ -362,7 +362,7 @@ classdef TestRotation < matlab.unittest.TestCase
 
             testCase.verifyError(@() referenceSystem.readInterpolant( ...
                 fullfile(folder, "absent.eopi")), ...
-                'referenceSystem:readInterpolant:cannotOpen');
+                'referenceSystem:readInterpolant:fileNotFound');
 
             % VERSION 2 IS NOW A FORMAT THIS READER KNOWS (P19c), so the
             % unknown-version case must name a version that does not exist.
@@ -417,15 +417,30 @@ classdef TestRotation < matlab.unittest.TestCase
             % unknown are refused rather than assumed.
             tt = testCase.cookbookTt();
             testCase.verifyError(@() referenceSystem.cipCoordinates(tt, ...
-                'DeltaX', 1e-9), ...
+                'DX', 1e-9), ...
                 'referenceSystem:cipCoordinates:cipModelRequired');
         end
 
         function cipCoordinates_contract_refusesAnUnknownModel(testCase)
             tt = testCase.cookbookTt();
             testCase.verifyError(@() referenceSystem.cipCoordinates(tt, ...
-                'DeltaX', 1e-9, 'CipModel', "IAU1980"), ...
+                'DX', 1e-9, 'CipModel', "IAU1980"), ...
                 'referenceSystem:cipCoordinates:unknownCipModel');
+        end
+
+        function cipModel_contract_autoIsTheOnlySentinel(testCase)
+            % 7.0.0: CipModel "auto" means "take it from the data" in every
+            % function that has the option, as it already did in readEop. The
+            % empty string that meant the same in cipCoordinates,
+            % rotationItrsToGcrs and rotationItrsToGcrsPartials is now an
+            % unknown model. Fails on 6.x, which accepted "".
+            tt = testCase.cookbookTt();
+            testCase.verifyError(@() referenceSystem.cipCoordinates(tt, ...
+                'CipModel', ""), 'referenceSystem:cipCoordinates:unknownCipModel');
+            utc = referenceSystem.daySecondToEpoch([57754 0], "UTC");
+            testCase.verifyError(@() referenceSystem.rotationItrsToGcrs(utc, ...
+                'Eop', struct('mjd', 57754), 'CipModel', ""), ...
+                'referenceSystem:rotationItrsToGcrs:unknownCipModel');
         end
 
         function cipCoordinates_contract_refusesTwoOffsetSources(testCase)
@@ -433,7 +448,7 @@ classdef TestRotation < matlab.unittest.TestCase
             eop = struct('dX', 1e-9, 'dY', 0, ...
                 'meta', struct('cipModel', "IAU2006/2000A"));
             testCase.verifyError(@() referenceSystem.cipCoordinates(tt, ...
-                'Eop', eop, 'DeltaX', 2e-9), ...
+                'Eop', eop, 'DX', 2e-9), ...
                 'referenceSystem:cipCoordinates:conflictingOffsets');
         end
 
@@ -460,7 +475,8 @@ classdef TestRotation < matlab.unittest.TestCase
             testCase.verifyEqual(info.differenceStep, 200);
             testCase.verifyEqual(info.cipModel, "IAU2006/2000A");
             testCase.verifyEqual(info.epochCount, 1);
-            testCase.verifyTrue(isnan(info.interpolantResidual));
+            testCase.verifyTrue(isnan(info.interpolantResidualAngle));
+            testCase.verifyTrue(isnan(info.interpolantResidualDut1));
         end
 
         function rotationItrsToGcrs_contract_infoTellsTheTruthAboutNargout(testCase)
@@ -473,7 +489,7 @@ classdef TestRotation < matlab.unittest.TestCase
             % here bound Rdot to a variable named info and the test errored
             % rather than failed - the same shape as the D25 regression this
             % file exists to guard, committed in the test itself.
-            [R, ~, ~, info] = testCase.cookbookRotationWithInfo(-1);
+            [R, ~, ~, info] = testCase.cookbookRotationWithInfo([]);
 
             testCase.verifySize(R, [3 3]);
             testCase.verifyEqual(info.derivativeMethod, "centralDifference", ...
@@ -494,6 +510,18 @@ classdef TestRotation < matlab.unittest.TestCase
             testCase.verifyEmpty(Rddot);
             testCase.verifyEqual(info.derivativeMethod, "none");
             testCase.verifyTrue(isnan(info.differenceStep));
+        end
+
+        function rotationItrsToGcrs_contract_derivativesHasNoSentinel(testCase)
+            % 7.0.0: the -1 that meant "infer from nargout" is gone. Omitting
+            % the option is the only way to ask for the inference, so -1 is
+            % refused like any other value outside 0, 1, 2. Fails on 6.x,
+            % which accepted -1. Validation runs before the body, so no EOP
+            % series is needed to reach the refusal.
+            utc = referenceSystem.daySecondToEpoch([57754 0], "UTC");
+            testCase.verifyError(@() referenceSystem.rotationItrsToGcrs(utc, ...
+                'Eop', struct('mjd', 57754), 'Derivatives', -1), ...
+                'MATLAB:validators:mustBeMember');
         end
 
         function rotationItrsToGcrs_contract_rejectsANonInterpolantStruct(testCase)
@@ -728,8 +756,8 @@ classdef TestRotation < matlab.unittest.TestCase
                 'The two constants must stay distinguishable by this test.');
         end
 
-        function equinoxNutationMatrix_reference_isOrthogonal(testCase)
-            npb = referenceSystem.equinoxNutationMatrix(testCase.cookbookTt());
+        function rotationGcrsToTrueOfDate_reference_isOrthogonal(testCase)
+            npb = referenceSystem.rotationGcrsToTrueOfDate(testCase.cookbookTt());
 
             testCase.verifyLessThan( ...
                 max(abs(npb' * npb - eye(3)), [], 'all'), 1e-15);
@@ -739,7 +767,7 @@ classdef TestRotation < matlab.unittest.TestCase
 
     methods (Test, TestTags = {'precision'})
 
-        function rotationItrsToGcrsPartials_precision_deltaUt1OracleSweep(testCase)
+        function rotationItrsToGcrsPartials_precision_dut1OracleSweep(testCase)
             % OPEN ITEM A1, AND THE INSTRUMENT THAT SETTLES IT RATHER THAN AN
             % ASSERTION THAT HIDES IT. Run 67 reported dR/dDeltaUT1 agreeing
             % with its central-difference oracle to 1.66e-7, against 4.8e-9 and
@@ -961,9 +989,9 @@ classdef TestRotation < matlab.unittest.TestCase
             scale = referenceSystem.iersConstants().arcsecondsToRadians;
 
             [x2006, y2006] = referenceSystem.cipCoordinates(tt, ...
-                'DeltaX', 1e-9, 'DeltaY', 1e-9, 'CipModel', "IAU2006/2000A");
+                'DX', 1e-9, 'DY', 1e-9, 'CipModel', "IAU2006/2000A");
             [x2000, y2000] = referenceSystem.cipCoordinates(tt, ...
-                'DeltaX', 1e-9, 'DeltaY', 1e-9, 'CipModel', "IAU2000A");
+                'DX', 1e-9, 'DY', 1e-9, 'CipModel', "IAU2000A");
 
             biasX = abs(x2000 - x2006) / scale * 1e6;
             biasY = abs(y2000 - y2006) / scale * 1e6;
@@ -1008,7 +1036,7 @@ classdef TestRotation < matlab.unittest.TestCase
             utc = referenceSystem.daySecondToEpoch([57754 0], "UTC");
 
             [R, Rdot] = referenceSystem.rotationItrsToGcrs(utc, 'Eop', eop, ...
-                'ApplyTidalCorrections', false);
+                'ApplySubdailyCorrection', false);
 
             skew = Rdot' * R;
             recovered = abs(skew(2, 1));
@@ -1039,7 +1067,7 @@ classdef TestRotation < matlab.unittest.TestCase
 
             [X, Y, s] = referenceSystem.cipCoordinates(tt);
             cioMatrix = referenceSystem.rotationGcrsToCirs(X, Y, s);
-            npb = referenceSystem.equinoxNutationMatrix(tt);
+            npb = referenceSystem.rotationGcrsToTrueOfDate(tt);
             era = referenceSystem.earthRotationAngle(ut1);
             gast = referenceSystem.greenwichSiderealTime(ut1, tt, ...
                 'Type', "apparent");
@@ -1225,7 +1253,7 @@ classdef TestRotation < matlab.unittest.TestCase
                 [beyond 0; beyond 3600], "UTC");
 
             testCase.verifyWarning(@() referenceSystem.rotationItrsToGcrs( ...
-                utc, 'Eop', eop, 'ApplyTidalCorrections', false), ...
+                utc, 'Eop', eop, 'ApplySubdailyCorrection', false), ...
                 'referenceSystem:rotationItrsToGcrs:dubiousYear');
         end
 
@@ -1318,7 +1346,7 @@ classdef TestRotation < matlab.unittest.TestCase
             for k = 1:numel(stepList)
                 [~, Rdot] = referenceSystem.rotationItrsToGcrs(utc, ...
                     'Eop', eop, 'DifferenceStep', stepList(k), ...
-                    'ApplyTidalCorrections', false);
+                    'ApplySubdailyCorrection', false);
                 errorList(k) = max(abs(Rdot - reference), [], 'all');
             end
 
@@ -1423,7 +1451,15 @@ classdef TestRotation < matlab.unittest.TestCase
 
             testCase.verifyEqual(directInfo.path, "direct");
             testCase.verifyEqual(fittedInfo.path, "interpolated");
-            testCase.verifyLessThan(fittedInfo.interpolantResidual, 0.5);
+            % One field per unit (7.0.0): the angular channels in uas, dut1 in
+            % us, each the entry of meta.residual it names.
+            name = string(interpolant.quantity);
+            testCase.verifyEqual(fittedInfo.interpolantResidualAngle, ...
+                max(interpolant.meta.residual(name ~= "dut1")));
+            testCase.verifyEqual(fittedInfo.interpolantResidualDut1, ...
+                interpolant.meta.residual(name == "dut1"));
+            testCase.verifyLessThan(fittedInfo.interpolantResidualAngle, 0.5);
+            testCase.verifyFalse(isfield(fittedInfo, 'interpolantResidual'));
 
             % R: 5e-12 on a direction cosine is 1.03 uas of angle (5e-12 x
             % 2.063e11 uas/rad; rev. 1.217 corrects "1e-3 uas", a factor of
@@ -1484,7 +1520,7 @@ classdef TestRotation < matlab.unittest.TestCase
             for tide = 1:2
                 at = @(shift, order) referenceSystem.rotationItrsToGcrs( ...
                     referenceSystem.daySecondToEpoch([dayNumber, second + shift], "UTC"), ...
-                    'Eop', eop, 'ApplyTidalCorrections', tides(tide), ...
+                    'Eop', eop, 'ApplySubdailyCorrection', tides(tide), ...
                     'Derivatives', order);
                 [R, Rdot] = at(0, 1);
                 before = at(-h, 0);
@@ -1586,7 +1622,8 @@ classdef TestRotation < matlab.unittest.TestCase
                 worst = max(worst, max(abs(R(:, :, k) - onGeodesic), [], 'all'));
                 testCase.verifyEqual(R(:, :, k), onGeodesic, 'AbsTol', 5e-12, ...
                     sprintf(['The direct rotation at %d %.7f s is off the SI-time ', ...
-                    'geodesic: UT1 is stepping inside the leap second.'], label(k, 1), label(k, 2)));
+                    'geodesic: UT1 is stepping inside the leap second.'], ...
+                    label(k, 1), label(k, 2)));
             end
             testCase.log(1, sprintf('direct path off the SI-time geodesic by %.3g', worst));
         end
@@ -1783,7 +1820,7 @@ classdef TestRotation < matlab.unittest.TestCase
             eop = testCase.cookbookEop();
             span = referenceSystem.daySecondToEpoch([57754 0; 57756 0], "UTC");
             bare = referenceSystem.earthOrientationInterpolant(span, ...
-                'Eop', eop, 'ApplyTidalCorrections', false);
+                'Eop', eop, 'ApplySubdailyCorrection', false);
             query = referenceSystem.daySecondToEpoch([57755 3600], "UTC");
 
             testCase.verifyError(@() referenceSystem.rotationItrsToGcrs( ...
@@ -1872,12 +1909,12 @@ classdef TestRotation < matlab.unittest.TestCase
             span = referenceSystem.daySecondToEpoch([57700 0; 57708 0], "UTC");
 
             testCase.verifyError(@() referenceSystem.earthOrientationInterpolant( ...
-                span, 'Eop', eop, 'PanelSpan', 4, 'ApplyTidalCorrections', false, ...
+                span, 'Eop', eop, 'PanelSpan', 4, 'ApplySubdailyCorrection', false, ...
                 'Tolerance', 4.2), ...
                 'referenceSystem:earthOrientationInterpolant:toleranceNotMet');
 
             admitted = referenceSystem.earthOrientationInterpolant(span, ...
-                'Eop', eop, 'PanelSpan', 4, 'ApplyTidalCorrections', false, ...
+                'Eop', eop, 'PanelSpan', 4, 'ApplySubdailyCorrection', false, ...
                 'Tolerance', 6);
             name = string(admitted.quantity);
             dut1 = admitted.meta.residual(name == "dut1");
@@ -2273,7 +2310,7 @@ classdef TestRotation < matlab.unittest.TestCase
             %   An anonymous function cannot make a multiple-output call, so a
             %   test that needs the nargout >= 2 path needs a named one.
             [~, rate] = referenceSystem.earthRotationAngle(epochUt1, ...
-                'LengthOfDay', lengthOfDay);
+                'Lod', lengthOfDay);
         end
 
     end
@@ -2307,14 +2344,14 @@ classdef TestRotation < matlab.unittest.TestCase
             %COOKBOOKCIP The cookbook CIP through the branch named.
             scale = referenceSystem.iersConstants().arcsecondsToRadians * 1e-3;
             if modelName == "IAU2000A"
-                deltaX = TestRotation.CookbookDeltaX2000;
-                deltaY = TestRotation.CookbookDeltaY2000;
+                deltaX = TestRotation.CookbookDX2000;
+                deltaY = TestRotation.CookbookDY2000;
             else
-                deltaX = TestRotation.CookbookDeltaX2006;
-                deltaY = TestRotation.CookbookDeltaY2006;
+                deltaX = TestRotation.CookbookDX2006;
+                deltaY = TestRotation.CookbookDY2006;
             end
             [X, Y] = referenceSystem.cipCoordinates(testCase.cookbookTt(), ...
-                'DeltaX', deltaX * scale, 'DeltaY', deltaY * scale, ...
+                'DX', deltaX * scale, 'DY', deltaY * scale, ...
                 'CipModel', modelName);
         end
 
@@ -2336,7 +2373,7 @@ classdef TestRotation < matlab.unittest.TestCase
                 [TestRotation.CookbookDay 43200], "UTC");
 
             [varargout{1:outputCount}] = referenceSystem.rotationItrsToGcrs( ...
-                utc, 'Eop', eop, 'ApplyTidalCorrections', false, ...
+                utc, 'Eop', eop, 'ApplySubdailyCorrection', false, ...
                 'DifferenceStep', 200);
         end
 
@@ -2344,15 +2381,18 @@ classdef TestRotation < matlab.unittest.TestCase
                 derivatives)
             %COOKBOOKROTATIONWITHINFO Four outputs, with the override chosen.
             %
-            %   derivatives = -1 leaves the order to nargout, which is the
-            %   default behaviour; 0, 1 or 2 override it.
+            %   derivatives = [] omits the option and leaves the order to
+            %   nargout, which is the default behaviour; 0, 1 or 2 override it.
             eop = testCase.syntheticEop(TestRotation.CookbookDay);
             utc = referenceSystem.daySecondToEpoch( ...
                 [TestRotation.CookbookDay 43200], "UTC");
 
+            override = {};
+            if ~isempty(derivatives)
+                override = {'Derivatives', derivatives};
+            end
             [R, Rdot, Rddot, info] = referenceSystem.rotationItrsToGcrs(utc, ...
-                'Eop', eop, 'ApplyTidalCorrections', false, ...
-                'Derivatives', derivatives);
+                'Eop', eop, 'ApplySubdailyCorrection', false, override{:});
         end
 
         function eop = syntheticEop(~, centreDay)
@@ -2375,10 +2415,10 @@ classdef TestRotation < matlab.unittest.TestCase
                 'mjd', mjd, ...
                 'xp', repmat(TestRotation.CookbookPolarX * scale, rowCount, 1), ...
                 'yp', repmat(TestRotation.CookbookPolarY * scale, rowCount, 1), ...
-                'dut1', TestRotation.CookbookDeltaUt1 - noon + rowTide, ...
+                'dut1', TestRotation.CookbookDut1 - noon + rowTide, ...
                 'lod', zeros(rowCount, 1), ...
-                'dX', repmat(TestRotation.CookbookDeltaX2006 * scale * 1e-3, rowCount, 1), ...
-                'dY', repmat(TestRotation.CookbookDeltaY2006 * scale * 1e-3, rowCount, 1), ...
+                'dX', repmat(TestRotation.CookbookDX2006 * scale * 1e-3, rowCount, 1), ...
+                'dY', repmat(TestRotation.CookbookDY2006 * scale * 1e-3, rowCount, 1), ...
                 'sigma', struct(), ...
                 'meta', struct('series', "synthetic", ...
                     'cipModel', "IAU2006/2000A", ...
@@ -2406,9 +2446,9 @@ classdef TestRotation < matlab.unittest.TestCase
             %   which is why the sweep cannot simply compare one step against
             %   another.
             [~, coarse] = referenceSystem.rotationItrsToGcrs(utc, 'Eop', eop, ...
-                'DifferenceStep', 2400, 'ApplyTidalCorrections', false);
+                'DifferenceStep', 2400, 'ApplySubdailyCorrection', false);
             [~, fine] = referenceSystem.rotationItrsToGcrs(utc, 'Eop', eop, ...
-                'DifferenceStep', 1200, 'ApplyTidalCorrections', false);
+                'DifferenceStep', 1200, 'ApplySubdailyCorrection', false);
             reference = (4 * fine - coarse) / 3;
         end
 
@@ -2441,7 +2481,7 @@ classdef TestRotation < matlab.unittest.TestCase
             testCase.verifySize(arc, [3 3 3], 'An arc returns one page per epoch.');
             testCase.verifyEqual(arc(:, :, 1), ...
                 referenceSystem.rotationTirsToItrs(xp(1), 2e-7, 0), 'AbsTol', 0, ...
-                'A scalar yp and sp must broadcast to every epoch unchanged.');
+                'A scalar yp and sPrime must broadcast to every epoch unchanged.');
         end
 
         function rotationTirsToItrs_contract_refusesAMismatchedLength(testCase)
@@ -2484,12 +2524,12 @@ classdef TestRotation < matlab.unittest.TestCase
                 'referenceSystem:earthRotationAngle:wrongScale');
         end
 
-        function earthRotationAngle_contract_refusesAMismatchedLengthOfDay(testCase)
+        function earthRotationAngle_contract_refusesAMismatchedLod(testCase)
             ut1 = referenceSystem.daySecondToEpoch( ...
                 [TestRotation.CookbookDay TestRotation.CookbookUt1Second], "UT1");
 
             % TWO OUTPUTS ARE REQUESTED DELIBERATELY. Until this session the
-            % LengthOfDay check sat below an "if nargout < 2, return", because
+            % Lod check sat below an "if nargout < 2, return", because
             % the option affects only the rate - so a one-output call accepted
             % a wrongly sized option in silence and the documented error was
             % unreachable on the default call shape. The library now validates
@@ -2498,7 +2538,7 @@ classdef TestRotation < matlab.unittest.TestCase
             testCase.verifyError(@() TestRotation.rateOf(ut1, [1e-3; 2e-3]), ...
                 'referenceSystem:earthRotationAngle:sizeMismatch');
             testCase.verifyError(@() referenceSystem.earthRotationAngle(ut1, ...
-                'LengthOfDay', [1e-3; 2e-3]), ...
+                'Lod', [1e-3; 2e-3]), ...
                 'referenceSystem:earthRotationAngle:sizeMismatch');
         end
 
@@ -2518,14 +2558,14 @@ classdef TestRotation < matlab.unittest.TestCase
                 'The cached second call must return the identical bits.');
         end
 
-        function equinoxNutationMatrix_contract_shapeAndScale(testCase)
+        function rotationGcrsToTrueOfDate_contract_shapeAndScale(testCase)
             ut1 = referenceSystem.daySecondToEpoch( ...
                 [TestRotation.CookbookDay TestRotation.CookbookUt1Second], "UT1");
-            npb = referenceSystem.equinoxNutationMatrix(testCase.cookbookTt());
+            npb = referenceSystem.rotationGcrsToTrueOfDate(testCase.cookbookTt());
 
             testCase.verifySize(npb, [3 3], 'N = 1 returns a plain 3x3.');
-            testCase.verifyError(@() referenceSystem.equinoxNutationMatrix(ut1), ...
-                'referenceSystem:equinoxNutationMatrix:wrongScale');
+            testCase.verifyError(@() referenceSystem.rotationGcrsToTrueOfDate(ut1), ...
+                'referenceSystem:rotationGcrsToTrueOfDate:wrongScale');
         end
 
     end
@@ -2714,6 +2754,105 @@ classdef TestRotation < matlab.unittest.TestCase
 
     end
 
+    methods (Test, TestTags = {'contract'})
+
+        function readInterpolant_contract_refusesAMissingHeaderKey(testCase)
+            % A missing header key used to be read as an empty string and
+            % str2double of it as NaN: without panelSpan the panels came back
+            % at NaN MJD and no error was raised. Every key writeInterpolant
+            % always writes is now required, and the refusal names it.
+            folder = tempname();
+            mkdir(folder);
+            cleanup = onCleanup(@() rmdir(folder, 's'));
+
+            source = fullfile(testCase.toolboxRoot(), 'test', 'fixtures', 'arc.eopi');
+            testCase.assumeTrue(isfile(source), 'arc.eopi is not present.');
+            line = splitlines(strtrim(fileread(source)));
+            damaged = fullfile(folder, "noPanelSpan.eopi");
+            fileId = fopen(damaged, 'w');
+            fprintf(fileId, '%s\n', line{~startsWith(line, "panelSpan ")});
+            fclose(fileId);
+
+            testCase.verifyError(@() referenceSystem.readInterpolant(damaged), ...
+                'referenceSystem:readInterpolant:badFormat');
+            try
+                referenceSystem.readInterpolant(damaged);
+            catch thrown
+                testCase.verifyTrue(contains(thrown.message, "panelSpan"), ...
+                    'The refusal must name the missing header key.');
+            end
+        end
+
+        function invertRotation_contract_validatesEveryDerivativeSupplied(testCase)
+            % A supplied derivative is checked whatever outputs are asked for.
+            % It used to be checked only when its transpose was requested, so a
+            % one-output call accepted a malformed Rdot, or one from an arc of
+            % a different length, without a word.
+            R = repmat(eye(3), 1, 1, 2);
+            testCase.verifyError(@() referenceSystem.invertRotation(R, zeros(2, 2)), ...
+                'referenceSystem:invertRotation:wrongMatrixSize');
+            testCase.verifyError(@() referenceSystem.invertRotation(R, zeros(3, 3, 3)), ...
+                'referenceSystem:invertRotation:sizeMismatch');
+            testCase.verifyError(@() referenceSystem.invertRotation(R, ...
+                zeros(3, 3, 2), zeros(3, 3, 5)), ...
+                'referenceSystem:invertRotation:sizeMismatch');
+            testCase.verifyWarningFree(@() referenceSystem.invertRotation(R, ...
+                zeros(3, 3, 2), zeros(3, 3, 2)));
+        end
+
+        function earthOrientationInterpolant_contract_normalizesTheEpochFirst(testCase)
+            % The scale used to be compared before normalizeEpoch ran, so an
+            % epoch normalizeEpoch accepts - here a lower-case "utc" - was
+            % refused as wrongScale. It must build the same panels as "UTC".
+            testCase.assumeTrue(referenceSystem.mexInfo().built, ...
+                'The MEX gateway is not built.');
+            eop = testCase.cookbookEop();
+            canonical = referenceSystem.daySecondToEpoch([57754 0; 57755 0], "UTC");
+            lowerCase = struct('day', [57754; 57755], 'sec', [0; 0], 'scale', "utc");
+
+            expected = referenceSystem.earthOrientationInterpolant(canonical, 'Eop', eop);
+            actual = referenceSystem.earthOrientationInterpolant(lowerCase, 'Eop', eop);
+            testCase.verifyEqual(actual.panelStartMjd, expected.panelStartMjd);
+            testCase.verifyEqual(actual.coefficient, expected.coefficient, ...
+                'A lower-case scale must give the panels of the canonical one.');
+        end
+
+    end
+
+    methods (Test, TestTags = {'reference'})
+
+        function earthOrientationPartials_reference_agreesWithTheAnalyticPartials(testCase)
+            % The two public partial functions compute one Jacobian two ways:
+            % constant-axis generators in earthOrientationPartials, closed-form
+            % factor derivatives in rotationItrsToGcrsPartials. They must agree,
+            % signs included, to the bound earthOrientationPartials states. The
+            % polar motion matrix turns the constant axis by an angle of order
+            % sqrt(xp^2 + yp^2), 1.3e-6 rad at this epoch, so 5e-6 relative is
+            % the stated bound and a sign error (relative 2) cannot pass it.
+            % The yp generator is exact, because yp enters W through its
+            % outermost factor, so that partial is held to roundoff.
+            testCase.assumeTrue(referenceSystem.mexInfo().built, ...
+                'The MEX gateway is not built.');
+            eop = testCase.cookbookEop();
+            utc = referenceSystem.daySecondToEpoch( ...
+                [57754 0; 57754 21600; 57754 43200; 57754 64800], "UTC");
+
+            [approxXp, approxYp, approxDut1] = ...
+                referenceSystem.earthOrientationPartials(utc, 'Eop', eop);
+            [exactXp, exactYp, exactDut1] = ...
+                referenceSystem.rotationItrsToGcrsPartials(utc, 'Eop', eop);
+
+            relative = @(approx, exact) max(abs(approx - exact), [], 'all') / ...
+                max(abs(exact), [], 'all');
+            testCase.verifyLessThan(relative(approxXp, exactXp), 5e-6, ...
+                'dR/dxp: the two partial functions disagree beyond the stated bound.');
+            testCase.verifyLessThan(relative(approxDut1, exactDut1), 5e-6, ...
+                'dR/ddut1: the two partial functions disagree beyond the stated bound.');
+            testCase.verifyLessThan(relative(approxYp, exactYp), 1e-10, ...
+                'dR/dyp: the yp generator is exact and must agree to roundoff.');
+        end
+
+    end
 end
 
 % -------------------------------------------------------------------------

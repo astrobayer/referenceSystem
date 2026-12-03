@@ -15,7 +15,7 @@ classdef TestCoordinates < matlab.unittest.TestCase
 %   explicitly; it must never import the package (handover section C.5 rule 4).
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 12:20 (CEST, UTC+02:00)
 % Populated: 2026-07-26 08:40 (CEST, UTC+02:00) by prompts P12 and P13
@@ -237,7 +237,7 @@ classdef TestCoordinates < matlab.unittest.TestCase
                 'The longitude is identical in the two systems.');
         end
 
-        function rotationEcefToEnu_reference_matchesTheExplicitMatrix(testCase)
+        function rotationItrsToEnu_reference_matchesTheExplicitMatrix(testCase)
             % The composed form against the trigonometric one written out. The
             % explicit matrix is the reference here precisely because the
             % implementation deliberately does not contain it.
@@ -250,7 +250,7 @@ classdef TestCoordinates < matlab.unittest.TestCase
                 cos(latitude)*cos(longitude), cos(latitude)*sin(longitude), ...
                 sin(latitude)];
 
-            R = referenceSystem.rotationEcefToEnu( ...
+            R = referenceSystem.rotationItrsToEnu( ...
                 TestCoordinates.StationGeodetic, 'AngleUnit', "deg");
 
             testCase.verifyEqual(R, expected, 'AbsTol', 1e-15);
@@ -417,13 +417,13 @@ classdef TestCoordinates < matlab.unittest.TestCase
             testCase.verifyEqual(fromCartesian, fromGeodetic, 'AbsTol', 1e-8);
         end
 
-        function rotationEcefToNed_precision_isAProperRotation(testCase)
+        function rotationItrsToNed_precision_isAProperRotation(testCase)
             % A determinant is a sum of six triple products of sines and cosines of order
             % unity, so 1e-14 is a few ulp of that sum. PROPER is the claim: an improper
             % rotation is a reflection and would still be orthogonal.
             rng(73);
             origin = [(rand(1, 50) - 0.5)*180; (rand(1, 50) - 0.5)*360].';
-            R = referenceSystem.rotationEcefToNed(origin, 'AngleUnit', "deg");
+            R = referenceSystem.rotationItrsToNed(origin, 'AngleUnit', "deg");
 
             residual = max(abs(pagemtimes(R, 'transpose', R, 'none') - ...
                 eye(3)), [], 'all');
@@ -449,7 +449,7 @@ classdef TestCoordinates < matlab.unittest.TestCase
                 TestCoordinates.StationGeodetic, 'AngleUnit', "deg");
             viaExchange = referenceSystem.enuToNed(enu);
 
-            R = referenceSystem.rotationEcefToNed( ...
+            R = referenceSystem.rotationItrsToNed( ...
                 TestCoordinates.StationGeodetic, 'AngleUnit', "deg");
             direct = (target - origin)*R.';
 
@@ -483,7 +483,7 @@ classdef TestCoordinates < matlab.unittest.TestCase
             % and inverse n^3 series are inverse to O(n^3) only; they are not
             % exact inverses of each other, and the residual decomposes as
             % 1.7e-04 m from the forward meridian arc and 5.9e-04 m from the
-            % inverse rectifying-latitude series. The original 1e-9 deg bound
+            % inverse conformal-latitude series. The original 1e-9 deg bound
             % was a guess at machine precision and was wrong by four orders;
             % see handover section A.3 #14, corrected in revision 1.53.
             testCase.verifyLessThan(worst, 1.5e-3, sprintf( ...
@@ -827,7 +827,7 @@ classdef TestCoordinates < matlab.unittest.TestCase
                 'The azimuth-elevation convention differs from the closed form.');
         end
 
-        function rotationEcefToNed_reference_matchesTheIndependentAssembly(testCase)
+        function rotationItrsToNed_reference_matchesTheIndependentAssembly(testCase)
             % At 48.5 N, 11.25 E. Row 1 is the North unit vector in earth-fixed
             % components, row 2 East, row 3 Down. Computed in Python from the
             % standard local-level triad. THE ROW ORDER IS THE CLAIM: the same
@@ -838,7 +838,7 @@ classdef TestCoordinates < matlab.unittest.TestCase
                 -1.95090322016128248e-01,  9.80785280403230431e-01,  0.00000000000000000e+00; ...
                 -6.49887989790074228e-01, -1.29270758580750655e-01, -7.48955720789002077e-01];
 
-            R = referenceSystem.rotationEcefToNed([48.5 11.25], 'AngleUnit', "deg");
+            R = referenceSystem.rotationItrsToNed([48.5 11.25], 'AngleUnit', "deg");
 
             % 1e-15 is a few ulp of unity: the entries are products of two
             % trigonometric functions of numbers of order unity, so the bound
@@ -960,6 +960,96 @@ classdef TestCoordinates < matlab.unittest.TestCase
                     medianSeconds, targetSeconds);
             end
             testCase.verifyLessThan(medianSeconds, 5 * targetSeconds);
+        end
+
+    end
+
+    methods (Test, TestTags = {'contract'})
+
+        function geodeticToCartesian_contract_rejectsANonFiniteInput(testCase)
+            % A NaN latitude passes the range guard (abs(NaN) > limit is
+            % false), so without mustBeFinite it came back as a NaN position.
+            testCase.verifyError(@() ...
+                referenceSystem.geodeticToCartesian([NaN 0 0]), ...
+                'MATLAB:validators:mustBeFinite');
+        end
+
+        function geodeticToCartesian_contract_refusesAnIncompleteEllipsoidStruct(testCase)
+            % A hand-built struct without e2 used to fail with MATLAB's bare
+            % field error, naming no toolbox function.
+            testCase.verifyError(@() referenceSystem.geodeticToCartesian( ...
+                [0 0 0], 'Ellipsoid', struct('a', 6378137.0)), ...
+                'referenceSystem:geodeticToCartesian:invalidEllipsoid');
+        end
+
+        function utmToGeodetic_contract_scalarHemisphereAppliesToEveryPoint(testCase)
+            % The help allows a 1x1 hemisphere for N points. Used as a logical
+            % index, a scalar -1 selected point 1 only, so every later
+            % southern point lost its 10000000 m false northing.
+            southern = [-33.858611, 151.214167; -34.5, 150.5; -33.0, 152.0];
+            [en, zone] = referenceSystem.geodeticToUtm(southern, ...
+                'AngleUnit', "deg", 'Zone', 56);
+
+            scalarForm = referenceSystem.utmToGeodetic(en, zone, -1, ...
+                'AngleUnit', "deg");
+            perPointForm = referenceSystem.utmToGeodetic(en, zone, ...
+                [-1; -1; -1], 'AngleUnit', "deg");
+
+            testCase.verifyEqual(scalarForm, perPointForm, 'AbsTol', 0);
+            testCase.verifyEqual(scalarForm, southern, 'AbsTol', 1e-7);
+        end
+
+        function utmToGeodetic_contract_longitudeIsWrappedIntoRange(testCase)
+            % Easting 900000 m at 10 N in zone 60 lies 3.65 degrees east of the
+            % 177 E central meridian, at 180.65 E. The output range is
+            % (-180, 180], so it must come back as -179.35. Its mirror image
+            % about the central meridian, easting 100000 m, fixes the value:
+            % lon(900000) - 177 = 177 - lon(100000), then minus 360.
+            en = [900000, 1110000; 100000, 1110000];
+
+            latLon = referenceSystem.utmToGeodetic(en, 60, 1, 'AngleUnit', "deg");
+
+            testCase.verifyLessThanOrEqual(latLon(1, 2), 180);
+            testCase.verifyGreaterThan(latLon(1, 2), -180);
+            testCase.verifyEqual(latLon(1, 2), -6 - latLon(2, 2), 'AbsTol', 1e-9);
+            testCase.verifyEqual(latLon(1, 1), latLon(2, 1), 'AbsTol', 1e-12);
+        end
+
+        function geoidUndulation_contract_refusesALongitudeOutsideARegionalGrid(testCase)
+            % The help promises an error, not a NaN, for a point outside the
+            % grid. The longitude wrap cannot bring 20 E into a 10 to 16 E
+            % grid, and interp2 used to return NaN for it without a word.
+            grid = TestCoordinates.regionalGrid();
+
+            testCase.verifyError(@() referenceSystem.geoidUndulation( ...
+                [49 20], grid, 'AngleUnit', "deg"), ...
+                'referenceSystem:geoidUndulation:outsideGrid');
+        end
+
+    end
+
+    methods (Test, TestTags = {'diagnostics'})
+
+        function geoidUndulation_diagnostics_globalGridIsClosedAcrossTheSeam(testCase)
+            % A global grid stored as 0:1:359 leaves a one-degree seam between
+            % 359 and 360. A query there must be interpolated between the last
+            % column and the first, not returned as NaN by interp2. The field
+            % is linear in latitude, so the bilinear value is exact:
+            % 0.5*50 + 20*(cosd(359) + cosd(0))/2 at 359.5 E.
+            latitude = 40:1:60;
+            longitude = 0:1:359;
+            [longitudeGrid, latitudeGrid] = meshgrid(longitude, latitude);
+            geoidGrid = struct('latitude', latitude, 'longitude', longitude, ...
+                'undulation', 0.5*latitudeGrid + 20*cosd(longitudeGrid));
+            expected = 25 + 10*(cosd(359) + 1);
+
+            east = referenceSystem.geoidUndulation([50, 359.5], geoidGrid, ...
+                'AngleUnit', "deg");
+            west = referenceSystem.geoidUndulation([50, -0.5], geoidGrid, ...
+                'AngleUnit', "deg");
+
+            testCase.verifyEqual(east, expected, 'AbsTol', 1e-10);
+            testCase.verifyEqual(west, expected, 'AbsTol', 1e-10);
         end
 
     end

@@ -13,9 +13,9 @@ function [q, convention] = normalizeQuaternion(q, options)
 %                                 named by the convention.
 %
 % OPTIONAL NAME-VALUE ARGUMENTS
-%   Name         Size   Type     Default                Description
-%   ----         ----   ----     -------                -----------
-%   Convention   1x1    struct   attitudeConvention()   .quaternion is read.
+%   Name         Size   Type            Default      Description
+%   ----         ----   ----            -------      -----------
+%   Convention   1x1    string|struct   "geodetic"   .quaternionOrder is read.
 %
 % OUTPUT ARGUMENTS
 %   Name         Size   Type     Units  Description
@@ -37,8 +37,9 @@ function [q, convention] = normalizeQuaternion(q, options)
 %   quaternion as a point in R4 can. A sign flip in the middle of a series puts
 %   a 180 degree discontinuity into any interpolation, any difference and any
 %   filter innovation, and it is invisible in the attitude itself. The rule
-%   applied here is q0 >= 0, the same rule quaternionFromRotation applies, so
-%   the two agree by construction.
+%   applied here is q0 >= 0, the same rule quaternionFromRotation applies; both
+%   call one package-private helper, tie-break included, so the two agree by
+%   construction.
 %
 %   The rule cannot fix a series that is already discontinuous in a different
 %   way; it makes every quaternion lie in the same half of the sphere, which is
@@ -58,11 +59,14 @@ function [q, convention] = normalizeQuaternion(q, options)
 % ERRORS
 %   referenceSystem:normalizeQuaternion:wrongQuaternionSize
 %   referenceSystem:normalizeQuaternion:zeroQuaternion
+%   referenceSystem:attitudeConvention:<reason>
+%       Any of attitudeConvention's identifiers, for an invalid 'Convention'.
 %
 % REFERENCES
 %   M. D. Shuster (1993), A Survey of Attitude Representations, JAS 41(4).
 %
 % EXAMPLE
+%   qFromFile = [-0.7; 0.1; 0.1; 0.7];      % off unit norm, negative q0
 %   q = referenceSystem.normalizeQuaternion(qFromFile);
 %
 % KEYWORDS
@@ -72,7 +76,7 @@ function [q, convention] = normalizeQuaternion(q, options)
 % See also QUATERNIONFROMROTATION, INVERTQUATERNION, MULTIPLYQUATERNIONS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 03:10 (CEST, UTC+02:00) - session S4, prompt P25
 % -------------------------------------------------------------------------
@@ -81,7 +85,7 @@ function [q, convention] = normalizeQuaternion(q, options)
 
     arguments
         q double {mustBeReal, mustBeFinite}
-        options.Convention (1,1) struct = referenceSystem.attitudeConvention()
+        options.Convention = "geodetic"
     end
 
     convention = referenceSystem.attitudeConvention(options.Convention);
@@ -92,16 +96,19 @@ function [q, convention] = normalizeQuaternion(q, options)
             mat2str(size(q)));
     end
 
+    % Below this norm the four components are rounding noise and their
+    % direction means nothing; it is far below any real attitude record.
+    zeroNorm = 1e-12;
     norms = sqrt(sum(q.^2, 1));
-    if any(norms < 1e-12)
-        bad = find(norms < 1e-12, 1);
+    if any(norms < zeroNorm)
+        bad = find(norms < zeroNorm, 1);
         error('referenceSystem:normalizeQuaternion:zeroQuaternion', ...
             'Quaternion %d has norm %.3e and cannot be normalised.', ...
             bad, norms(bad));
     end
     q = q./norms;
 
-    if strcmp(convention.quaternion, "scalarLast")
+    if strcmp(convention.quaternionOrder, "scalarLast")
         scalarRow = 4;
         vectorRow = [1 2 3];
     else
@@ -109,16 +116,5 @@ function [q, convention] = normalizeQuaternion(q, options)
         vectorRow = [2 3 4];
     end
 
-    negate = q(scalarRow, :) < 0;
-    tie = q(scalarRow, :) == 0;
-    if any(tie)
-        firstNonzero = zeros(1, sum(tie));
-        vectorPart = q(vectorRow, tie);
-        for row = 3:-1:1
-            firstNonzero(vectorPart(row, :) ~= 0) = vectorPart(row, ...
-                vectorPart(row, :) ~= 0);
-        end
-        negate(tie) = firstNonzero < 0;
-    end
-    q(:, negate) = -q(:, negate);
+    q = applyQuaternionSignRule(q, scalarRow, vectorRow);
 end

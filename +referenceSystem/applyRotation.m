@@ -37,6 +37,10 @@ function [r2, v2, a2] = applyRotation(R, second, third, fourth, fifth, sixth, op
 %   a2     3xN    double   any/s^2  Rotated acceleration, depth 3.
 %
 % METHOD
+%   With R from rotationItrsToGcrs this maps the ITRS, the terrestrial frame
+%   commonly called ECEF, to the GCRS, commonly called ECI; with 'Inverse',
+%   true it maps back.
+%
 %   The transformation of a state between frames in relative rotation is
 %
 %       r2 = R r
@@ -100,18 +104,25 @@ function [r2, v2, a2] = applyRotation(R, second, third, fourth, fifth, sixth, op
 %   Montenbruck, O. and Gill, E., 2000, Satellite Orbits, Sec. 5.3.
 %
 % EXAMPLE
-%   [R, Rdot] = referenceSystem.rotationItrsToGcrs(epoch, 'Eop', eop);
+%   file = fullfile(fileparts(which("setupReferenceSystem")), "data", "eopc04.1962-now");
+%   eop = referenceSystem.readEop(file);
+%   % This series begins in 1962, so interpolateEop warns preUtcRowsIgnored.
+%   utc = referenceSystem.daySecondToEpoch([57754 43200], "UTC");
+%   rItrs = [6378137; 0; 0];           % m, a point on the equator
+%   vItrs = [0; 0; 0];                 % m/s, at rest on the Earth
+%   [R, Rdot] = referenceSystem.rotationItrsToGcrs(utc, 'Eop', eop);
 %   [rGcrs, vGcrs] = referenceSystem.applyRotation(R, Rdot, rItrs, vItrs);
 %   [back, backRate] = referenceSystem.applyRotation(R, Rdot, rGcrs, vGcrs, ...
 %       'Inverse', true);
 %
 % KEYWORDS
-%   rotation, pagemtimes, velocity, Coriolis, frame transformation, state
+%   rotation, pagemtimes, velocity, Coriolis, frame transformation, state,
+%   ITRS, GCRS, ECEF, ECI
 %
 % See also ROTATIONITRSTOGCRS, INVERTROTATION, ROTATIONGCRSTOCIRS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-25 22:25 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -128,17 +139,11 @@ function [r2, v2, a2] = applyRotation(R, second, third, fourth, fifth, sixth, op
 
     % THE DEPTH IS DETERMINED BY WHICH SLOTS WERE FILLED, NEVER BY nargin.
     %
-    % The first version of this function computed it from nargin and the first
-    % run falsified it: both round trips through 'Inverse' returned a wrong
-    % state instead of erroring. nargin in a function that mixes optional
-    % positional arguments with name-value arguments counts the name and the
-    % value too, so applyRotation(R, r, 'Inverse', true) reported four
-    % positional arguments when two were given, and the function silently
-    % dispatched to the wrong shape. Reading the defaults instead is true
-    % under either counting rule, which is the point: this is the only
-    % function in the toolbox that mixes the two argument kinds, and it must
-    % not depend on a MATLAB semantic that has already been guessed wrong once
-    % (handover obligations O9 and O10).
+    % nargin in a function that mixes optional positional arguments with
+    % name-value arguments counts the name and the value too, so
+    % applyRotation(R, r, 'Inverse', true) would read as four positional
+    % arguments and dispatch to the wrong shape. Reading the defaults is true
+    % under either counting rule (handover obligations O9 and O10).
     %
     % The declared class is mustBeNumeric and not double for the same reason.
     % A double declaration CONVERTS rather than validates, so a stray

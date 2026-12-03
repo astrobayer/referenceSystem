@@ -1,7 +1,7 @@
-function result = leapSecondTable(command, argument)
+function result = leapSecondTable(command, epochOrFile)
 %LEAPSECONDTABLE The single leap-second authority of the toolbox.
 %
-%   deltaAt   = leapSecondTable("deltaAT", epoch)   TAI - UTC per epoch, seconds
+%   deltaAt   = leapSecondTable("deltaAt", epoch)   TAI - UTC per epoch, seconds
 %   table     = leapSecondTable("list")             the full step table
 %   table     = leapSecondTable("load", file)       install a session override
 %   table     = leapSecondTable("reset")            drop the override
@@ -17,21 +17,22 @@ function result = leapSecondTable(command, argument)
 %   tree for the pattern and fails if a fourth appears.
 %
 % INPUT ARGUMENTS
-%   Name       Size   Type            Units  Description
-%   ----       ----   ----            -----  -----------
-%   command    1x1    string | char   -      One of the commands listed above.
-%   argument   1x1    struct          -      For "deltaAT": the UTC epoch.
-%              1x1    string | char   -      For "load": the file to read.
-%                                            Not accepted by other commands.
+%   Name          Size   Type            Units  Description
+%   ----          ----   ----            -----  -----------
+%   command       1x1    string | char   -      One of the commands listed
+%                                               above.
+%   epochOrFile   1x1    struct          -      For "deltaAt": the UTC epoch.
+%                 1x1    string | char   -      For "load": the file to read.
+%                                               Ignored by the other commands.
 %
 % OUTPUT ARGUMENTS
 %   Name                Size   Type        Units  Description
 %   ----                ----   ----        -----  -----------
-%   result              Nx1    double      s      "deltaAT": TAI - UTC.
+%   result              Nx1    double      s      "deltaAt": TAI - UTC.
 %                       Mx2    timetable   -      "list", "load", "reset": the
 %                                                 step table, row times the UTC
 %                                                 instant each step takes
-%                                                 effect, variables mjd (the
+%                                                 effect, variables stepDay (the
 %                                                 same instant as an integer
 %                                                 MJD) and deltaAt (seconds).
 %                       1x1    datetime    -      "validFrom", "validThrough".
@@ -39,7 +40,8 @@ function result = leapSecondTable(command, argument)
 %                                                 "validThroughDay": the same
 %                                                 two instants as integer MJD.
 %                       1x1    struct      -      "state", fields below.
-%   .source             1x1    string      -      "SOFA iauDat" or the override
+%   .source             1x1    string      -      "SOFA iauDat", or
+%                                                 "override: <file>" naming the
 %                                                 file that replaced it.
 %   .stepCount          1x1    double      -      Rows in the active table.
 %   .lastChange         1x1    datetime    -      Most recent step.
@@ -92,7 +94,7 @@ function result = leapSecondTable(command, argument)
 %   SOFA table. Install the override inside the parfor body, or pass the table
 %   in as sliced data. leapSecondTable("state") reports which table answered.
 %
-%   THE COLUMNS "deltaAT" READS ARE DERIVED ONCE, NOT PER CALL (prompt P28b).
+%   THE COLUMNS "deltaAt" READS ARE DERIVED ONCE, NOT PER CALL (prompt P28b).
 %   The step days, the offsets, the discretize edges, the date of the first
 %   row and the coverage end are all fixed for the life of the active table,
 %   and are computed when that table is installed: after the SOFA scan, after
@@ -125,7 +127,8 @@ function result = leapSecondTable(command, argument)
 %   referenceSystem:leapSecondTable:dubiousYear   One per call, however large N is.
 %       Raised beyond validThrough: from 2029-01-01 on the bundled SOFA
 %       release, because iauDat flags any year more than five beyond its own
-%       IYV, or beyond the expiry of a loaded leap-seconds.list. Loading a
+%       release year (IYV in dat.c), or beyond the expiry of a loaded
+%       leap-seconds.list. Loading a
 %       newer leap-seconds.list moves it.
 %
 % REFERENCES
@@ -135,26 +138,27 @@ function result = leapSecondTable(command, argument)
 %   Handover finding M-2, decision D3 and sections C.6 and C.9.
 %
 % EXAMPLE
+%   % Needs the MEX gateway (referenceSystem.buildMex).
 %   epoch = referenceSystem.daySecondToEpoch([57754 0], "UTC");
-%   assert(referenceSystem.leapSecondTable("deltaAT", epoch) == 37);
+%   assert(referenceSystem.leapSecondTable("deltaAt", epoch) == 37);
 %   steps = referenceSystem.leapSecondTable("list");
 %
 % KEYWORDS
-%   leap second, TAI, UTC, deltaAT, iauDat, IERS Bulletin C, override
+%   leap second, TAI, UTC, deltaAt, iauDat, IERS Bulletin C, override
 %
 % See also CONVERTTIMESCALE, NORMALIZEEPOCH, MEXINFO.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 19:40 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
     arguments
         command (1,1) string {mustBeMember(command, ...
-            ["deltaAT", "list", "load", "reset", "validFrom", "validFromDay", ...
+            ["deltaAt", "list", "load", "reset", "validFrom", "validFromDay", ...
             "validThrough", "validThroughDay", "state"])}
-        argument = []
+        epochOrFile = []
     end
 
     persistent cachedTable cachedValidThroughDay ...
@@ -171,7 +175,7 @@ function result = leapSecondTable(command, argument)
 
     % THE DERIVED COLUMNS ARE CACHED AND THE CACHE IS A MEASURED DECISION
     % (prompt P28b, rev. 1.122). Profiled, one single-epoch rotationItrsToGcrs
-    % reached this function six times, four of them on "deltaAT", and each of
+    % reached this function six times, four of them on "deltaAt", and each of
     % those four rebuilt a datetime for 1858-11-17, subtracted it, called days
     % and floored the result - to recover a day number that has not changed
     % since the table was scanned - and then indexed the timetable three times
@@ -195,16 +199,16 @@ function result = leapSecondTable(command, argument)
 
     switch command
         case "load"
-            if isempty(argument)
+            if isempty(epochOrFile)
                 error('referenceSystem:leapSecondTable:missingArgument', ...
                     'The "load" command needs a file name.');
             end
-            [loadedTable, expiryDay] = localReadOverrideFile(string(argument));
+            [loadedTable, expiryDay] = localReadOverrideFile(string(epochOrFile));
             if isnan(expiryDay)
                 expiryDay = cachedValidThroughDay;
             end
             overrideTable = loadedTable;
-            overrideSource = string(argument);
+            overrideSource = string(epochOrFile);
             overrideValidThroughDay = expiryDay;
             activeColumns = localColumnsOf(overrideTable, overrideValidThroughDay);
             result = overrideTable;
@@ -225,7 +229,7 @@ function result = leapSecondTable(command, argument)
             result = activeColumns.firstDate;
 
         case "validFromDay"
-            result = activeColumns.mjd(1);
+            result = activeColumns.stepDay(1);
 
         case "validThrough"
             result = activeColumns.validThrough;
@@ -246,8 +250,8 @@ function result = leapSecondTable(command, argument)
                 'lastDeltaAt', activeTable.deltaAt(end), ...
                 'validThrough', activeColumns.validThrough);
 
-        case "deltaAT"
-            result = localDeltaAt(argument, activeColumns);
+        case "deltaAt"
+            result = localDeltaAt(epochOrFile, activeColumns);
     end
 end
 
@@ -258,9 +262,9 @@ function columns = localColumnsOf(activeTable, validThroughDay)
 %   Everything here is fixed for the life of the active table: the step days,
 %   the offsets, the discretize edges, the date of the first row, which the
 %   beforeUtcEpoch message prints, and the coverage end as a day and a date.
-    stepDay = activeTable.mjd;
+    stepDay = activeTable.stepDay;
     columns = struct( ...
-        'mjd', stepDay, ...
+        'stepDay', stepDay, ...
         'deltaAt', activeTable.deltaAt, ...
         'edges', [stepDay; Inf], ...
         'firstDate', activeTable.Time(1), ...
@@ -289,7 +293,8 @@ function deltaAt = localDeltaAt(epochIn, columns)
 %   table was installed, so no datetime arithmetic happens on the normal path.
     if isempty(epochIn) || ~isstruct(epochIn)
         error('referenceSystem:leapSecondTable:missingArgument', ...
-            'The "deltaAT" command needs a UTC epoch struct.');
+            ['The "deltaAt" command needs a UTC epoch struct as its second ', ...
+            'argument; it received %s.'], localDescribe(epochIn));
     end
 
     epoch = referenceSystem.normalizeEpoch(epochIn);
@@ -300,7 +305,7 @@ function deltaAt = localDeltaAt(epochIn, columns)
             epoch.scale);
     end
 
-    tooEarly = epoch.day < columns.mjd(1);
+    tooEarly = epoch.day < columns.stepDay(1);
     if any(tooEarly)
         error('referenceSystem:leapSecondTable:beforeUtcEpoch', ...
             ['%d of %d epochs precede %s, where UTC is a rate-based ', ...
@@ -339,7 +344,7 @@ function [stepTable, validThrough, validThroughDay] = localScanSofaTable()
 %   whatever iauDat reports inside it.
 %
 %   The coverage end is returned BOTH as a date and as a day number. The scan
-%   already holds the day number; returning only the date meant every deltaAT
+%   already holds the day number; returning only the date meant every deltaAt
 %   call converted it back, which is the cost prompt P28b removed.
     scanFirstDay = localMjdOfDatetime(datetime(1972, 1, 1));
     scanLastDay = localMjdOfDatetime(datetime(2200, 1, 1));
@@ -360,7 +365,7 @@ function [stepTable, validThrough, validThroughDay] = localScanSofaTable()
     stepValue = deltaAt(isStep);
 
     stepTable = timetable(localDatetimeOfMjd(stepDay), stepDay, stepValue, ...
-        'VariableNames', {'mjd', 'deltaAt'});
+        'VariableNames', {'stepDay', 'deltaAt'});
 
     lastGood = find(status == 0, 1, 'last');
     validThroughDay = day(lastGood);
@@ -401,28 +406,28 @@ function [stepTable, validThroughDay] = localReadOverrideFile(fileName)
     end
 
     fileText = string(fileread(fileName));
-    line = strtrim(split(fileText, newline));
-    ntpEpochDay = 15020;
+    fileLine = strtrim(split(fileText, newline));
+    ntpEpochDay = referenceSystem.iersConstants().mjdNtpEpoch;
     secondsPerDay = referenceSystem.iersConstants().secondsPerDay;
     validThroughDay = NaN;
-    expiry = line(startsWith(line, "#@"));
+    expiry = fileLine(startsWith(fileLine, "#@"));
     if ~isempty(expiry)
         stamp = sscanf(char(extractAfter(expiry(1), "#@")), '%f', 1);
         if ~isempty(stamp)
             validThroughDay = floor(stamp/secondsPerDay + ntpEpochDay) - 1;
         end
     end
-    line = line(strlength(line) > 0 & ~startsWith(line, "#"));
+    fileLine = fileLine(strlength(fileLine) > 0 & ~startsWith(fileLine, "#"));
 
-    if isempty(line)
+    if isempty(fileLine)
         error('referenceSystem:leapSecondTable:unsupportedFormat', ...
             ['"%s" holds no data lines. Expected a leap-seconds.list file ', ...
             'or a two-column [dayNumber deltaAt] table.'], fileName);
     end
 
-    value = zeros(numel(line), 2);
-    for k = 1:numel(line)
-        token = sscanf(char(line(k)), '%f %f', 2);
+    value = zeros(numel(fileLine), 2);
+    for k = 1:numel(fileLine)
+        token = sscanf(char(fileLine(k)), '%f %f', 2);
         if numel(token) ~= 2
             error('referenceSystem:leapSecondTable:unsupportedFormat', ...
                 ['Line %d of "%s" is not two numbers. Expected a ', ...
@@ -451,7 +456,7 @@ function [stepTable, validThroughDay] = localReadOverrideFile(fileName)
     [stepDay, order] = sort(stepDay);
     stepValue = value(order, 2);
     stepTable = timetable(localDatetimeOfMjd(stepDay), stepDay, stepValue, ...
-        'VariableNames', {'mjd', 'deltaAt'});
+        'VariableNames', {'stepDay', 'deltaAt'});
 end
 
 function day = localMjdOfDatetime(t)
@@ -463,4 +468,13 @@ end
 function t = localDatetimeOfMjd(day)
 %LOCALDATETIMEOFMJD Calendar date of an integer day number.
     t = modifiedJulianDateOrigin() + days(day);
+end
+
+function text = localDescribe(value)
+%LOCALDESCRIBE "nothing" for an empty value, else its size and class.
+    if isempty(value)
+        text = 'nothing';
+    else
+        text = sprintf('a %s %s', strjoin(string(size(value)), 'x'), class(value));
+    end
 end

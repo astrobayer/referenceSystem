@@ -1,4 +1,4 @@
-function R = rotationFromEulerSequence(angles, options)
+function [R, convention] = rotationFromEulerSequence(angles, options)
 %ROTATIONFROMEULERSEQUENCE Rotation matrix from an Euler angle sequence.
 %
 %   R = rotationFromEulerSequence(angles) builds the 3x3xN rotation from the
@@ -6,8 +6,12 @@ function R = rotationFromEulerSequence(angles, options)
 %   the convention. All twelve sequences are supported.
 %
 %   R = rotationFromEulerSequence(angles, 'Convention', c) selects the
-%   sequence, the rotation type and the sense.
+%   sequence, the rotation type and the sense; c is a preset name or a
+%   convention struct.
 %   R = rotationFromEulerSequence(angles, 'AngleUnit', "deg") takes degrees.
+%
+%   [R, convention] = rotationFromEulerSequence(...) also returns the
+%   convention used.
 %
 % INPUT ARGUMENTS
 %   Name     Size   Type     Units    Description
@@ -18,16 +22,18 @@ function R = rotationFromEulerSequence(angles, options)
 %                                     column is one set; N columns are N sets.
 %
 % OPTIONAL NAME-VALUE ARGUMENTS
-%   Name         Size   Type     Default                Description
-%   ----         ----   ----     -------                -----------
-%   AngleUnit    1x1    string   "rad"                  "rad" or "deg".
-%   Convention   1x1    struct   attitudeConvention()   .sequence, .rotationType
-%                                                       and .sense are read.
+%   Name         Size   Type            Default      Description
+%   ----         ----   ----            -------      -----------
+%   AngleUnit    1x1    string          "rad"        "rad" or "deg".
+%   Convention   1x1    string|struct   "geodetic"   .sequence, .rotationType
+%                                                    and .sense are read.
 %
 % OUTPUT ARGUMENTS
-%   Name   Size     Type     Units  Description
-%   ----   ----     ----     -----  -----------
-%   R      3x3xN    double   -      Rotation matrices, one page per angle set.
+%   Name         Size     Type     Units  Description
+%   ----         ----     ----     -----  -----------
+%   R            3x3xN    double   -      Rotation matrices, one page per angle
+%                                         set.
+%   convention   1x1      struct   -      The convention used.
 %
 % METHOD
 %   THE EXTRINSIC FORM IS PRIMITIVE and the intrinsic form is derived from it,
@@ -73,6 +79,8 @@ function R = rotationFromEulerSequence(angles, options)
 % ERRORS
 %   referenceSystem:rotationFromEulerSequence:wrongAngleSize
 %   referenceSystem:rotationFromEulerSequence:sequenceRequired
+%   referenceSystem:attitudeConvention:<reason>
+%       Any of attitudeConvention's identifiers, for an invalid 'Convention'.
 %
 % REFERENCES
 %   J. Diebel (2006), Representing Attitude: Euler Angles, Unit Quaternions,
@@ -80,12 +88,15 @@ function R = rotationFromEulerSequence(angles, options)
 %   M. D. Shuster (1993), A Survey of Attitude Representations, JAS 41(4).
 %
 % EXAMPLE
+%   yaw = 0.3; pitch = 0.1; roll = -0.05;            % rad
 %   R = referenceSystem.rotationFromEulerSequence([yaw; pitch; roll]);
 %
 %   c = referenceSystem.attitudeConvention();
 %   c.sequence = "ZXZ";
 %   c.source = "classical Euler angles";
-%   R = referenceSystem.rotationFromEulerSequence(angles, 'Convention', c);
+%   angles = [40; 30; -60];                          % deg, one set
+%   R = referenceSystem.rotationFromEulerSequence(angles, 'Convention', c, ...
+%       'AngleUnit', "deg");
 %
 % KEYWORDS
 %   Euler angles, sequence, intrinsic, extrinsic, Tait-Bryan, rotation matrix,
@@ -94,7 +105,7 @@ function R = rotationFromEulerSequence(angles, options)
 % See also EULERSEQUENCEFROMROTATION, ROTATIONFROMROLLPITCHYAW, ATTITUDECONVENTION.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 02:20 (CEST, UTC+02:00) - session S4, prompt P25
 % -------------------------------------------------------------------------
@@ -105,7 +116,7 @@ function R = rotationFromEulerSequence(angles, options)
         angles double {mustBeReal, mustBeFinite}
         options.AngleUnit (1,1) string {mustBeMember(options.AngleUnit, ...
             ["rad", "deg"])} = "rad"
-        options.Convention (1,1) struct = referenceSystem.attitudeConvention()
+        options.Convention = "geodetic"
     end
 
     convention = referenceSystem.attitudeConvention(options.Convention);
@@ -145,12 +156,14 @@ end
 
 function A = elementary(axis, angle)
 %ELEMENTARY One elementary frame rotation, dispatched on the axis letter.
-%   Held local rather than calling the sibling rotationX/Y/Z so that the
-%   convention is applied once, at the end, to the assembled product instead of
-%   three times to the factors - which would transpose the factors without
-%   reversing their order and silently give the wrong matrix for the "vector"
-%   sense. The arithmetic is identical to the siblings and the agreement is a
-%   reference test.
+%   Held local rather than calling the sibling rotationX/Y/Z. Passing the
+%   caller's convention to the siblings would apply the sense to each factor,
+%   transposing the factors without reversing their order - the wrong matrix
+%   for the "vector" sense - so the sense is applied once, to the product. The
+%   siblings could be called with their default frame sense instead, but each
+%   call would validate a convention again; this helper avoids three such
+%   validations per call. The arithmetic is identical to the siblings and the
+%   agreement is a reference test.
 
     nAngle = numel(angle);
     cosAngle = reshape(cos(angle), 1, 1, nAngle);

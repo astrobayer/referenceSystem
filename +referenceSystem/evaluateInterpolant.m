@@ -1,8 +1,10 @@
 function value = evaluateInterpolant(interpolant, mjd, panelIndex)
 %EVALUATEINTERPOLANT Evaluate one panel of an Earth orientation interpolant.
-%   value = evaluateInterpolant(interpolant, mjd, panelIndex) returns the
-%   fitted quantities at the given UTC MJD, one column per entry of
-%   interpolant.quantity, read from the panel at panelIndex.
+%
+%   value = evaluateInterpolant(interpolant, mjd, panelIndex)
+%
+%   Returns the fitted quantities at the given UTC MJD, one column per entry
+%   of interpolant.quantity, read from the panel at panelIndex.
 %
 %   This is the low-level reader. rotationItrsToGcrs selects the panel and
 %   assembles the rotation itself when given 'Interpolant'; this function is
@@ -22,8 +24,8 @@ function value = evaluateInterpolant(interpolant, mjd, panelIndex)
 %   value   NxQ    double   mixed  One column per entry of interpolant.quantity,
 %                                  Q = numel(interpolant.quantity), in that
 %                                  order. Units by name: radians for X, Y, s,
-%                                  xp and yp; seconds for dut1; seconds per day
-%                                  for lod.
+%                                  xp and yp; seconds for dut1. A file of
+%                                  format 2 may also carry lod, in seconds.
 %
 % METHOD
 %   Clenshaw evaluation in mex/rsCheb.c, reached through the gateway, so this
@@ -39,13 +41,16 @@ function value = evaluateInterpolant(interpolant, mjd, panelIndex)
 %
 % ERRORS
 %   referenceSystem:evaluateInterpolant:badPanel
-%   referenceSystem:mex:outOfPanel
+%   referenceSystem:mex:outOfPanel   An mjd outside [panelStartMjd(k),
+%       panelStartMjd(k) + panelSpan]; the message names the panel's range.
 %
 % REFERENCES
 %   Handover sections B.9.1 and B.9.2, decision D82.
 %
 % EXAMPLE
-%   eop = referenceSystem.readEop('eop20c04.txt');
+%   file = fullfile(fileparts(which("setupReferenceSystem")), "data", "eopc04.1962-now");
+%   eop = referenceSystem.readEop(file);
+%   % This series begins in 1962, so interpolateEop warns preUtcRowsIgnored.
 %   span = referenceSystem.daySecondToEpoch([57754 0; 57755 0], "UTC");
 %   ip = referenceSystem.earthOrientationInterpolant(span, 'Eop', eop);
 %   value = referenceSystem.evaluateInterpolant(ip, 57754.5, 1);
@@ -53,10 +58,10 @@ function value = evaluateInterpolant(interpolant, mjd, panelIndex)
 % KEYWORDS
 %   Chebyshev, evaluation, Earth orientation, interpolation
 %
-% See also earthOrientationInterpolant, rotationItrsToGcrs
+% See also EARTHORIENTATIONINTERPOLANT, ROTATIONITRSTOGCRS, READINTERPOLANT.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-27 10:40 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -75,6 +80,23 @@ function value = evaluateInterpolant(interpolant, mjd, panelIndex)
             panelIndex, numel(interpolant.panelStartMjd));
     end
 
-    value = mexGateway('chebeval', interpolant.coefficient(:, :, panelIndex), ...
-        interpolant.panelStartMjd(panelIndex), interpolant.panelSpan, mjd);
+    try
+        value = mexGateway('chebeval', interpolant.coefficient(:, :, panelIndex), ...
+            interpolant.panelStartMjd(panelIndex), interpolant.panelSpan, mjd);
+    catch cause
+        if strcmp(cause.identifier, 'referenceSystem:mex:outOfPanel')
+            % The gateway knows only that some epoch missed its panel; the
+            % range and the remedy are added here, under the same identifier.
+            panelStart = interpolant.panelStartMjd(panelIndex);
+            error('referenceSystem:mex:outOfPanel', ...
+                ['The epochs span MJD %.6f to %.6f and panel %d covers MJD ', ...
+                '%.6f to %.6f. Chebyshev panels diverge outside their ', ...
+                'interval, so this is refused. Name the panel of each epoch, ', ...
+                'e.g. with discretize against interpolant.panelStartMjd and ', ...
+                'its end, or use rotationItrsToGcrs, which selects panels.'], ...
+                min(mjd), max(mjd), panelIndex, panelStart, ...
+                panelStart + interpolant.panelSpan);
+        end
+        rethrow(cause);
+    end
 end

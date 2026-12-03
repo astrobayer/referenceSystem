@@ -5,15 +5,26 @@ function [y, info] = convertCoordinates(x, fromFrame, toFrame, options)
 %   through the shortest chain of L3 and L4 functions that carries them from
 %   one frame or representation to the other.
 %
-%   y = convertCoordinates(x, "ITRF2014", "ITRF2020", 'Epoch', 2020.0) changes
-%   the terrestrial realization; an epoch is REQUIRED for such a path and
-%   REFUSED for one that has no notion of time.
+%   y = convertCoordinates(x, "ITRF2014", "ITRF2020", 'DecimalYear', 2020.0)
+%   changes the terrestrial realization; a decimal year is REQUIRED for such a
+%   path and REFUSED for one that has no notion of time.
 %
 %   adjacency = convertCoordinates('graph') returns the whole graph, each edge
 %   carrying the time semantics it declares, for documentation and for testing.
 %
 %   [y, info] = convertCoordinates(...) also returns the path that was chosen,
 %   never printing it: this is library code (section B.1 principle 10).
+%
+%   FRAMES AND REPRESENTATIONS (upper-cased before matching):
+%     Geometry   ITRS (earth-fixed Cartesian, m), GEODETIC [lat lon h],
+%                SPHERICAL, ENU, NED, AZIMUTHELEVATION, UTM [easting northing]
+%     Realizations  ITRF2020, ITRF2014, ITRF2008, ITRF2005, ITRF2000, ITRF97,
+%                ITRF96, ITRF94, ITRF93, ITRF92, ITRF91, ITRF90, ITRF89, ITRF88
+%     Aliases    ECEF and CARTESIAN for ITRS; IGS20, IGS14, IGB14, IGS08,
+%                IGB08, IGS05, IGS00 and IGB00 for their ITRF realization
+%   The two groups are not connected (see METHOD). GCRS, ECI, CIRS, TIRS,
+%   ICRS, BCRS and the orbit frames RSW, RTN, LVLH and NTW are refused with
+%   the function to use instead.
 %
 % INPUT ARGUMENTS
 %   Name        Size   Type     Units      Description
@@ -22,53 +33,97 @@ function [y, info] = convertCoordinates(x, fromFrame, toFrame, options)
 %                                          whatever fromFrame means. Nx2 for the
 %                                          UTM and (with 'graph') no argument at
 %                                          all.
-%   fromFrame   1x1    string   -          Source frame or representation, or
-%                                          the literal "graph" as the only
-%                                          argument.
+%   fromFrame   1x1    string   -          Source frame or representation
+%                                          (see FRAMES above), or the literal
+%                                          "graph" as the only argument.
 %   toFrame     1x1    string   -          Target frame or representation.
 %
 % OPTIONAL NAME-VALUE ARGUMENTS
-%   Name           Size          Type            Default      Description
-%   ----           ----          ----            -------      -----------
-%   Epoch          1x1 or Nx1    double          []           Decimal year.
-%                                                             Required by, and
-%                                                             only by, a path
-%                                                             containing a
-%                                                             realization edge.
-%   Origin         1x3 or Nx3    double          []           Local frame origin
-%                                                             [lat lon h],
-%                                                             required by an ENU
-%                                                             or NED endpoint.
-%   Zone           1x1 or Nx1    double          []           UTM zone, required
-%                                                             leaving UTM.
-%   Hemisphere     1x1 or Nx1    double          []           +1 or -1, required
-%                                                             leaving UTM.
-%   Ellipsoid      1x1           string|struct   "GRS80"      Name or struct.
-%   AngleUnit      1x1           string          "rad"        Unit of every
-%                                                             angular quantity
-%                                                             in and out.
-%   Velocity       Nx3           double          zeros(0,3)   Velocities carried
-%                                                             through a
-%                                                             realization edge.
-%   Verbose        1x1           logical         false        Add the per-edge
-%                                                             record to info.
+%   Name                 Size          Type            Default      Description
+%   ----                 ----          ----            -------      -----------
+%   DecimalYear          1x1 or Nx1    double          []           Decimal
+%                                                                   year, NOT an
+%                                                                   epoch struct.
+%                                                                   Required by,
+%                                                                   and only by,
+%                                                                   a path with a
+%                                                                   realization
+%                                                                   edge.
+%   Origin               1x3 or Nx3    double          []           Local frame
+%                                                                   origin
+%                                                                   [lat lon h]
+%                                                                   on Ellipsoid,
+%                                                                   lat and lon
+%                                                                   in AngleUnit,
+%                                                                   h in m;
+%                                                                   required by a
+%                                                                   path through
+%                                                                   ENU, NED or
+%                                                                   AZIMUTHELEVATION.
+%   Zone                 1x1 or Nx1    double          []           UTM zone,
+%                                                                   required
+%                                                                   leaving UTM.
+%                                                                   Refused on a
+%                                                                   path INTO
+%                                                                   UTM: call
+%                                                                   geodeticToUtm
+%                                                                   to force one.
+%   Hemisphere           1x1 or Nx1    double          []           +1 or -1,
+%                                                                   required
+%                                                                   leaving UTM.
+%   Ellipsoid            1x1           string|struct   "GRS80"      Name or
+%                                                                   struct. Used
+%                                                                   by GEODETIC,
+%                                                                   ENU and UTM
+%                                                                   legs.
+%   AngleUnit            1x1           string          "rad"        Unit of every
+%                                                                   angular
+%                                                                   quantity in
+%                                                                   and out.
+%   Velocity             Nx3           double          zeros(0,3)   Velocities,
+%                                                                   m/year,
+%                                                                   carried
+%                                                                   through a
+%                                                                   realization
+%                                                                   edge. Refused
+%                                                                   on a path
+%                                                                   without one
+%                                                                   (velocityNotCarried).
+%   IncludeEdgeRecords   1x1           logical         false        Add the
+%                                                                   per-edge
+%                                                                   record to
+%                                                                   info.edge.
+%   DecimalYear, Origin, Zone, Hemisphere and Ellipsoid are REFUSED
+%   (unusedOption) on a path none of whose legs reads them: accepting and
+%   ignoring a supplied option would hide a wrong request.
 %
 % OUTPUT ARGUMENTS
 %   Name             Size   Type     Units      Description
 %   ----             ----   ----     -----      -----------
 %   y                Nx3    double   see below  Coordinates in toFrame; Nx2 for
 %                                               a UTM target.
-%   info             1x1    struct   -          What the router did.
+%   info             1x1    struct   -          What the router did. The
+%                                               'graph' form returns .path,
+%                                               .timeKind and .edgeFunction
+%                                               only; every other call returns
+%                                               the seven fields below up to
+%                                               .velocity, and .edge only with
+%                                               'IncludeEdgeRecords'.
 %   .path            1xM    string   -          Canonical node names traversed.
 %   .timeKind        1xM-1  string   -          Per-edge time semantics.
 %   .edgeFunction    1xM-1  string   -          The function each leg called.
 %   .zone            Nx1    double   -          UTM zone, when the target is UTM.
 %   .hemisphere      Nx1    double   -          +1 north, -1 south, likewise.
 %   .latitudeBand    Nx1    string   -          MGRS band, likewise.
-%   .velocity        Nx3    double   m/a        Velocity, when one was carried.
-%   .edge            1xM-1  struct   -          Full edge records, 'Verbose' only.
+%   .velocity        Nx3    double   m/year     Velocity, when one was carried.
+%   .edge            1xM-1  struct   -          Full edge records, with
+%                                               'IncludeEdgeRecords' only.
 %
 % METHOD
+%   ITRS IS THE EARTH-FIXED FRAME USUALLY CALLED ECEF, AND GCRS THE INERTIAL
+%   FRAME USUALLY CALLED ECI. Only the earth-fixed side is routed here; the
+%   ITRS <-> GCRS rotation is refused below.
+%
 %   THIS FUNCTION CONTAINS NO TRANSFORMATION MATHEMATICS. It holds an
 %   adjacency, finds a shortest path by breadth-first search, checks that the
 %   supplied arguments match what the WHOLE path needs, and only then calls the
@@ -89,6 +144,12 @@ function [y, info] = convertCoordinates(x, fromFrame, toFrame, options)
 %   of them executes, and a mismatch is an error. Nothing is coerced, no
 %   missing epoch is defaulted, no supplied one is ignored.
 %
+%   EVERY EDGE ALSO DECLARES THE OPTIONS IT READS (.uses), and the same rule
+%   extends to them: an Origin, Zone, Hemisphere, DecimalYear or Ellipsoid
+%   that no leg on the path reads is refused with :unusedOption before any leg
+%   runs. The ellipsoid is resolved once, here, under this function's name,
+%   and the resolved struct is what every leg receives.
+%
 %   THE GRAPH IS TWO DELIBERATELY DISCONNECTED COMPONENTS, and this is the
 %   least obvious decision in the file. The geometry nodes hang off the generic
 %   earth-fixed Cartesian node ITRS; the realization nodes connect only to each
@@ -102,7 +163,8 @@ function [y, info] = convertCoordinates(x, fromFrame, toFrame, options)
 %   the two therefore raises :noPath, and the message names the two-call
 %   recipe, which is what the user wanted anyway:
 %
-%       x2 = convertCoordinates(x1, "ITRF2014", "ITRF2020", 'Epoch', 2020.0);
+%       x2 = convertCoordinates(x1, "ITRF2014", "ITRF2020", ...
+%           'DecimalYear', 2020.0);
 %       g  = convertCoordinates(x2, "ITRS", "GEODETIC");
 %
 %   ITRS <-> GCRS IS NOT AN EDGE (decision D29). It is the one transformation
@@ -112,13 +174,12 @@ function [y, info] = convertCoordinates(x, fromFrame, toFrame, options)
 %   always needs and this interface cannot return. Asking for GCRS or ECI
 %   raises :useRotationFunction naming rotationItrsToGcrs and applyRotation.
 %
-%   RSW IS NOT AN EDGE EITHER, and this departs from the P15 prompt's node
-%   list. An orbit frame is defined by a satellite STATE rather than by a frame
+%   RSW IS NOT AN EDGE EITHER. An orbit frame is defined by a satellite STATE rather than by a frame
 %   parameter, and its only edge would run from GCRS, which is excluded above -
 %   so as a node it would be permanently unreachable and every request for it
 %   would return :noPath, which says nothing useful. It raises
-%   :useRotationFunction naming rotationGcrsToRsw instead. A good error beats a
-%   dead node.
+%   :useRotationFunction naming rotationGcrsToOrbitFrame instead. A good error
+%   beats a dead node.
 %
 %   UTM IS LOSSY AND SAYS SO. The projection carries no height, so
 %   utmToGeodetic returns two columns and a path leaving UTM cannot continue to
@@ -147,9 +208,19 @@ function [y, info] = convertCoordinates(x, fromFrame, toFrame, options)
 %   referenceSystem:convertCoordinates:unknownFrame
 %   referenceSystem:convertCoordinates:noPath
 %   referenceSystem:convertCoordinates:missingOption
+%   referenceSystem:convertCoordinates:unusedOption
+%       DecimalYear, Origin, Zone, Hemisphere or Ellipsoid was supplied on a
+%       path none of whose legs reads it.
+%   referenceSystem:convertCoordinates:invalidEllipsoid
+%       The Ellipsoid struct lacks a, e2 or n, or the value is neither a name
+%       nor a struct.
 %   referenceSystem:convertCoordinates:timeKindMismatch
 %   referenceSystem:convertCoordinates:useRotationFunction
 %   referenceSystem:convertCoordinates:unroutableEdge
+%   referenceSystem:convertCoordinates:velocityNotCarried
+%       Velocity was supplied on a path with no realization edge. Only
+%       convertItrf carries a velocity; a geometry leg would hand it back
+%       untransformed in info.velocity, as if it had been converted.
 %
 % REFERENCES
 %   IERS Conventions (2010), IERS Technical Note 36, Ch. 4 for the terrestrial
@@ -157,9 +228,10 @@ function [y, info] = convertCoordinates(x, fromFrame, toFrame, options)
 %   Z. Altamimi et al. (2023), ITRF2020, Journal of Geodesy 97(47).
 %
 % EXAMPLE
+%   x  = [4027894.006 307045.600 4919474.910];        % ITRS, m, one row
 %   g  = referenceSystem.convertCoordinates(x, "ITRS", "GEODETIC");
 %   x2 = referenceSystem.convertCoordinates(x, "ITRF2014", "ITRF2020", ...
-%       'Epoch', 2020.0);
+%       'DecimalYear', 2020.0);
 %   adjacency = referenceSystem.convertCoordinates('graph');
 %
 % KEYWORDS
@@ -169,7 +241,7 @@ function [y, info] = convertCoordinates(x, fromFrame, toFrame, options)
 % See also CARTESIANTOGEODETIC, CONVERTITRF, ROTATIONITRSTOGCRS, APPLYROTATION.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 22:55 (CEST, UTC+02:00) - session S5, prompt P15
 % -------------------------------------------------------------------------
@@ -178,15 +250,17 @@ function [y, info] = convertCoordinates(x, fromFrame, toFrame, options)
         x
         fromFrame (1,1) string = ""
         toFrame (1,1) string = ""
-        options.Epoch double {mustBeReal} = []
+        options.DecimalYear double {mustBeReal} = []
         options.Origin double {mustBeReal} = []
         options.Zone double {mustBeReal} = []
         options.Hemisphere double {mustBeReal} = []
-        options.Ellipsoid = "GRS80"
+        % "" stands for "not supplied", so that a supplied ellipsoid can be
+        % told apart and refused on a path that reads none; it means GRS80.
+        options.Ellipsoid = ""
         options.AngleUnit (1,1) string {mustBeMember(options.AngleUnit, ...
             ["rad", "deg"])} = "rad"
         options.Velocity double {mustBeReal} = zeros(0, 3)
-        options.Verbose (1,1) logical = false
+        options.IncludeEdgeRecords (1,1) logical = false
     end
 
     adjacency = buildGraph();
@@ -196,6 +270,18 @@ function [y, info] = convertCoordinates(x, fromFrame, toFrame, options)
         info = struct('path', "graph", 'timeKind', string.empty(1, 0), ...
             'edgeFunction', string.empty(1, 0));
         return
+    end
+
+    % RESOLVED ONCE, under this function's name, for every field any leg
+    % reads; the legs receive the struct and resolve nothing further.
+    ellipsoidSupplied = ~(isstring(options.Ellipsoid) && ...
+        isscalar(options.Ellipsoid) && strcmp(options.Ellipsoid, ""));
+    if ellipsoidSupplied
+        options.Ellipsoid = resolveEllipsoid(options.Ellipsoid, ...
+            {'a', 'e2', 'n'}, "convertCoordinates");
+    else
+        options.Ellipsoid = resolveEllipsoid("GRS80", {'a', 'e2', 'n'}, ...
+            "convertCoordinates");
     end
 
     source = canonicalNode(fromFrame, adjacency);
@@ -216,20 +302,23 @@ function [y, info] = convertCoordinates(x, fromFrame, toFrame, options)
     % leg by leg as it executes would leave the caller with a partially
     % transformed array and an error naming a function they never called.
     requiresEpoch = any(strcmp(timeKind, "decimalYear"));
-    epochSupplied = ~isempty(options.Epoch);
-    if requiresEpoch && ~epochSupplied
+    if requiresEpoch && isempty(options.DecimalYear)
         error('referenceSystem:convertCoordinates:timeKindMismatch', ...
             ['The path %s crosses %d realization edge(s), each of which is a ', ...
             'similarity transformation parameterised by a decimal year, and ', ...
-            'no Epoch was supplied. There is no default: the parameters are ', ...
-            'linear in time and an assumed epoch is a silent metre.'], ...
+            'no DecimalYear was supplied. There is no default: the ', ...
+            'parameters are linear in time and an assumed epoch is a silent ', ...
+            'metre.'], ...
             strjoin(nodePath, " -> "), sum(strcmp(timeKind, "decimalYear")));
     end
-    if ~requiresEpoch && epochSupplied
-        error('referenceSystem:convertCoordinates:timeKindMismatch', ...
-            ['An Epoch was supplied but the path %s is pure geometry: every ', ...
-            'edge on it declares timeKind "none" and none can use a decimal ', ...
-            'year. Accepting and ignoring it would hide a wrong request.'], ...
+    refuseUnusedOptions(adjacency, edgeIndex, options, ellipsoidSupplied, ...
+        nodePath);
+    if ~requiresEpoch && ~isempty(options.Velocity)
+        error('referenceSystem:convertCoordinates:velocityNotCarried', ...
+            ['A Velocity was supplied but the path %s has no realization ', ...
+            'edge, and only convertItrf carries a velocity. It would come ', ...
+            'back untransformed in info.velocity. Leave Velocity out, or ', ...
+            'convert the velocity with the leg functions themselves.'], ...
             strjoin(nodePath, " -> "));
     end
     requireOptions(adjacency, edgeIndex, options, nodePath);
@@ -257,7 +346,7 @@ function [y, info] = convertCoordinates(x, fromFrame, toFrame, options)
         'hemisphere', hemisphere, ...
         'latitudeBand', latitudeBand, ...
         'velocity', carriedVelocity);
-    if options.Verbose
+    if options.IncludeEdgeRecords
         info.edge = adjacency.edge(edgeIndex);
     end
 end
@@ -275,22 +364,10 @@ function adjacency = buildGraph()
 %   is nothing for a cache to go stale against, and MATLAB clears a persistent
 %   when its own file is edited, which is the only way the answer could change.
 %
-%   IT WAS REBUILT ON EVERY CALL UNTIL SESSION S7, and the cost is a FIXED
-%   2 to 3 ms on GLNXA64 and 20 to 39 ms on PCWIN64, independent of N. At a
-%   million points that is under two per cent and invisible. At one point it
-%   is the whole call, so a loop over ten thousand single-point conversions
-%   spent between twenty seconds and six minutes assembling the same 194 edges.
-%   Measured two ways that agree: the N = 1e6 benchmark against its own bare
-%   leg, and the 194-call edge test divided by its call count.
-%
-%   THE COST IS NOT THE STRUCT GROWTH. The 182 realization edges were already
-%   preallocated when this was investigated, and only the twelve geometry
-%   edges grow - which is nothing. What it costs is 194 struct constructions
-%   carrying five string fields each, plus a unique() over 388 strings. The
-%   platform ratio said as much before the code was read: the arithmetic leg
-%   differs 3.4x between the two hosts and this overhead differs about 10x,
-%   which is the signature of allocation and string work rather than of
-%   floating point.
+%   WHY CACHED: building costs a FIXED 2 to 39 ms per call, independent of N
+%   (194 struct constructions with string fields and a unique() over 388
+%   strings), which is the whole cost of a single-point conversion. The
+%   measurement is recorded in the handover revision log.
 
     persistent cached
     if ~isempty(cached)
@@ -302,26 +379,32 @@ function adjacency = buildGraph()
         "ITRF2000", "ITRF97", "ITRF96", "ITRF94", "ITRF93", "ITRF92", ...
         "ITRF91", "ITRF90", "ITRF89", "ITRF88"];
 
-    edge = geometryEdge("ITRS", "GEODETIC", "cartesianToGeodetic", ...
-        string.empty(1, 0));
+    % .requires lists the options a leg cannot run without; .uses lists every
+    % option applyEdge forwards to it (AngleUnit and Velocity aside, which
+    % have their own rules), so an option no leg uses can be refused.
+    noOption = string.empty(1, 0);
+    edge = geometryEdge("ITRS", "GEODETIC", "cartesianToGeodetic", noOption, ...
+        "Ellipsoid");
     edge(end+1) = geometryEdge("GEODETIC", "ITRS", "geodeticToCartesian", ...
-        string.empty(1, 0));
+        noOption, "Ellipsoid");
     edge(end+1) = geometryEdge("ITRS", "SPHERICAL", "cartesianToSpherical", ...
-        string.empty(1, 0));
+        noOption, noOption);
     edge(end+1) = geometryEdge("SPHERICAL", "ITRS", "sphericalToCartesian", ...
-        string.empty(1, 0));
-    edge(end+1) = geometryEdge("ITRS", "ENU", "cartesianToEnu", "Origin");
-    edge(end+1) = geometryEdge("ENU", "ITRS", "enuToCartesian", "Origin");
-    edge(end+1) = geometryEdge("ENU", "NED", "enuToNed", string.empty(1, 0));
-    edge(end+1) = geometryEdge("NED", "ENU", "nedToEnu", string.empty(1, 0));
+        noOption, noOption);
+    edge(end+1) = geometryEdge("ITRS", "ENU", "cartesianToEnu", "Origin", ...
+        ["Origin", "Ellipsoid"]);
+    edge(end+1) = geometryEdge("ENU", "ITRS", "enuToCartesian", "Origin", ...
+        ["Origin", "Ellipsoid"]);
+    edge(end+1) = geometryEdge("ENU", "NED", "enuToNed", noOption, noOption);
+    edge(end+1) = geometryEdge("NED", "ENU", "nedToEnu", noOption, noOption);
     edge(end+1) = geometryEdge("ENU", "AZIMUTHELEVATION", ...
-        "enuToAzimuthElevation", string.empty(1, 0));
+        "enuToAzimuthElevation", noOption, noOption);
     edge(end+1) = geometryEdge("AZIMUTHELEVATION", "ENU", ...
-        "azimuthElevationToEnu", string.empty(1, 0));
-    edge(end+1) = geometryEdge("GEODETIC", "UTM", "geodeticToUtm", ...
-        string.empty(1, 0));
+        "azimuthElevationToEnu", noOption, noOption);
+    edge(end+1) = geometryEdge("GEODETIC", "UTM", "geodeticToUtm", noOption, ...
+        "Ellipsoid");
     edge(end+1) = geometryEdge("UTM", "GEODETIC", "utmToGeodetic", ...
-        ["Zone", "Hemisphere"]);
+        ["Zone", "Hemisphere"], ["Zone", "Hemisphere", "Ellipsoid"]);
 
     % Every realization connects directly to every other, because convertItrf
     % already routes through ITRF2020 internally: a chain of realization hops
@@ -338,7 +421,7 @@ function adjacency = buildGraph()
             written = written + 1;
             edge(written) = struct('from', source, 'to', target, ...
                 'functionName', "convertItrf", 'timeKind', "decimalYear", ...
-                'requires', string.empty(1, 0));
+                'requires', string.empty(1, 0), 'uses', "DecimalYear");
         end
     end
 
@@ -366,11 +449,11 @@ function adjacency = buildGraph()
     cached = adjacency;
 end
 
-function record = geometryEdge(from, to, functionName, requires)
+function record = geometryEdge(from, to, functionName, requires, uses)
 %GEOMETRYEDGE One pure-geometry edge: no notion of time anywhere on it.
 
     record = struct('from', from, 'to', to, 'functionName', functionName, ...
-        'timeKind', "none", 'requires', requires);
+        'timeKind', "none", 'requires', requires, 'uses', uses);
 end
 
 function canonical = canonicalNode(name, adjacency)
@@ -395,8 +478,9 @@ function canonical = canonicalNode(name, adjacency)
             'to save one line. Use:\n', ...
             '    [R, Rdot] = referenceSystem.rotationItrsToGcrs(t, ''Eop'', eop);\n', ...
             '    [rGcrs, vGcrs] = referenceSystem.applyRotation(R, Rdot, r, v);\n', ...
-            'and referenceSystem.invertRotation or the ''Inverse'' option of ', ...
-            'applyRotation for the other direction.'], name);
+            'with r and v as 3xN, one point per COLUMN (x.'' for this ', ...
+            'function''s rows), and referenceSystem.invertRotation or the ', ...
+            '''Inverse'' option of applyRotation for the other direction.'], name);
     end
 
     orbit = ["RSW", "RTN", "LVLH", "NTW"];
@@ -407,8 +491,10 @@ function canonical = canonicalNode(name, adjacency)
             'graph: the same point has a different orbit frame for every ', ...
             'satellite that sees it. Its one edge would run from the GCRS, ', ...
             'which is excluded above. Use:\n', ...
-            '    R = referenceSystem.rotationGcrsToRsw(r, v, ''Frame'', "%s");\n', ...
-            '    y = referenceSystem.applyRotation(R, x);'], name, requested);
+            '    R = referenceSystem.rotationGcrsToOrbitFrame(r, v, ''Frame'', "%s");\n', ...
+            '    y = referenceSystem.applyRotation(R, x.'').'';\n', ...
+            'applyRotation takes one point per COLUMN; this function takes ', ...
+            'one per row.'], name, rswFrameName(requested));
     end
 
     isAlias = strcmp(requested, adjacency.aliasName);
@@ -490,7 +576,8 @@ function [nodePath, edgeIndex] = shortestPath(adjacency, source, target)
             'error and silently reinterpret the realization. Do it in two ', ...
             'calls instead, which is explicit about which step needs the ', ...
             'epoch:\n', ...
-            '    x2 = convertCoordinates(x1, "ITRF2014", "ITRF2020", ''Epoch'', 2020.0);\n', ...
+            '    x2 = convertCoordinates(x1, "ITRF2014", "ITRF2020", ', ...
+            '''DecimalYear'', 2020.0);\n', ...
             '    g  = convertCoordinates(x2, "ITRS", "GEODETIC");'], ...
             source, target);
     end
@@ -543,6 +630,48 @@ function requireOptions(adjacency, edgeIndex, options, nodePath)
     end
 end
 
+function refuseUnusedOptions(adjacency, edgeIndex, options, ellipsoidSupplied, ...
+        nodePath)
+%REFUSEUNUSEDOPTIONS Refuse a supplied option that no leg on the path reads.
+%   The counterpart of requireOptions, collected over the whole path before
+%   anything executes. AngleUnit is not checked: its default cannot be told
+%   apart from a supplied "rad". Velocity has its own :velocityNotCarried.
+
+    used = string.empty(1, 0);
+    for k = edgeIndex
+        used = [used, adjacency.edge(k).uses];  %#ok<AGROW>
+    end
+
+    candidate = ["DecimalYear", "Origin", "Zone", "Hemisphere"];
+    supplied = false(1, numel(candidate) + 1);
+    for k = 1:numel(candidate)
+        supplied(k) = ~isempty(options.(candidate(k)));
+    end
+    candidate = [candidate, "Ellipsoid"];
+    supplied(end) = ellipsoidSupplied;
+
+    hint = struct( ...
+        'DecimalYear', ['only a realization edge reads a decimal year, and ', ...
+        'every edge on this path is pure geometry'], ...
+        'Origin', 'only the legs into and out of ENU read a local origin', ...
+        'Zone', ['only the leg out of UTM reads a zone; to force the zone ', ...
+        'of a projection INTO UTM, call geodeticToUtm with ''Zone'''], ...
+        'Hemisphere', 'only the leg out of UTM reads a hemisphere', ...
+        'Ellipsoid', ['only the GEODETIC, ENU and UTM legs read an ', ...
+        'ellipsoid']);
+
+    for k = 1:numel(candidate)
+        name = candidate(k);
+        if ~supplied(k) || any(strcmp(used, name))
+            continue
+        end
+        error('referenceSystem:convertCoordinates:unusedOption', ...
+            ['The ''%s'' option was supplied but the path %s does not use ', ...
+            'it: %s. Accepting and ignoring it would hide a wrong request.'], ...
+            name, strjoin(nodePath, " -> "), hint.(name));
+    end
+end
+
 function [y, velocity, zone, hemisphere, latitudeBand] = applyEdge(edge, x, ...
         velocity, options, zone, hemisphere, latitudeBand)
 %APPLYEDGE Call the one L3 or L4 function this edge names.
@@ -591,7 +720,7 @@ function [y, velocity, zone, hemisphere, latitudeBand] = applyEdge(edge, x, ...
                 'AngleUnit', options.AngleUnit);
         case "convertItrf"
             [y, velocity] = referenceSystem.convertItrf(x, edge.from, ...
-                edge.to, options.Epoch, 'Velocity', velocity);
+                edge.to, options.DecimalYear, 'Velocity', velocity);
         otherwise
             error('referenceSystem:convertCoordinates:unroutableEdge', ...
                 ['The graph publishes an edge %s -> %s calling "%s", and ', ...
@@ -601,5 +730,17 @@ function [y, velocity, zone, hemisphere, latitudeBand] = applyEdge(edge, x, ...
                 'unassigned output. The contract test that executes every ', ...
                 'published edge is what proves it cannot happen.'], ...
                 edge.from, edge.to, edge.functionName);
+    end
+end
+
+function frameName = rswFrameName(requested)
+%RSWFRAMENAME The rotationGcrsToOrbitFrame Frame value for a refused orbit frame.
+%   RTN is the same frame as RSW under another name, and
+%   rotationGcrsToOrbitFrame accepts only RSW, LVLH and NTW, so the recipe must
+%   not name RTN.
+
+    frameName = requested;
+    if strcmp(requested, "RTN")
+        frameName = "RSW";
     end
 end

@@ -28,11 +28,19 @@ function [R, Rdot, Rddot, info] = rotationItrsToGcrs(epoch, options)
 %   ----                   ----  ----      -------        -----------
 %   Eop                    1x1   struct    none           Series from readEop.
 %   EopFile                1x1   string    none           File to read instead.
-%   EopFormat              1x1   string    auto           Format name for
-%                                                         EopFile.
-%   InterpolationMethod    1x1   string    "lagrange"     Passed to
-%                                                         interpolateEop as
-%                                                         Method.
+%   EopFormat              1x1   string    ""             Format name for
+%                                                         EopFile, as readEop
+%                                                         takes it; "" means
+%                                                         readEop's "auto".
+%   InterpolationMethod    1x1   string    ""             Passed to
+%                                                         interpolateEop's
+%                                                         option of the same
+%                                                         name: "lagrange",
+%                                                         "linear" or
+%                                                         "spline"; "" means
+%                                                         its default,
+%                                                         "lagrange". Not with
+%                                                         Interpolant.
 %   Interpolant            1x1   struct    none           Panels from
 %                                                         earthOrientationInterpolant,
 %                                                         instead of a series.
@@ -40,24 +48,37 @@ function [R, Rdot, Rddot, info] = rotationItrsToGcrs(epoch, options)
 %                                                         EopFile and
 %                                                         Interpolant is
 %                                                         required.
-%   ApplyTidalCorrections  1x1   logical   true           Add the diurnal and
+%   ApplySubdailyCorrection
+%                          1x1   logical   true           Add the diurnal and
 %                                                         semidiurnal ocean
 %                                                         tide and libration
-%                                                         terms. Must match
-%                                                         an Interpolant's.
-%   CipModel               1x1   string    from the data  Frame of the pole
-%                                                         offsets. Overrides
-%                                                         the series metadata;
-%                                                         must match an
+%                                                         terms of
+%                                                         subdailyEopCorrection.
+%                                                         The zonal tides are
+%                                                         always removed and
+%                                                         restored by
+%                                                         interpolateEop.
+%                                                         Must match an
+%                                                         Interpolant's.
+%   CipModel               1x1   string    "auto"         Precession-nutation
+%                                                         model the pole
+%                                                         offsets dX, dY refer
+%                                                         to, "IAU2006/2000A"
+%                                                         or "IAU2000A". "auto"
+%                                                         takes the series'
+%                                                         eop.meta.cipModel;
+%                                                         a value overrides
+%                                                         it and must match an
 %                                                         Interpolant's.
 %   Layout                 1x1   string    "pages"        "pages" for 3x3xN,
 %                                                         "rows" for the legacy
 %                                                         Nx9 form.
-%   Derivatives            1x1   double    -1             0, 1 or 2. Overrides
+%   Derivatives            1x1   double    nargout        0, 1 or 2. Overrides
 %                                                         the output-count
-%                                                         inference; the default
-%                                                         -1 means "infer from
-%                                                         nargout". See METHOD.
+%                                                         inference; omitted,
+%                                                         the order is inferred
+%                                                         from nargout. See
+%                                                         METHOD.
 %   DifferenceStep         1x1   double    200            Central-difference
 %                                                         step in seconds. The
 %                                                         default is measured;
@@ -76,19 +97,29 @@ function [R, Rdot, Rddot, info] = rotationItrsToGcrs(epoch, options)
 %                                             "interpolated" (panels).
 %   .derivativeMethod  1x1  string   -        "none" or "centralDifference".
 %   .differenceStep    1x1  double   s        Step actually used, NaN if none.
-%   .interpolantResidual
-%                      1x1  double   uas      Fit residual of the interpolant,
-%                                             NaN on the direct path and for
-%                                             an interpolant read from a file.
-%   .cipModel          1x1  string   -        Frame the offsets are referred
-%                                             to, as used.
-%   .tidalCorrections  1x1  logical  -        Whether they were applied.
+%   .interpolantResidualAngle
+%                      1x1  double   uas      Largest entry of the
+%                                             interpolant's meta.residual over
+%                                             the angular channels X, Y, s, xp
+%                                             and yp. NaN on the direct path
+%                                             and for an interpolant read from
+%                                             a file.
+%   .interpolantResidualDut1
+%                      1x1  double   us       The meta.residual entry of the
+%                                             dut1 channel. NaN as above.
+%   .cipModel          1x1  string   -        Precession-nutation model the
+%                                             offsets refer to, as used.
+%   .tidalCorrections  1x1  logical  -        Whether they were applied, the
+%                                             ApplySubdailyCorrection setting.
 %   .leapSecondSource  1x1  string   -        From leapSecondTable("state").
 %   .epochCount        1x1  double   -        N.
 %   .dubiousEpochCount 1x1  double   -        Epochs beyond the leap-second
 %                                             table's coverage.
 %
 % METHOD
+%   ITRS is the terrestrial frame commonly called ECEF, here realized by the
+%   ITRF consistent with the supplied EOP series; GCRS is commonly called ECI.
+%
 %   ONE ROTATION, NO DIRECTION FLAG. The inverse is the transpose, exactly,
 %   because R is a product of orthogonal factors: use invertRotation for the
 %   matrices or applyRotation(..., 'Inverse', true) to apply it.
@@ -127,7 +158,7 @@ function [R, Rdot, Rddot, info] = rotationItrsToGcrs(epoch, options)
 %   THE EOP PIPELINE. On the direct path the series is interpolated once for
 %   the whole arc by interpolateEop, at the three sample times per epoch, with
 %   its defaults: 4-point Lagrange and the zonal tides removed and restored.
-%   With ApplyTidalCorrections true the sub-daily terms from
+%   With ApplySubdailyCorrection true the sub-daily terms from
 %   subdailyEopCorrection are added at the same times. On the interpolated
 %   path the CIP, the pole and UT1 - UTC come from the Chebyshev panels, which
 %   were fitted to that same chain, and no series is read; a series or an
@@ -199,6 +230,8 @@ function [R, Rdot, Rddot, info] = rotationItrsToGcrs(epoch, options)
 %   referenceSystem:rotationItrsToGcrs:badDifferenceStep
 %   referenceSystem:rotationItrsToGcrs:gatewayMissing
 %   referenceSystem:interpolateEop:missingValue
+%   referenceSystem:interpolateEop:outOfRange
+%   referenceSystem:interpolateEop:beforeUtcEpoch
 %
 % WARNINGS
 %   referenceSystem:rotationItrsToGcrs:dubiousYear   One per call, when epochs
@@ -212,8 +245,12 @@ function [R, Rdot, Rddot, info] = rotationItrsToGcrs(epoch, options)
 %   Montenbruck, O. and Gill, E., 2000, Satellite Orbits, Sec. 5.3.
 %
 % EXAMPLE
-%   eop = referenceSystem.readEop('eop20c04.txt');
-%   utc = referenceSystem.daySecondToEpoch([57754 0], "UTC");
+%   file = fullfile(fileparts(which("setupReferenceSystem")), "data", "eopc04.1962-now");
+%   eop = referenceSystem.readEop(file);
+%   % This series begins in 1962, so interpolateEop warns preUtcRowsIgnored.
+%   utc = referenceSystem.daySecondToEpoch([57754 43200], "UTC");
+%   rItrs = [6378137; 0; 0];           % m, a point on the equator
+%   vItrs = [0; 0; 0];                 % m/s, at rest on the Earth
 %   [R, Rdot, ~, info] = referenceSystem.rotationItrsToGcrs(utc, 'Eop', eop);
 %   [rGcrs, vGcrs] = referenceSystem.applyRotation(R, Rdot, rItrs, vItrs);
 %   assert(info.path == "direct" && info.derivativeMethod == "centralDifference");
@@ -226,7 +263,7 @@ function [R, Rdot, Rddot, info] = rotationItrsToGcrs(epoch, options)
 %   INTERPOLATEEOP, READEOP, EARTHORIENTATIONINTERPOLANT.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-25 22:50 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -236,15 +273,23 @@ function [R, Rdot, Rddot, info] = rotationItrsToGcrs(epoch, options)
         options.Eop struct = struct([])
         options.EopFile (1,1) string = ""
         options.EopFormat (1,1) string = ""
-        options.ApplyTidalCorrections (1,1) logical = true
-        options.CipModel (1,1) string = ""
+        options.ApplySubdailyCorrection (1,1) logical = true
+        options.CipModel (1,1) string = "auto"
         options.Layout (1,1) string {mustBeMember(options.Layout, ...
             ["pages", "rows"])} = "pages"
         options.Derivatives (1,1) double {mustBeMember( ...
-            options.Derivatives, [-1 0 1 2])} = -1
+            options.Derivatives, [0 1 2])}
         options.DifferenceStep (1,1) double = 200
-        options.InterpolationMethod (1,1) string = ""
+        options.InterpolationMethod (1,1) string {mustBeMember( ...
+            options.InterpolationMethod, ["", "lagrange", "linear", "spline"])} = ""
         options.Interpolant = []
+    end
+
+    % An unknown CipModel is refused here, before anything is sampled, with
+    % the identifier the resolved model is checked with further down; only
+    % "auto" is left to the series or the interpolant to decide.
+    if options.CipModel ~= "auto"
+        localCipModelNumber(options.CipModel);
     end
 
     useInterpolant = ~isempty(options.Interpolant);
@@ -254,8 +299,9 @@ function [R, Rdot, Rddot, info] = rotationItrsToGcrs(epoch, options)
 
     % nargout drives the derivative order by default, and 'Derivatives'
     % overrides it, because nargout cannot tell [R, ~, ~, info] from
-    % [R, Rdot, Rddot, info].
-    if options.Derivatives >= 0
+    % [R, Rdot, Rddot, info]. The option has no default: its absence is the
+    % signal, so no sentinel value exists that a caller could pass by mistake.
+    if isfield(options, "Derivatives")
         derivativeOrder = options.Derivatives;
     else
         derivativeOrder = max(0, min(2, nargout - 1));
@@ -267,11 +313,6 @@ function [R, Rdot, Rddot, info] = rotationItrsToGcrs(epoch, options)
             'it is %g. The measured optimum is 200 s and every step from ', ...
             '1 s to 1800 s meets the error budget.'], step);
     end
-
-    % An output that was not computed is returned EMPTY, never as a
-    % plausible-looking array of the right size.
-    Rdot = [];
-    Rddot = [];
 
     if ~useInterpolant
         eop = localResolveEop(options);
@@ -298,47 +339,12 @@ function [R, Rdot, Rddot, info] = rotationItrsToGcrs(epoch, options)
             options.Interpolant, sampleUtc);
         cipModelName = string(options.Interpolant.meta.cipModel);
     else
-        interpolation = {};
-        if options.InterpolationMethod ~= ""
-            interpolation = {'Method', options.InterpolationMethod};
-        end
-        if options.ApplyTidalCorrections
-            interpolation = [interpolation, {'Correction', ...
-                referenceSystem.subdailyEopCorrection(sampleUtc)}];
-        end
-        sampled = referenceSystem.interpolateEop(eop, sampleUtc, interpolation{:});
-        cipModelName = localResolveCipModelName(options.CipModel, sampled);
+        [sampled, cipModelName] = localSampleSeries(eop, sampleUtc, options);
     end
     cipModel = localCipModelNumber(cipModelName);
 
-    % UT1 - TAI at every sample, each with the TAI - UTC of its own UTC day, so
-    % a difference across a leap second sees no step. The core forms the Earth
-    % rotation rate and its change from these.
-    ut1MinusTai = reshape(sampled.dut1 - ...
-        referenceSystem.leapSecondTable("deltaAT", sampleUtc), epochCount, sampleCount);
-
-    % The sampled quantities as N-by-3, the layout the gateway reads as
-    % [t-h | t | t+h]. With no derivative the one sample stands in all three
-    % columns; the core does not read the outer two.
-    polarX = localThreeColumns(sampled.xp, epochCount, sampleCount);
-    polarY = localThreeColumns(sampled.yp, epochCount, sampleCount);
-    offsetX = localThreeColumns(sampled.dX, epochCount, sampleCount);
-    offsetY = localThreeColumns(sampled.dY, epochCount, sampleCount);
-    deltaUt1 = reshape(sampled.dut1, epochCount, sampleCount);
-    ut1MinusTai = localThreeColumns(ut1MinusTai, epochCount, sampleCount);
-
-    epochTt = referenceSystem.convertTimeScale(epochUtc, "TT");
-    epochUt1 = referenceSystem.convertTimeScale(epochUtc, "UT1", ...
-        'DeltaUt1', deltaUt1(:, min(2, sampleCount)));
-
-    % The step is unread with no derivative requested, but the core still
-    % validates it as positive, so a placeholder goes in rather than a zero.
-    stepArgument = step;
-    if derivativeOrder == 0
-        stepArgument = max(step, 1);
-    end
-    argument = {epochTt.day, epochTt.sec, epochUt1.day, epochUt1.sec, ...
-        polarX, polarY, offsetX, offsetY, ut1MinusTai, cipModel, stepArgument};
+    argument = localCoreArguments(epochUtc, sampleUtc, sampled, cipModel, ...
+        step, derivativeOrder, epochCount, sampleCount);
     if useInterpolant
         command = 'dcmcip';
         argument = [argument, {localThreeColumns(cipSampleX, epochCount, sampleCount), ...
@@ -348,6 +354,89 @@ function [R, Rdot, Rddot, info] = rotationItrsToGcrs(epoch, options)
         command = 'dcm';
     end
 
+    [R, Rdot, Rddot] = localCallCore(command, argument, derivativeOrder);
+
+    if options.Layout == "rows"
+        R = localToRows(R);
+        if derivativeOrder >= 1
+            Rdot = localToRows(Rdot);
+        end
+        if derivativeOrder >= 2
+            Rddot = localToRows(Rddot);
+        end
+    end
+
+    if nargout >= 4
+        info = localInfo(options, useInterpolant, derivativeOrder, step, ...
+            cipModelName, epochCount, dubiousCount);
+    end
+end
+
+% -------------------------------------------------------------------------
+
+function [sampled, cipModelName] = localSampleSeries(eop, sampleUtc, options)
+%LOCALSAMPLESERIES The direct path: the series interpolated at every sample.
+%   interpolateEop with its defaults, or the caller's InterpolationMethod,
+%   plus the sub-daily terms when ApplySubdailyCorrection is true. The CIP model
+%   is the caller's override, else the series' own.
+
+    interpolation = {};
+    if options.InterpolationMethod ~= ""
+        interpolation = {'InterpolationMethod', options.InterpolationMethod};
+    end
+    if options.ApplySubdailyCorrection
+        interpolation = [interpolation, {'Correction', ...
+            referenceSystem.subdailyEopCorrection(sampleUtc)}];
+    end
+    sampled = referenceSystem.interpolateEop(eop, sampleUtc, interpolation{:});
+    cipModelName = localResolveCipModelName(options.CipModel, sampled);
+end
+
+% -------------------------------------------------------------------------
+
+function argument = localCoreArguments(epochUtc, sampleUtc, sampled, cipModel, ...
+        step, derivativeOrder, epochCount, sampleCount)
+%LOCALCOREARGUMENTS The gateway's argument list, shared by 'dcm' and 'dcmcip'.
+%   The sampled quantities as N-by-3, the layout the gateway reads as
+%   [t-h | t | t+h]. With no derivative the one sample stands in all three
+%   columns; the core does not read the outer two.
+
+    % UT1 - TAI at every sample, each with the TAI - UTC of its own UTC day, so
+    % a difference across a leap second sees no step. The core forms the Earth
+    % rotation rate and its change from these.
+    ut1MinusTai = reshape(sampled.dut1 - ...
+        referenceSystem.leapSecondTable("deltaAt", sampleUtc), epochCount, sampleCount);
+
+    xp = localThreeColumns(sampled.xp, epochCount, sampleCount);
+    yp = localThreeColumns(sampled.yp, epochCount, sampleCount);
+    dX = localThreeColumns(sampled.dX, epochCount, sampleCount);
+    dY = localThreeColumns(sampled.dY, epochCount, sampleCount);
+    dut1 = reshape(sampled.dut1, epochCount, sampleCount);
+    ut1MinusTai = localThreeColumns(ut1MinusTai, epochCount, sampleCount);
+
+    epochTt = referenceSystem.convertTimeScale(epochUtc, "TT");
+    epochUt1 = referenceSystem.convertTimeScale(epochUtc, "UT1", ...
+        'Dut1', dut1(:, min(2, sampleCount)));
+
+    % The step is unread with no derivative requested, but the core still
+    % validates it as positive, so a placeholder goes in rather than a zero.
+    stepArgument = step;
+    if derivativeOrder == 0
+        stepArgument = max(step, 1);
+    end
+    argument = {epochTt.day, epochTt.sec, epochUt1.day, epochUt1.sec, ...
+        xp, yp, dX, dY, ut1MinusTai, cipModel, stepArgument};
+end
+
+% -------------------------------------------------------------------------
+
+function [R, Rdot, Rddot] = localCallCore(command, argument, derivativeOrder)
+%LOCALCALLCORE The rotation and the derivatives asked for, from the gateway.
+%   An output that was not computed is returned EMPTY, never as a
+%   plausible-looking array of the right size.
+
+    Rdot = [];
+    Rddot = [];
     try
         switch derivativeOrder
             case 0
@@ -364,21 +453,6 @@ function [R, Rdot, Rddot, info] = rotationItrsToGcrs(epoch, options)
                 'which is not built. Run referenceSystem.buildMex once.']);
         end
         rethrow(cause);
-    end
-
-    if options.Layout == "rows"
-        R = localToRows(R);
-        if derivativeOrder >= 1
-            Rdot = localToRows(Rdot);
-        end
-        if derivativeOrder >= 2
-            Rddot = localToRows(Rddot);
-        end
-    end
-
-    if nargout >= 4
-        info = localInfo(options, useInterpolant, derivativeOrder, step, ...
-            cipModelName, epochCount, dubiousCount);
     end
 end
 
@@ -419,10 +493,10 @@ end
 % -------------------------------------------------------------------------
 
 function modelName = localResolveCipModelName(override, sampled)
-%LOCALRESOLVECIPMODELNAME Frame of the pole offsets: the override, else the data.
+%LOCALRESOLVECIPMODELNAME Model of the pole offsets: the override, else the data.
 
     modelName = override;
-    if modelName == "" && isfield(sampled, 'meta') && ...
+    if modelName == "auto" && isfield(sampled, 'meta') && ...
             isfield(sampled.meta, 'cipModel')
         modelName = string(sampled.meta.cipModel);
     end
@@ -440,7 +514,8 @@ function cipModel = localCipModelNumber(modelName)
             error('referenceSystem:rotationItrsToGcrs:unknownCipModel', ...
                 ['The frame of the celestial pole offsets is "%s"; it must ', ...
                 'be "IAU2006/2000A" or "IAU2000A". It normally travels with ', ...
-                'the series in eop.meta.cipModel; set CipModel to override ', ...
+                'the series in eop.meta.cipModel, which CipModel "auto" ', ...
+                'takes; set CipModel to override ', ...
                 'it. The wrong choice shifts the pole by about 135 ', ...
                 'microarcseconds at 2025, which is 4 mm at the surface, and ', ...
                 'leaves a rotation that is orthogonal, smooth and entirely ', ...
@@ -469,7 +544,7 @@ function [dubiousCount, cleanup] = localBeginDubiousScope(epochUtc)
             'leap-second table; the first is index %d at day %d and the ', ...
             'last is index %d at day %d. A leap second announced after the ', ...
             'table was built would make UT1 wrong by one second there, ', ...
-            'which is 15 arcseconds of Earth rotation. The count is also in ', ...
+            'which is about 13.5 arcseconds of Earth rotation. The count is also in ', ...
             'info.dubiousEpochCount.'], ...
             dubiousCount, numel(dubious), string(validThrough, 'yyyy-MM-dd'), ...
             first, epochUtc.day(first), last, epochUtc.day(last));
@@ -504,23 +579,36 @@ function info = localInfo(options, useInterpolant, derivativeOrder, step, ...
         usedStep = step;
     end
     pathName = "direct";
-    residual = NaN;
+    residualAngle = NaN;
+    residualDut1 = NaN;
     if useInterpolant
         pathName = "interpolated";
         % An interpolant read from a file carries no residual: the residual is
         % a property of the build, and a plausible number in its place would
         % be read as a measurement.
         if isfield(options.Interpolant.meta, 'residual')
-            residual = max(options.Interpolant.meta.residual);
+            % ONE FIELD PER UNIT. meta.residual holds microarcseconds for the
+            % angular channels and microseconds for dut1, so one maximum over
+            % all of them compared numbers of different units. The channels
+            % are told apart by name, from the interpolant's own quantity list.
+            residual = options.Interpolant.meta.residual;
+            isDut1 = string(options.Interpolant.quantity) == "dut1";
+            if any(~isDut1)
+                residualAngle = max(residual(~isDut1));
+            end
+            if any(isDut1)
+                residualDut1 = max(residual(isDut1));
+            end
         end
     end
     info = struct( ...
         'path', pathName, ...
         'derivativeMethod', methodName, ...
         'differenceStep', usedStep, ...
-        'interpolantResidual', residual, ...
+        'interpolantResidualAngle', residualAngle, ...
+        'interpolantResidualDut1', residualDut1, ...
         'cipModel', cipModelName, ...
-        'tidalCorrections', options.ApplyTidalCorrections, ...
+        'tidalCorrections', options.ApplySubdailyCorrection, ...
         'leapSecondSource', ...
             string(referenceSystem.leapSecondTable("state").source), ...
         'epochCount', epochCount, ...
@@ -561,7 +649,7 @@ function localCheckInterpolant(options)
             'pass one source.'], strjoin(given(isGiven), " and "));
     end
 
-    if options.CipModel ~= "" && ...
+    if options.CipModel ~= "auto" && ...
             string(interpolant.meta.cipModel) ~= options.CipModel
         error('referenceSystem:rotationItrsToGcrs:cipModelMismatch', ...
             ['The interpolant was fitted against CIP model "%s" and this ', ...
@@ -573,13 +661,13 @@ function localCheckInterpolant(options)
             string(interpolant.meta.cipModel), options.CipModel);
     end
 
-    if interpolant.meta.tidalCorrections ~= options.ApplyTidalCorrections
+    if interpolant.meta.tidalCorrections ~= options.ApplySubdailyCorrection
         error('referenceSystem:rotationItrsToGcrs:tidalMismatch', ...
-            ['The interpolant was built with ApplyTidalCorrections %d and ', ...
+            ['The interpolant was built with ApplySubdailyCorrection %d and ', ...
             'this call asks for %d. Mixing them is a difference of tens of ', ...
             'microarcseconds that the resulting rotation gives no sign of, ', ...
             'so it is refused rather than reconciled.'], ...
-            interpolant.meta.tidalCorrections, options.ApplyTidalCorrections);
+            interpolant.meta.tidalCorrections, options.ApplySubdailyCorrection);
     end
 end
 

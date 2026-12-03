@@ -1,26 +1,35 @@
-function epoch = j2000SecondsToEpoch(secondsFromJ2000, scale)
-%J2000SECONDSTOEPOCH Epoch from seconds elapsed since the J2000.0 epoch.
+function epoch = j2000SecondsToEpoch(secondsSinceJ2000, scale)
+%J2000SECONDSTOEPOCH Epoch from seconds since 2000-01-01 12:00 of a given scale.
 %
-%   epoch = j2000SecondsToEpoch(secondsFromJ2000, scale) interprets its input
-%   as seconds since 2000-01-01T12:00:00 of the named scale, which is MJD
-%   51544.5, and returns the canonical epoch struct of handover section B.3.
+%   epoch = j2000SecondsToEpoch(secondsSinceJ2000, scale) interprets its input
+%   as seconds since the clock reading 2000-01-01T12:00:00 IN THE GIVEN SCALE,
+%   which is MJD 51544.5 of that scale, and returns the canonical epoch struct
+%   of handover section B.3.
+%
+%   That origin is the J2000.0 instant only for scale "TT". For any other scale
+%   it is a different instant: 12:00:00 TAI is 32.184 s after J2000.0 and
+%   12:00:00 GPS is 51.184 s after it. This is the convention of the GRACE and
+%   GRACE-FO Level-1B time tags, which count GPS seconds from 12:00:00 GPS.
 %
 % INPUT ARGUMENTS
-%   Name               Size   Type            Units  Description
-%   ----               ----   ----            -----  -----------
-%   secondsFromJ2000   Nx1    double          s      Seconds since J2000.0 in
-%                                                    the given scale. Negative
-%                                                    values precede it.
-%   scale              1x1    string | char   -      Time scale, any case, one
-%                                                    of the names in timeScale
-%                                                    except UTC and GLONASS.
+%   Name                Size   Type            Units  Description
+%   ----                ----   ----            -----  -----------
+%   secondsSinceJ2000   Nx1    double          s      Seconds since
+%                                                     2000-01-01T12:00:00 of
+%                                                     the given scale. Negative
+%                                                     values precede it. Any
+%                                                     shape, read in column
+%                                                     order.
+%   scale               1x1    string | char   -      Time scale, any case, one
+%                                                     of the names in timeScale
+%                                                     except UTC and GLONASS.
 %
 % OUTPUT ARGUMENTS
 %   Name       Size   Type      Units  Description
 %   ----       ----   ----      -----  -----------
 %   epoch      1x1    struct    -      Canonical epoch, N entries.
-%   .day       Nx1    double    d      Integer day number.
-%   .sec       Nx1    double    s      Seconds of day.
+%   .day       Nx1    double    d      Integer MJD at 0h of the scale.
+%   .sec       Nx1    double    s      Seconds since that 0h.
 %   .scale     1x1    string    -      Canonical scale name.
 %   .source    1x1    string    -      "j2000SecondsToEpoch".
 %
@@ -31,14 +40,15 @@ function epoch = j2000SecondsToEpoch(secondsFromJ2000, scale)
 %
 %   This is the representation an orbit integrator naturally produces, which is
 %   why it is a first-class constructor rather than something a caller derives.
-%   The scale is required: J2000.0 is defined in TT, but a state vector clock
-%   may well be counting TAI or GPS seconds from that instant, and assuming TT
-%   would be a silent 32.184 s error.
+%   The scale is required: a clock may count TT, TAI or GPS seconds from
+%   12:00:00 of its own scale, and reading a TAI count as TT would be a silent
+%   32.184 s error.
 %
 %   A LEAP-BEARING SCALE IS REFUSED. Seconds counted in UTC or GLONASS since
-%   J2000.0 are not a time: 22 leap seconds lie between J2000.0 and 2017, and
-%   a count of labelled seconds does not say which of them it skipped. Count in
-%   TAI, TT or GPS and convert the epoch with convertTimeScale.
+%   2000-01-01T12:00 are not a time: five leap seconds were inserted between
+%   then and 2017 (TAI - UTC went from 32 s to 37 s), and a count of labelled
+%   seconds does not say which of them it skipped. Count in TAI, TT or GPS and
+%   convert the epoch with convertTimeScale.
 %
 % ACCURACY
 %   Exact to the resolution of the input. For an arc of one day the seconds
@@ -53,43 +63,43 @@ function epoch = j2000SecondsToEpoch(secondsFromJ2000, scale)
 %
 % REFERENCES
 %   IAU 1994 Resolution C7 and IERS Conventions (2010), TN36 Ch. 1 (J2000.0).
+%   GRACE-FO Level-1 Data Product User Handbook, JPL D-56935 (GPS time tags).
 %
 % EXAMPLE
 %   epoch = referenceSystem.j2000SecondsToEpoch(7.5e8, "TT");
 %   mjd = referenceSystem.epochTo(epoch, "mjd");
 %
 % KEYWORDS
-%   epoch, J2000, seconds since epoch, orbit integration
+%   epoch, J2000, seconds since epoch, orbit integration, GRACE-FO, time tag
 %
-% See also MJDTOEPOCH, DAYSECONDTOEPOCH, EPOCHTO.
+% See also MJDTOEPOCH, DAYSECONDTOEPOCH, EPOCHTO, J2000NANOSECONDSTOEPOCH.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 19:20 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
     arguments
-        secondsFromJ2000 {mustBeNumeric, mustBeReal, mustBeFinite, mustBeNonempty}
+        secondsSinceJ2000 {mustBeNumeric, mustBeReal, mustBeFinite, mustBeNonempty}
         scale (1,1) string
     end
 
     scaleInfo = referenceSystem.timeScale(scale);
     if scaleInfo.isLeapBearing
         error('referenceSystem:j2000SecondsToEpoch:leapBearingScale', ...
-            ['Seconds since J2000.0 counted in %s are not a time: the leap ', ...
+            ['Seconds since 2000-01-01T12:00 counted in %s are not a time: the leap ', ...
             'seconds since 2000 are skipped by label and the count does not ', ...
             'say which. Count in TAI, TT or GPS, and convert the epoch with ', ...
             'convertTimeScale.'], scaleInfo.name);
     end
 
-    constants = referenceSystem.iersConstants();
-    originDay = floor(constants.mjdJ2000);
-    originSecond = (constants.mjdJ2000 - originDay)*constants.secondsPerDay;
+    [originDay, originSecond] = splitDecimalMjd( ...
+        referenceSystem.iersConstants().mjdJ2000);
 
     epoch = referenceSystem.normalizeEpoch(struct( ...
         'day', originDay, ...
-        'sec', originSecond + double(secondsFromJ2000(:)), ...
+        'sec', originSecond + double(secondsSinceJ2000(:)), ...
         'scale', scale, ...
         'source', "j2000SecondsToEpoch"));
 end

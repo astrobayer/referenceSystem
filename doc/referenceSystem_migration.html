@@ -46,14 +46,15 @@ rGcrs = pagemtimes(R, rItrs);     % or referenceSystem.applyRotation(R, rItrs)
 <h2>3. Tidal corrections now default to ON &mdash; results differ at ~15&nbsp;mm</h2>
 
 <p>v1 had <code>ApplyTidalCorrections</code> default <code>false</code>. v2
-defaults it <code>true</code>, because sub-daily ocean tide and libration reach
+defaults it <code>true</code> (the option is named
+<code>ApplySubdailyCorrection</code> since 7.0.0), because sub-daily ocean tide and libration reach
 about 0.5&nbsp;mas in polar motion and 50&nbsp;&micro;s in UT1, which is roughly
 <b>15&nbsp;mm at the surface</b> &mdash; not optional for GRACE-class work.</p>
 
 <pre>
 % to reproduce a v1 number exactly
 R = referenceSystem.rotationItrsToGcrs(epoch, 'Eop', eop, ...
-        'ApplyTidalCorrections', false);
+        'ApplySubdailyCorrection', false);
 </pre>
 
 <p><b>Do this only to reproduce an old result, never for new work.</b></p>
@@ -90,10 +91,10 @@ you called rather than an internal one.</p>
 <p>Three naming decisions drive the whole table.</p>
 <ul>
 <li><b>Frames use the rigorous IERS names</b>: ITRS and GCRS, not ECEF and ECI.
-The engineering shorthand survives in <code>rotationEcefToEnu</code> and
-<code>rotationEcefToNed</code>, where the local-level context makes it
-unambiguous, and those two functions state the rigorous frame in their
-<code>METHOD</code> block. <code>lookfor ecef</code> finds them.</li>
+The local-level rotations follow the same rule: <code>rotationItrsToEnu</code>
+and <code>rotationItrsToNed</code> (named <code>rotationEcefToEnu</code> and
+<code>rotationEcefToNed</code> before v7.0) state in their help that the ITRS is
+the frame commonly called ECEF. <code>lookfor ecef</code> finds them.</li>
 <li><b>L4 is named by representation, not by frame</b>: the function converts a
 Cartesian triple to a geodetic one, and which frame that triple lives in is the
 caller's business.</li>
@@ -108,12 +109,15 @@ direction is the single <code>epochTo(epoch, format)</code>. This deletes the
     <td><code>rotationItrsToGcrs</code></td>
     <td>Signature and output shape both changed; see 2 and 4 above.</td></tr>
 <tr><td><code>dcm_eci2rsw</code>, <code>dcmEci2Rsw</code></td>
-    <td><code>rotationGcrsToRsw</code></td><td></td></tr>
+    <td><code>rotationGcrsToOrbitFrame(r, v, 'Frame', "RSW")</code></td>
+    <td>Named <code>rotationGcrsToRsw</code> before 7.0.0, when
+        <code>'Frame'</code> defaulted to <code>"RSW"</code>; it is now
+        required.</td></tr>
 <tr><td><code>polarMotionMatrix</code></td><td><code>rotationTirsToItrs</code></td>
     <td>Takes <b>radians</b>. Returns the TIRS&rarr;ITRS rotation, which is the
         transpose of the matrix IERS TN36 eq.&nbsp;5.3 calls <i>W</i>.</td></tr>
 <tr><td>&mdash;</td><td><code>rotationGcrsToCirs</code></td><td>New; the CIO stage on its own.</td></tr>
-<tr><td>&mdash;</td><td><code>greenwichSiderealTime</code>, <code>equinoxNutationMatrix</code></td>
+<tr><td>&mdash;</td><td><code>greenwichSiderealTime</code>, <code>rotationGcrsToTrueOfDate</code></td>
     <td>New; GMST/GAST are needed in their own right and the equinox route is the
         continuous cross-check of the CIO route.</td></tr>
 <tr><td><code>eop_prepare</code></td>
@@ -148,7 +152,7 @@ direction is the single <code>epochTo(epoch, format)</code>. This deletes the
     <td><code>ellipsoidalToOrthometric</code>, <code>orthometricToEllipsoidal</code></td>
     <td>Split; no direction flag.</td></tr>
 <tr><td><code>helmert7</code></td><td><code>applyHelmert7</code></td>
-    <td><code>'Convention'</code> and <code>'Units'</code> are now
+    <td><code>'HelmertConvention'</code> and <code>'ParameterUnits'</code> are now
         <b>required</b>: the two conventions are 3.6&nbsp;m apart at the test
         point and every wrong choice yields a plausible coordinate.</td></tr>
 <tr><td><code>molodensky</code></td><td><code>applyMolodensky</code></td>
@@ -185,8 +189,9 @@ so that <code>lookfor</code> finds it.</p>
     <td><code>interpolateEop</code> defaults to 4-point Lagrange and removes and
         restores the zonal tides. UT1 moves by up to tens of microseconds between
         rows; polar motion by microarcseconds.</td>
-    <td>Nothing, or pass <code>'Method', "linear", 'ZonalTides',
-        "interpolate"</code> to reproduce an older run.</td></tr>
+    <td>Nothing, or pass <code>'InterpolationMethod', "linear", 'ZonalTides',
+        "interpolate"</code> to reproduce an older run (the option was named
+        <code>'Method'</code> before 7.0.0).</td></tr>
 <tr><td>v2.1.239</td>
     <td><code>rotationItrsToGcrs</code>: <code>Rdot</code> and <code>Rddot</code>
         take the Earth rotation rate from the interpolated UT1.
@@ -229,5 +234,80 @@ so that <code>lookfor</code> finds it.</p>
         function to call instead.</td></tr>
 </table>
 
-<p class="foot">referenceSystem v2.1.</p>
+<h2>8. Upgrading from 6.x to 7.0.0</h2>
+<p>7.0.0 is a MAJOR release: names were changed for clarity and the old names
+were <b>deleted</b>, not aliased, so every affected call fails at once with
+MATLAB's unknown-function or unknown-option error. Numerical results are
+unchanged except for the repaired defects listed in the handover, revision 1.266.</p>
+<table>
+<tr><th>6.x</th><th>7.0.0</th></tr>
+<tr><td><code>gpsNanosecondsToEpoch</code>; <code>epochTo</code> format <code>"gpsNanoseconds"</code></td>
+    <td><code>j2000NanosecondsToEpoch</code>; <code>"j2000Nanoseconds"</code> (still GPS nanoseconds since 2000-01-01 12:00 GPS)</td></tr>
+<tr><td><code>equinoxNutationMatrix</code></td>
+    <td><code>rotationGcrsToTrueOfDate</code></td></tr>
+<tr><td><code>convertTimeScale</code> <code>'DeltaUt1'</code>; warning <code>deltaUt1Defaulted</code></td>
+    <td><code>'Dut1'</code>; <code>dut1Defaulted</code></td></tr>
+<tr><td><code>cipCoordinates</code> <code>'DeltaX'</code>, <code>'DeltaY'</code></td>
+    <td><code>'DX'</code>, <code>'DY'</code></td></tr>
+<tr><td><code>earthRotationAngle</code> <code>'LengthOfDay'</code></td>
+    <td><code>'Lod'</code></td></tr>
+<tr><td><code>'ApplyTidalCorrections'</code> (<code>rotationItrsToGcrs</code>, <code>rotationItrsToGcrsPartials</code>, <code>earthOrientationInterpolant</code>)</td>
+    <td><code>'ApplySubdailyCorrection'</code>; the interpolant file key <code>tidalCorrections</code> is unchanged</td></tr>
+<tr><td><code>interpolateEop</code> <code>'Method'</code></td>
+    <td><code>'InterpolationMethod'</code>, as in <code>rotationItrsToGcrs</code></td></tr>
+<tr><td><code>CipModel</code> <code>""</code></td>
+    <td><code>"auto"</code>; <code>""</code> is refused</td></tr>
+<tr><td><code>rotationItrsToGcrs</code> <code>'Derivatives', -1</code></td>
+    <td>omit the option; nargout decides</td></tr>
+<tr><td><code>rotationItrsToGcrs</code> <code>info.interpolantResidual</code></td>
+    <td><code>info.interpolantResidualAngle</code> (&micro;as) and <code>info.interpolantResidualDut1</code> (&micro;s)</td></tr>
+<tr><td><code>leapSecondTable("deltaAT", ...)</code>; list column <code>mjd</code></td>
+    <td><code>leapSecondTable("deltaAt", ...)</code>; <code>stepDay</code></td></tr>
+<tr><td><code>secondsBetween</code> across a leap second: <code>addSeconds:leapSecondCrossed</code></td>
+    <td><code>secondsBetween:leapSecondCrossed</code></td></tr>
+<tr><td><code>epochTo(epoch, "j2000Seconds")</code> on UTC or GLONASS</td>
+    <td>refused, <code>epochTo:leapBearingScale</code>: convert to TAI, TT or GPS first</td></tr>
+<tr><td><code>readEop</code> missing file: <code>MATLAB:validators:mustBeFile</code>; <code>readInterpolant:cannotOpen</code></td>
+    <td><code>readEop:fileNotFound</code>; <code>readInterpolant:fileNotFound</code></td></tr>
+<tr><td><code>rotationEcefToEnu</code>, <code>rotationEcefToNed</code></td>
+    <td><code>rotationItrsToEnu</code>, <code>rotationItrsToNed</code></td></tr>
+<tr><td><code>applyHelmert7</code> <code>'Convention'</code>, <code>'Units'</code></td>
+    <td><code>'HelmertConvention'</code>, <code>'ParameterUnits'</code> (identifiers follow)</td></tr>
+<tr><td><code>applyMolodensky</code> <code>'Ellipsoid'</code></td>
+    <td><code>'SourceEllipsoid'</code></td></tr>
+<tr><td><code>convertCoordinates</code> <code>'Epoch'</code>, <code>'Verbose'</code></td>
+    <td><code>'DecimalYear'</code>, <code>'IncludeEdgeRecords'</code>; an option no leg of the path uses is refused (<code>unusedOption</code>); a bad ellipsoid raises <code>convertCoordinates:invalidEllipsoid</code></td></tr>
+<tr><td>attitude convention field <code>.quaternion</code></td>
+    <td><code>.quaternionOrder</code>; every <code>'Convention'</code> option also takes a preset name</td></tr>
+<tr><td><code>rotationFromAxisAngle(axis, angle)</code></td>
+    <td><code>rotationFromAxisAngle(rotationAxis, rotationAngle)</code>; a matrix of angles is refused</td></tr>
+<tr><td><code>interpolateQuaternions</code> <code>[q, convention, info]</code></td>
+    <td><code>[q, info, convention]</code>: the convention is always the last output</td></tr>
+<tr><td><code>setupReferenceSystem(DataFolder=...)</code>; <code>status.dataFolder</code></td>
+    <td><code>DataPool=...</code> (<code>DataFolder</code> raises <code>optionRemoved</code>); <code>status.dataPool.root</code></td></tr>
+<tr><td><code>rotationNavToBody</code></td>
+    <td><code>rotationNavigationToBody</code>; <code>info</code> frames <code>"navigation"</code>, <code>"body"</code></td></tr>
+<tr><td><code>rotationGcrsToRsw</code> (default frame RSW)</td>
+    <td><code>rotationGcrsToOrbitFrame</code>; <code>'Frame'</code> is required</td></tr>
+<tr><td><code>bodyRotationElements</code>, <code>rotationIcrfToBodyFixed</code> <code>'Frame'</code></td>
+    <td><code>'SpiceFrame'</code></td></tr>
+<tr><td><code>'Source', "mice"/"pck", 'Ephemeris', eph</code>; <code>'Source', "sofa"/"iau"</code></td>
+    <td><code>'Ephemeris', eph</code>; <code>'Ephemeris', "sofa"/"iau"</code> (the default). <code>unknownSource</code> &rarr; <code>unknownEphemeris</code>, <code>providerNotAvailable</code> &rarr; <code>miceUnavailable</code></td></tr>
+<tr><td><code>gcrsToBcrs</code>, <code>bcrsToGcrs</code> <code>'Scale', "none"</code></td>
+    <td><code>"tcbCompatible"</code></td></tr>
+<tr><td><code>info.frameBiasApplied</code></td>
+    <td><code>info.icrfAligned</code> (same values)</td></tr>
+<tr><td><code>graceFoImuIncrements</code> <code>'MaxGap'</code>, <code>info.maxInterpolationShift</code></td>
+    <td><code>'MaximumGap'</code>, <code>info.largestInterpolationShift</code>; all increments wrapped raises <code>allIncrementsWrapped</code></td></tr>
+<tr><td><code>interpolateQuaternions</code> <code>info.maximumNodeAngle</code>, <code>info.method</code></td>
+    <td><code>info.largestNodeAngle</code>, <code>info.interpolationMethod</code></td></tr>
+<tr><td><code>angularVelocity*</code> <code>'Resolution', "reference"</code></td>
+    <td><code>"navigation"</code></td></tr>
+<tr><td><code>integrateAttitude</code> <code>'Method', "quaternionRk4"</code>; <code>samplesNotIncreasing</code></td>
+    <td><code>"rungeKutta4"</code>; <code>epochsNotIncreasing</code></td></tr>
+<tr><td><code>readImu1b</code> <code>info.gyroIdPresent</code>, <code>meta.angleUnit "degrees"</code></td>
+    <td><code>info.gyroPresent</code>, <code>"deg"</code></td></tr>
+</table>
+
+<p class="foot">referenceSystem v7.0.</p>
 </body></html>

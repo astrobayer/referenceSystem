@@ -14,10 +14,13 @@ function epochOut = normalizeEpoch(epochIn)
 %   Name          Size   Type            Units  Description
 %   ----          ----   ----            -----  -----------
 %   epochIn       1x1    struct          -      Epoch struct, fields below.
-%   .day          Nx1    double          d      Day number, MJD at 0h of the
-%                                               scale. Scalar is broadcast.
-%   .sec          Nx1    double          s      Seconds since 0h of that day.
-%                                               Scalar is broadcast.
+%   .day          Nx1    numeric         d      Day number, MJD at 0h of the
+%                                               scale. Any shape, read in
+%                                               column order; scalar is
+%                                               broadcast. Integer for UTC.
+%   .sec          Nx1    numeric         s      Seconds since 0h of that day.
+%                                               Any shape, read in column
+%                                               order; scalar is broadcast.
 %   .scale        1x1    string | char   -      Time scale, any case, one of
 %                                               the names in timeScale.
 %   .source       1x1    string | char   -      Provenance, free text.
@@ -84,6 +87,10 @@ function epochOut = normalizeEpoch(epochIn)
 %   referenceSystem:normalizeEpoch:sizeMismatch
 %   referenceSystem:normalizeEpoch:nonIntegerDay
 %   referenceSystem:normalizeEpoch:secondsOutOfRange
+%   referenceSystem:timeScale:unknownScale
+%   referenceSystem:leapSecondTable:gatewayMissing
+%       Only for a UTC epoch whose sec lies outside [0, 86400), the one case
+%       that consults the leap-second table.
 %
 % REFERENCES
 %   IERS Conventions (2010), IERS Technical Note 36, Ch. 1.
@@ -91,6 +98,7 @@ function epochOut = normalizeEpoch(epochIn)
 %   Handover section B.3 (the epoch type) and finding C-3.
 %
 % EXAMPLE
+%   % Needs the MEX gateway (referenceSystem.buildMex) for the leap second.
 %   epoch = referenceSystem.daySecondToEpoch([57753 86400.5], "UTC");
 %   epoch = referenceSystem.normalizeEpoch(epoch);
 %   assert(epoch.day == 57753 && epoch.sec > 86400);   % the 2016 leap second
@@ -98,10 +106,10 @@ function epochOut = normalizeEpoch(epochIn)
 % KEYWORDS
 %   epoch, MJD, seconds of day, leap second, UTC, normalisation
 %
-% See also TIMESCALE, LEAPSECONDS, DAYSECONDTOEPOCH, EPOCHTO, CONVERTTIMESCALE.
+% See also TIMESCALE, LEAPSECONDTABLE, DAYSECONDTOEPOCH, EPOCHTO, CONVERTTIMESCALE.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 19:20 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -111,7 +119,41 @@ function epochOut = normalizeEpoch(epochIn)
     end
 
     secondsPerDay = referenceSystem.iersConstants().secondsPerDay;
+    [day, sec, scaleInfo, source] = localValidatedFields(epochIn);
 
+    hasLeapSecondDays = scaleInfo.name == "UTC";
+
+    dayFraction = day - floor(day);
+    if any(dayFraction ~= 0)
+        if hasLeapSecondDays
+            error('referenceSystem:normalizeEpoch:nonIntegerDay', ...
+                ['A UTC epoch needs an integer day number: folding a ', ...
+                'fractional day into seconds assumes an 86400 s day, which ', ...
+                'is wrong on a leap-second day. First offending index: %d.'], ...
+                find(dayFraction ~= 0, 1));
+        end
+        sec = sec + dayFraction*secondsPerDay;
+        day = floor(day);
+    end
+
+    % THE CARRY ITSELF IS NOT HERE. It is the package-private carryEpoch, which
+    % convertTimeScale also reaches directly for epochs it has just built from
+    % one it already normalised. This function is the VALIDATING entry to that
+    % single implementation; there is no second copy of the leap-second carry
+    % (prompt P28b, decision D88).
+    [day, sec] = carryEpoch(day, sec, hasLeapSecondDays);
+
+    epochOut = struct('day', day, 'sec', sec, 'scale', scaleInfo.name, ...
+        'source', source);
+end
+
+% =========================== local functions ===========================
+
+function [day, sec, scaleInfo, source] = localValidatedFields(epochIn)
+%LOCALVALIDATEDFIELDS Check every field of an epoch struct and return them.
+%   day and sec come back as Nx1 double columns of equal length, scalars
+%   broadcast; scaleInfo is the registry entry of the scale; source is the
+%   provenance string or "unspecified". Every malformed input is refused here.
     for fieldName = ["day", "sec", "scale"]
         if ~isfield(epochIn, fieldName)
             error('referenceSystem:normalizeEpoch:missingField', ...
@@ -157,29 +199,4 @@ function epochOut = normalizeEpoch(epochIn)
             isscalar(string(epochIn.source))
         source = string(epochIn.source);
     end
-
-    isLeapBearingDay = scaleInfo.name == "UTC";
-
-    dayFraction = day - floor(day);
-    if any(dayFraction ~= 0)
-        if isLeapBearingDay
-            error('referenceSystem:normalizeEpoch:nonIntegerDay', ...
-                ['A UTC epoch needs an integer day number: folding a ', ...
-                'fractional day into seconds assumes an 86400 s day, which ', ...
-                'is wrong on a leap-second day. First offending index: %d.'], ...
-                find(dayFraction ~= 0, 1));
-        end
-        sec = sec + dayFraction*secondsPerDay;
-        day = floor(day);
-    end
-
-    % THE CARRY ITSELF IS NOT HERE. It is the package-private carryEpoch, which
-    % convertTimeScale also reaches directly for epochs it has just built from
-    % one it already normalised. This function is the VALIDATING entry to that
-    % single implementation; there is no second copy of the leap-second carry
-    % (prompt P28b, decision D88).
-    [day, sec] = carryEpoch(day, sec, isLeapBearingDay);
-
-    epochOut = struct('day', day, 'sec', sec, 'scale', scaleInfo.name, ...
-        'source', source);
 end

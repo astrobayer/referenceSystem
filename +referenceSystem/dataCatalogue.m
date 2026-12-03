@@ -53,7 +53,8 @@ function catalogue = dataCatalogue()
 % METHOD
 %   THE SIZES AND DIGESTS ARE MEASURED, NOT TRANSCRIBED. Every kernel row was
 %   measured on 2026-11-30 (Python hashlib, read only) on the copies in
-%   E:\DATAPOOL\SPICE, which downloadKernels had fetched from the URLs below
+%   E:\DATAPOOL\SPICE, which the toolbox downloader (now downloadData) had
+%   fetched from the URLs below
 %   between 2026-11-08 and 2026-11-30. de440s.bsp and pck00011.tpc agree with
 %   the digests test/data/SOURCES.json recorded on 2026-11-28, an
 %   independent earlier measurement. The two default EOP series were measured
@@ -69,11 +70,15 @@ function catalogue = dataCatalogue()
 %   eopc04_20_12h_dPsi_dEps.1984-now of 4.0 and 5.0 are no longer read. A
 %   test asserts the identity for every row.
 %
-%   SET ACCUMULATES AND SPAN SELECTS, as downloadKernels defined them (D99,
-%   D114): Set "minimal" < "orientation" < "all" (= "smallBodies" plus the
-%   "legacy" de421.bsp, which no other value reaches); Span "short" takes
-%   de440s.bsp, "full" de440.bsp, "both" the two. They are the same
-%   integration over two spans, so in the overlap they agree.
+%   SET ACCUMULATES AND SPAN SELECTS, as the Set and Span options of
+%   downloadData define them (D99, D114): Set "minimal" < "orientation" <
+%   "all" (= "smallBodies" plus the "legacy" de421.bsp, which no other value
+%   reaches); Span "short" takes de440s.bsp, "full" de440.bsp, "both" the two.
+%   They are the same integration over two spans, so in the overlap they
+%   agree. The columns therefore hold row labels, not option values: the
+%   option Set "all" selects the rows labelled "smallBodies" and "legacy" as
+%   well, Span "both" selects "short" and "full", and Span "any" marks a row
+%   that every Span value keeps.
 %
 %   NO LEAPSECONDS KERNEL IS CATALOGUED AND NONE MAY BE (D89): leapSecondTable
 %   is the one leap-second authority and SPICE does not see its overrides. A
@@ -109,7 +114,7 @@ function catalogue = dataCatalogue()
 % See also DOWNLOADDATA, DATAFOLDER, SETUPREFERENCESYSTEM, READEOP, READEPHEMERIS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-11-30 20:30 (CET, UTC+01:00)
 % -------------------------------------------------------------------------

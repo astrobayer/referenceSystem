@@ -11,11 +11,12 @@ function [folder, location] = dataFolder(newFolder, options)
 %   [folder, location] = dataFolder() also returns where each product of this
 %   toolbox lives under that root, and which rule chose the root.
 %
-%   folder = dataFolder(path) stores path as the pool root and returns it. It
-%   is stored in the SHARED preference astrobayer/dataPool, which every
-%   astrobayer setup given DataPool writes and every toolbox reads, so it is
-%   made once for all of them and PERSISTS ACROSS SESSIONS; no startup.m is
-%   needed.
+%   folder = dataFolder(newFolder) stores newFolder as the pool root and
+%   returns the root the rules below then resolve to: newFolder, unless the
+%   environment variable DATAPOOL is set, which outranks it. It is stored in
+%   the SHARED preference astrobayer/dataPool, which every astrobayer setup
+%   given DataPool writes and every toolbox reads, so it is made once for all
+%   of them and PERSISTS ACROSS SESSIONS; no startup.m is needed.
 %
 %   folder = dataFolder("reset") discards the stored choice - the shared
 %   astrobayer/dataPool, which other toolboxes read too - and returns the
@@ -122,8 +123,9 @@ function [folder, location] = dataFolder(newFolder, options)
 %   referenceSystem:dataFolder:noDataPool
 %       No rule named a pool root: no DataPool argument, DATAPOOL unset and
 %       no stored preference. Set DATAPOOL (Windows:
-%       setx DATAPOOL E:\DATAPOOL), call referenceSystem.dataFolder(path)
-%       once, or pass DataPool to any one astrobayer setup. Nothing is written
+%       setx DATAPOOL E:\DATAPOOL), call
+%       referenceSystem.dataFolder(newFolder) once, or pass DataPool to any
+%       one astrobayer setup. Nothing is written
 %       anywhere before this is raised.
 %   referenceSystem:dataFolder:pathIsAFile
 %       The resolved root is an existing FILE, so no folder can be made there.
@@ -149,11 +151,18 @@ function [folder, location] = dataFolder(newFolder, options)
 %   D134 and D136, section C.10.
 %
 % EXAMPLE
-%   % Where does downloaded data go, and how do I name the pool?
-%   [folder, location] = referenceSystem.dataFolder()  % refuses if unset
-%   referenceSystem.dataFolder("E:\DATAPOOL");          % astrobayer/dataPool
-%   referenceSystem.downloadData("SPICE");             % to E:\DATAPOOL\SPICE
-%   referenceSystem.dataFolder("reset");                % DATAPOOL answers now
+%   % Where would downloaded data go? DataPool applies to this call only, so
+%   % this runs anywhere and stores nothing.
+%   [folder, location] = referenceSystem.dataFolder(DataPool = tempdir);
+%   disp(location.SPICE)
+%
+%   % NOT RUN here, because each line has a lasting effect: the first stores
+%   % the SHARED preference astrobayer/dataPool for every astrobayer toolbox,
+%   % the second downloads about 830 MB of kernels, the third discards the
+%   % preference.
+%   %   referenceSystem.dataFolder("E:\DATAPOOL");
+%   %   referenceSystem.downloadData("SPICE");    % to E:\DATAPOOL\SPICE
+%   %   referenceSystem.dataFolder("reset");
 %
 % KEYWORDS
 %   data pool, DATAPOOL, data folder, preference, cache, installation, kernels
@@ -161,7 +170,7 @@ function [folder, location] = dataFolder(newFolder, options)
 % See also DOWNLOADDATA, DATACATALOGUE, SETUPREFERENCESYSTEM
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-08-21 18:05 (CEST, UTC+02:00)
 % Revised: 2026-11-30 23:00 (CET, UTC+01:00)

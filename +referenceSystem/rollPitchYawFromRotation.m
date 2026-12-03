@@ -14,20 +14,28 @@ function [rollPitchYaw, info] = rollPitchYawFromRotation(R, options)
 %   R      3x3xN    double   -      Rotation matrices, one page per angle set.
 %
 % OPTIONAL NAME-VALUE ARGUMENTS
-%   Name            Size   Type     Default                Description
-%   ----            ----   ----     -------                -----------
-%   AngleUnit       1x1    string   "rad"                  Unit of the output.
-%   Convention      1x1    struct   attitudeConvention()   .sense is read; the
-%                                                          sequence must be ZYX
-%                                                          intrinsic or empty.
-%   LockTolerance   1x1    double   1e-7                   Gimbal-lock threshold.
+%   Name            Size   Type            Default      Description
+%   ----            ----   ----            -------      -----------
+%   AngleUnit       1x1    string          "rad"        Unit of the output.
+%   Convention      1x1    string|struct   "geodetic"   .sense is read.
+%                                                       .sequence must be
+%                                                       "ZYX" or "", and
+%                                                       .rotationType must be
+%                                                       "intrinsic".
+%   LockTolerance   1x1    double          1e-7         Gimbal-lock threshold,
+%                                                       dimensionless: compared
+%                                                       with cos(pitch). Not an
+%                                                       angle; AngleUnit does
+%                                                       not apply to it.
 %
 % OUTPUT ARGUMENTS
 %   Name           Size   Type     Units    Description
 %   ----           ----   ----     -----    -----------
 %   rollPitchYaw   3xN    double   rad|deg  Row 1 roll, row 2 pitch, row 3 yaw.
 %                                           Pitch lies in [-pi/2, pi/2]; roll and
-%                                           yaw lie in (-pi, pi].
+%                                           yaw lie in (-pi, pi]; with
+%                                           AngleUnit "deg", [-90, 90] and
+%                                           (-180, 180].
 %   info           1x1    struct   -        As eulerSequenceFromRotation.
 %
 % METHOD
@@ -35,8 +43,9 @@ function [rollPitchYaw, info] = rollPitchYawFromRotation(R, options)
 %   that function for the extraction itself; nothing is recomputed here.
 %
 %   GIMBAL LOCK IS AT PITCH = PLUS OR MINUS 90 DEGREES, where the roll and yaw
-%   axes coincide and only their difference is determined. The convention there
-%   is yaw = 0 with the whole of the determined combination carried by roll, and
+%   axes coincide and only their sum or difference is determined. The
+%   convention there is yaw = 0 with the whole of the determined combination
+%   carried by roll, and
 %   one warning is raised per call stating how many pages were affected. A
 %   vehicle passing through the vertical therefore produces a warning and a
 %   discontinuity in roll and yaw, which is a property of the parameterisation
@@ -47,11 +56,14 @@ function [rollPitchYaw, info] = rollPitchYawFromRotation(R, options)
 %   Round trip to a few units in the last place away from the singularity,
 %   measured 8.9e-16 on the matrix and 4.4e-16 rad on the angles. Within the
 %   default 1e-7 threshold of vertical pitch, roll and yaw individually carry
-%   about 1e-9 rad while their difference and the rebuilt matrix stay exact.
+%   about 1e-9 rad while their sum or difference and the rebuilt matrix stay
+%   exact.
 %
 % ERRORS
 %   referenceSystem:rollPitchYawFromRotation:wrongMatrixSize
 %   referenceSystem:rollPitchYawFromRotation:conventionMismatch
+%   referenceSystem:attitudeConvention:<reason>
+%       Any of attitudeConvention's identifiers, for an invalid 'Convention'.
 %
 % WARNINGS
 %   referenceSystem:eulerSequenceFromRotation:gimbalLock
@@ -61,6 +73,7 @@ function [rollPitchYaw, info] = rollPitchYawFromRotation(R, options)
 %   Integrated Navigation Systems, 2nd ed., Sect. 2.2.
 %
 % EXAMPLE
+%   R = referenceSystem.rotationFromRollPitchYaw([0.01; -0.02; 1.57]);
 %   rpy = referenceSystem.rollPitchYawFromRotation(R, 'AngleUnit', "deg");
 %
 % KEYWORDS
@@ -69,7 +82,7 @@ function [rollPitchYaw, info] = rollPitchYawFromRotation(R, options)
 % See also ROTATIONFROMROLLPITCHYAW, EULERSEQUENCEFROMROTATION, ATTITUDECONVENTION.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v6.0
+% referenceSystem v7.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 02:45 (CEST, UTC+02:00) - session S4, prompt P25
 % -------------------------------------------------------------------------
@@ -80,7 +93,7 @@ function [rollPitchYaw, info] = rollPitchYawFromRotation(R, options)
         R double {mustBeReal, mustBeFinite}
         options.AngleUnit (1,1) string {mustBeMember(options.AngleUnit, ...
             ["rad", "deg"])} = "rad"
-        options.Convention (1,1) struct = referenceSystem.attitudeConvention()
+        options.Convention = "geodetic"
         options.LockTolerance (1,1) double {mustBePositive, mustBeFinite} = 1e-7
     end
 
@@ -94,7 +107,9 @@ function [rollPitchYaw, info] = rollPitchYawFromRotation(R, options)
             || strcmp(convention.rotationType, "extrinsic")
         error('referenceSystem:rollPitchYawFromRotation:conventionMismatch', ...
             ['Roll, pitch and yaw are the intrinsic ZYX angles by definition, ', ...
-            'but the convention names %s %s.'], convention.rotationType, ...
+            'but the convention names %s %s. Use eulerSequenceFromRotation ', ...
+            'for that sequence, or a convention with .sequence = "ZYX" and ', ...
+            '.rotationType = "intrinsic" here.'], convention.rotationType, ...
             convention.sequence);
     end
 
