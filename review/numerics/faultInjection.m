@@ -27,6 +27,10 @@ function faultInjection(root)
         [id, file, kind, oldText, newText, classes] = deal(f(1), f(2), f(3), unesc(f(4)), unesc(f(5)), split(f(6), ","));
         target = fullfile(copyRoot, '+referenceSystem', file);
         original = fileread(target);
+        if contains(original, sprintf('\r\n'))
+            oldText = replace(oldText, newline, sprintf('\r\n'));
+            newText = replace(newText, newline, sprintf('\r\n'));
+        end
         nOcc = count(string(original), oldText);
         if nOcc ~= 1
             fprintf('FI %s %s NOT APPLIED: old text occurs %d times\n', id, file, nOcc); continue
