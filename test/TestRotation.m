@@ -1663,6 +1663,12 @@ classdef TestRotation < matlab.unittest.TestCase
             % on R and D28's 1 nm/s at 7000 km on Rdot. Measured: R 2.2e-16,
             % Rdot 5.5e-19 1/s - the same floors as a span with no leap second.
             %
+            % 7.2.0: the last 6.9e-16 1/s (7.1.2, run 47182743748) was the
+            % sub-daily tide, whose UTC-MJD argument steps back one second at
+            % the leap second; the direct path read it on the shoulder's own
+            % label, the panel on the centre's. Located channel by channel on
+            % CI (xp 0.057 uas, yp 0.022 uas, dut1 1.0 ns; X, Y, s 1e-5 uas).
+            %
             % THE THIRTEENTH EPOCH IS 0.2 us BEFORE 23:59:60 (rev. 1.235), where
             % day + sec/86400 rounds up to the next whole MJD. The panel is
             % chosen by that MJD, and until the rounding was held below the
@@ -1688,9 +1694,6 @@ classdef TestRotation < matlab.unittest.TestCase
             [direct, directDot] = referenceSystem.rotationItrsToGcrs(query, 'Eop', eop);
             [fitted, fittedDot, ~, info] = referenceSystem.rotationItrsToGcrs(query, ...
                 'Interpolant', interpolant);
-            testCase.logShoulderChannels(eop, interpolant, ...
-                referenceSystem.daySecondToEpoch([query.day([6 7 13]), ...
-                query.sec([6 7 13])], "UTC"));
             testCase.verifyEqual(info.path, "interpolated");
             testCase.verifyEqual(fitted, direct, 'AbsTol', 5e-12);
             testCase.verifyEqual(fittedDot, directDot, 'AbsTol', ...
@@ -2466,71 +2469,6 @@ classdef TestRotation < matlab.unittest.TestCase
             [X, Y] = referenceSystem.cipCoordinates(testCase.cookbookTt(), ...
                 'DX', deltaX * scale, 'DY', deltaY * scale, ...
                 'CipModel', modelName);
-        end
-
-        function logShoulderChannels(testCase, eop, interpolant, centre)
-            %LOGSHOULDERCHANNELS Each channel at the +-200 s shoulders, both paths.
-            %   Diagnostic for the leap-second comparison (7.2.0): the direct
-            %   path's value (interpolateEop on the centre's stencil, sub-daily
-            %   terms, cipCoordinates at the shoulder's TT) against the
-            %   centre's panel continued to the shoulder, as
-            %   rotationItrsToGcrs reads it. Logged in uas, and ns for dut1.
-            step = 200;
-            uas = 1/referenceSystem.iersConstants().arcsecondsToRadians*1e6;
-            name = string(interpolant.quantity(:)).';
-            for k = 1:numel(centre.day)
-                for side = [-1 1]
-                    shoulder = referenceSystem.daySecondToEpoch( ...
-                        [centre.day(k), centre.sec(k) + side*step], "UTC");
-                    centreEpoch = referenceSystem.daySecondToEpoch( ...
-                        [centre.day(k), centre.sec(k)], "UTC");
-                    series = referenceSystem.interpolateEop(eop, shoulder, ...
-                        'StencilEpoch', centreEpoch, 'Correction', ...
-                        referenceSystem.subdailyEopCorrection(shoulder));
-                    tt = referenceSystem.convertTimeScale(shoulder, "TT");
-                    [X, Y, sValue] = referenceSystem.cipCoordinates(tt, ...
-                        'DX', series.dX, 'DY', series.dY, ...
-                        'CipModel', eop.meta.cipModel);
-                    directValue = struct('X', X, 'Y', Y, 's', sValue, ...
-                        'xp', series.xp, 'yp', series.yp, 'dut1', series.dut1);
-
-                    centreMjd = min(centre.day(k) + centre.sec(k)/86400, ...
-                        centre.day(k) + 1 - eps(centre.day(k) + 1));
-                    shoulderMjd = min(shoulder.day + shoulder.sec/86400, ...
-                        shoulder.day + 1 - eps(shoulder.day + 1));
-                    edge = [interpolant.panelStartMjd; ...
-                        interpolant.panelStartMjd(end) + interpolant.panelSpan];
-                    centrePanel = discretize(centreMjd, edge);
-                    ownPanel = discretize(shoulderMjd, edge);
-                    leapShift = interpolant.taiMinusUtc(ownPanel) - ...
-                        interpolant.taiMinusUtc(centrePanel);
-                    abscissa = shoulderMjd + leapShift/86400;
-                    u = 2*(abscissa - interpolant.panelStartMjd(centrePanel)) / ...
-                        interpolant.panelSpan - 1;
-                    degree = size(interpolant.coefficient, 1) - 1;
-                    if abs(u) <= 1
-                        basis = cos((0:degree)*acos(u));
-                    else
-                        basis = sign(u).^(0:degree).*cosh((0:degree)*acosh(abs(u)));
-                    end
-                    panelValue = basis*interpolant.coefficient(:, :, centrePanel);
-
-                    line = string(sprintf('LEAPDIAG centre %d %.4f side %+d u %.9f shift %g |', ...
-                        centre.day(k), centre.sec(k), side, u, leapShift));
-                    for q = 1:numel(name)
-                        fittedValue = panelValue(q);
-                        if name(q) == "dut1"
-                            fittedValue = fittedValue + leapShift;
-                            line = line + sprintf(' %s %.3e ns', name(q), ...
-                                (fittedValue - directValue.(name(q)))*1e9);
-                        elseif isfield(directValue, name(q))
-                            line = line + sprintf(' %s %.3e uas', name(q), ...
-                                (fittedValue - directValue.(name(q)))*uas);
-                        end
-                    end
-                    testCase.log(1, line);
-                end
-            end
         end
 
         function eop = cookbookEop(testCase)
