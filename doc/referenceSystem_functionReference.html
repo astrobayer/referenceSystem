@@ -105,10 +105,10 @@ each function by <code>referenceSystem.buildDocumentation</code>
 </ul>
 <p class="layer"><b>L5 - Orbit, attitude and navigation</b></p>
 <ul class="index">
-<li><a href="#rotationgcrstorsw">rotationGcrsToRsw</a></li>
+<li><a href="#rotationgcrstoorbitframe">rotationGcrsToOrbitFrame</a></li>
 <li><a href="#orbitsungeometry">orbitSunGeometry</a></li>
 <li><a href="#interpolatequaternions">interpolateQuaternions</a></li>
-<li><a href="#rotationnavtobody">rotationNavToBody</a></li>
+<li><a href="#rotationnavigationtobody">rotationNavigationToBody</a></li>
 <li><a href="#angularvelocitytorotationrate">angularVelocityToRotationRate</a></li>
 <li><a href="#angularvelocityfromrotationrate">angularVelocityFromRotationRate</a></li>
 <li><a href="#integrateattitude">integrateAttitude</a></li>
@@ -8141,19 +8141,21 @@ Created: 2026-07-26 03:10 (CEST, UTC+02:00) - session S4, prompt P25
 <p class="top"><a href="#contents">back to contents</a></p>
 </div>
 <h2 id="l5-orbit-attitude-and-navigation">L5 - Orbit, attitude and navigation</h2>
-<div class="fcn" id="rotationgcrstorsw">
-<h3>referenceSystem.rotationGcrsToRsw</h3>
+<div class="fcn" id="rotationgcrstoorbitframe">
+<h3>referenceSystem.rotationGcrsToOrbitFrame</h3>
 <p class="h1">Inertial to orbit frame rotation from a satellite state.</p>
 <h4>SYNTAX</h4>
-<pre>R = rotationGcrsToRsw(r, v) returns the 3x3xN rotation from the geocentric
-  celestial frame to the radial / along-track / cross-track frame defined by
-  each of the N inertial states.
+<pre>R = rotationGcrsToOrbitFrame(r, v, 'Frame', "RSW") returns the 3x3xN
+  rotation from the geocentric celestial frame to the radial / along-track /
+  cross-track frame defined by each of the N inertial states.
 
-  R = rotationGcrsToRsw(r, v, 'Frame', "LVLH") returns the local-vertical
-  local-horizontal frame instead; "NTW" gives the velocity-aligned frame.
+  R = rotationGcrsToOrbitFrame(r, v, 'Frame', "LVLH") returns the
+  local-vertical local-horizontal frame instead; "NTW" gives the
+  velocity-aligned frame. Frame is REQUIRED and has no default; see METHOD.
 
-  [R, info] = rotationGcrsToRsw(r, v) also returns what each row means and
-  how far the state is from the degenerate radial case.</pre>
+  [R, info] = rotationGcrsToOrbitFrame(r, v, 'Frame', frame) also returns
+  what each row means and how far the state is from the degenerate radial
+  case.</pre>
 <h4>INPUT ARGUMENTS</h4>
 <pre>Name   Size   Type     Units  Description
   ----   ----   ----     -----  -----------
@@ -8167,7 +8169,8 @@ Created: 2026-07-26 03:10 (CEST, UTC+02:00) - session S4, prompt P25
 <h4>OPTIONAL NAME-VALUE ARGUMENTS</h4>
 <pre>Name    Size   Type     Default   Description
   ----    ----   ----     -------   -----------
-  Frame   1x1    string   "RSW"     "RSW", "LVLH" or "NTW".</pre>
+  Frame   1x1    string   REQUIRED  "RSW", "LVLH" or "NTW". No default:
+                                    the three differ silently; see METHOD.</pre>
 <h4>OUTPUT ARGUMENTS</h4>
 <pre>Name                 Size     Type     Units  Description
   ----                 ----     ----     -----  -----------
@@ -8200,7 +8203,7 @@ Created: 2026-07-26 03:10 (CEST, UTC+02:00) - session S4, prompt P25
   velocity by the flight path angle, whose largest value is asin(e), 5.74
   degrees at e = 0.1, and which is zero only at apsis. Choosing RSW when NTW
   was meant is therefore a small, plausible and entirely silent error, which
-  is why the two frames are named options and not a default.
+  is why Frame has no default and the caller names the frame on every call.
 
   Row layout of the three frames:
 
@@ -8238,10 +8241,13 @@ Created: 2026-07-26 03:10 (CEST, UTC+02:00) - session S4, prompt P25
   moves a point on the satellite by 0.1 nm; a 1 mm/s velocity error tilts the
   orbit normal by about 1.3e-7 rad near a 7.5 km/s speed.</pre>
 <h4>ERRORS</h4>
-<pre>referenceSystem:rotationGcrsToRsw:wrongStateSize
-  referenceSystem:rotationGcrsToRsw:sizeMismatch
-  referenceSystem:rotationGcrsToRsw:zeroState
-  referenceSystem:rotationGcrsToRsw:degenerateOrbitPlane</pre>
+<pre>referenceSystem:rotationGcrsToOrbitFrame:frameRequired
+      Frame was not given. RSW, LVLH and NTW are all orthonormal and all
+      plausible, so nothing downstream could catch the wrong one.
+  referenceSystem:rotationGcrsToOrbitFrame:wrongStateSize
+  referenceSystem:rotationGcrsToOrbitFrame:sizeMismatch
+  referenceSystem:rotationGcrsToOrbitFrame:zeroState
+  referenceSystem:rotationGcrsToOrbitFrame:degenerateOrbitPlane</pre>
 <h4>REFERENCES</h4>
 <pre>D. A. Vallado (2013), Fundamentals of Astrodynamics and Applications,
   4th ed., Sect. 3.4, the RSW and NTW satellite coordinate systems.
@@ -8251,7 +8257,7 @@ Created: 2026-07-26 03:10 (CEST, UTC+02:00) - session S4, prompt P25
 <h4>EXAMPLE</h4>
 <pre>rGcrs = [6878137; 0; 0];                  % 500 km circular orbit
   vGcrs = [0; 5381; 5381];                  % 7.61 km/s, 45 deg inclination
-  R = referenceSystem.rotationGcrsToRsw(rGcrs, vGcrs);
+  R = referenceSystem.rotationGcrsToOrbitFrame(rGcrs, vGcrs, 'Frame', "RSW");
   offsetRsw = referenceSystem.applyRotation(R, [10; 0; 0]);   % [10; 0; 0]</pre>
 <h4>KEYWORDS</h4>
 <pre>RSW, RTN, LVLH, NTW, orbit frame, radial, along-track, cross-track, nadir,
@@ -8282,22 +8288,23 @@ Created: 2026-07-26 21:10 (CEST, UTC+02:00) - session S5, prompt P14
 <pre>Name    Size   Type     Units  Description
   ----    ----   ----     -----  -----------
   r       3xN    double   m      GCRS position, one state per COLUMN, as
-                                 rotationGcrsToRsw takes it. A single column
-                                 is applied to every state.
+                                 rotationGcrsToOrbitFrame takes it. A single
+                                 column is applied to every state.
   v       3xN    double   m/s    GCRS velocity, one state per column. A
                                  single column is applied to every state.
   epoch   1x1    struct   -      Epoch struct, N entries or one, any scale
                                  except UT1.</pre>
 <h4>OPTIONAL NAME-VALUE ARGUMENTS</h4>
-<pre>Name        Size   Type     Default     Description
-  ----        ----   ----     -------     -----------
-  Equator     1x1    string   "cip"       Equator whose pole defines the
-                                          ascending node: "cip", the true
-                                          equator of date, or "gcrs".
-  Source      1x1    string   "sofa"      Sun provider, forwarded to
-                                          geocentricBodyState.
-  Ephemeris   1x1    struct   struct([])  Furnished kernels, forwarded to
-                                          geocentricBodyState.</pre>
+<pre>Name        Size   Type            Default   Description
+  ----        ----   ----            -------   -----------
+  Equator     1x1    string          "cip"     Equator whose pole defines
+                                               the ascending node: "cip",
+                                               the true equator of date, or
+                                               "gcrs".
+  Ephemeris   1x1    string|struct   "sofa"    Sun provider, forwarded to
+                                               geocentricBodyState: "sofa",
+                                               or the struct readEphemeris
+                                               returns.</pre>
 <h4>OUTPUT ARGUMENTS</h4>
 <pre>Name                Size   Type     Units  Description
   ----                ----   ----     -----  -----------
@@ -8314,7 +8321,8 @@ Created: 2026-07-26 21:10 (CEST, UTC+02:00) - session S5, prompt P14
   .equator            1x1    string   -      The equator that was used.
   .sineOfPlaneAngle   1xN    double   -      |r x v|/(|r||v|), the margin
                                              against a rectilinear state, as
-                                             rotationGcrsToRsw reports it.
+                                             rotationGcrsToOrbitFrame
+                                             reports it.
   .sineOfNodeAngle    1xN    double   -      |k x h|, the margin against an
                                              orbit in the chosen equator, for
                                              which the node is undefined.</pre>
@@ -8324,7 +8332,7 @@ Created: 2026-07-26 21:10 (CEST, UTC+02:00) - session S5, prompt P14
   nothing is an orbit propagation.
 
       h = (r x v)/|r x v|         orbit normal, the cross-track axis of
-                                  rotationGcrsToRsw and taken from it
+                                  rotationGcrsToOrbitFrame and taken from it
       s = Sun/|Sun|               GEOCENTRIC Sun direction, from
                                   geocentricBodyState("sun", epoch)
       beta = asin(h . s)          positive towards the orbit normal
@@ -8335,9 +8343,10 @@ Created: 2026-07-26 21:10 (CEST, UTC+02:00) - session S5, prompt P14
   with uSun the same expression evaluated on s, which is the argument of
   latitude of the Sun's projection into the orbit plane.
 
-  THE TRIAD IS NOT REBUILT HERE. rotationGcrsToRsw already owns the orbit
-  frame, its degeneracy criterion and its margin, so this function calls it
-  and reads the cross-track row rather than forming r x v a second time. A
+  THE TRIAD IS NOT REBUILT HERE. rotationGcrsToOrbitFrame already owns the
+  orbit frame, its degeneracy criterion and its margin, so this function
+  calls it with Frame "RSW" and reads the cross-track row rather than
+  forming r x v a second time. A
   rectilinear state is therefore refused with that function's identifier and
   its message, which is the behaviour a caller has already read about.
 
@@ -8386,19 +8395,20 @@ Created: 2026-07-26 21:10 (CEST, UTC+02:00) - session S5, prompt P14
   referenceSystem:orbitSunGeometry:wrongScale
   referenceSystem:orbitSunGeometry:undefinedNode
       undefinedNode is raised when |k x h| &lt; 1e-12.
-  referenceSystem:rotationGcrsToRsw:zeroState
-  referenceSystem:rotationGcrsToRsw:degenerateOrbitPlane
+  referenceSystem:rotationGcrsToOrbitFrame:zeroState
+  referenceSystem:rotationGcrsToOrbitFrame:degenerateOrbitPlane
       Raised on this function's behalf by the orbit frame it calls: a
       vanishing state, and a radial velocity for which the orbit normal
       itself does not exist.
   referenceSystem:geocentricBodyState:gatewayMissing
-  referenceSystem:geocentricBodyState:providerNotAvailable
+  referenceSystem:geocentricBodyState:miceUnavailable
   referenceSystem:geocentricBodyState:staleEphemeris
-  referenceSystem:ephemerisBodies:unknownSource
+  referenceSystem:ephemerisBodies:unknownEphemeris
   referenceSystem:ephemerisBodies:ephemerisRequired
       Raised on this function's behalf by the Sun ephemeris it calls, for
-      an unbuilt MEX gateway, an unknown Source, a "mice" Source without
-      MICE or without an Ephemeris struct, and a stale kernel set.</pre>
+      an unbuilt MEX gateway, an Ephemeris that is neither "sofa" nor a
+      readEphemeris struct, an Ephemeris struct without MICE on the path,
+      and a stale kernel set.</pre>
 <h4>WARNINGS</h4>
 <pre>referenceSystem:geocentricBodyState:outsideModelRange
   referenceSystem:geocentricBodyState:seriesNotConverged
@@ -8421,7 +8431,7 @@ Created: 2026-07-26 21:10 (CEST, UTC+02:00) - session S5, prompt P14
 <pre>beta angle, argument of latitude, orbit plane, Sun, eclipse season,
   orbit noon, GCRS, CIP, GRACE, satellite
 
-See also ROTATIONGCRSTORSW, GEOCENTRICBODYSTATE, CIPCOORDINATES,
+See also ROTATIONGCRSTOORBITFRAME, GEOCENTRICBODYSTATE, CIPCOORDINATES,
   ROTATIONGCRSTOCIRS, CONVERTTIMESCALE.
 
 -------------------------------------------------------------------------
@@ -8467,11 +8477,11 @@ Created: 2026-09-21 17:05 (CEST, UTC+02:00)
                                                 SIGN CONTINUOUS along the
                                                 series, not forced to q0 &gt;= 0.
   info                   1x1    struct   -      Diagnostics.
-  .method                1x1    string   -      The method that ran.
+  .interpolationMethod   1x1    string   -      The method that ran.
   .nodeCount             1x1    double   -      M.
   .signFlipCount         1x1    double   -      Nodes whose sign was reversed
                                                 to make the series continuous.
-  .maximumNodeAngle      1x1    double   rad    Largest rotation between two
+  .largestNodeAngle      1x1    double   rad    Largest rotation between two
                                                 consecutive nodes.
   .linearFallbackCount   1x1    double   -      Query points whose bracketing
                                                 pair was too close to separate,
@@ -8606,17 +8616,19 @@ Created: 2026-07-26 21:35 (CEST, UTC+02:00) - session S5, prompt P14
 -------------------------------------------------------------------------</pre>
 <p class="top"><a href="#contents">back to contents</a></p>
 </div>
-<div class="fcn" id="rotationnavtobody">
-<h3>referenceSystem.rotationNavToBody</h3>
+<div class="fcn" id="rotationnavigationtobody">
+<h3>referenceSystem.rotationNavigationToBody</h3>
 <p class="h1">Navigation-frame to body-frame rotation from roll, pitch and yaw.</p>
 <h4>SYNTAX</h4>
-<pre>R = rotationNavToBody(rollPitchYaw, 'Convention', convention) returns the
-  3x3xN rotation from the local navigation frame to the body frame. The
-  convention is REQUIRED and has no default, because the ENU-versus-NED
-  choice changes what pitch and yaw MEAN, not merely their sign.
+<pre>R = rotationNavigationToBody(rollPitchYaw, 'Convention', convention)
+  returns the 3x3xN rotation from the local navigation frame to the body
+  frame. The convention is REQUIRED and has no default, because the
+  ENU-versus-NED choice changes what pitch and yaw MEAN, not merely their
+  sign.
 
-  [R, info] = rotationNavToBody(...) also returns which frames the rotation
-  runs between and the local-level frame the angles were read against.</pre>
+  [R, info] = rotationNavigationToBody(...) also returns which frames the
+  rotation runs between and the local-level frame the angles were read
+  against.</pre>
 <h4>INPUT ARGUMENTS</h4>
 <pre>Name           Size   Type     Units    Description
   ----           ----   ----     -----    -----------
@@ -8640,8 +8652,8 @@ Created: 2026-07-26 21:35 (CEST, UTC+02:00) - session S5, prompt P14
   ----          ----     ----     -----  -----------
   R             3x3xN    double   -      Rotation matrices, one page each.
   info          1x1      struct   -      Diagnostics.
-  .fromFrame    1x1      string   -      "NAV".
-  .toFrame      1x1      string   -      "BODY".
+  .fromFrame    1x1      string   -      "navigation".
+  .toFrame      1x1      string   -      "body".
   .localFrame   1x1      string   -      "ENU" or "NED", from the convention.
   .angleOrder   1x3      string   -      What each input row is.</pre>
 <h4>METHOD</h4>
@@ -8649,11 +8661,11 @@ Created: 2026-07-26 21:35 (CEST, UTC+02:00) - session S5, prompt P14
   the intrinsic ZYX Euler angles by definition, so this function delegates
   wholly to rotationFromRollPitchYaw and adds only the statement of which two
   frames the result runs between. That statement is what a navigation user
-  needs and what a bare Euler-angle function cannot give: NAV and BODY are
-  frames whose realization the caller supplies (a body frame is defined by
-  its platform, a nav frame by its origin), so the toolbox validates the
-  names and requires the defining parameters explicitly rather than
-  defaulting them.
+  needs and what a bare Euler-angle function cannot give: the navigation
+  and body frames are frames whose realization the caller supplies (a body
+  frame is defined by its platform, a navigation frame by its origin), so
+  the toolbox validates the names and requires the defining parameters
+  explicitly rather than defaulting them.
 
   WHY THE CONVENTION IS REQUIRED HERE AND OPTIONAL ELSEWHERE. Under ENU the
   third axis is Up and yaw increases from East towards North; under NED it is
@@ -8679,16 +8691,16 @@ Created: 2026-07-26 21:35 (CEST, UTC+02:00) - session S5, prompt P14
 
   This function performs no arithmetic of its own, so it adds no error.</pre>
 <h4>ERRORS</h4>
-<pre>referenceSystem:rotationNavToBody:conventionRequired
-  referenceSystem:rotationNavToBody:localFrameRequired
-  referenceSystem:rotationNavToBody:wrongAngleSize</pre>
+<pre>referenceSystem:rotationNavigationToBody:conventionRequired
+  referenceSystem:rotationNavigationToBody:localFrameRequired
+  referenceSystem:rotationNavigationToBody:wrongAngleSize</pre>
 <h4>REFERENCES</h4>
 <pre>D. H. Titterton and J. L. Weston (2004), Strapdown Inertial Navigation
   Technology, 2nd ed., Sect. 3.5 and 3.6.
   P. D. Groves (2013), Principles of GNSS, Inertial and Multisensor
   Integrated Navigation Systems, 2nd ed., Sect. 2.2.</pre>
 <h4>EXAMPLE</h4>
-<pre>R = referenceSystem.rotationNavToBody([10; 20; 30], ...
+<pre>R = referenceSystem.rotationNavigationToBody([10; 20; 30], ...
       'Convention', "aerospace", 'AngleUnit', "deg");</pre>
 <h4>KEYWORDS</h4>
 <pre>strapdown, attitude, roll, pitch, yaw, heading, body frame, navigation
@@ -8714,9 +8726,9 @@ Created: 2026-07-26 22:30 (CEST, UTC+02:00) - session S5, prompt P26
   resolved in is the single most common error in strapdown code, so it is
   named here and not left to the reader.
 
-  Rdot = angularVelocityToRotationRate(R, omega, 'Resolution', "reference")
-  takes omega resolved in the navigation frame instead; "reference" names
-  the frame R maps FROM, which is the navigation frame.
+  Rdot = angularVelocityToRotationRate(R, omega, 'Resolution', "navigation")
+  takes omega resolved in the navigation frame instead, the frame R maps
+  FROM.
 
   [Rdot, qdot] = angularVelocityToRotationRate(R, omega) also returns the
   quaternion rate of the same motion. It costs one quaternion extraction and
@@ -8734,11 +8746,9 @@ Created: 2026-07-26 22:30 (CEST, UTC+02:00) - session S5, prompt P26
 <h4>OPTIONAL NAME-VALUE ARGUMENTS</h4>
 <pre>Name         Size   Type            Default      Description
   ----         ----   ----            -------      -----------
-  Resolution   1x1    string          "body"       "body" or "reference":
+  Resolution   1x1    string          "body"       "body" or "navigation":
                                                    the frame omega is
-                                                   resolved in; the
-                                                   reference frame is
-                                                   the navigation frame.
+                                                   resolved in.
   Convention   1x1    string|struct   "geodetic"   .sense and .quaternionOrder
                                                    are read.</pre>
 <h4>OUTPUT ARGUMENTS</h4>
@@ -8757,7 +8767,7 @@ Created: 2026-07-26 22:30 (CEST, UTC+02:00) - session S5, prompt P26
       resolution   Rdot            because
       ----------   ----            -------
       body         -Omega * R      omega is expressed in the frame R maps TO
-      reference    -R * Omega      [R*w]x = R [w]x R' for a proper rotation
+      navigation   -R * Omega      [R*w]x = R [w]x R' for a proper rotation
 
   Both satisfy Rdot' * R + R' * Rdot = 0 identically, which is the same
   invariant the test suite asserts for rotationItrsToGcrs and the cheapest
@@ -8780,7 +8790,7 @@ Created: 2026-07-26 22:30 (CEST, UTC+02:00) - session S5, prompt P26
   rotation: multiplyQuaternions normalises and canonicalises its result,
   which is right for a rotation and destroys a rate.
 
-  For a reference-resolved omega the quaternion rule becomes
+  For a navigation-resolved omega the quaternion rule becomes
   qdot = 0.5 * [0; omega] (x) q, the operands exchanged, which is the same
   left-versus-right distinction as the matrix form above.</pre>
 <h4>ACCURACY</h4>
@@ -8801,7 +8811,7 @@ Created: 2026-07-26 22:30 (CEST, UTC+02:00) - session S5, prompt P26
   P. G. Savage (1998), Strapdown Inertial Navigation Integration Algorithm
   Design Part 1: Attitude Algorithms, J. Guidance 21(1), 19-28.</pre>
 <h4>EXAMPLE</h4>
-<pre>R = referenceSystem.rotationNavToBody([0.01; 0.02; 0.03], ...
+<pre>R = referenceSystem.rotationNavigationToBody([0.01; 0.02; 0.03], ...
       'Convention', referenceSystem.attitudeConvention("aerospace"));
   Rdot = referenceSystem.angularVelocityToRotationRate(R, [0.1; 0; 0], ...
       'Convention', referenceSystem.attitudeConvention("aerospace"));</pre>
@@ -8809,7 +8819,7 @@ Created: 2026-07-26 22:30 (CEST, UTC+02:00) - session S5, prompt P26
 <pre>strapdown, gyro, angular velocity, kinematics, attitude, rotation rate,
   skew symmetric, body frame, navigation frame, IMU
 
-See also ANGULARVELOCITYFROMROTATIONRATE, INTEGRATEATTITUDE, ROTATIONNAVTOBODY.
+See also ANGULARVELOCITYFROMROTATIONRATE, INTEGRATEATTITUDE, ROTATIONNAVIGATIONTOBODY.
 
 -------------------------------------------------------------------------
 referenceSystem v7.0
@@ -8826,9 +8836,8 @@ Created: 2026-07-26 22:15 (CEST, UTC+02:00) - session S5, prompt P26
   velocity of the BODY frame relative to the NAVIGATION frame, RESOLVED IN
   THE BODY FRAME, that produces the given rate of the 3x3xN rotation R.
 
-  omega = angularVelocityFromRotationRate(R, Rdot, 'Resolution', "reference")
-  resolves it in the navigation frame instead; "reference" names the frame
-  R maps FROM, which is the navigation frame.
+  omega = angularVelocityFromRotationRate(R, Rdot, 'Resolution', "navigation")
+  resolves it in the navigation frame instead, the frame R maps FROM.
 
   [omega, info] = angularVelocityFromRotationRate(R, Rdot) also returns how
   far the supplied pair was from a consistent rotation and rate.
@@ -8844,9 +8853,9 @@ Created: 2026-07-26 22:15 (CEST, UTC+02:00) - session S5, prompt P26
 <h4>OPTIONAL NAME-VALUE ARGUMENTS</h4>
 <pre>Name         Size   Type            Default      Description
   ----         ----   ----            -------      -----------
-  Resolution   1x1    string          "body"       "body" or "reference"
-                                                   (the navigation
-                                                   frame).
+  Resolution   1x1    string          "body"       "body" or "navigation":
+                                                   the frame omega is
+                                                   resolved in.
   Convention   1x1    string|struct   "geodetic"   .sense is read.</pre>
 <h4>OUTPUT ARGUMENTS</h4>
 <pre>Name                   Size   Type     Units    Description
@@ -8869,7 +8878,7 @@ Created: 2026-07-26 22:15 (CEST, UTC+02:00) - session S5, prompt P26
       resolution   from            Omega recovered as
       ----------   ----            ------------------
       body         Rdot = -Omega R  -Rdot * R'
-      reference    Rdot = -R Omega  -R' * Rdot
+      navigation   Rdot = -R Omega  -R' * Rdot
 
   and omega is read out of the skew matrix as [S(3,2); S(1,3); S(2,1)].
 
@@ -8907,7 +8916,7 @@ Created: 2026-07-26 22:15 (CEST, UTC+02:00) - session S5, prompt P26
   invariant applied to the terrestrial-to-celestial rotation.</pre>
 <h4>EXAMPLE</h4>
 <pre>convention = referenceSystem.attitudeConvention("aerospace");
-  R = referenceSystem.rotationNavToBody([0.01; 0.02; 0.03], ...
+  R = referenceSystem.rotationNavigationToBody([0.01; 0.02; 0.03], ...
       'Convention', convention);
   Rdot = referenceSystem.angularVelocityToRotationRate(R, [0.1; 0; 0], ...
       'Convention', convention);
@@ -8935,7 +8944,7 @@ Created: 2026-07-26 22:20 (CEST, UTC+02:00) - session S5, prompt P26
   frame relative to the NAVIGATION frame, RESOLVED IN THE BODY FRAME, tagged
   by the N epochs, and returns the 4xN attitude at each of them.
 
-  q = integrateAttitude(..., 'Method', "quaternionRk4") integrates the
+  q = integrateAttitude(..., 'Method', "rungeKutta4") integrates the
   quaternion differential equation instead of exponentiating a rotation
   vector. See ACCURACY: on a sampled rate series the two agree closely, and
   the reason is worth reading before choosing.
@@ -8959,7 +8968,7 @@ Created: 2026-07-26 22:20 (CEST, UTC+02:00) - session S5, prompt P26
 <pre>Name              Size   Type            Default            Description
   ----              ----   ----            -------            -----------
   Method            1x1    string          "rotationVector"   "rotationVector"
-                                                              or "quaternionRk4".
+                                                              or "rungeKutta4".
   Convention        1x1    string|struct   "geodetic"         .quaternionOrder is
                                                               read; see METHOD.
   ConingCorrection  1x1    logical         true               Include the coning
@@ -9043,7 +9052,7 @@ Created: 2026-07-26 22:20 (CEST, UTC+02:00) - session S5, prompt P26
       method                          error [rad]   drift [arcsec/h]
       ------                          -----------   ----------------
       rotationVector                  8.85e-06      65.7
-      quaternionRk4                   8.85e-06      65.7
+      rungeKutta4                     8.85e-06      65.7
       rotationVector, coning dropped  1.77e-05      131.4
 
   THE HEADLINE FIGURE IS NOT THE INTERESTING ONE, AND QUOTING IT ALONE WOULD
@@ -9086,7 +9095,7 @@ Created: 2026-07-26 22:20 (CEST, UTC+02:00) - session S5, prompt P26
   referenceSystem:integrateAttitude:wrongVelocitySize
   referenceSystem:integrateAttitude:sizeMismatch
   referenceSystem:integrateAttitude:tooFewSamples
-  referenceSystem:integrateAttitude:samplesNotIncreasing
+  referenceSystem:integrateAttitude:epochsNotIncreasing
   referenceSystem:addSeconds:leapSecondCrossed
       Raised on this function's behalf for a leap-bearing scale whose span
       crosses a leap second.</pre>
@@ -9106,7 +9115,7 @@ Created: 2026-07-26 22:20 (CEST, UTC+02:00) - session S5, prompt P26
 <pre>strapdown, attitude, gyro, coning, rotation vector, quaternion, IMU,
   inertial navigation, propagation
 
-See also ANGULARVELOCITYTOROTATIONRATE, INTERPOLATEQUATERNIONS, ROTATIONNAVTOBODY.
+See also ANGULARVELOCITYTOROTATIONRATE, INTERPOLATEQUATERNIONS, ROTATIONNAVIGATIONTOBODY.
 
 -------------------------------------------------------------------------
 referenceSystem v7.0
@@ -9268,7 +9277,7 @@ Created: 2026-07-26 22:25 (CEST, UTC+02:00) - session S5, prompt P26
   referenceSystem:integrateAttitudeIncrements:wrongIncrementSize
   referenceSystem:integrateAttitudeIncrements:tooFewEpochs
   referenceSystem:integrateAttitudeIncrements:sizeMismatch
-  referenceSystem:integrateAttitudeIncrements:samplesNotIncreasing
+  referenceSystem:integrateAttitudeIncrements:epochsNotIncreasing
   referenceSystem:addSeconds:leapSecondCrossed
       Raised on this function's behalf for a leap-bearing scale whose span
       crosses a leap second.</pre>
@@ -9477,7 +9486,7 @@ Created: 2026-07-28 00:20 (CEST, UTC+02:00) - session S9, prompt P27b
 <pre>wander azimuth, free azimuth, local level, transport rate, earth rate,
   strapdown, inertial navigation, polar, ENU, NED, ECEF, ITRS
 
-See also ROTATIONITRSTOENU, ROTATIONITRSTONED, ROTATIONNAVTOBODY,
+See also ROTATIONITRSTOENU, ROTATIONITRSTONED, ROTATIONNAVIGATIONTOBODY,
   INTEGRATEATTITUDE, IERSCONSTANTS.
 
 -------------------------------------------------------------------------
@@ -9517,11 +9526,11 @@ Created: 2026-07-26 22:40 (CEST, UTC+02:00) - session S5, prompt P26
   .meta.file          1x1    string   -      Absolute path read.
   .meta.product       1x1    string   -      "IMU1B".
   .meta.timeReference 1x1    string   -      "G", the value of column 3.
-  .meta.angleUnit     1x1    string   -      "degrees".
+  .meta.angleUnit     1x1    string   -      "deg", as the AngleUnit options.
   .meta.declaredRecordCount 1x1 double -     num_records from the header.
   info                1x1    struct   -      Diagnostics.
   .recordCount        1x1    double   -      Records read.
-  .gyroIdPresent      1xG    double   -      Sorted gyro numbers found.
+  .gyroPresent        1xG    double   -      Sorted gyro numbers found.
   .recordsPerGyro     1xG    double   -      Count for each of them.
   .sampleIntervalMedian 1x1  double   s      Median, over the gyros, of each
                                              gyro series' median spacing.
@@ -9742,40 +9751,40 @@ Created: 2026-07-27 21:05 (CEST, UTC+02:00) - session S9, prompt P27
   WrapThreshold    1x1    double   180       Increment magnitude, degrees,
                                              above which a sample is a
                                              counter wrap and not motion.
-  MaxGap           1x1    double   1         Largest spacing, seconds, that
+  MaximumGap       1x1    double   1         Largest spacing, seconds, that
                                              may be interpolated across.
   Alignment        1x1    struct   []        Override for
                                              graceFoImuAlignment. Its
                                              .satellite must match the data.</pre>
 <h4>OUTPUT ARGUMENTS</h4>
-<pre>Name                    Size     Type     Units  Description
-  ----                    ----     ----     -----  -----------
-  deltaTheta              3x(N-1)  double   rad    Integral of the body
-                                                   angular velocity over each
-                                                   interval, resolved in the
-                                                   Satellite Frame.
-  epoch                   1x1      struct   -      Common grid, N entries,
-                                                   GPS scale.
-  info                    1x1      struct   -      Diagnostics.
-  .satellite              1x1      string   -      "C" or "D".
-  .gyroUsed               1x3      double   -      Always [1 2 3]; see
-                                                   METHOD, gyro 4.
-  .gyroPresent            1xG      double   -      What the file held.
-  .alignmentSource        1x1      string   -      Citation of the tables.
-  .interpolationMethod    1x1      string   -      Method that ran.
-  .maxInterpolationShift  1x1      double   s      Largest distance any gyro
-                                                   sample was moved.
-  .largestGap             1x1      double   s      Largest grid spacing.
-  .wrapCount              1x1      double   -      Counter wraps repaired.
-  .wrap                   1xW      struct   -      One entry per wrap, with
-                                                   fields gyroId, sampleIndex,
-                                                   observedJump (deg),
-                                                   substitutedIncrement (deg)
-                                                   and impliedSpan (deg).
-  .gyroFourResidual       1x1      struct   -      .available, and when true
-                                                   .rms and .largest, rad.
-  .triadConditionNumber   1x1      double   -      Noise amplification of the
-                                                   three-axis solve.</pre>
+<pre>Name                        Size     Type     Units  Description
+  ----                        ----     ----     -----  -----------
+  deltaTheta                  3x(N-1)  double   rad    Integral of the body
+                                                       angular velocity over each
+                                                       interval, resolved in the
+                                                       Satellite Frame.
+  epoch                       1x1      struct   -      Common grid, N entries,
+                                                       GPS scale.
+  info                        1x1      struct   -      Diagnostics.
+  .satellite                  1x1      string   -      "C" or "D".
+  .gyroUsed                   1x3      double   -      Always [1 2 3]; see
+                                                       METHOD, gyro 4.
+  .gyroPresent                1xG      double   -      What the file held.
+  .alignmentSource            1x1      string   -      Citation of the tables.
+  .interpolationMethod        1x1      string   -      Method that ran.
+  .largestInterpolationShift  1x1      double   s      Largest distance any gyro
+                                                       sample was moved.
+  .largestGap                 1x1      double   s      Largest grid spacing.
+  .wrapCount                  1x1      double   -      Counter wraps repaired.
+  .wrap                       1xW      struct   -      One entry per wrap, with
+                                                       fields gyroId, sampleIndex,
+                                                       observedJump (deg),
+                                                       substitutedIncrement (deg)
+                                                       and impliedSpan (deg).
+  .gyroFourResidual           1x1      struct   -      .available, and when true
+                                                       .rms and .largest, rad.
+  .triadConditionNumber       1x1      double   -      Noise amplification of the
+                                                       three-axis solve.</pre>
 <h4>METHOD</h4>
 <pre>FIVE THINGS HAPPEN, IN THIS ORDER, AND THE ORDER IS THE DESIGN.
 
@@ -9889,6 +9898,11 @@ Created: 2026-07-27 21:05 (CEST, UTC+02:00) - session S9, prompt P27
 <pre>referenceSystem:graceFoImuIncrements:missingGyro
   referenceSystem:graceFoImuIncrements:missingField
   referenceSystem:graceFoImuIncrements:tooFewSamples
+      A gyro has fewer than two samples, or the common grid fewer than two
+      epochs.
+  referenceSystem:graceFoImuIncrements:allIncrementsWrapped
+      Every increment of a gyro exceeds WrapThreshold, so no unwrapped
+      neighbour exists to continue from.
   referenceSystem:graceFoImuIncrements:unsortedEpoch
   referenceSystem:graceFoImuIncrements:gapTooLarge
   referenceSystem:graceFoImuIncrements:epochOutOfRange
@@ -9926,7 +9940,8 @@ Created: 2026-07-27 21:40 (CEST, UTC+02:00) - session S9, prompt P27
 <p class="h1">Bodies an ephemeris provider can supply, with their accuracy.</p>
 <h4>SYNTAX</h4>
 <pre>bodies = ephemerisBodies() lists the bodies of the bundled SOFA provider.
-  bodies = ephemerisBodies(Name, Value) selects a different provider.
+  bodies = ephemerisBodies(Ephemeris = ephemeris) lists the bodies the
+  furnished kernel set of a readEphemeris struct covers.
 
   This is the single authority for the mapping from a body NAME to the index
   the MEX gateway uses, to the NAIF identifier a kernel uses, and to the
@@ -9937,13 +9952,13 @@ Created: 2026-07-27 21:40 (CEST, UTC+02:00) - session S9, prompt P27
 <h4>INPUT ARGUMENTS</h4>
 <pre>(none)</pre>
 <h4>OPTIONAL NAME-VALUE ARGUMENTS</h4>
-<pre>Name         Size    Type      Default   Description
-  ----         ----    ----      -------   -----------
-  Source       1x1     string    "sofa"    Provider: "sofa" or "mice".
-  Ephemeris    1x1     struct    struct([]) Furnished kernel set from
-                                           readEphemeris. Required for
-                                           Source "mice"; with "sofa" it is
-                                           not read and may be omitted.</pre>
+<pre>Name         Size    Type             Default   Description
+  ----         ----    ----             -------   -----------
+  Ephemeris    1x1     string|struct    "sofa"    Provider: "sofa" for the
+                                                  bundled models, or the
+                                                  struct readEphemeris
+                                                  returns for the furnished
+                                                  kernels (MICE).</pre>
 <h4>OUTPUT ARGUMENTS</h4>
 <pre>Name              Size   Type     Units  Description
   ----              ----   ----     -----  -----------
@@ -9952,9 +9967,9 @@ Created: 2026-07-27 21:40 (CEST, UTC+02:00) - session S9, prompt P27
   .NaifId           Nx1    double   -      NAIF integer identifier of the body.
   .Model            Nx1    string   -      What actually produces the state.
   .PositionError    Nx1    double   m      Barycentric position error, RMS.
-                                           NaN under "mice"; see ACCURACY.
+                                           NaN for kernels; see ACCURACY.
   .VelocityError    Nx1    double   m/s    Barycentric velocity error, RMS.
-                                           NaN under "mice".
+                                           NaN for kernels.
   .BodyIndex        Nx1    double   -      Gateway index; do not use elsewhere.</pre>
 <h4>METHOD</h4>
 <pre>The SOFA provider composes three models, because SOFA supplies three things
@@ -9972,8 +9987,8 @@ Created: 2026-07-27 21:40 (CEST, UTC+02:00) - session S9, prompt P27
   barycentre coincide. For the outer planets they do not, and the SOFA models
   do not resolve the difference: Jupiter's system barycentre lies up to about
   200 km from the planet centre against a model error of 71700 km, so the
-  distinction is meaningless at this tier. It is NOT meaningless under the
-  MICE provider, where the caller must ask for 5 or for 599 deliberately.
+  distinction is meaningless at this tier. It is NOT meaningless for the
+  furnished kernels, where the caller must ask for 5 or for 599 deliberately.
 
   PositionError and VelocityError are the model's own published RMS PLUS the
   4.6 km and 1.4 mm/s of the Earth's barycentric vector, added LINEARLY rather
@@ -9981,7 +9996,7 @@ Created: 2026-07-27 21:40 (CEST, UTC+02:00) - session S9, prompt P27
   - every body here is referred to the same pvb - so a linear sum is the
   defensible bound and a quadrature sum would be a flattering one.</pre>
 <h4>ACCURACY</h4>
-<pre>Under "mice" PositionError and VelocityError are NaN: a kernel does not
+<pre>For a kernel set PositionError and VelocityError are NaN: a kernel does not
   state its own accuracy, and readEphemeris does not invent one.
 
   The SOFA figures are those published in the SOFA source headers, not
@@ -10010,11 +10025,15 @@ Created: 2026-07-27 21:40 (CEST, UTC+02:00) - session S9, prompt P27
   provider sits ON that floor and is supplied so that the toolbox works with
   no kernel download - it needs only the MEX gateway that
   setupReferenceSystem builds - and for coarse, simulation and geometry
-  work. Use the MICE provider for anything that will be compared against
-  real observations.</pre>
+  work. Use the furnished kernels (Ephemeris = readEphemeris(...)) for
+  anything that will be compared against real observations.</pre>
 <h4>ERRORS</h4>
-<pre>referenceSystem:ephemerisBodies:unknownSource
-  referenceSystem:ephemerisBodies:ephemerisRequired</pre>
+<pre>referenceSystem:ephemerisBodies:unknownEphemeris
+      Ephemeris is neither "sofa" nor a struct. There is no name for the
+      kernel path; the readEphemeris struct itself selects it.
+  referenceSystem:ephemerisBodies:ephemerisRequired
+      Ephemeris is an empty struct or one without the meta field of a
+      readEphemeris result.</pre>
 <h4>REFERENCES</h4>
 <pre>IAU SOFA release 20231011, iauEpv00, iauPlan94 and iauMoon98 headers.
   Moisson, X. and Bretagnon, P., 2001, Celest. Mech. Dyn. Astron. 80, 205.
@@ -10053,11 +10072,12 @@ Created: 2026-07-28 10:05 (CEST, UTC+02:00)
   epoch    1x1    struct          -      Epoch struct, N entries, any scale
                                          except UT1 (see ERRORS).</pre>
 <h4>OPTIONAL NAME-VALUE ARGUMENTS</h4>
-<pre>Name         Size   Type     Default     Description
-  ----         ----   ----     -------     -----------
-  Source       1x1    string   "sofa"      Provider: "sofa" or "mice".
-  Ephemeris    1x1    struct   struct([])  Furnished kernels from
-                                           readEphemeris; required for "mice".</pre>
+<pre>Name         Size   Type            Default   Description
+  ----         ----   ----            -------   -----------
+  Ephemeris    1x1    string|struct   "sofa"    Provider: "sofa" for the
+                                                bundled models, or the
+                                                struct readEphemeris returns
+                                                for the furnished kernels.</pre>
 <h4>OUTPUT ARGUMENTS</h4>
 <pre>Name                Size   Type     Units  Description
   ----                ----   ----     -----  -----------
@@ -10066,7 +10086,9 @@ Created: 2026-07-28 10:05 (CEST, UTC+02:00)
   info                1x1    struct   -      Fields listed below.
   .body               1x1    string   -      Canonical body name resolved.
   .naifId             1x1    double   -      NAIF identifier of that body.
-  .source             1x1    string   -      Provider actually used.
+  .source             1x1    string   -      Provider actually used: "sofa",
+                                             or "mice" for an Ephemeris
+                                             struct.
   .model              1x1    string   -      What produced the numbers.
   .frame              1x1    string   -      "BCRS".
   .origin             1x1    string   -      "solar system barycentre".
@@ -10075,7 +10097,7 @@ Created: 2026-07-28 10:05 (CEST, UTC+02:00)
                                              NaN for "mice".
   .velocityError      1x1    double   m/s    RMS bound, from ephemerisBodies.
                                              NaN for "mice".
-  .frameBiasApplied   1x1    logical  -      True when the output is
+  .icrfAligned        1x1    logical  -      True when the output is
                                              ICRF-aligned: always for
                                              "mice", whose kernels are
                                              ICRF already, so no bias
@@ -10093,7 +10115,7 @@ Created: 2026-07-28 10:05 (CEST, UTC+02:00)
   caller may pass TT, TAI, UTC, GPS or any other supported scale and get the
   same instant. TT differs from TDB by at most 1.7 ms, which is 51 m of Earth
   motion - three orders below the SOFA provider's error and one order ABOVE
-  the MICE provider's, which is why the conversion is done rather than waved
+  the furnished kernels', which is why the conversion is done rather than waved
   away.
 
   Outputs are 3xN with one column per epoch, matching applyRotation and
@@ -10112,10 +10134,10 @@ Created: 2026-07-28 10:05 (CEST, UTC+02:00)
   500 km at Neptune against 158000 km - between one and three orders inside
   the model error for every planet. Applying the rotation would imply a
   precision the theory does not have while introducing a sign that nothing
-  available here could check. The MICE provider evaluates in the SPICE
-  'J2000' frame, which SPICE realises as the ICRF, so its output is already
-  ICRF-aligned: frameBiasApplied is true there although no bias rotation is
-  performed.
+  available here could check. The furnished kernels are evaluated in the
+  SPICE 'J2000' frame, which SPICE realises as the ICRF, so that output is
+  already ICRF-aligned: icrfAligned is true there although no bias rotation
+  is performed.
 
   The velocity is per second of TDB. TDB is by construction a linear scaling
   of TCB chosen to track TT, so its second is an SI second at the geoid to
@@ -10130,15 +10152,16 @@ Created: 2026-07-28 10:05 (CEST, UTC+02:00)
       error of up to 0.9 s - 27 km of Earth motion, five times the provider's
       own error. Convert deliberately with convertTimeScale first.
   referenceSystem:barycentricBodyState:gatewayMissing
-  referenceSystem:barycentricBodyState:providerNotAvailable
-      Source "mice" with MICE (cspice_spkezr) not on the path.
+  referenceSystem:barycentricBodyState:miceUnavailable
+      An Ephemeris struct with MICE (cspice_spkezr) not on the path.
   referenceSystem:barycentricBodyState:staleEphemeris
-      Source "mice": the SPICE pool does not hold exactly the kernels the
-      Ephemeris struct names - a later readEphemeris replaced them, or other
-      code loaded an SPK beside them. Call readEphemeris again.
-  referenceSystem:ephemerisBodies:unknownSource
+      An Ephemeris struct: the SPICE pool does not hold exactly the kernels
+      the struct names - a later readEphemeris replaced them, or other code
+      loaded an SPK beside them. Call readEphemeris again.
+  referenceSystem:ephemerisBodies:unknownEphemeris
+      Ephemeris is neither "sofa" nor a struct.
   referenceSystem:ephemerisBodies:ephemerisRequired
-      Source "mice" without an Ephemeris struct.</pre>
+      Ephemeris is an empty struct or not a readEphemeris result.</pre>
 <h4>WARNINGS</h4>
 <pre>referenceSystem:barycentricBodyState:outsideModelRange
       Once per call, whatever N is: at least one epoch lies outside the
@@ -10182,19 +10205,22 @@ Created: 2026-07-28 10:25 (CEST, UTC+02:00)
   epoch    1x1    struct          -      Epoch struct, N entries, any scale
                                          except UT1.</pre>
 <h4>OPTIONAL NAME-VALUE ARGUMENTS</h4>
-<pre>Name         Size   Type     Default     Description
-  ----         ----   ----     -------     -----------
-  Source       1x1    string   "sofa"      Provider: "sofa" or "mice".
-  Ephemeris    1x1    struct   struct([])  Furnished kernels from
-                                           readEphemeris; required for "mice".</pre>
+<pre>Name         Size   Type            Default   Description
+  ----         ----   ----            -------   -----------
+  Ephemeris    1x1    string|struct   "sofa"    Provider: "sofa" for the
+                                                bundled models, or the
+                                                struct readEphemeris returns
+                                                for the furnished kernels.</pre>
 <h4>OUTPUT ARGUMENTS</h4>
 <pre>Name                Size   Type     Units  Description
   ----                ----   ----     -----  -----------
   position            3xN    double   m      Body minus Earth, one column per epoch.
   velocity            3xN    double   m/s    Its time derivative.
   info                1x1    struct   -      As barycentricBodyState, with
-                                             .frame naming the caveat below
-                                             and .positionError and
+                                             .origin "Earth centre of
+                                             mass", .frame "BCRS" (see the
+                                             caveat below) and
+                                             .positionError and
                                              .velocityError NaN for
                                              "mice".</pre>
 <h4>METHOD</h4>
@@ -10218,7 +10244,7 @@ Created: 2026-07-28 10:25 (CEST, UTC+02:00)
 
   For the "sofa" provider every one of those is far below the model error
   tabulated by ephemerisBodies - 6 m against 10700 m for the Moon - so the
-  distinction cannot be observed. UNDER THE "mice" PROVIDER IT IS THE
+  distinction cannot be observed. FOR THE FURNISHED KERNELS IT IS THE
   DOMINANT ERROR, and 6 m on the Moon is well above the 1 m tier the toolbox
   adopts as its design target.
 
@@ -10237,15 +10263,16 @@ Created: 2026-07-28 10:25 (CEST, UTC+02:00)
 <pre>referenceSystem:geocentricBodyState:unknownBody
   referenceSystem:geocentricBodyState:wrongScale
   referenceSystem:geocentricBodyState:gatewayMissing
-  referenceSystem:geocentricBodyState:providerNotAvailable
-      Source "mice" with MICE (cspice_spkezr) not on the path.
+  referenceSystem:geocentricBodyState:miceUnavailable
+      An Ephemeris struct with MICE (cspice_spkezr) not on the path.
   referenceSystem:geocentricBodyState:staleEphemeris
-      Source "mice": the SPICE pool does not hold exactly the kernels the
-      Ephemeris struct names - a later readEphemeris replaced them, or other
-      code loaded an SPK beside them. Call readEphemeris again.
-  referenceSystem:ephemerisBodies:unknownSource
+      An Ephemeris struct: the SPICE pool does not hold exactly the kernels
+      the struct names - a later readEphemeris replaced them, or other code
+      loaded an SPK beside them. Call readEphemeris again.
+  referenceSystem:ephemerisBodies:unknownEphemeris
+      Ephemeris is neither "sofa" nor a struct.
   referenceSystem:ephemerisBodies:ephemerisRequired
-      Source "mice" without an Ephemeris struct.</pre>
+      Ephemeris is an empty struct or not a readEphemeris result.</pre>
 <h4>WARNINGS</h4>
 <pre>referenceSystem:geocentricBodyState:outsideModelRange
   referenceSystem:geocentricBodyState:seriesNotConverged</pre>
@@ -10412,8 +10439,7 @@ Created: 2026-07-28 10:50 (CEST, UTC+02:00)
   t = referenceSystem.datetimeToEpoch(datetime(2023, 3, 1), "TT");
   [~, pool] = referenceSystem.dataFolder();     % kernels: &lt;pool&gt;/SPICE
   eph = referenceSystem.readEphemeris(fullfile(pool.SPICE, "de440s.bsp"));
-  r = referenceSystem.geocentricBodyState("moon", t, Source = "mice", ...
-      Ephemeris = eph);</pre>
+  r = referenceSystem.geocentricBodyState("moon", t, Ephemeris = eph);</pre>
 <h4>KEYWORDS</h4>
 <pre>SPK, kernel, NAIF, MICE, DE440, ephemeris, provenance, digest, furnsh
 
@@ -10440,8 +10466,8 @@ Created: 2026-07-28 11:10 (CEST, UTC+02:00)
   velocity, the scaling by the external gravitational potential, the two
   acceleration terms and - for "tdbCompatible" - the TT-to-TDB length scale
   L_C. Without the acceleration terms this is IERS Conventions (2010)
-  Eq. (11.19), or Eq. (11.18) with Scale "none". On request the velocity is
-  transformed with the same resolution's time part.
+  Eq. (11.19), or Eq. (11.18) with Scale "tcbCompatible". On request the
+  velocity is transformed with the same resolution's time part.
 
   IT RETURNS THE SAME SEPARATION VECTOR IN DIFFERENT COORDINATES, NOT A
   BARYCENTRIC POSITION. See METHOD.</pre>
@@ -10454,17 +10480,19 @@ Created: 2026-07-28 11:10 (CEST, UTC+02:00)
                                   time, or [] for position only.
   epoch   1x1    struct    -      Epoch struct, N entries, any scale but UT1.</pre>
 <h4>OPTIONAL NAME-VALUE ARGUMENTS</h4>
-<pre>Name         Size   Type     Default     Description
-  ----         ----   ----     -------     -----------
-  Scale        1x1    string   required    "tdbCompatible" (GCRS in
-                                           TT-compatible and BCRS in
-                                           TDB-compatible units) or "none"
-                                           (GCRS in TCG-compatible and BCRS
-                                           in TCB-compatible units, no L_C
-                                           scaling). See ERRORS.
-  Source       1x1    string   "sofa"      Ephemeris provider for U, V and
-                                           A.
-  Ephemeris    1x1    struct   struct([])  Kernels, for Source "mice".</pre>
+<pre>Name         Size   Type            Default    Description
+  ----         ----   ----            -------    -----------
+  Scale        1x1    string          required   "tdbCompatible" (GCRS in
+                                                 TT-compatible and BCRS in
+                                                 TDB-compatible units) or
+                                                 "tcbCompatible" (GCRS in
+                                                 TCG-compatible and BCRS
+                                                 in TCB-compatible units,
+                                                 no L_C scaling). See
+                                                 ERRORS.
+  Ephemeris    1x1    string|struct   "sofa"     Provider for U, V and A:
+                                                 "sofa", or the struct
+                                                 readEphemeris returns.</pre>
 <h4>OUTPUT ARGUMENTS</h4>
 <pre>Name                   Size   Type     Units    Description
   ----                   ----   ----     -----    -----------
@@ -10474,7 +10502,7 @@ Created: 2026-07-28 11:10 (CEST, UTC+02:00)
                                                   vGcrs was [].
   info                   1x1    struct   -        Fields listed below.
   .scale                 1x1    string   -        The Scale actually applied.
-  .scaleTerm             1x1    double   1        L_C, or 0 for "none".
+  .scaleTerm             1x1    double   1        L_C, or 0 for "tcbCompatible".
   .externalPotential     1xN    double   m^2/s^2  U at the geocentre.
   .potentialBodies       1x1    string   -        Bodies summed into U.
   .reference             1x1    string   -        Equations implemented.
@@ -10530,7 +10558,7 @@ Created: 2026-07-28 11:10 (CEST, UTC+02:00)
   THE VELOCITY is held to a difference of the position map over the
   resolution's own time transformation; see the ACCURACY of bcrsToGcrs:
   1.9e-10 m/s, where leaving out the time factor misses by 1.3e-4 m/s under
-  "none" and 2.0e-5 m/s under "tdbCompatible".</pre>
+  "tcbCompatible" and 2.0e-5 m/s under "tdbCompatible".</pre>
 <h4>ERRORS</h4>
 <pre>referenceSystem:gcrsToBcrs:scaleRequired
       Scale has no default. The two settings differ by 9.5 cm at the Earth's
@@ -10541,12 +10569,12 @@ Created: 2026-07-28 11:10 (CEST, UTC+02:00)
   referenceSystem:barycentricBodyState:wrongScale
       Raised for a UT1 epoch.
   referenceSystem:barycentricBodyState:gatewayMissing
-  referenceSystem:barycentricBodyState:providerNotAvailable
+  referenceSystem:barycentricBodyState:miceUnavailable
   referenceSystem:barycentricBodyState:staleEphemeris
   referenceSystem:geocentricBodyState:gatewayMissing
-  referenceSystem:geocentricBodyState:providerNotAvailable
+  referenceSystem:geocentricBodyState:miceUnavailable
   referenceSystem:geocentricBodyState:staleEphemeris
-  referenceSystem:ephemerisBodies:unknownSource
+  referenceSystem:ephemerisBodies:unknownEphemeris
   referenceSystem:ephemerisBodies:ephemerisRequired
       From the Earth, Sun and Moon states that supply U, V and A; see
       barycentricBodyState for when each is raised.</pre>
@@ -10602,17 +10630,20 @@ Created: 2026-07-28 15:35 (CEST, UTC+02:00)
                                   time, or [] for position only.
   epoch   1x1    struct    -      Epoch struct, N entries, any scale but UT1.</pre>
 <h4>OPTIONAL NAME-VALUE ARGUMENTS</h4>
-<pre>Name         Size   Type     Default     Description
-  ----         ----   ----     -------     -----------
-  Scale        1x1    string   required    "tdbCompatible" (GCRS in
-                                           TT-compatible and BCRS in
-                                           TDB-compatible units) or "none"
-                                           (GCRS in TCG-compatible and BCRS
-                                           in TCB-compatible units, no L_C
-                                           scaling). See ERRORS.
-  Source       1x1    string   "sofa"      Ephemeris provider for U, V and
-                                           A; see gcrsToBcrs.
-  Ephemeris    1x1    struct   struct([])  Kernels, for Source "mice".</pre>
+<pre>Name         Size   Type            Default    Description
+  ----         ----   ----            -------    -----------
+  Scale        1x1    string          required   "tdbCompatible" (GCRS in
+                                                 TT-compatible and BCRS in
+                                                 TDB-compatible units) or
+                                                 "tcbCompatible" (GCRS in
+                                                 TCG-compatible and BCRS
+                                                 in TCB-compatible units,
+                                                 no L_C scaling). See
+                                                 ERRORS.
+  Ephemeris    1x1    string|struct   "sofa"     Provider for U, V and A:
+                                                 "sofa", or the struct
+                                                 readEphemeris returns; see
+                                                 gcrsToBcrs.</pre>
 <h4>OUTPUT ARGUMENTS</h4>
 <pre>Name    Size   Type     Units  Description
   ----    ----   ----     -----  -----------
@@ -10634,9 +10665,9 @@ Created: 2026-07-28 15:35 (CEST, UTC+02:00)
   is divided by the GCRS time elapsed between the two events, formed from
   the time part of Resolution B1.3 - 2h less the integral of
   |V|^2/2 + U and the change in V.r, over c^2. Measured on a 7.6 km/s
-  trajectory at h = 50 s: 1.8e-10 m/s under "none" and 1.9e-10 m/s under
-  "tdbCompatible". Without the dT/dt factor the velocity missed the same
-  oracle by 1.3e-4 m/s and 2.0e-5 m/s.</pre>
+  trajectory at h = 50 s: 1.8e-10 m/s under "tcbCompatible" and 1.9e-10 m/s
+  under "tdbCompatible". Without the dT/dt factor the velocity missed the
+  same oracle by 1.3e-4 m/s and 2.0e-5 m/s.</pre>
 <h4>ERRORS</h4>
 <pre>referenceSystem:bcrsToGcrs:scaleRequired
   referenceSystem:bcrsToGcrs:unknownScale
@@ -10644,12 +10675,12 @@ Created: 2026-07-28 15:35 (CEST, UTC+02:00)
   referenceSystem:barycentricBodyState:wrongScale
       Raised for a UT1 epoch.
   referenceSystem:barycentricBodyState:gatewayMissing
-  referenceSystem:barycentricBodyState:providerNotAvailable
+  referenceSystem:barycentricBodyState:miceUnavailable
   referenceSystem:barycentricBodyState:staleEphemeris
   referenceSystem:geocentricBodyState:gatewayMissing
-  referenceSystem:geocentricBodyState:providerNotAvailable
+  referenceSystem:geocentricBodyState:miceUnavailable
   referenceSystem:geocentricBodyState:staleEphemeris
-  referenceSystem:ephemerisBodies:unknownSource
+  referenceSystem:ephemerisBodies:unknownEphemeris
   referenceSystem:ephemerisBodies:ephemerisRequired
       From the Earth, Sun and Moon states that supply U, V and A; see
       barycentricBodyState for when each is raised.</pre>
@@ -10694,13 +10725,16 @@ Created: 2026-07-28 15:45 (CEST, UTC+02:00)
   pole direction in the ICRF and the angle from the node Q to the prime
   meridian, measured along the body equator.
 
-  TWO PROVIDERS, AND WHICH ONE IS RIGHT DEPENDS ON THE BODY.
+  TWO PROVIDERS, AND WHICH ONE IS RIGHT DEPENDS ON THE BODY. The Ephemeris
+  option selects them:
 
-    Source "iau"  (default)  WGCCRE Table 1, transcribed and bundled: the Sun
-                             and the eight planets. Needs nothing installed.
-    Source "pck"             Any body a furnished SPICE text PCK covers,
-                             which is Tables 1, 2 and 3. Needs MICE and
-                             pck00011.tpc.
+    Ephemeris "iau"     (default)  WGCCRE Table 1, transcribed and bundled:
+                                   the Sun and the eight planets. Needs
+                                   nothing installed.
+    Ephemeris struct               Any body a furnished SPICE text PCK
+                                   covers, which is Tables 1, 2 and 3: the
+                                   struct readEphemeris returns selects the
+                                   PCK. Needs MICE and pck00011.tpc.
 
   TABLES 2 AND 3 ARE DELIBERATELY NOT TRANSCRIBED. They hold
   more than six hundred tabulated numbers against Table 1's ninety, and -
@@ -10711,7 +10745,7 @@ Created: 2026-07-28 15:45 (CEST, UTC+02:00)
   the very file a transcription would be copying. Shipping six hundred
   numbers whose only check is their own source is precisely what this project
   refuses, so those tables are READ FROM THE KERNEL instead. This is the same
-  split barycentricBodyState already makes between "sofa" and "mice".</pre>
+  split barycentricBodyState already makes between "sofa" and the kernels.</pre>
 <h4>INPUT ARGUMENTS</h4>
 <pre>Name    Size   Type            Units  Description
   ----    ----   ----            -----  -----------
@@ -10719,16 +10753,18 @@ Created: 2026-07-28 15:45 (CEST, UTC+02:00)
   epoch   1x1    struct          -      Epoch struct, N entries, any scale
                                         except UT1.</pre>
 <h4>OPTIONAL NAME-VALUE ARGUMENTS</h4>
-<pre>Name         Size   Type     Default     Description
-  ----         ----   ----     -------     -----------
-  Source       1x1    string   "iau"       "iau" or "pck".
-  Ephemeris    1x1    struct   struct([])  Furnished kernels from
-                                           readEphemeris; required for "pck".
-  Frame        1x1    string   ""          Explicit SPICE frame name for
-                                           Source "pck", overriding
-                                           IAU_&lt;BODY&gt;. This is how the Moon
-                                           and the Earth are reached; see
-                                           ERRORS.</pre>
+<pre>Name         Size   Type            Default   Description
+  ----         ----   ----            -------   -----------
+  Ephemeris    1x1    string|struct   "iau"     "iau" for the bundled
+                                                WGCCRE Table 1, or the
+                                                struct readEphemeris returns
+                                                for the furnished PCK.
+  SpiceFrame   1x1    string          ""        Explicit SPICE frame name
+                                                for an Ephemeris struct,
+                                                overriding IAU_&lt;BODY&gt;. This
+                                                is how the Moon and the
+                                                Earth are reached; see
+                                                ERRORS. Not read for "iau".</pre>
 <h4>OUTPUT ARGUMENTS</h4>
 <pre>Name              Size   Type     Units  Description
   ----              ----   ----     -----  -----------
@@ -10742,7 +10778,8 @@ Created: 2026-07-28 15:45 (CEST, UTC+02:00)
   .sense            1x1    string   -      "prograde" or "retrograde".
   .siderealPeriod   1x1    double   d      360/|Wdot|.
   .poleDefinition   1x1    string   -      Which pole this is. See ACCURACY.
-  .source           1x1    string   -      Provider actually used.
+  .source           1x1    string   -      Provider actually used: "iau",
+                                           or "pck" for an Ephemeris struct.
   .frame            1x1    string   -      SPICE frame, or "" for "iau".
   .reference        1x1    string   -      The table implemented.
   .epochScale       1x1    string   -      "TDB".</pre>
@@ -10762,16 +10799,16 @@ Created: 2026-07-28 15:45 (CEST, UTC+02:00)
   single most likely transcription error in this table, so each term carries
   its own unit rather than inheriting one.</pre>
 <h4>ACCURACY</h4>
-<pre>THE "iau" SOURCE COVERS WGCCRE TABLE 1 ONLY - THE SUN AND THE EIGHT
-  PLANETS - AND THE "pck" SOURCE COVERS FAR MORE. Tables 2 and 3, which
+<pre>EPHEMERIS "iau" COVERS WGCCRE TABLE 1 ONLY - THE SUN AND THE EIGHT
+  PLANETS - AND THE FURNISHED PCK COVERS FAR MORE. Tables 2 and 3, which
   hold the satellites, dwarf planets and minor
   planets, are deliberately not transcribed: section 6 of the report uses the
   OPPOSITE pole convention for dwarf planets, minor planets and comets, so
   folding them into one table would put two conventions behind one argument
-  value. The consequence a caller must know is that the two sources have
+  value. The consequence a caller must know is that the two providers have
   DIFFERENT DOMAINS, not merely different accuracies: Phobos, Io, Titan,
-  Ceres and Vesta resolve under Source = "pck" and are refused under
-  Source = "iau". The unknownBody error says so too, but a domain limit
+  Ceres and Vesta resolve with an Ephemeris struct and are refused under
+  Ephemeris = "iau". The unknownBody error says so too, but a domain limit
   discovered from an error is a limit discovered late.
 
   The report states its expressions are generally accurate to ONE TENTH OF A
@@ -10811,7 +10848,9 @@ Created: 2026-07-28 15:45 (CEST, UTC+02:00)
   and says so in section 5. The comparator was wrong, not the table - which
   is the kind of thing only a check against an outside quantity can tell you.</pre>
 <h4>ERRORS</h4>
-<pre>referenceSystem:bodyRotationElements:unknownSource
+<pre>referenceSystem:bodyRotationElements:unknownEphemeris
+      Ephemeris is neither "iau" nor a struct. There is no name for the PCK
+      path; the readEphemeris struct itself selects it.
   referenceSystem:bodyRotationElements:unknownBody
   referenceSystem:bodyRotationElements:earthNotTabulated
       The 2015 report REMOVED the approximate expressions for the Earth
@@ -10822,20 +10861,20 @@ Created: 2026-07-28 15:45 (CEST, UTC+02:00)
       The report also removed the low-precision lunar series (section 10,
       item 3): it is accurate to only about 150 m and the mean-Earth/polar
       axis frame must come from a lunar ephemeris. Name one explicitly
-      with Source = "pck" and Frame = "MOON_ME" or "MOON_PA"; the lunar
-      frame is never chosen by default.
+      with an Ephemeris struct and SpiceFrame = "MOON_ME" or "MOON_PA";
+      the lunar frame is never chosen by default.
   referenceSystem:bodyRotationElements:wrongScale
   referenceSystem:bodyRotationElements:staleEphemeris
-      Source "pck": the SPICE pool does not hold exactly the kernels the
-      Ephemeris struct names - a later readEphemeris replaced them, or other
-      code loaded an SPK beside them. Call readEphemeris again.
+      An Ephemeris struct: the SPICE pool does not hold exactly the kernels
+      the struct names - a later readEphemeris replaced them, or other code
+      loaded an SPK beside them. Call readEphemeris again.
   referenceSystem:bodyRotationElements:ephemerisRequired
-      Source "pck" without an Ephemeris struct from readEphemeris.
+      Ephemeris is an empty struct or not a readEphemeris result.
   referenceSystem:bodyRotationElements:miceUnavailable
-      Source "pck" with MICE (cspice_pxform) not on the path.
+      An Ephemeris struct with MICE (cspice_pxform) not on the path.
   referenceSystem:bodyRotationElements:frameNotFound
-      Source "pck": SPICE could not build the frame from the furnished
-      kernels.</pre>
+      An Ephemeris struct: SPICE could not build the frame from the
+      furnished kernels.</pre>
 <h4>REFERENCES</h4>
 <pre>Archinal, B. A. et al., 2018, Celest. Mech. Dyn. Astron. 130, 22:
       "Report of the IAU Working Group on Cartographic Coordinates and
@@ -10881,16 +10920,19 @@ Created: 2026-07-30 20:15 (CEST, UTC+02:00)
   epoch   1x1    struct          -      Epoch struct, N entries, any scale
                                         except UT1.</pre>
 <h4>OPTIONAL NAME-VALUE ARGUMENTS</h4>
-<pre>Name         Size   Type     Default     Description
-  ----         ----   ----     -------     -----------
-  Source       1x1    string   "iau"       "iau" for the bundled WGCCRE
-                                           Table 1, "pck" for any body a
-                                           furnished SPICE PCK covers -
-                                           Tables 1, 2 and 3.
-  Ephemeris    1x1    struct   struct([])  Furnished kernels; needed for "pck".
-  Frame        1x1    string   ""          Explicit SPICE frame, overriding
-                                           IAU_&lt;BODY&gt;. Required for the Moon:
-                                           "MOON_ME" or "MOON_PA".</pre>
+<pre>Name         Size   Type            Default   Description
+  ----         ----   ----            -------   -----------
+  Ephemeris    1x1    string|struct   "iau"     "iau" for the bundled
+                                                WGCCRE Table 1, or the
+                                                struct readEphemeris returns
+                                                for any body a furnished
+                                                SPICE PCK covers - Tables
+                                                1, 2 and 3.
+  SpiceFrame   1x1    string          ""        Explicit SPICE frame for an
+                                                Ephemeris struct, overriding
+                                                IAU_&lt;BODY&gt;. Required for the
+                                                Moon: "MOON_ME" or
+                                                "MOON_PA".</pre>
 <h4>OUTPUT ARGUMENTS</h4>
 <pre>Name       Size     Type     Units  Description
   ----       ----     ----     -----  -----------
@@ -10901,14 +10943,15 @@ Created: 2026-07-30 20:15 (CEST, UTC+02:00)
                                       .composition naming the product.</pre>
 <h4>METHOD</h4>
 <pre>THE TWO PROVIDERS TRAVEL IN OPPOSITE DIRECTIONS, AND THAT IS DELIBERATE.
-  With Source "iau" the three angles are primary and this rotation is
-  assembled from them; with Source "pck" the ROTATION is primary, because
-  that is what cspice_pxform returns, and bodyRotationElements derives the
-  angles from it instead. Each provider produces what its source actually
-  holds, and a kernel-backed test compares the two for the Table 1 bodies
-  where both are available - a check neither provider could perform alone.
+  With Ephemeris "iau" the three angles are primary and this rotation is
+  assembled from them; with an Ephemeris struct (the furnished PCK) the
+  ROTATION is primary, because that is what cspice_pxform returns, and
+  bodyRotationElements derives the angles from it instead. Each provider
+  produces what its source actually holds, and a kernel-backed test
+  compares the two for the Table 1 bodies where both are available - a
+  check neither provider could perform alone.
 
-  For Source "iau" the three angles come from bodyRotationElements, which is
+  For Ephemeris "iau" the three angles come from bodyRotationElements, which is
   the single place the table is encoded. The geometry is the report's own Figure 1: the node Q
   of the body equator on the ICRF equator lies at alpha0 + 90 degrees, the
   inclination of the body equator to the celestial equator is 90 - delta0,
@@ -10946,13 +10989,13 @@ Created: 2026-07-30 20:15 (CEST, UTC+02:00)
   referenceSystem:bodyRotationElements:earthNotTabulated
   referenceSystem:bodyRotationElements:moonNotTabulated
   referenceSystem:bodyRotationElements:wrongScale
-  referenceSystem:bodyRotationElements:unknownSource
+  referenceSystem:bodyRotationElements:unknownEphemeris
   referenceSystem:bodyRotationElements:staleEphemeris
   referenceSystem:bodyRotationElements:ephemerisRequired
   referenceSystem:bodyRotationElements:miceUnavailable
   referenceSystem:bodyRotationElements:frameNotFound
       All raised by bodyRotationElements, which resolves the body and, for
-      Source "pck", checks the kernels before this function reads the
+      an Ephemeris struct, checks the kernels before this function reads the
       rotation from them. The identifiers name that function because that
       is where the refusal is decided. The kernel check here runs on the
       same kernels a moment later and so cannot fail where that one passed;
@@ -11156,8 +11199,8 @@ Created: 2026-07-30 21:40 (CEST, UTC+02:00)
   parameter, and its only edge would run from GCRS, which is excluded above -
   so as a node it would be permanently unreachable and every request for it
   would return :noPath, which says nothing useful. It raises
-  :useRotationFunction naming rotationGcrsToRsw instead. A good error beats a
-  dead node.
+  :useRotationFunction naming rotationGcrsToOrbitFrame instead. A good error
+  beats a dead node.
 
   UTM IS LOSSY AND SAYS SO. The projection carries no height, so
   utmToGeodetic returns two columns and a path leaving UTM cannot continue to
