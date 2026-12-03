@@ -8,9 +8,8 @@ function scaleInfo = timeScale(name)
 %   This is the single authority for the set of scale names and for which of
 %   them are uniform (handover principle 2). Without it the same list would be
 %   repeated in normalizeEpoch, convertTimeScale, addSeconds, secondsBetween
-%   and fundamentalArguments, which is the two-sources-of-truth pattern behind
-%   findings M-2 and C-2. It is the time-scale counterpart of the frame
-%   registry of handover section B.3.
+%   and fundamentalArguments, and copies of one list drift apart. It is the
+%   time-scale counterpart of the frame registry of handover section B.3.
 %
 % INPUT ARGUMENTS
 %   Name       Size   Type            Units  Description

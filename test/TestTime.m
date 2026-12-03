@@ -161,6 +161,7 @@ classdef TestTime < matlab.unittest.TestCase
             testCase.verifySize(constants, [1 1]);
             testCase.verifyEqual(sort(string(fieldnames(constants))), ...
                 sort(["ttMinusTai"; "lg"; "lb"; "tdb0"; "gpsMinusTai"; "bdtMinusTai"; ...
+                "glonassMinusUtc"; "mjdGpsWeekZero"; "mjdNtpEpoch"; ...
                 "earthRotationRate"; "eraRatePerUt1Second"; ...
                 "arcsecondsToRadians"; "julianDateOffset"; ...
                 "mjdJ2000"; "secondsPerDay"; "mjdTai1977"; "mjdTt1977"; ...
@@ -296,6 +297,24 @@ classdef TestTime < matlab.unittest.TestCase
                 julianDateOfJ2000-constants.julianDateOffset);
             testCase.verifyEqual(constants.arcsecondsToRadians, ...
                 4.848136811095359935899141e-6);                            % SOFA DAS2R
+        end
+
+        function iersConstants_reference_gnssAndNtpOrigins(testCase)
+            % The three origins moved into iersConstants from gpsWeekToEpoch,
+            % epochTo, convertTimeScale, addSeconds and leapSecondTable. Each is
+            % checked against its published calendar date through datetime,
+            % which shares no code with the constant: GPS week 0 begins
+            % 1980-01-06 (IS-GPS-200), the NTP era 0 begins 1900-01-01 (RFC
+            % 5905), and GLONASS time is UTC + 3 h (GLONASS ICD).
+            constants = referenceSystem.iersConstants();
+            mjdZero = datetime(1858, 11, 17);
+
+            testCase.verifyEqual(constants.mjdGpsWeekZero, ...
+                days(datetime(1980, 1, 6) - mjdZero), 'AbsTol', 0);
+            testCase.verifyEqual(constants.mjdNtpEpoch, ...
+                days(datetime(1900, 1, 1) - mjdZero), 'AbsTol', 0);
+            testCase.verifyEqual(constants.glonassMinusUtc, ...
+                seconds(hours(3)), 'AbsTol', 0);
         end
 
         function iersConstants_reference_iauResolutionValues(testCase)
@@ -637,7 +656,7 @@ classdef TestTime < matlab.unittest.TestCase
 
         function convertTimeScale_contract_warnsWhenDeltaUt1IsDefaultedForUt1(testCase)
             % Decision D113 (rev. 1.184). Delta UT1 reaches +/-0.9 s, which is
-            % 15 arcseconds of Earth rotation, and a UT1 conversion that took
+            % about 13.5 arcseconds of Earth rotation, and a UT1 conversion that took
             % it as zero silently was D67's forbidden shape: a consequential
             % physical choice defaulted with no sign in the result. The rule:
             % an OMISSION warns and proceeds with zero, an EXPLICIT zero is a
@@ -989,6 +1008,47 @@ classdef TestTime < matlab.unittest.TestCase
             b = referenceSystem.daySecondToEpoch([60320 0.125], "TAI");
             testCase.verifyEqual(referenceSystem.secondsBetween(a, b), 10*86400);
             testCase.verifyEqual(referenceSystem.secondsBetween(b, a), -10*86400);
+        end
+
+        function secondsBetween_precision_utcIntervalLongerThanADay(testCase)
+            testCase.assumeTrue(referenceSystem.mexInfo().built, ...
+                'The MEX gateway is not built.');
+            % Ten UTC days with no leap second between them (MJD 60000 is
+            % 2023-02-25, 2022 and 2023 had none) are 864000 s. Until the
+            % leap-crossing check was called directly, secondsBetween reached
+            % it through addSeconds, whose UTC carry refuses any offset beyond
+            % one day, so this call raised normalizeEpoch:secondsOutOfRange.
+            a = referenceSystem.daySecondToEpoch([60000 0.25], "UTC");
+            b = referenceSystem.daySecondToEpoch([60010 0.25], "UTC");
+            testCase.verifyEqual(referenceSystem.secondsBetween(a, b), 864000, ...
+                'AbsTol', 0);
+            testCase.verifyEqual(referenceSystem.secondsBetween(b, a), -864000, ...
+                'AbsTol', 0);
+            % The leap-second refusal itself is unchanged.
+            c = referenceSystem.daySecondToEpoch([57750 0], "UTC");
+            testCase.verifyError(@() referenceSystem.secondsBetween(c, b), ...
+                'referenceSystem:addSeconds:leapSecondCrossed');
+        end
+
+        function convertTimeScale_precision_tcgOriginIsExact(testCase)
+            % THE 1977 ORIGIN IS FORMED FROM ITS EXACT PARTS. Split from the
+            % decimal mjdTt1977 it read 32.183999894 s, 1.1e-7 s short, and
+            % that moved TCG by one unit in the last place at some epochs.
+            % TT 1977-01-01 00:02:52 is one of them, found by replaying the
+            % double arithmetic of both versions: the old origin returns
+            % 172.00000009744184 s, the exact one 172.0000000974418 s, which
+            % is the closer of the two to the exact rational result. TT to
+            % TAI and back is exact for this epoch, so the expected value is
+            % the definition evaluated in the same order as the code. No MEX
+            % gateway is needed: no leap second and no TDB is involved.
+            constants = referenceSystem.iersConstants();
+            tt = referenceSystem.daySecondToEpoch([43144 172], "TT");
+
+            tcg = referenceSystem.convertTimeScale(tt, "TCG");
+
+            testCase.verifyEqual(tcg.day, 43144);
+            testCase.verifyEqual(tcg.sec, 172 + constants.lg/(1 - constants.lg)* ...
+                (172 - constants.ttMinusTai), 'AbsTol', 0);
         end
 
         function convertTimeScale_precision_leapSecondRoundTrip(testCase)
@@ -1798,6 +1858,28 @@ classdef TestTime < matlab.unittest.TestCase
             testCase.verifyError(@() referenceSystem.epochTo(epoch, ...
                 "gpsNanoseconds"), ...
                 'referenceSystem:epochTo:outsideRepresentableSpan');
+        end
+
+        function epochTo_contract_gpsNanosecondsSpanMatchesTheInverse(testCase)
+            % BOTH DIRECTIONS ACCEPT EXACTLY THE SAME COUNTS. MJD 158294 is the
+            % last day of the span. Its last double below 86400 s rounds to
+            % 86400e9 ns, one past the largest count gpsNanosecondsToEpoch
+            % reads back. The day guard alone let that count through; the
+            % count guard refuses it. The first instant of the span and the
+            % last whole nanosecond of the last day still convert, and back.
+            lastSecond = 86400 - eps(86400);
+            beyond = referenceSystem.daySecondToEpoch([158294 lastSecond], "GPS");
+            testCase.verifyError(@() referenceSystem.epochTo(beyond, ...
+                "gpsNanoseconds"), ...
+                'referenceSystem:epochTo:outsideRepresentableSpan');
+
+            edge = referenceSystem.daySecondToEpoch( ...
+                [-55206 0; 158294 86399.999999999], "GPS");
+            count = referenceSystem.epochTo(edge, "gpsNanoseconds");
+            back = referenceSystem.gpsNanosecondsToEpoch(count);
+            testCase.verifyEqual(back.day, edge.day, 'AbsTol', 0);
+            testCase.verifyEqual(referenceSystem.epochTo(back, "gpsNanoseconds"), ...
+                count);
         end
 
         function epochTo_contract_gpsNanosecondsIsTheOnlyInt64(testCase)

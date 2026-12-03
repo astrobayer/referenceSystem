@@ -1,4 +1,4 @@
-function result = leapSecondTable(command, argument)
+function result = leapSecondTable(command, epochOrFile)
 %LEAPSECONDTABLE The single leap-second authority of the toolbox.
 %
 %   deltaAt   = leapSecondTable("deltaAT", epoch)   TAI - UTC per epoch, seconds
@@ -17,12 +17,13 @@ function result = leapSecondTable(command, argument)
 %   tree for the pattern and fails if a fourth appears.
 %
 % INPUT ARGUMENTS
-%   Name       Size   Type            Units  Description
-%   ----       ----   ----            -----  -----------
-%   command    1x1    string | char   -      One of the commands listed above.
-%   argument   1x1    struct          -      For "deltaAT": the UTC epoch.
-%              1x1    string | char   -      For "load": the file to read.
-%                                            Not accepted by other commands.
+%   Name          Size   Type            Units  Description
+%   ----          ----   ----            -----  -----------
+%   command       1x1    string | char   -      One of the commands listed
+%                                               above.
+%   epochOrFile   1x1    struct          -      For "deltaAT": the UTC epoch.
+%                 1x1    string | char   -      For "load": the file to read.
+%                                               Ignored by the other commands.
 %
 % OUTPUT ARGUMENTS
 %   Name                Size   Type        Units  Description
@@ -39,7 +40,8 @@ function result = leapSecondTable(command, argument)
 %                                                 "validThroughDay": the same
 %                                                 two instants as integer MJD.
 %                       1x1    struct      -      "state", fields below.
-%   .source             1x1    string      -      "SOFA iauDat" or the override
+%   .source             1x1    string      -      "SOFA iauDat", or
+%                                                 "override: <file>" naming the
 %                                                 file that replaced it.
 %   .stepCount          1x1    double      -      Rows in the active table.
 %   .lastChange         1x1    datetime    -      Most recent step.
@@ -125,7 +127,8 @@ function result = leapSecondTable(command, argument)
 %   referenceSystem:leapSecondTable:dubiousYear   One per call, however large N is.
 %       Raised beyond validThrough: from 2029-01-01 on the bundled SOFA
 %       release, because iauDat flags any year more than five beyond its own
-%       IYV, or beyond the expiry of a loaded leap-seconds.list. Loading a
+%       release year (IYV in dat.c), or beyond the expiry of a loaded
+%       leap-seconds.list. Loading a
 %       newer leap-seconds.list moves it.
 %
 % REFERENCES
@@ -135,6 +138,7 @@ function result = leapSecondTable(command, argument)
 %   Handover finding M-2, decision D3 and sections C.6 and C.9.
 %
 % EXAMPLE
+%   % Needs the MEX gateway (referenceSystem.buildMex).
 %   epoch = referenceSystem.daySecondToEpoch([57754 0], "UTC");
 %   assert(referenceSystem.leapSecondTable("deltaAT", epoch) == 37);
 %   steps = referenceSystem.leapSecondTable("list");
@@ -154,7 +158,7 @@ function result = leapSecondTable(command, argument)
         command (1,1) string {mustBeMember(command, ...
             ["deltaAT", "list", "load", "reset", "validFrom", "validFromDay", ...
             "validThrough", "validThroughDay", "state"])}
-        argument = []
+        epochOrFile = []
     end
 
     persistent cachedTable cachedValidThroughDay ...
@@ -195,16 +199,16 @@ function result = leapSecondTable(command, argument)
 
     switch command
         case "load"
-            if isempty(argument)
+            if isempty(epochOrFile)
                 error('referenceSystem:leapSecondTable:missingArgument', ...
                     'The "load" command needs a file name.');
             end
-            [loadedTable, expiryDay] = localReadOverrideFile(string(argument));
+            [loadedTable, expiryDay] = localReadOverrideFile(string(epochOrFile));
             if isnan(expiryDay)
                 expiryDay = cachedValidThroughDay;
             end
             overrideTable = loadedTable;
-            overrideSource = string(argument);
+            overrideSource = string(epochOrFile);
             overrideValidThroughDay = expiryDay;
             activeColumns = localColumnsOf(overrideTable, overrideValidThroughDay);
             result = overrideTable;
@@ -247,7 +251,7 @@ function result = leapSecondTable(command, argument)
                 'validThrough', activeColumns.validThrough);
 
         case "deltaAT"
-            result = localDeltaAt(argument, activeColumns);
+            result = localDeltaAt(epochOrFile, activeColumns);
     end
 end
 
@@ -289,7 +293,8 @@ function deltaAt = localDeltaAt(epochIn, columns)
 %   table was installed, so no datetime arithmetic happens on the normal path.
     if isempty(epochIn) || ~isstruct(epochIn)
         error('referenceSystem:leapSecondTable:missingArgument', ...
-            'The "deltaAT" command needs a UTC epoch struct.');
+            ['The "deltaAT" command needs a UTC epoch struct as its second ', ...
+            'argument; it received %s.'], localDescribe(epochIn));
     end
 
     epoch = referenceSystem.normalizeEpoch(epochIn);
@@ -401,28 +406,28 @@ function [stepTable, validThroughDay] = localReadOverrideFile(fileName)
     end
 
     fileText = string(fileread(fileName));
-    line = strtrim(split(fileText, newline));
-    ntpEpochDay = 15020;
+    fileLine = strtrim(split(fileText, newline));
+    ntpEpochDay = referenceSystem.iersConstants().mjdNtpEpoch;
     secondsPerDay = referenceSystem.iersConstants().secondsPerDay;
     validThroughDay = NaN;
-    expiry = line(startsWith(line, "#@"));
+    expiry = fileLine(startsWith(fileLine, "#@"));
     if ~isempty(expiry)
         stamp = sscanf(char(extractAfter(expiry(1), "#@")), '%f', 1);
         if ~isempty(stamp)
             validThroughDay = floor(stamp/secondsPerDay + ntpEpochDay) - 1;
         end
     end
-    line = line(strlength(line) > 0 & ~startsWith(line, "#"));
+    fileLine = fileLine(strlength(fileLine) > 0 & ~startsWith(fileLine, "#"));
 
-    if isempty(line)
+    if isempty(fileLine)
         error('referenceSystem:leapSecondTable:unsupportedFormat', ...
             ['"%s" holds no data lines. Expected a leap-seconds.list file ', ...
             'or a two-column [dayNumber deltaAt] table.'], fileName);
     end
 
-    value = zeros(numel(line), 2);
-    for k = 1:numel(line)
-        token = sscanf(char(line(k)), '%f %f', 2);
+    value = zeros(numel(fileLine), 2);
+    for k = 1:numel(fileLine)
+        token = sscanf(char(fileLine(k)), '%f %f', 2);
         if numel(token) ~= 2
             error('referenceSystem:leapSecondTable:unsupportedFormat', ...
                 ['Line %d of "%s" is not two numbers. Expected a ', ...
@@ -463,4 +468,13 @@ end
 function t = localDatetimeOfMjd(day)
 %LOCALDATETIMEOFMJD Calendar date of an integer day number.
     t = modifiedJulianDateOrigin() + days(day);
+end
+
+function text = localDescribe(value)
+%LOCALDESCRIBE "nothing" for an empty value, else its size and class.
+    if isempty(value)
+        text = 'nothing';
+    else
+        text = sprintf('a %s %s', strjoin(string(size(value)), 'x'), class(value));
+    end
 end

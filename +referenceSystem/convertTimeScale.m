@@ -25,13 +25,14 @@ function epochOut = convertTimeScale(epochIn, scaleOut, options)
 %                                              or the target scale. OMITTING IT
 %                                              THERE MEANS ZERO AND WARNS: zero
 %                                              can be wrong by up to 0.9 s,
-%                                              which is 15 arcseconds of Earth
+%                                              about 13.5 arcseconds of Earth
 %                                              rotation, and nothing in the
 %                                              result shows it. Pass an
 %                                              explicit 0 to accept zero
 %                                              silently. See WARNINGS.
-%   Observer     3x1 | 3xN   double   [0;0;0]  Observer position in the ITRS,
-%                                              metres, one column per epoch or
+%   Observer     3x1 | 3xN   double   [0;0;0]  Observer position in the ITRS
+%                                              (ECEF), metres, Cartesian, one
+%                                              column per epoch or
 %                                              one for all. Used only when TDB
 %                                              or TCB is the source or the
 %                                              target scale. The default is the
@@ -45,6 +46,9 @@ function epochOut = convertTimeScale(epochIn, scaleOut, options)
 %   .source    1x1    string    -      "convertTimeScale from <scaleIn>".
 %
 % METHOD
+%   Frames: the only spatial input, Observer, is an ITRS position, and ITRS is
+%   what the toolbox means by ECEF. No ECI (GCRS) quantity enters.
+%
 %   Hub and spoke through TAI, as in v1, because that design was right: every
 %   scale has exactly one defined relation to TAI, so eleven scales need eleven
 %   relations rather than fifty-five, and a new scale costs one function arm.
@@ -58,8 +62,9 @@ function epochOut = convertTimeScale(epochIn, scaleOut, options)
 %     TDB  = TT  + (TDB - TT)                                 SOFA iauDtdb
 %     TCB  = TDB + L_B/(1 - L_B)*(TDB - T0) - TDB0/(1 - L_B)  IAU 2006 B3
 %
-%   with T0 the instant 1977-01-01T00:00:32.184 TAI, taken from iersConstants
-%   rather than restated here.
+%   with T0 the instant 1977-01-01T00:00:00 TAI, which reads 00:00:32.184 in
+%   TT, TCG and TCB. It is formed exactly, as day mjdTai1977 plus ttMinusTai
+%   seconds of iersConstants, and not from the rounded decimal mjdTt1977.
 %
 %   Finding C-1, and why the v1 TDB series is gone rather than repaired. The v1
 %   fbSeries table was numerically corrupted: amplitudes stood in SOFA order
@@ -142,6 +147,12 @@ function epochOut = convertTimeScale(epochIn, scaleOut, options)
 %       own name for its own range check; the two are distinct conditions in
 %       distinct functions and are catchable separately.
 %   referenceSystem:timeScale:unknownScale
+%   referenceSystem:leapSecondTable:beforeUtcEpoch
+%       Raised through leapSecondTable for a UTC, UT1 or GLONASS input before
+%       1972-01-01.
+%   referenceSystem:leapSecondTable:gatewayMissing
+%       Any conversion that touches UTC, UT1 or GLONASS needs the MEX gateway.
+%   The identifiers of normalizeEpoch, which validates epochIn on entry.
 %
 % WARNINGS
 %   referenceSystem:convertTimeScale:deltaUt1Defaulted   Raised once per call
@@ -161,15 +172,17 @@ function epochOut = convertTimeScale(epochIn, scaleOut, options)
 %   Handover findings C-1 and C-3.
 %
 % EXAMPLE
+%   % Needs the MEX gateway (referenceSystem.buildMex) for the leap seconds.
 %   utc = referenceSystem.daySecondToEpoch([57753 86400.5], "UTC");
 %   tai = referenceSystem.convertTimeScale(utc, "TAI");
 %   back = referenceSystem.convertTimeScale(tai, "UTC");
 %   assert(back.day == utc.day && back.sec == utc.sec);
 %
 % KEYWORDS
-%   time scale, TAI, TT, TDB, TCG, TCB, UTC, UT1, GPS, BDT, GLONASS, leap second
+%   time scale, TAI, TT, TDB, TCG, TCB, UTC, UT1, GPS, BDT, GLONASS, leap second,
+%   ITRS, ECEF
 %
-% See also TIMESCALE, LEAPSECONDS, NORMALIZEEPOCH, EPOCHTO.
+% See also TIMESCALE, LEAPSECONDTABLE, NORMALIZEEPOCH, EPOCHTO.
 %
 % -------------------------------------------------------------------------
 % referenceSystem v6.0
@@ -213,7 +226,7 @@ function epochOut = convertTimeScale(epochIn, scaleOut, options)
 
     % A UT1 CONVERSION WITH NO DeltaUt1 IS NOT REFUSED, BUT IT IS NOT SILENT
     % EITHER (decision D113). Delta UT1 is a measured quantity that reaches
-    % +/-0.9 s; taken as zero it moves the epoch by up to 15 arcseconds of
+    % +/-0.9 s; taken as zero it moves the epoch by up to 13.5 arcseconds of
     % Earth rotation - hundreds of metres at the surface - and the result
     % carries no sign of it. D67's rule is that a consequential physical
     % choice is never silently defaulted: an explicit 'DeltaUt1', 0 is a
@@ -223,7 +236,7 @@ function epochOut = convertTimeScale(epochIn, scaleOut, options)
         warning('referenceSystem:convertTimeScale:deltaUt1Defaulted', ...
             ['A UT1 conversion was requested and DeltaUt1 was not given, so ', ...
             'UT1 - UTC is taken as ZERO. The true value reaches +/-0.9 s, ', ...
-            'which is 15 arcseconds of Earth rotation. Pass DeltaUt1 from ', ...
+            'about 13.5 arcseconds of Earth rotation. Pass DeltaUt1 from ', ...
             'an interpolated EOP series (interpolateEop returns it as ', ...
             '.dut1), or pass an explicit 0 to accept zero silently. If ', ...
             'this call was made on your behalf by another function that ', ...
@@ -256,21 +269,21 @@ function tai = localToTai(epoch, deltaUt1, observer)
         case "UTC"
             tai = localUtcToTai(epoch);
         case "GLONASS"
-            utc = localShift(epoch, -3*3600, "UTC");
+            utc = localShift(epoch, -constants.glonassMinusUtc, "UTC");
             tai = localUtcToTai(utc);
         case "UT1"
             utc = localShift(epoch, -deltaUt1, "UTC");
             tai = localUtcToTai(utc);
         case "TCG"
             tt = localShift(epoch, ...
-                -constants.lg*localSecondsFrom1977(epoch, constants), "TT");
+                -constants.lg*localSecondsSince1977(epoch, constants), "TT");
             tai = localShift(tt, -constants.ttMinusTai, "TAI");
         case "TDB"
             tt = localShift(epoch, -localTdbMinusTt(epoch, observer), "TT");
             tai = localShift(tt, -constants.ttMinusTai, "TAI");
         case "TCB"
             tdb = localShift(epoch, ...
-                -constants.lb*localSecondsFrom1977(epoch, constants) + ...
+                -constants.lb*localSecondsSince1977(epoch, constants) + ...
                 constants.tdb0, "TDB");
             tt = localShift(tdb, -localTdbMinusTt(tdb, observer), "TT");
             tai = localShift(tt, -constants.ttMinusTai, "TAI");
@@ -302,13 +315,13 @@ function epochOut = localFromTai(tai, targetScale, deltaUt1, observer)
                     'representation in the day-and-second form; index %d is ', ...
                     'such an instant. Keep it in UTC or TAI.'], first);
             end
-            epochOut = localShift(utc, 3*3600, "GLONASS");
+            epochOut = localShift(utc, constants.glonassMinusUtc, "GLONASS");
         case "UT1"
             utc = localTaiToUtc(tai);
             epochOut = localShift(utc, deltaUt1, "UT1");
         case "TCG"
             tt = localShift(tai, constants.ttMinusTai, "TT");
-            elapsed = localSecondsFrom1977(tt, constants);
+            elapsed = localSecondsSince1977(tt, constants);
             epochOut = localShift(tt, ...
                 constants.lg/(1 - constants.lg)*elapsed, "TCG");
         case "TDB"
@@ -317,7 +330,7 @@ function epochOut = localFromTai(tai, targetScale, deltaUt1, observer)
         case "TCB"
             tt = localShift(tai, constants.ttMinusTai, "TT");
             tdb = localShift(tt, localTdbMinusTt(tt, observer), "TDB");
-            elapsed = localSecondsFrom1977(tdb, constants);
+            elapsed = localSecondsSince1977(tdb, constants);
             epochOut = localShift(tdb, ...
                 constants.lb/(1 - constants.lb)*elapsed - ...
                 constants.tdb0/(1 - constants.lb), "TCB");
@@ -350,12 +363,16 @@ function epochOut = localShift(epoch, offset, scale)
         'source', epoch.source);
 end
 
-function elapsed = localSecondsFrom1977(epoch, constants)
-%LOCALSECONDSFROM1977 Seconds from the TCG and TCB origin, in split form.
-%   The origin is 1977-01-01T00:00:32.184 TAI expressed in TT, so the day
-%   difference is taken first and exactly, and only then are the seconds added.
-    originDay = floor(constants.mjdTt1977);
-    originSecond = (constants.mjdTt1977 - originDay)*constants.secondsPerDay;
+function elapsed = localSecondsSince1977(epoch, constants)
+%LOCALSECONDSSINCE1977 Seconds since the TCG and TCB origin, in split form.
+%   The origin T0 is 1977-01-01T00:00:00 TAI, which reads 00:00:32.184 in TT,
+%   TCG and TCB. Its day and seconds are taken separately and exactly, as
+%   mjdTai1977 and ttMinusTai: splitting the decimal mjdTt1977 instead would
+%   recover 32.183999894 s, 1.1e-7 s short, because that decimal cannot hold
+%   the origin exactly. The day difference is taken first and exactly, and
+%   only then are the seconds added.
+    originDay = constants.mjdTai1977;
+    originSecond = constants.ttMinusTai;
     elapsed = (epoch.day - originDay)*constants.secondsPerDay + ...
         (epoch.sec - originSecond);
 end
@@ -454,9 +471,9 @@ function utc = localTaiToUtc(tai)
             'table; index %d is the first, at day %d.'], ...
             sum(isnan(index)), numel(index), first, tai.day(first));
     end
-    secondOfDay = tai.sec - stepTable.deltaAt(index);
+    secondsOfDay = tai.sec - stepTable.deltaAt(index);
 
-    stepBack = secondOfDay < 0;
+    stepBack = secondsOfDay < 0;
     if any(stepBack)
         previousDay = candidateDay(stepBack) - 1;
         previousIndex = discretize(previousDay, edges);
@@ -467,13 +484,13 @@ function utc = localTaiToUtc(tai)
                 'table begins; day %d.'], previousDay(first));
         end
         candidateDay(stepBack) = previousDay;
-        secondOfDay(stepBack) = tai.sec(stepBack) - ...
+        secondsOfDay(stepBack) = tai.sec(stepBack) - ...
             stepTable.deltaAt(previousIndex) + secondsPerDay;
     end
 
     % Same argument as localShift: candidateDay came from an already normalised
     % TAI epoch and is integer by construction, so the carry is all that is
     % needed and the validation would only re-derive what is known.
-    [day, sec] = carryEpoch(candidateDay, secondOfDay, true);
+    [day, sec] = carryEpoch(candidateDay, secondsOfDay, true);
     utc = struct('day', day, 'sec', sec, 'scale', "UTC", 'source', tai.source);
 end

@@ -20,6 +20,9 @@ function constants = iersConstants()
 %   .tdb0                    1x1    double  s       TDB0, TDB/TCB zero-point offset.
 %   .gpsMinusTai             1x1    double  s       GPS - TAI, defining offset (-19).
 %   .bdtMinusTai             1x1    double  s       BDT - TAI, defining offset (-33).
+%   .glonassMinusUtc         1x1    double  s       GLONASS - UTC, defining (+10800).
+%   .mjdGpsWeekZero          1x1    double  d       MJD of 1980-01-06 0h, the start
+%                                                   of GPS week 0 = 44244.
 %   .earthRotationRate       1x1    double  rad/s   omega_earth, nominal mean rate.
 %   .eraRatePerUt1Second     1x1    double  rad/s   d(ERA)/d(UT1 second), the
 %                                                   ERA formula's defining
@@ -30,7 +33,11 @@ function constants = iersConstants()
 %   .mjdJ2000                1x1    double  d       MJD of J2000.0 = 51544.5 (TT).
 %   .secondsPerDay           1x1    double  s       Seconds in one day of TAI, TT or SI.
 %   .mjdTai1977              1x1    double  d       MJD of 1977-01-01 0h TAI = 43144.0.
-%   .mjdTt1977               1x1    double  d       Same instant expressed in TT.
+%   .mjdTt1977               1x1    double  d       Same instant expressed in TT,
+%                                                   as one decimal MJD; see
+%                                                   ACCURACY before using it.
+%   .mjdNtpEpoch             1x1    double  d       MJD of 1900-01-01 0h, the NTP
+%                                                   time-stamp origin = 15020.
 %   .speedOfLight            1x1    double  m/s     c, defining (299792458).
 %   .lc                      1x1    double  1       L_C, mean 1-d(TCG)/d(TCB).
 %   .gmSun                   1x1    double  m^3/s^2 Heliocentric gravitational constant.
@@ -56,18 +63,23 @@ function constants = iersConstants()
 %   and leapSecondTable. The reason is measured rather than assumed: the run-14
 %   profile of one single-epoch rotationItrsToGcrs call recorded 24 calls to
 %   this function, because every helper that needs one constant fetches the
-%   whole struct independently. Assembling thirteen name-value pairs 24 times
-%   per rotation was about a tenth of that call. The returned struct is a copy,
+%   whole struct independently. Assembling the struct 24 times per rotation
+%   was about a tenth of that call. The returned struct is a copy,
 %   so a caller that modifies it cannot reach the cache.
 %
 % ACCURACY
-%   ttMinusTai, lg, lb, tdb0, gpsMinusTai, bdtMinusTai, julianDateOffset,
-%   mjdJ2000 and secondsPerDay are exact by definition; they carry no
+%   ttMinusTai, lg, lb, tdb0, gpsMinusTai, bdtMinusTai, glonassMinusUtc,
+%   mjdGpsWeekZero, julianDateOffset, mjdJ2000, secondsPerDay, mjdTai1977 and
+%   mjdNtpEpoch are exact by definition; they carry no
 %   uncertainty and their double representation is exact except for lg, lb and
 %   tdb0, which are rounded to the nearest double (relative error < 1.2e-16).
 %   arcsecondsToRadians is the correctly rounded double of pi/648000 and is
 %   bit-identical to the SOFA constant DAS2R.
-%   mjdTt1977 inherits one rounding of ttMinusTai/secondsPerDay, below 1e-19 d.
+%   mjdTt1977 is NOT exact. It holds 43144 + 32.184/86400 in one double, whose
+%   spacing near 43144 is 7.3e-12 d, and the stored value reads back as
+%   32.183999894 s past 0h, 1.1e-7 s short. Where the 1977 origin must be
+%   exact, as in the TCG and TCB conversions, use the split pair day =
+%   mjdTai1977 and seconds of day = ttMinusTai, which convertTimeScale does.
 %
 %   speedOfLight is defining and therefore exact. THE THREE GRAVITATIONAL
 %   CONSTANTS ARE MEASURED AND ARE THE ONLY UNCERTAIN VALUES IN THIS STRUCT:
@@ -152,6 +164,8 @@ function constants = iersConstants()
         'tdb0', -6.55e-5, ...
         'gpsMinusTai', -19.0, ...
         'bdtMinusTai', -33.0, ...
+        'glonassMinusUtc', 10800.0, ...
+        'mjdGpsWeekZero', 44244.0, ...
         'earthRotationRate', 7.292115e-5, ...
         'eraRatePerUt1Second', 2*pi*1.00273781191135448/86400, ...
         'arcsecondsToRadians', pi/648000.0, ...
@@ -160,6 +174,7 @@ function constants = iersConstants()
         'secondsPerDay', secondsPerDay, ...
         'mjdTai1977', mjdTai1977, ...
         'mjdTt1977', mjdTai1977 + ttMinusTai/secondsPerDay, ...
+        'mjdNtpEpoch', 15020.0, ...
         'speedOfLight', 299792458.0, ...
         'lc', 1.48082686741e-8, ...
         'gmSun', 1.32712442099e20, ...

@@ -1,27 +1,32 @@
-function epoch = gpsNanosecondsToEpoch(nanosecond)
-%GPSNANOSECONDSTOEPOCH Epoch from int64 GPS nanoseconds past 2000-01-01 12:00.
+function epoch = gpsNanosecondsToEpoch(nanosecondsSinceJ2000)
+%GPSNANOSECONDSTOEPOCH Epoch from int64 GPS nanoseconds since 2000-01-01 12:00 GPS.
 %
-%   epoch = gpsNanosecondsToEpoch(nanosecond) converts the exact integer time
-%   tag of the GRACE and GRACE-FO Level-1B products to the canonical epoch
-%   struct of handover section B.3. The returned scale is "GPS" by
-%   construction, and the conversion is exact: no intermediate double ever
-%   holds the full count.
+%   epoch = gpsNanosecondsToEpoch(nanosecondsSinceJ2000) converts the exact
+%   integer time tag of the GRACE and GRACE-FO Level-1B products to the
+%   canonical epoch struct of handover section B.3. The returned scale is
+%   "GPS" by construction, and the conversion is exact: no intermediate double
+%   ever holds the full count.
+%
+%   The count starts at 2000-01-01T12:00:00 GPS, NOT at the GPS week epoch of
+%   1980-01-06; for week and seconds of week use gpsWeekToEpoch. It is the
+%   count j2000SecondsToEpoch(..., "GPS") takes, scaled to nanoseconds.
 %
 % INPUT ARGUMENTS
-%   Name         Size   Type    Units  Description
-%   ----         ----   ----    -----  -----------
-%   nanosecond   Nx1    int64   ns     Nanoseconds elapsed since
-%                                      2000-01-01T12:00:00 GPS. int64 and
-%                                      nothing else; a double argument is
-%                                      refused rather than converted, see
-%                                      METHOD.
+%   Name                    Size   Type    Units  Description
+%   ----                    ----   ----    -----  -----------
+%   nanosecondsSinceJ2000   Nx1    int64   ns     Nanoseconds elapsed since
+%                                                 2000-01-01T12:00:00 GPS.
+%                                                 int64 and nothing else; a
+%                                                 double argument is refused
+%                                                 rather than converted, see
+%                                                 METHOD.
 %
 % OUTPUT ARGUMENTS
 %   Name       Size   Type      Units  Description
 %   ----       ----   ----      -----  -----------
 %   epoch      1x1    struct    -      Canonical epoch, N entries.
-%   .day       Nx1    double    d      Integer day number.
-%   .sec       Nx1    double    s      Seconds of day, [0, 86400).
+%   .day       Nx1    double    d      Integer MJD at 0h GPS.
+%   .sec       Nx1    double    s      Seconds since that 0h, [0, 86400).
 %   .scale     1x1    string    -      "GPS".
 %   .source    1x1    string    -      "gpsNanosecondsToEpoch".
 %
@@ -93,13 +98,14 @@ function epoch = gpsNanosecondsToEpoch(nanosecond)
 % -------------------------------------------------------------------------
 
     arguments
-        nanosecond (:,1) {mustBeA(nanosecond, "int64"), mustBeNonempty}
+        nanosecondsSinceJ2000 (:,1) {mustBeA(nanosecondsSinceJ2000, "int64"), ...
+            mustBeNonempty}
     end
 
     span = gpsNanosecondSpan();
 
-    outside = nanosecond < span.lowerNanosecond | ...
-        nanosecond > span.upperNanosecond;
+    outside = nanosecondsSinceJ2000 < span.lowerNanosecond | ...
+        nanosecondsSinceJ2000 > span.upperNanosecond;
     if any(outside)
         first = find(outside, 1);
         error('referenceSystem:gpsNanosecondsToEpoch:outsideRepresentableSpan', ...
@@ -107,13 +113,13 @@ function epoch = gpsNanosecondsToEpoch(nanosecond)
             'ns, that is MJD %d to MJD %d. int64 arithmetic saturates rather ', ...
             'than wrapping, so a count beyond the span would convert to a ', ...
             'plausible and wrong epoch instead of failing.'], ...
-            first, nanosecond(first), span.lowerNanosecond, ...
+            first, nanosecondsSinceJ2000(first), span.lowerNanosecond, ...
             span.upperNanosecond, span.originDay - span.maxDayOffset, ...
             span.originDay + span.maxDayOffset);
     end
 
     % The add cannot saturate: the span above is exactly what bounds it.
-    sinceOriginDay = nanosecond + span.halfDayNanosecond;
+    sinceOriginDay = nanosecondsSinceJ2000 + span.originNanosecondOfDay;
     dayOffset = idivide(sinceOriginDay, span.nanosecondPerDay, 'floor');
     withinDay = sinceOriginDay - dayOffset*span.nanosecondPerDay;
 

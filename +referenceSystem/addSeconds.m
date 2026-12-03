@@ -30,6 +30,11 @@ function epochOut = addSeconds(epochIn, offset)
 %   returning a value that is silently one second wrong. Convert to TAI, add
 %   there, and convert back - which is unambiguous by construction.
 %
+%   On UTC an offset of more than about one day is also refused, by the carry
+%   in normalizeEpoch (secondsOutOfRange): the length of each UTC day in
+%   between would have to be known. Offset UTC epochs by more than a day in
+%   TAI for the same reason.
+%
 % ACCURACY
 %   Exact to the resolution of the seconds field, which is 1.5e-11 s near
 %   86400 and 2.2e-16 s near 1. Repeated accumulation is bounded by the number
@@ -43,6 +48,11 @@ function epochOut = addSeconds(epochIn, offset)
 % ERRORS
 %   referenceSystem:addSeconds:sizeMismatch
 %   referenceSystem:addSeconds:leapSecondCrossed
+%   referenceSystem:normalizeEpoch:secondsOutOfRange
+%   referenceSystem:leapSecondTable:gatewayMissing
+%   secondsOutOfRange is raised on UTC only and gatewayMissing on UTC or
+%   GLONASS; the other identifiers of normalizeEpoch can also surface from
+%   the validation of epochIn.
 %
 % REFERENCES
 %   IERS Conventions (2010), IERS Technical Note 36, Ch. 1.
@@ -82,7 +92,8 @@ function epochOut = addSeconds(epochIn, offset)
 
     scaleInfo = referenceSystem.timeScale(epochIn.scale);
     if scaleInfo.isLeapBearing
-        localRejectLeapCrossing(epochIn, offset, 'addSeconds');
+        % The package-private rule shared with secondsBetween.
+        rejectLeapCrossing(epochIn, offset, 'addSeconds');
     end
 
     epochOut = referenceSystem.normalizeEpoch(struct( ...
@@ -90,43 +101,4 @@ function epochOut = addSeconds(epochIn, offset)
         'sec', epochIn.sec + offset, ...
         'scale', epochIn.scale, ...
         'source', "addSeconds"));
-end
-
-% =========================== local functions ===========================
-
-function localRejectLeapCrossing(epoch, offset, functionName)
-%LOCALREJECTLEAPCROSSING Error if an interval spans a leap-second insertion.
-%   The interval is expressed in UTC days. GLONASS runs three hours ahead of
-%   UTC, so its epochs are shifted back before the day numbers are compared;
-%   without that shift a leap second falling at 03:00 GLONASS would be
-%   attributed to the wrong day.
-    secondsPerDay = referenceSystem.iersConstants().secondsPerDay;
-    glonassOffset = 3*3600;
-
-    utcSecond = epoch.sec;
-    if epoch.scale == "GLONASS"
-        utcSecond = utcSecond - glonassOffset;
-    end
-    startDay = epoch.day + floor(utcSecond/secondsPerDay);
-    endDay = epoch.day + floor((utcSecond + offset)/secondsPerDay);
-
-    leapTable = referenceSystem.leapSecondTable('list');
-    changeDay = leapTable.mjd;
-
-    low = min(startDay, endDay);
-    high = max(startDay, endDay);
-    crossed = false(size(startDay));
-    for k = 1:numel(changeDay)
-        crossed = crossed | (changeDay(k) > low & changeDay(k) <= high);
-    end
-
-    if any(crossed)
-        first = find(crossed, 1);
-        error(sprintf('referenceSystem:%s:leapSecondCrossed', functionName), ...
-            ['%d of %d intervals span a leap-second insertion, so seconds of ', ...
-            '%s are not seconds of proper time across them; index %d is the ', ...
-            'first. Convert to TAI with convertTimeScale, do the arithmetic ', ...
-            'there, and convert back.'], sum(crossed), numel(crossed), ...
-            epoch.scale, first);
-    end
 end

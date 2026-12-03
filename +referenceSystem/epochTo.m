@@ -3,7 +3,8 @@ function value = epochTo(epoch, format)
 %
 %   value = epochTo(epoch, format) returns the epoch in the requested outbound
 %   representation. format is one of "mjd", "daySecond", "datetime", "gpsWeek",
-%   "j2000Seconds" or "gpsNanoseconds".
+%   "j2000Seconds" or "gpsNanoseconds". Every format is read in the epoch's
+%   own scale; nothing is converted, so convert first with convertTimeScale.
 %
 % INPUT ARGUMENTS
 %   Name     Size   Type            Units  Description
@@ -13,37 +14,46 @@ function value = epochTo(epoch, format)
 %   format   1x1    string | char   -      Target representation, see above.
 %
 % OUTPUT ARGUMENTS
-%   Name    Size   Type                Units  Description
-%   ----    ----   ----                -----  -----------
-%   value   Nx1    double | datetime   -      "mjd": decimal MJD, days.
-%           Nx2    double              -      "daySecond": [day secondsOfDay].
-%           Nx1    datetime            -      "datetime": unzoned instants.
-%           Nx2    double              -      "gpsWeek": [week secondOfWeek].
-%           Nx1    double              s      "j2000Seconds": seconds since
-%                                             2000-01-01T12:00 of the scale.
-%           Nx1    int64               ns     "gpsNanoseconds": nanoseconds
-%                                             since 2000-01-01T12:00 GPS.
+%   Name    Size   Type       Units  Description
+%   ----    ----   ----       -----  -----------
+%   value   Nx1    double     d      "mjd": decimal MJD in epoch.scale.
+%           Nx2    double     d, s   "daySecond": [MJD secondsOfDay], the
+%                                    integer MJD at 0h of epoch.scale and the
+%                                    seconds since that 0h.
+%           Nx1    datetime   -      "datetime": unzoned instants, labelled in
+%                                    epoch.scale.
+%           Nx2    double     -, s   "gpsWeek": [week secondsOfWeek], GPS week
+%                                    from 1980-01-06 and seconds since 0h of
+%                                    its Sunday.
+%           Nx1    double     s      "j2000Seconds": seconds since the clock
+%                                    reading 2000-01-01T12:00 of epoch.scale.
+%           Nx1    int64      ns     "gpsNanoseconds": nanoseconds since
+%                                    2000-01-01T12:00 GPS (not since the
+%                                    1980 GPS week epoch).
 %
 % METHOD
-%   The outbound direction is one function where the inbound direction is five
+%   The outbound direction is one function where the inbound direction is six
 %   (decision D32), and the asymmetry is deliberate rather than an oversight.
 %   A constructor receives a bare numeric array, which cannot declare what it
-%   is, so the function name has to fix the interpretation - that is what makes
-%   finding M-1 unreachable. Every outbound call instead receives an epoch
-%   struct, which can only be an epoch, so there is no ambiguity left for five
-%   names to resolve and five names would buy symmetry rather than safety
-%   (handover section C.7 rule 6).
+%   is, so the function name has to fix the interpretation (finding M-1). Every
+%   outbound call instead receives an epoch struct, which can only be an
+%   epoch, so there is no ambiguity left for six names to resolve and six
+%   names would buy symmetry rather than safety (handover section C.7 rule 6).
 %
-%   Each format is the exact inverse of its constructor: "mjd" of mjdToEpoch,
+%   Each format is the inverse of its constructor: "mjd" of mjdToEpoch,
 %   "daySecond" of daySecondToEpoch, and so on. "gpsWeek" and "gpsNanoseconds"
 %   are defined only for a GPS epoch and refuse any other scale rather than
-%   converting silently, because both are statements about GPS time.
+%   converting silently, because both are statements about GPS time. One
+%   asymmetry remains: "j2000Seconds" answers for a UTC or GLONASS epoch with
+%   plain label arithmetic, which ignores the leap seconds in between and which
+%   j2000SecondsToEpoch therefore refuses to read back.
 %
 %   "gpsNanoseconds" RETURNS int64 AND IS THE ONLY FORMAT THAT DOES. A 2020
 %   time tag is about 6.3e17 ns, above 2^53, so returning it as a double would
 %   drop whole nanoseconds; the type is the contract, not a convenience. Its
-%   span is bounded, and the bound is the same one gpsNanosecondsToEpoch
-%   applies, taken from the one authority both read rather than restated here.
+%   span is bounded by the same two counts gpsNanosecondsToEpoch accepts, taken
+%   from the one authority both read rather than restated here, so a count
+%   this function returns is always one that function reads back.
 %
 %   MJD 0 is 1858-11-17 00:00 by definition; datetimeToEpoch carries the same
 %   origin for the inbound direction and a precision test binds the two.
@@ -62,13 +72,17 @@ function value = epochTo(epoch, format)
 %   through them reproduces the original to about two units in the last place
 %   and no better. "datetime" resolves about 1 ns and cannot represent an
 %   instant inside a positive leap second at all, which is why that case is an
-%   error rather than a rounding.
+%   error rather than a rounding. "mjd" cannot represent such an instant
+%   either, and does NOT refuse it: a UTC epoch at 23:59:60.5 returns the same
+%   decimal MJD as 00:00:00.5 of the next day. Use "daySecond" for UTC epochs
+%   that may fall inside a leap second.
 %
 % ERRORS
 %   referenceSystem:epochTo:wrongScale
 %   referenceSystem:epochTo:unrepresentableLeapSecond
 %   referenceSystem:epochTo:outsideRepresentableSpan
 %   MATLAB:validators:mustBeMember
+%   The identifiers of normalizeEpoch, which validates epoch on entry.
 %
 % REFERENCES
 %   IERS Conventions (2010), IERS Technical Note 36, Ch. 1.
@@ -110,60 +124,91 @@ function value = epochTo(epoch, format)
             value = epoch.day + epoch.sec/secondsPerDay;
 
         case "j2000Seconds"
-            originDay = floor(constants.mjdJ2000);
-            originSecond = (constants.mjdJ2000 - originDay)*secondsPerDay;
+            [originDay, originSecond] = splitDecimalMjd(constants.mjdJ2000);
             value = (epoch.day - originDay)*secondsPerDay + ...
                 (epoch.sec - originSecond);
 
         case "gpsWeek"
-            if epoch.scale ~= "GPS"
-                error('referenceSystem:epochTo:wrongScale', ...
-                    ['A GPS week number is defined for GPS time only; this ', ...
-                    'epoch is %s. Convert with convertTimeScale first.'], ...
-                    epoch.scale);
-            end
-            gpsWeekZeroDay = 44244;
-            daysPerWeek = 7;
-            elapsedDay = epoch.day - gpsWeekZeroDay;
-            week = floor(elapsedDay/daysPerWeek);
-            value = [week, (elapsedDay - week*daysPerWeek)*secondsPerDay + epoch.sec];
+            value = localToGpsWeek(epoch, constants);
 
         case "gpsNanoseconds"
-            if epoch.scale ~= "GPS"
-                error('referenceSystem:epochTo:wrongScale', ...
-                    ['A GPS nanosecond count is defined for GPS time only; ', ...
-                    'this epoch is %s. Convert with convertTimeScale first.'], ...
-                    epoch.scale);
-            end
-            span = gpsNanosecondSpan();
-            dayOffset = epoch.day - span.originDay;
-            outside = abs(dayOffset) > span.maxDayOffset;
-            if any(outside)
-                first = find(outside, 1);
-                error('referenceSystem:epochTo:outsideRepresentableSpan', ...
-                    ['Index %d holds MJD %d, outside the representable span ', ...
-                    'MJD %d to MJD %d. int64 arithmetic saturates rather than ', ...
-                    'wrapping, so a day beyond the span would return a ', ...
-                    'plausible and wrong count instead of failing.'], ...
-                    first, epoch.day(first), ...
-                    span.originDay - span.maxDayOffset, ...
-                    span.originDay + span.maxDayOffset);
-            end
-            % round, not fix: sec came back from a division by 1e9 and is short
-            % of the integer by up to 0.0096 ns, which fix would truncate away.
-            value = int64(dayOffset)*span.nanosecondPerDay + ...
-                int64(round(epoch.sec*1e9)) - span.halfDayNanosecond;
+            value = localToGpsNanoseconds(epoch);
 
         case "datetime"
-            if any(epoch.sec >= secondsPerDay)
-                error('referenceSystem:epochTo:unrepresentableLeapSecond', ...
-                    ['datetime has no representation for an instant inside a ', ...
-                    'positive leap second; index %d holds %.6f s of day. Use ', ...
-                    'the "daySecond" format for such epochs.'], ...
-                    find(epoch.sec >= secondsPerDay, 1), ...
-                    epoch.sec(find(epoch.sec >= secondsPerDay, 1)));
-            end
-            % MJD 0 = 1858-11-17 00:00, by definition, formed in one place.
-            value = modifiedJulianDateOrigin() + days(epoch.day) + seconds(epoch.sec);
+            value = localToDatetime(epoch, secondsPerDay);
     end
+end
+
+% =========================== local functions ===========================
+
+function value = localToGpsWeek(epoch, constants)
+%LOCALTOGPSWEEK [week secondsOfWeek] of a GPS epoch, counted from MJD 44244.
+    if epoch.scale ~= "GPS"
+        error('referenceSystem:epochTo:wrongScale', ...
+            ['A GPS week number is defined for GPS time only; this ', ...
+            'epoch is %s. Convert with convertTimeScale first.'], ...
+            epoch.scale);
+    end
+    secondsPerDay = constants.secondsPerDay;
+    daysPerWeek = 7;
+    elapsedDay = epoch.day - constants.mjdGpsWeekZero;
+    week = floor(elapsedDay/daysPerWeek);
+    value = [week, (elapsedDay - week*daysPerWeek)*secondsPerDay + epoch.sec];
+end
+
+function value = localToGpsNanoseconds(epoch)
+%LOCALTOGPSNANOSECONDS int64 nanoseconds since 2000-01-01T12:00 GPS.
+%   Two guards, in this order. The day guard keeps every int64 operation
+%   below intmax, where MATLAB would saturate rather than wrap. The count
+%   guard then holds the result to the exact bounds gpsNanosecondsToEpoch
+%   accepts: an epoch in the last half nanosecond of the last day passes the
+%   day guard and rounds to one past upperNanosecond.
+    if epoch.scale ~= "GPS"
+        error('referenceSystem:epochTo:wrongScale', ...
+            ['A GPS nanosecond count is defined for GPS time only; ', ...
+            'this epoch is %s. Convert with convertTimeScale first.'], ...
+            epoch.scale);
+    end
+    span = gpsNanosecondSpan();
+    dayOffset = epoch.day - span.originDay;
+    outside = abs(dayOffset) > span.maxDayOffset;
+    if any(outside)
+        first = find(outside, 1);
+        error('referenceSystem:epochTo:outsideRepresentableSpan', ...
+            ['Index %d holds MJD %d, outside the representable span ', ...
+            'MJD %d to MJD %d. int64 arithmetic saturates rather than ', ...
+            'wrapping, so a day beyond the span would return a ', ...
+            'plausible and wrong count instead of failing.'], ...
+            first, epoch.day(first), ...
+            span.originDay - span.maxDayOffset, ...
+            span.originDay + span.maxDayOffset);
+    end
+    % round, not fix: sec came back from a division by 1e9 and is short
+    % of the integer by up to 0.0096 ns, which fix would truncate away.
+    value = int64(dayOffset)*span.nanosecondPerDay + ...
+        int64(round(epoch.sec*1e9)) - span.originNanosecondOfDay;
+
+    outside = value < span.lowerNanosecond | value > span.upperNanosecond;
+    if any(outside)
+        first = find(outside, 1);
+        error('referenceSystem:epochTo:outsideRepresentableSpan', ...
+            ['Index %d (MJD %d, %.12f s of day) rounds to %d ns, outside ', ...
+            'the representable span [%d, %d] ns that gpsNanosecondsToEpoch ', ...
+            'reads back.'], first, epoch.day(first), epoch.sec(first), ...
+            value(first), span.lowerNanosecond, span.upperNanosecond);
+    end
+end
+
+function value = localToDatetime(epoch, secondsPerDay)
+%LOCALTODATETIME Unzoned datetime of an epoch, refusing a leap-second instant.
+    if any(epoch.sec >= secondsPerDay)
+        error('referenceSystem:epochTo:unrepresentableLeapSecond', ...
+            ['datetime has no representation for an instant inside a ', ...
+            'positive leap second; index %d holds %.6f s of day. Use ', ...
+            'the "daySecond" format for such epochs.'], ...
+            find(epoch.sec >= secondsPerDay, 1), ...
+            epoch.sec(find(epoch.sec >= secondsPerDay, 1)));
+    end
+    % MJD 0 = 1858-11-17 00:00, by definition, formed in one place.
+    value = modifiedJulianDateOrigin() + days(epoch.day) + seconds(epoch.sec);
 end

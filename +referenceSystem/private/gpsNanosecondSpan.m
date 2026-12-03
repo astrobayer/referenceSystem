@@ -25,19 +25,23 @@ function span = gpsNanosecondSpan()
 %   .originSecond        1x1    double  s      Seconds of that day at the
 %                                              origin, 43200 = 12h.
 %   .nanosecondPerDay    1x1    int64   ns     86400e9, one day.
-%   .halfDayNanosecond   1x1    int64   ns     43200e9, the origin offset.
+%   .originNanosecondOfDay 1x1  int64   ns     43200e9, originSecond in ns: how
+%                                              far into its day the origin is.
 %   .maxDayOffset        1x1    double  d      Largest |day - originDay| that
 %                                              cannot overflow int64.
-%   .lowerNanosecond     1x1    int64   ns     Smallest representable count.
-%   .upperNanosecond     1x1    int64   ns     Largest representable count.
+%   .lowerNanosecond     1x1    int64   ns     Smallest representable count,
+%                                              0h of day originDay-maxDayOffset.
+%   .upperNanosecond     1x1    int64   ns     Largest representable count,
+%                                              the last ns of day
+%                                              originDay+maxDayOffset.
 %
 % METHOD
 %   THE ORIGIN IS 2000-01-01 12:00:00 GPS, not the GPS week epoch of 1980. It
 %   is the epoch the GRACE and GRACE-FO Level-1B products count their time
 %   tags from, and it is MJD 51544 + 43200 s, so it is the J2000.0 MJD of
-%   iersConstants read in the GPS scale. Both components are taken from
-%   iersConstants rather than written here, exactly as j2000SecondsToEpoch
-%   takes them, so the origin has one definition in the toolbox.
+%   iersConstants read in the GPS scale. Both components come from that
+%   constant through splitDecimalMjd, exactly as in j2000SecondsToEpoch, so
+%   the origin has one definition in the toolbox.
 %
 %   THE BOUND IS DERIVED, NOT CHOSEN. int64 arithmetic in MATLAB SATURATES at
 %   intmax rather than wrapping, so an overflow would return a plausible,
@@ -52,6 +56,13 @@ function span = gpsNanosecondSpan()
 %   origin need; without it the last representable day would be representable
 %   only until noon. The span is MJD -55206 to MJD 158294, that is
 %   1707-09-24 to 2292-04-09, which is 292 years either side of the origin.
+%
+%   BOTH DIRECTIONS ARE HELD TO THE SAME TWO COUNTS. gpsNanosecondsToEpoch
+%   refuses a count outside [lowerNanosecond, upperNanosecond], and epochTo
+%   refuses an epoch whose count would fall outside it, so whatever one of
+%   them accepts the other also accepts. A bound on the day number alone is
+%   not quite enough: an epoch in the last half nanosecond of the last day
+%   rounds to the first nanosecond of the next day, one past upperNanosecond.
 %
 % ACCURACY
 %   Exact. Every quantity is an integer that int64 or double represents
@@ -83,12 +94,11 @@ function span = gpsNanosecondSpan()
 % -------------------------------------------------------------------------
 
     constants = referenceSystem.iersConstants();
-    originDay = floor(constants.mjdJ2000);
-    originSecond = (constants.mjdJ2000 - originDay)*constants.secondsPerDay;
+    [originDay, originSecond] = splitDecimalMjd(constants.mjdJ2000);
 
     nanosecondPerSecond = int64(1000000000);
     nanosecondPerDay = int64(constants.secondsPerDay)*nanosecondPerSecond;
-    halfDayNanosecond = int64(originSecond)*nanosecondPerSecond;
+    originNanosecondOfDay = int64(originSecond)*nanosecondPerSecond;
 
     % Derived from intmax and nothing else; see METHOD for the subtracted day.
     maxDayOffset = double(idivide(intmax('int64'), nanosecondPerDay, 'floor')) - 1;
@@ -97,9 +107,9 @@ function span = gpsNanosecondSpan()
         'originDay', originDay, ...
         'originSecond', originSecond, ...
         'nanosecondPerDay', nanosecondPerDay, ...
-        'halfDayNanosecond', halfDayNanosecond, ...
+        'originNanosecondOfDay', originNanosecondOfDay, ...
         'maxDayOffset', maxDayOffset, ...
-        'lowerNanosecond', -int64(maxDayOffset)*nanosecondPerDay - halfDayNanosecond, ...
+        'lowerNanosecond', -int64(maxDayOffset)*nanosecondPerDay - originNanosecondOfDay, ...
         'upperNanosecond', int64(maxDayOffset)*nanosecondPerDay + ...
-            nanosecondPerDay - int64(1) - halfDayNanosecond);
+            nanosecondPerDay - int64(1) - originNanosecondOfDay);
 end

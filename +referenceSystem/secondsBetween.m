@@ -32,19 +32,26 @@ function interval = secondsBetween(fromEpoch, toEpoch)
 %   32.184 s error that no test of the result would reveal, so it is refused
 %   rather than computed. As in addSeconds, an interval that spans a leap
 %   second is refused on UTC and GLONASS, because the count of seconds of day
-%   between two such epochs is not the elapsed proper time.
+%   between two such epochs is not the elapsed proper time. An interval of any
+%   length that crosses no leap second is answered, on UTC as on any other
+%   scale.
 %
 % ACCURACY
-%   Exact to about 1.5e-11 s for intervals within a day and about 2e-9 s for
-%   intervals of a century, both set by the representation of the operands
-%   rather than by this function.
+%   Exact to about 1.5e-11 s for intervals within a day. A longer interval is
+%   returned as one double, and the resolution of that double is the limit:
+%   half a unit in the last place is 2.4e-7 s for an interval of a century
+%   (3.2e9 s). Both limits are set by the representation, not by this
+%   function.
 %
 % ERRORS
 %   referenceSystem:secondsBetween:scaleMismatch
 %   referenceSystem:secondsBetween:sizeMismatch
-%   referenceSystem:addSeconds:leapSecondCrossed  (raised on a leap-bearing
-%       scale; the check is delegated to addSeconds so that one implementation
-%       of it exists rather than two, and it therefore keeps that identifier)
+%   referenceSystem:addSeconds:leapSecondCrossed
+%       Raised on UTC or GLONASS. The rule is the one addSeconds applies, in
+%       one shared implementation, and it carries the addSeconds identifier.
+%   referenceSystem:leapSecondTable:gatewayMissing
+%       On UTC or GLONASS, when the MEX gateway is not built.
+%   The identifiers of normalizeEpoch, which validates both epochs on entry.
 %
 % REFERENCES
 %   IERS Conventions (2010), IERS Technical Note 36, Ch. 1.
@@ -97,12 +104,16 @@ function interval = secondsBetween(fromEpoch, toEpoch)
     if scaleInfo.isLeapBearing
         % One implementation of the leap-crossing rule, not two: advancing
         % fromEpoch by the interval just computed must reach toEpoch, and
-        % addSeconds refuses exactly the intervals for which that is untrue.
+        % rejectLeapCrossing refuses exactly the intervals for which that is
+        % untrue. It is called directly, not through addSeconds: addSeconds
+        % would also carry the advanced epoch, and on UTC that carry refuses
+        % any offset beyond one day, which is not a rule about intervals.
+        % The identifier stays the one addSeconds raises.
         anchor = fromEpoch;
         if isscalar(anchor.day) && numel(interval) > 1
             anchor.day = repmat(anchor.day, size(interval));
             anchor.sec = repmat(anchor.sec, size(interval));
         end
-        referenceSystem.addSeconds(anchor, interval);
+        rejectLeapCrossing(anchor, interval, 'addSeconds');
     end
 end

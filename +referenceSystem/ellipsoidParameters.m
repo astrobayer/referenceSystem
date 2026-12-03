@@ -105,16 +105,18 @@ function ellipsoidInfo = ellipsoidParameters(name)
     % coder.target is constant-folded, so the table branch is removed entirely
     % from generated code and only the named-ellipsoid path is compiled.
     if coder.target('MATLAB') && strcmp(name, "list")
-        ellipsoidInfo = buildEllipsoidTable();
+        ellipsoidInfo = localBuildEllipsoidTable();
         return
     end
 
-    ellipsoidInfo = namedEllipsoid(name);
+    ellipsoidInfo = localNamedEllipsoid(name);
 end
 
-function ellipsoidInfo = namedEllipsoid(name)
-%NAMEDELLIPSOID Defining pair of one ellipsoid and everything derived from it.
-%   Held separately from the main function so that buildEllipsoidTable can reach
+% =========================== local functions ===========================
+
+function ellipsoidInfo = localNamedEllipsoid(name)
+%LOCALNAMEDELLIPSOID Defining pair of one ellipsoid and everything derived from it.
+%   Held separately from the main function so that localBuildEllipsoidTable can reach
 %   it without calling the main function by name: inside a package file only
 %   file-local names and qualified names resolve (§C.5 rule 2).
 
@@ -158,9 +160,9 @@ function ellipsoidInfo = namedEllipsoid(name)
         'name', name);
 end
 
-function ellipsoidTable = buildEllipsoidTable()
-%BUILDELLIPSOIDTABLE Assemble the 'list' output from the named-ellipsoid path.
-%   The table is built from namedEllipsoid once per name, so the table and the
+function ellipsoidTable = localBuildEllipsoidTable()
+%LOCALBUILDELLIPSOIDTABLE Assemble the 'list' output from the named-ellipsoid path.
+%   The table is built from localNamedEllipsoid once per name, so the table and the
 %   struct can never disagree.
 
     names = ["WGS84", "GRS80", "Bessel1841", "Hayford1924", "Krassovsky1940"];
@@ -174,7 +176,7 @@ function ellipsoidTable = buildEllipsoidTable()
     n = zeros(nEllipsoid, 1);
 
     for k = 1:nEllipsoid
-        oneEllipsoid = namedEllipsoid(names(k));
+        oneEllipsoid = localNamedEllipsoid(names(k));
         a(k) = oneEllipsoid.a;
         b(k) = oneEllipsoid.b;
         f(k) = oneEllipsoid.f;

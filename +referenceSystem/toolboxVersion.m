@@ -13,15 +13,15 @@ function versionInfo = toolboxVersion()
 %   Name                     Size   Type     Units  Description
 %   ----                     ----   ----     -----  -----------
 %   versionInfo              1x1    struct   -      Fields listed below.
-%   .version                 1x1    string   -      Semantic version, release plus
-%                                                  patch, e.g. '2.3.0'.
-%   .release                 1x1    string   -      Major and minor only, '2.3'.
-%   .patch                   1x1    string   -      Patch component, e.g. '0'. A
-%                                                  SEMANTIC patch counter and
-%                                                  not a revision number (D132).
-%   .handoverRevision        1x1    string   -      Revision of the handover
-%                                                  these sources were written
-%                                                  at, e.g. '246'. Provenance,
+%   .version                 1x1    string   -      Semantic version
+%                                                  "MAJOR.MINOR.PATCH".
+%   .release                 1x1    string   -      "MAJOR.MINOR" only.
+%   .patch                   1x1    string   -      "PATCH" only. A SEMANTIC
+%                                                  patch counter and not a
+%                                                  revision number (D132).
+%   .handoverRevision        1x1    string   -      Minor part x of the handover
+%                                                  revision 1.x these sources
+%                                                  were written at. Provenance,
 %                                                  and no part of the version.
 %   .buildDate               1x1    string   -      Source revision date, ISO 8601.
 %   .sofaRelease             1x1    string   -      Bundled IAU SOFA release, '20231011'.
