@@ -46,9 +46,11 @@ function spherical = cartesianToSpherical(cartesian, options)
 %   in a body-fixed frame of any body and needs no planetary variant.
 %
 % ACCURACY
-%   Exact to machine precision. Round trip through sphericalToCartesian
-%   reproduces the position to 2.4e-16 relative over radii from 1 m to
-%   1e12 m.
+%   The latitude is formed with atan2 from z and the distance to the polar
+%   axis, so it is exact to a few ulp everywhere, including next to the axis,
+%   where asin(z/r) would lose the offset (a test holds 0.01 m to 10 km from
+%   the axis at 6400 km). Round trip through sphericalToCartesian reproduces
+%   the position to 2.4e-16 relative over radii from 1 m to 1e12 m.
 %
 %   At the geocentre, radius 0, the latitude is NaN and the longitude 0. This is
 %   undefined but valid rather than an error, since the origin is a legitimate
@@ -92,7 +94,13 @@ function spherical = cartesianToSpherical(cartesian, options)
     end
 
     radius = sqrt(sum(cartesian.^2, 2));
-    latitude = asin(cartesian(:, 3)./radius);
+    % atan2, NOT asin(z/r): near the polar axis z/r rounds to 1 and asin
+    % magnifies that rounding by 1/sqrt(1 - (z/r)^2); 0.05 m from the axis the
+    % whole offset was lost (fixed in 7.0.2). atan2 keeps the horizontal
+    % distance as it is. It gives 0 at the origin, where the latitude does not
+    % exist, so NaN is set there explicitly.
+    latitude = atan2(cartesian(:, 3), hypot(cartesian(:, 1), cartesian(:, 2)));
+    latitude(radius == 0) = NaN;
     longitude = atan2(cartesian(:, 2), cartesian(:, 1));
 
     if strcmp(options.AngleUnit, "deg")

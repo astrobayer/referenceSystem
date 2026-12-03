@@ -59,7 +59,10 @@ function azimuthElevationRange = enuToAzimuthElevation(enu, options)
 %   AT THE ZENITH the azimuth is determined by e and n at the level of the
 %   rounding of the input; a target 1 mm from the vertical at 1000 km range has
 %   its azimuth defined to about 1e-9 rad, and one exactly overhead has no
-%   azimuth at all and gets 0. The elevation stays exact throughout.
+%   azimuth at all and gets 0. The elevation stays exact to a few ulp
+%   throughout, the zenith included: it is formed with atan2 from u and the
+%   horizontal distance, not with asin(u/r), which lost up to 1.35e-8 rad
+%   within 1e-3 rad of the zenith before 7.0.2.
 %
 % ERRORS
 %   referenceSystem:enuToAzimuthElevation:wrongPointSize
@@ -99,7 +102,12 @@ function azimuthElevationRange = enuToAzimuthElevation(enu, options)
 
     slantRange = sqrt(sum(enu.^2, 2));
     azimuth = mod(atan2(enu(:, 1), enu(:, 2)), 2*pi);
-    elevation = asin(enu(:, 3)./slantRange);
+    % atan2, NOT asin(u/r): next to the zenith u/r rounds to 1 and asin
+    % magnifies that rounding by 1/sqrt(1 - (u/r)^2), up to 1.35e-8 rad at
+    % 1000 km (fixed in 7.0.2). atan2 gives 0 at zero range, where no
+    % direction exists, so NaN is set there explicitly.
+    elevation = atan2(enu(:, 3), hypot(enu(:, 1), enu(:, 2)));
+    elevation(slantRange == 0) = NaN;
 
     if strcmp(options.AngleUnit, "deg")
         azimuth = rad2deg(azimuth);

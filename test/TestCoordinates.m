@@ -533,6 +533,47 @@ classdef TestCoordinates < matlab.unittest.TestCase
             testCase.verifyEqual(undulation, expected, 'AbsTol', 1e-10);
         end
 
+
+        function cartesianToSpherical_precision_latitudeHoldsNextToThePolarAxis(testCase)
+            % Points d from the polar axis at z = 6.4e6 m, d from 0.01 m to
+            % 10 km. Oracle: the colatitude atan(d/z) by its series
+            % c - c^3/3 + c^5/5 (c = d/z <= 1.6e-3; the next term is below
+            % 1e-23 rad), built without atan2. 7.0.1 used asin(z/r), which
+            % rounds z/r to 1 next to the axis: 7.81e-9 rad at d = 0.05 m and
+            % the round trip lost the whole 5 cm. AbsTol 4 ulp of pi/2 on the
+            % latitude; 1e-8 m on the round trip (r*eps(pi/2) is 1.4e-9 m).
+            z = 6.4e6;
+            d = logspace(-2, 4, 61).';
+            c = d/z;
+            oracle = pi/2 - (c - c.^3/3 + c.^5/5);
+            points = [d, zeros(size(d)), repmat(z, size(d))];
+            spherical = referenceSystem.cartesianToSpherical(points);
+            testCase.verifyEqual(spherical(:, 1), oracle, 'AbsTol', 4*eps(pi/2));
+
+            back = referenceSystem.sphericalToCartesian(spherical);
+            testCase.verifyLessThan(max(vecnorm(back - points, 2, 2)), 1e-8);
+
+            south = referenceSystem.cartesianToSpherical([0.05 0 -z]);
+            testCase.verifyEqual(south(1), -pi/2 + 0.05/z, 'AbsTol', 4*eps(pi/2));
+        end
+
+        function enuToAzimuthElevation_precision_elevationHoldsNextToTheZenith(testCase)
+            % Targets 1e-9 to 1e-3 rad off the zenith at 1000 km, plus the
+            % 5 mm offset at which 7.0.1 lost 5.0e-9 rad (asin(u/r) with u/r
+            % rounded to 1; worst 1.35e-8 rad over this span). Oracle: the
+            % zenith distance atan(h/u) by its series, built without atan2;
+            % AbsTol 4 ulp of pi/2.
+            u = 1e6;
+            h = [0.005; u*logspace(-9, -3, 61).'];
+            c = h/u;
+            oracle = pi/2 - (c - c.^3/3 + c.^5/5);
+            enu = [zeros(size(h)), h, repmat(u, size(h))];
+            ael = referenceSystem.enuToAzimuthElevation(enu);
+            testCase.verifyEqual(ael(:, 2), oracle, 'AbsTol', 4*eps(pi/2));
+
+            back = referenceSystem.azimuthElevationToEnu(ael);
+            testCase.verifyLessThan(max(vecnorm(back - enu, 2, 2)), 3.7e-10*u);
+        end
     end
 
     methods (Test, TestTags = {'diagnostics'})
