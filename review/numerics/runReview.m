@@ -50,6 +50,17 @@ function stage_baseline(root, out)
     T = table(string({r.Name}).', [r.Passed].', [r.Failed].', [r.Incomplete].', [r.Duration].', ...
         'VariableNames', ["Name" "Passed" "Failed" "Incomplete" "Duration"]);
     writetable(T, fullfile(out, 'baseline.csv'));
+    % Coverage summary to the log (artifacts are not reachable from the review session).
+    x = fileread(fullfile(out, 'coverage.xml'));
+    tok = regexp(x, '<class[^>]*filename="([^"]*)"[^>]*line-rate="([^"]*)"', 'tokens');
+    if isempty(tok)
+        tok = regexp(x, '<class[^>]*line-rate="([^"]*)"[^>]*filename="([^"]*)"', 'tokens');
+        tok = cellfun(@(c) c([2 1]), tok, 'UniformOutput', false);
+    end
+    fprintf('COVERAGE overall line-rate %s\n', char(regexp(x, '<coverage[^>]*line-rate="([^"]*)"', 'tokens', 'once')));
+    for k = 1:numel(tok)
+        fprintf('COVERAGE %s %s\n', tok{k}{2}, tok{k}{1});
+    end
 end
 
 function stage_checkcode(root, out)
@@ -57,9 +68,10 @@ function stage_checkcode(root, out)
     fid = fopen(fullfile(out, 'checkcode.txt'), 'w'); c = onCleanup(@() fclose(fid));
     for k = 1:numel(files)
         f = fullfile(files(k).folder, files(k).name);
-        info = checkcode(f, '-cyc', '-struct');
+        info = checkcode(f, '-cyc', '-id', '-struct');
         for j = 1:numel(info)
             fprintf(fid, '%s\t%d\t%s\t%s\n', files(k).name, info(j).line, info(j).id, info(j).message);
+            fprintf('CHECKCODE %s\t%d\t%s\t%s\n', files(k).name, info(j).line, info(j).id, info(j).message);
         end
     end
 end
