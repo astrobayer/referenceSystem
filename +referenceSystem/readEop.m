@@ -507,16 +507,21 @@ function [column, rowsRead] = localReadFixedWidth(file, entry, bulletin)
     for k = 1:numel(name)
         span = entry.index.(name(k));
         if bulletin == "B" && name(k) ~= "mjd"
-            % The date columns are shared; until 7.2.0 the MJD was skipped
-            % here too, every row failed the completeness test and Bulletin B
-            % came back empty (found by the R-032 test).
             % Bulletin B publishes xp, yp, UT1-UTC, dX and dY, and nothing
             % else. LOD and every formal error are left NaN rather than
             % filled from the Bulletin A columns beside them: quietly
             % blending two solutions into one struct is exactly the kind of
             % invisible mixture this toolbox exists to refuse.
-            if isfield(entry.index, "bulletinB" + name(k))
-                span = entry.index.("bulletinB" + name(k));
+            %
+            % UNTIL 7.2.0 BULLETIN B CAME BACK EMPTY. The registry names its
+            % spans bulletinBXp, bulletinBDut1, ..., and the lookup built
+            % bulletinBxp: isfield is case-sensitive, nothing matched, and
+            % the MJD was skipped with the rest, so every row failed the
+            % completeness test (found by the R-032 test).
+            spanName = "bulletinB" + upper(extractBefore(name(k), 2)) + ...
+                extractAfter(name(k), 1);
+            if isfield(entry.index, spanName)
+                span = entry.index.(spanName);
             else
                 continue
             end
