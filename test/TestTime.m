@@ -1,12 +1,12 @@
 classdef TestTime < matlab.unittest.TestCase
 %TESTTIME Layer L0 test suite — time, constants and the toolbox metadata.
 %
-%   Covers the P0 deliverables toolboxVersion, iersConstants and
-%   ellipsoidParameters. The epoch type, leap seconds, time-scale conversion and
-%   the fundamental arguments are added to this class by P1 to P4 and P24.
+%   Covers toolboxVersion, iersConstants and ellipsoidParameters, then the
+%   epoch type, leap seconds, time-scale conversion and the fundamental
+%   arguments.
 %
 %   The class lives outside +referenceSystem and calls referenceSystem.*
-%   explicitly, as required by handover section C.5 rule 4. It must never
+%   explicitly. It must never
 %   import referenceSystem.*: an import would hide a function accidentally left
 %   out of the namespace, which is exactly what these tests exist to catch.
 %
@@ -41,7 +41,8 @@ classdef TestTime < matlab.unittest.TestCase
                 testCase.verifySize(value, [1 1]);
             end
 
-            % NO VERSION LITERAL IS ASSERTED HERE, AND THAT SURVIVED D132.
+            % NO VERSION LITERAL IS ASSERTED HERE, AND THAT SURVIVED THE SPLIT
+            % OF THE REVISION INTO ITS OWN FIELD.
             % A literal that must be edited in step with the thing it checks
             % is not a check. What is asserted is the COMPOSITION - that
             % version is major.minor.patch - which holds for every release
@@ -56,7 +57,7 @@ classdef TestTime < matlab.unittest.TestCase
             testCase.verifyEqual(versionInfo.sofaRelease, "20231011");
             testCase.verifyEqual(versionInfo.iersConventions, "2010");
 
-            % D103: BOTH TAG LINES MUST FIT THE SECTION C.1 COLUMN LIMIT WITH
+            % BOTH TAG LINES MUST FIT THE 100-COLUMN LIMIT WITH
             % THE COMMENT PREFIX ON THEM, and that is the property the split
             % exists to satisfy - not the split itself, which is only how it
             % was satisfied. Asserting the limit rather than the wording means
@@ -73,14 +74,14 @@ classdef TestTime < matlab.unittest.TestCase
         end
 
         function toolboxVersion_contract_handoverRevisionMatchesTheLog(testCase)
-            % DECISION D132, ENFORCED RATHER THAN CONVENTIONAL. handoverRevision
+            % THE REVISION FIELD, ENFORCED RATHER THAN CONVENTIONAL. handoverRevision
             % IS the revision number at the top of the log: these sources are
             % the state of the toolbox at revision 1.N. That ties an archived
             % copy to the entry that explains it, which dates cannot do - two
             % revisions on one day are ordinary here.
             %
-            % UNTIL 2.3.0 THIS WAS THE PATCH COMPONENT (D107), and the point
-            % of D132 is that it no longer has to be: the provenance is kept
+            % UNTIL 2.3.0 THIS WAS THE PATCH COMPONENT, and the point of the
+            % split is that it no longer has to be: the provenance is kept
             % and the version is free to mean what VERSIONING.md says it
             % means. The instrument did not weaken, it moved one field.
             %
@@ -103,8 +104,8 @@ classdef TestTime < matlab.unittest.TestCase
             testCase.assertNotEmpty(token, ...
                 'The handover revision log has no parseable "| 1.x |" row.');
 
-            % READ AS A FIELD, NEVER PARSED OUT OF anything. That is O30's
-            % rule and the reason toolboxVersion exposes the components.
+            % READ AS A FIELD, NEVER PARSED OUT OF anything. That is the
+            % project's rule and the reason toolboxVersion exposes the components.
             versionInfo = referenceSystem.toolboxVersion();
 
             % token{1}, NOT token(1): with 'once' the tokens come back as a
@@ -121,7 +122,7 @@ classdef TestTime < matlab.unittest.TestCase
         end
 
         function toolboxVersion_contract_thePatchIsNotTheRevision(testCase)
-            % D132 IS A CLAIM THAT TWO NUMBERS ARE INDEPENDENT, AND AN
+            % THE SPLIT IS A CLAIM THAT TWO NUMBERS ARE INDEPENDENT, AND AN
             % INDEPENDENCE CLAIM NEEDS ITS OWN INSTRUMENT. Without this, a
             % future edit that quietly put the revision back into the patch
             % would pass everything above: the composition test would hold,
@@ -242,7 +243,7 @@ classdef TestTime < matlab.unittest.TestCase
     methods (Test, TestTags = {'reference'})
 
         function iersConstants_reference_tableOneOneValuesAndTheDerivedMoon(testCase)
-            % The six values added for P21b, against IERS Conventions (2010)
+            % The six values added for the barycentric frame, against IERS Conventions (2010)
             % Table 1.1 rather than against each other. gmMoon is DERIVED from
             % the ratio and gmEarth, so it is checked as a derivation and not
             % as a seventh literal - a second copy is what would drift.
@@ -371,7 +372,7 @@ classdef TestTime < matlab.unittest.TestCase
             % mjdTt1977 must be mjdTai1977 advanced by exactly TT-TAI. AbsTol is
             % one unit in the last place of a day number near 43144 (7.3e-12 d),
             % which bounds the loss of resolution in an unsplit day number and is
-            % the quantitative reason the epoch type of P1 carries day and second
+            % the quantitative reason the epoch type carries day and second
             % separately.
             constants = referenceSystem.iersConstants();
 
@@ -421,8 +422,8 @@ classdef TestTime < matlab.unittest.TestCase
 
 
     % =====================================================================
-    % Session S1 — the epoch type, leap seconds, time scales and the
-    % fundamental arguments (prompts P1, P3, P4 and P24).
+    % The epoch type, leap seconds, time scales and the fundamental
+    % arguments.
     %
     % Every test that needs the compiled gateway assumes it rather than
     % requiring it, so an unbuilt toolbox reports those tests as filtered
@@ -432,7 +433,7 @@ classdef TestTime < matlab.unittest.TestCase
     methods (Test, TestTags = {'contract'})
 
         function iersConstants_contract_theCacheIsNotReachableByACaller(testCase)
-            % PROMPT P28. The struct is now built once per session and cached.
+            % The struct is now built once per session and cached.
             % The hazard a cache introduces is not staleness - the values are
             % literals of this source and MATLAB discards a persistent when its
             % own file changes - but ALIASING: if a caller could reach the
@@ -458,7 +459,7 @@ classdef TestTime < matlab.unittest.TestCase
         end
 
         function iersConstants_contract_repeatedCallsAreBitIdentical(testCase)
-            % PROMPT P28. Three calls, because section D.1 fixes the minimum at
+            % Three calls, because the test guidelines fix the minimum at
             % three and because the first populates the cache while the second
             % and third read it - so a cache that returns something different
             % from what it stored fails here and nowhere else.
@@ -467,18 +468,18 @@ classdef TestTime < matlab.unittest.TestCase
             third = referenceSystem.iersConstants();
 
             % AbsTol 0 is exact: same literals, no arithmetic, no BLAS call, so
-            % obligation O13 does not apply and bit-identity is the claim.
+            % bit-identity is the claim.
             testCase.verifyEqual(second, first, 'AbsTol', 0);
             testCase.verifyEqual(third, first, 'AbsTol', 0);
         end
 
         function timeScale_contract_theRegistryIsNotReachableByACaller(testCase)
-            % PROMPT P28. The timeScale cache was reverted at rev. 1.84 after
+            % The timeScale cache was reverted after
             % the profile showed it made the function slower, so there is no
             % longer state for a caller to corrupt. THE TEST STAYS ANYWAY: it
             % asserts that the list branch hands back a table the caller owns,
             % which is the property that would have to hold if anyone ever
-            % caches the registry again - and rev. 1.81 shows someone will.
+            % caches the registry again - and history shows someone will.
             listing = referenceSystem.timeScale("list");
             listing.name(1) = "CORRUPTED";
             listing.isUniform(6) = true;                % UTC is not uniform
@@ -504,7 +505,7 @@ classdef TestTime < matlab.unittest.TestCase
             testCase.verifyTrue(referenceSystem.timeScale("UTC").isLeapBearing);
             testCase.verifyTrue(referenceSystem.timeScale("GLONASS").isLeapBearing);
 
-            % Decision D10 and principle 12: the v1 aliases are gone, not
+            % The v1 aliases are gone, not
             % silently accepted, so a call site names exactly one scale.
             for alias = ["GAL", "BEIDOU", "GLONASST"]
                 testCase.verifyError(@() referenceSystem.timeScale(alias), ...
@@ -588,7 +589,7 @@ classdef TestTime < matlab.unittest.TestCase
         end
 
         function epochConstructors_contract_areUnambiguousAboutShape(testCase)
-            % Finding M-1: v1 guessed whether a 1x2 input was two epochs or one
+            % v1 guessed whether a 1x2 input was two epochs or one
             % day-plus-seconds pair. Under this design the function name fixes
             % it, and the two readings are both reachable and different.
             twoEpochs = referenceSystem.mjdToEpoch([60310 43200], "TT");
@@ -729,9 +730,9 @@ classdef TestTime < matlab.unittest.TestCase
         end
 
         function convertTimeScale_contract_warnsWhenDut1IsDefaultedForUt1(testCase)
-            % Decision D113 (rev. 1.184). Delta UT1 reaches +/-0.9 s, which is
+            % Delta UT1 reaches +/-0.9 s, which is
             % about 13.5 arcseconds of Earth rotation, and a UT1 conversion that took
-            % it as zero silently was D67's forbidden shape: a consequential
+            % it as zero silently was a forbidden shape: a consequential
             % physical choice defaulted with no sign in the result. The rule:
             % an OMISSION warns and proceeds with zero, an EXPLICIT zero is a
             % decision and passes silently, and the values are identical, so
@@ -745,7 +746,7 @@ classdef TestTime < matlab.unittest.TestCase
             epoch = referenceSystem.daySecondToEpoch([60310 43200], "UTC");
 
             % verifyWarning FORWARDS the function's outputs - unlike
-            % verifyError, whose rev. 1.143 lesson does not transfer: there
+            % verifyError, whose earlier lesson does not transfer: there
             % the function threw and had no outputs, here it completes and
             % they propagate. Documented under verifyWarning's own signature
             % [output1, ...] = verifyWarning(___).
@@ -831,7 +832,7 @@ classdef TestTime < matlab.unittest.TestCase
         function fundamentalArguments_contract_isTtOnly(testCase)
             testCase.assumeTrue(referenceSystem.mexInfo().built, ...
                 'The MEX gateway is not built.');
-            % Seam contract S1 item 5: a silent conversion here is how a tidal
+            % A silent conversion here is how a tidal
             % model ends up driven by the wrong time scale.
             utc = referenceSystem.daySecondToEpoch([54465 0], "UTC");
             testCase.verifyError(@() referenceSystem.fundamentalArguments(utc), ...
@@ -912,8 +913,8 @@ classdef TestTime < matlab.unittest.TestCase
         function convertTimeScale_reference_tdbAgreesWithTheAlmanac(testCase)
             testCase.assumeTrue(referenceSystem.mexInfo().built, ...
                 'The MEX gateway is not built.');
-            % Finding C-1. The independent literal is the Astronomical Almanac
-            % three-term approximation of TDB - TT, evaluated here from the
+            % v1 had a corrupted TDB - TT series. The independent literal is the
+            % Astronomical Almanac three-term approximation of TDB - TT, evaluated here from the
             % published formula. AbsTol 3e-5 s bounds the truncation of that
             % approximation itself, which is measured at below 1e-5 s over these
             % epochs. It is deliberately far tighter than the error of the
@@ -939,7 +940,7 @@ classdef TestTime < matlab.unittest.TestCase
                 'The MEX gateway is not built.');
             % IERS Conventions (2010) software FUNDARG.F, published test case at
             % T = 0.07995893223819302 centuries, that is TT MJD 54465. This is
-            % also the decision D27 agreement measurement between the SOFA
+            % also the agreement measurement between the SOFA
             % arguments used publicly and the ported IERS routines used inside
             % the tidal models: AbsTol 1e-12 rad, achieved better than 1e-13.
             fa = referenceSystem.fundamentalArguments( ...
@@ -970,7 +971,7 @@ classdef TestTime < matlab.unittest.TestCase
             testCase.verifyEqual(fa.lSa, 5.371574539440827046, 'AbsTol', 1e-12);
             testCase.verifyEqual(fa.lU, 5.180636450180413523, 'AbsTol', 1e-12);
             testCase.verifyEqual(fa.lNe, 2.079343830860413523, 'AbsTol', 1e-12);
-            % Decision D52: pA is secular and is returned unwrapped, so it keeps
+            % pA is secular and is returned unwrapped, so it keeps
             % the published sign and magnitude rather than a value near 2*pi.
             testCase.verifyEqual(fa.pA, 0.1950884762240000000e-1, 'AbsTol', 1e-12);
         end
@@ -980,22 +981,22 @@ classdef TestTime < matlab.unittest.TestCase
     methods (Test, TestTags = {'reference'})
 
         function fundamentalArguments_reference_agreesWithPortedFundarg(testCase)
-            % Seam contract S1 item 6 and decision D27. The toolbox keeps two
+            % The toolbox keeps two
             % implementations of these arguments on purpose: SOFA iauFa*03,
             % which this function exposes publicly, and the ported IERS FUNDARG
             % held byte-intact inside the tidal routines so that their own
             % published validation still stands. The duplication is answered by
             % measuring the agreement rather than by unifying the code.
             %
-            % The ported routines arrive with P7, in mex/iers/. Until they do
+            % The ported routines live with the tidal models, in mex/iers/. Until they do
             % this test is filtered, not omitted: it is written now so that it
             % starts running by itself the moment they land, and the assumption
             % below states exactly what is missing.
             % The comparison itself belongs in C, where both implementations
-            % live: P7 adds a standalone test that evaluates the ported FUNDARG
+            % live: a standalone C test evaluates the ported FUNDARG
             % over 1960 to 2100 and writes its values to the fixture read here.
             % No gateway command exposes FUNDARG, and none should - it is an
-            % internal detail of a closed, validated unit (decision D27).
+            % internal detail of a closed, validated unit.
             fixtureFile = fullfile(testCase.toolboxRoot(), 'test', 'fixtures', ...
                 'fundargIers.csv');
             testCase.assumeTrue(isfile(fixtureFile), ...
@@ -1007,8 +1008,8 @@ classdef TestTime < matlab.unittest.TestCase
 
             % Columns: day, sec, L, LP, F, D, OM, as written by the C test.
             %
-            % Tolerance, MEASURED in S2 over the whole 1960 to 2100 sweep and
-            % not the single epoch S1 checked: l, F and Omega agree bit for
+            % Tolerance, MEASURED over the whole 1960 to 2100 sweep and
+            % not at a single epoch: l, F and Omega agree bit for
             % bit, while lPrime and D differ by up to 9.8e-12 rad, that is 2.0
             % microarcseconds. The cause is two truncated digits in the
             % supplied FUNDARG.F, isolated in test/c/testIersModels.c. 2e-11 is
@@ -1128,8 +1129,9 @@ classdef TestTime < matlab.unittest.TestCase
         function convertTimeScale_precision_leapSecondRoundTrip(testCase)
             testCase.assumeTrue(referenceSystem.mexInfo().built, ...
                 'The MEX gateway is not built.');
-            % Finding C-3, the regression case. UTC to TAI to UTC across
-            % 2016-12-31T23:59:60 must be the exact identity, with no tolerance:
+            % v1 could not represent a leap second; this is the regression case.
+            % UTC to TAI to UTC across 2016-12-31T23:59:60 must be the exact
+            % identity, with no tolerance:
             % the arithmetic is integer seconds on an unchanged day number and
             % anything less than exact means the leap second was mishandled.
             utc = referenceSystem.daySecondToEpoch( ...
@@ -1146,7 +1148,7 @@ classdef TestTime < matlab.unittest.TestCase
             % inserted second and is 1.0 s of TAI, not 0.5. Asserting the true
             % spacing is what makes this a leap-second test rather than a
             % uniform-scale one; an earlier draft expected 0.5 throughout and
-            % was wrong exactly where the leap second lives (rev. 1.37).
+            % was wrong exactly where the leap second lives.
             taiLinear = tai.day*86400 + tai.sec;
             testCase.verifyEqual(diff(taiLinear), [0.5; 0.5; 1.0], 'AbsTol', 1e-9);
         end
@@ -1176,7 +1178,7 @@ classdef TestTime < matlab.unittest.TestCase
         function convertTimeScale_precision_everyScaleRoundTripsAtALeapSecond(testCase)
             testCase.assumeTrue(referenceSystem.mexInfo().built, ...
                 'The MEX gateway is not built.');
-            % L-022, 7.2.0. The every-scale round trip above runs at one
+            % 7.2.0. The every-scale round trip above runs at one
             % mid-day epoch, where no carry and no leap second is reached.
             % Here UTC starts on both sides of and inside the inserted second
             % of 2016-12-31, and in the last microsecond of the day before and
@@ -1334,7 +1336,7 @@ classdef TestTime < matlab.unittest.TestCase
                     name + " is not continuous across the wrap.");
             end
 
-            % Decision D52: pA is not wrapped, and is negative before J2000.0.
+            % pA is not wrapped, and is negative before J2000.0.
             early = referenceSystem.fundamentalArguments( ...
                 referenceSystem.daySecondToEpoch([40000 0], "TT"));
             testCase.verifyLessThan(early.pA, 0, ...
@@ -1381,7 +1383,7 @@ classdef TestTime < matlab.unittest.TestCase
     methods (Test, TestTags = {'diagnostics'})
 
         function convertTimeScale_diagnostics_taiToUtcBeyondTheTableWarns(testCase)
-            % R-017 (7.2.0): TAI, TT or GPS -> UTC beyond the leap-second
+            % 7.2.0: TAI, TT or GPS -> UTC beyond the leap-second
             % table's coverage raised no dubiousYear warning, while UTC -> TAI
             % did, and the accuracy page says every epoch past the coverage
             % raises it. Both directions now warn.
@@ -1407,7 +1409,7 @@ classdef TestTime < matlab.unittest.TestCase
             consumeWarning = onCleanup(@() lastwarn('', ''));
             testCase.assumeTrue(referenceSystem.mexInfo().built, ...
                 'The MEX gateway is not built.');
-            % Section C.6 rule 2. The bundled SOFA release flags every year more
+            % One warning per call. The bundled SOFA release flags every year more
             % than five beyond its own, so epochs past the coverage end raise the
             % dubious-year warning - once per call, not once per epoch.
             epochCount = 10000;
@@ -1421,7 +1423,7 @@ classdef TestTime < matlab.unittest.TestCase
 
             % Aggregation is the property under test, not the mere presence of a
             % warning: the single message must account for all N epochs, which is
-            % what section C.6 rule 2 asks for and what a per-epoch warning could
+            % what the diagnostic policy asks for and what a per-epoch warning could
             % not do.
             lastwarn('');
             previousState = warning('off', 'referenceSystem:leapSecondTable:dubiousYear');
@@ -1435,7 +1437,7 @@ classdef TestTime < matlab.unittest.TestCase
         end
 
         function convertTimeScale_diagnostics_returnsNoStatus(testCase)
-            % Decision D3: no public function in this toolbox returns a numeric
+            % No public function in this toolbox returns a numeric
             % status. A second output must not exist at all.
             epoch = referenceSystem.daySecondToEpoch([60310 0], "TAI");
             testCase.verifyError( ...
@@ -1446,7 +1448,7 @@ classdef TestTime < matlab.unittest.TestCase
         function leapSecondTable_diagnostics_overrideReachesEveryConsumer(testCase)
             testCase.assumeTrue(referenceSystem.mexInfo().built, ...
                 'The MEX gateway is not built.');
-            % Seam contract S1 item 2: leapSecondTable is the single authority, so a
+            % leapSecondTable is the single authority, so a
             % table installed through the documented override must be observed by
             % convertTimeScale and by normalizeEpoch as well, not only by
             % leapSecondTable itself.
@@ -1486,7 +1488,7 @@ classdef TestTime < matlab.unittest.TestCase
         function leapSecondTable_contract_derivedColumnsFollowTheActiveTable(testCase)
             testCase.assumeTrue(referenceSystem.mexInfo().built, ...
                 'The MEX gateway is not built.');
-            % PROMPT P28b, rev. 1.122. deltaAt no longer reads the timetable;
+            % deltaAt no longer reads the timetable;
             % it reads columns derived when the active table was installed. The
             % hazard a derived cache introduces is staleness on the ONE event
             % that changes the table, and there are exactly two such events.
@@ -1577,7 +1579,7 @@ classdef TestTime < matlab.unittest.TestCase
         function convertTimeScale_contract_everyScaleLabelIsTheCanonicalName(testCase)
             testCase.assumeTrue(referenceSystem.mexInfo().built, ...
                 'The MEX gateway is not built.');
-            % PROMPT P28b-2, decision D88. localShift no longer routes its
+            % localShift no longer routes its
             % output through normalizeEpoch, so the scale label it writes is the
             % LITERAL from the switch rather than a name the registry returned.
             % That is 2.84 us saved per call and one new way to be wrong: a typo
@@ -1595,15 +1597,15 @@ classdef TestTime < matlab.unittest.TestCase
 
             for k = 1:numel(scaleName)
                 target = scaleName(k);
-                % 'Dut1', 0 is EXPLICIT since D113 (rev. 1.185): the loop
+                % 'Dut1', 0 is EXPLICIT: the loop
                 % is data-driven and reaches UT1, where an omitted value now
                 % warns. This test checks LABELS, not physics - the value of
                 % UT1 - UTC cannot change what epochOut.scale says - so zero
                 % is the right deliberate choice, and for every other scale
-                % the option is validated and unused. Run 78 flagged this
+                % the option is validated and unused. One run flagged this
                 % method as the suite's one warned test; a literal grep had
                 % swept the blast radius and cannot see a loop over
-                % timeScale("list") (obligation O34).
+                % timeScale("list").
                 forward = referenceSystem.convertTimeScale(utc, target, ...
                     'Dut1', 0);
                 testCase.verifyEqual(forward.scale, target, ...
@@ -1624,7 +1626,7 @@ classdef TestTime < matlab.unittest.TestCase
         function normalizeEpoch_contract_theCarryIsSharedNotCopied(testCase)
             testCase.assumeTrue(referenceSystem.mexInfo().built, ...
                 'The MEX gateway is not built.');
-            % D88 puts the carry in one place and lets two callers reach it, one
+            % The design puts the carry in one place and lets two callers reach it, one
             % validating and one not. The property that matters is that they
             % cannot diverge: for an epoch already canonical apart from its
             % seconds, the validating path and the internal path must produce
@@ -1666,7 +1668,7 @@ classdef TestTime < matlab.unittest.TestCase
         function leapSecondTable_contract_derivedColumnsAreNotReachableByACaller(testCase)
             testCase.assumeTrue(referenceSystem.mexInfo().built, ...
                 'The MEX gateway is not built.');
-            % The aliasing hazard, asserted the way prompt P28 asserted it for
+            % The aliasing hazard, asserted the way it was asserted for
             % iersConstants and timeScale. MATLAB copy-on-write means a caller
             % cannot reach the persistent through the timetable "list" hands
             % back - but that is a language semantic rather than something this
@@ -1696,25 +1698,25 @@ classdef TestTime < matlab.unittest.TestCase
         function fundamentalArguments_speed_singleEpochAndArc(testCase)
             testCase.assumeTrue(referenceSystem.mexInfo().built, ...
                 'The MEX gateway is not built.');
-            % P24 sets the target on the arithmetic: below 2 us per epoch,
+            % The specification sets the target on the arithmetic: below 2 us per epoch,
             % which is a batch property and is asserted on the arc below. A
             % single MATLAB call cannot meet it, and it was never meant to:
             % measured on R2026a the one-epoch call is about 1.4 ms, of which
             % the arithmetic is far under 1 us and the rest is the fixed cost
             % of one MATLAB-to-MEX round trip plus the arguments block, the
-            % normalizeEpoch entry and the struct assembly. Handover section
-            % B.9 states this cost explicitly and states the fix for a hot loop
-            % is the C API of P19, not a faster single call. The N=1 row is
+            % normalizeEpoch entry and the struct assembly. The design states
+            % this cost explicitly and states the fix for a hot loop is the C
+            % API, not a faster single call. The N=1 row is
             % therefore benchmarked against a call-overhead target so that it
             % reports OK when the overhead is normal and SLOW only when
             % something has made a single call pathologically slow; the useful
             % per-epoch figure is the arc row.
             %
-            % BOTH REPORT TARGETS RE-DERIVED AT REV. 1.250 FROM THE SLOWEST OF
+            % BOTH REPORT TARGETS RE-DERIVED FROM THE SLOWEST OF
             % THREE MEASURED MEDIANS, 0.000571 s and 0.007220 s, giving
             % 0.0012 s and 0.015 s - see the class help of TestPerformance for
             % the runs and the rule. THE HARD ASSERTION BELOW IS DELIBERATELY
-            % NOT MOVED WITH THEM: it is five times P24's published 2 us per
+            % NOT MOVED WITH THEM: it is five times the published 2 us per
             % epoch, which is a contract this toolbox owes its callers and not
             % a property of this runner. The report target is the regression
             % detector; the specification is the floor, and they are allowed
@@ -1801,7 +1803,7 @@ classdef TestTime < matlab.unittest.TestCase
             % The same published instant reached through the calendar rather
             % than through a count of seconds. Two constructors agreeing on one
             % published epoch is what makes either of them trustworthy; agreeing
-            % with each other would not be (finding M-1).
+            % with each other would not be.
             epoch = referenceSystem.datetimeToEpoch( ...
                 datetime(2000, 1, 1, 12, 0, 0), "TT");
 
@@ -1829,8 +1831,8 @@ classdef TestTime < matlab.unittest.TestCase
         end
 
         function epochTo_reference_returnsThePublishedJ2000Values(testCase)
-            % The outbound direction, against the same published epoch. Decision
-            % D32 collapsed five epochToX functions into one epochTo(epoch,
+            % The outbound direction, against the same published epoch. One
+            % design change collapsed five epochToX functions into one epochTo(epoch,
             % format); this asserts that each format returns the published value
             % rather than only that the five agree with one another.
             epoch = referenceSystem.j2000SecondsToEpoch(0, "TT");
@@ -1857,7 +1859,7 @@ classdef TestTime < matlab.unittest.TestCase
             elapsed = referenceSystem.secondsBetween(first, second);
 
             % 1e-9 s bounds the two calendar conversions; the difference itself
-            % is exact in the two-part form, which is the point of decision D9.
+            % is exact in the two-part form, which is the point of that form.
             testCase.verifyEqual(elapsed, 366 * 86400, 'AbsTol', 1e-9, ...
                 'The year 2000 did not come out as 366 days.');
         end
@@ -1867,7 +1869,7 @@ classdef TestTime < matlab.unittest.TestCase
     methods (Test, TestTags = {'precision'})
 
         function normalizeEpoch_precision_carriesTheDayWithoutLosingResolution(testCase)
-            % THE WHOLE POINT OF THE TWO-PART EPOCH (decision D9) IS THAT THE
+            % THE WHOLE POINT OF THE TWO-PART EPOCH IS THAT THE
             % SECONDS FIELD KEEPS ITS RESOLUTION WHATEVER THE DAY NUMBER IS. A
             % decimal MJD holds about 5 us at MJD 60000; the split form holds
             % the nanosecond below, and normalizeEpoch is the function that must
@@ -1936,9 +1938,9 @@ classdef TestTime < matlab.unittest.TestCase
     methods (Test, TestTags = {'speed'})
 
         function registryLookups_speed_tenThousandCalls(testCase)
-            % PROMPT P28, AND THE ONLY ROW IN THE REPORT THAT CAN SEE THE CACHE
+            % THE ONLY ROW IN THE REPORT THAT CAN SEE THE CACHE
             % REGRESS. Neither of these functions computes anything a user
-            % waits for; they are called by everything else, and the run-14
+            % waits for; they are called by everything else, and an early
             % profile of a single-epoch rotationItrsToGcrs call recorded 24
             % calls to iersConstants and 20 to timeScale. Their cost is
             % therefore paid per call of the toolbox, not per call of
@@ -1946,13 +1948,13 @@ classdef TestTime < matlab.unittest.TestCase
             % rebuild would show up here and in the N=1 rotation row and
             % nowhere else in 439 tests.
             %
-            % THE PREDICTIONS OF REV. 1.81 ARE REPLACED BY MEASUREMENT AT
-            % REV. 1.250, AND THE CONDITION THEY WAITED ON IS DISCHARGED
-            % RATHER THAN MET. That revision set these two on one host and
+            % THE EARLIER PREDICTIONS ARE REPLACED BY MEASUREMENT, AND THE
+            % CONDITION THEY WAITED ON IS DISCHARGED RATHER THAN MET. The
+            % first targets set these two on one host and
             % deferred the rule - twice the slowest host measured - until a
             % second platform existed. It does not and will not: the MATLAB
             % suite runs on the self-hosted PCWIN64 runner alone and the Linux
-            % job runs only the C suite (rev. 1.227). What settles it is that
+            % job runs only the C suite. What settles it is that
             % PCWIN64 is the SLOWER host in every paired measurement this
             % project has made, by 1.9x to 4.8x, so a target taken from it
             % cannot be loosened by measuring GLNXA64 later - only confirmed.
@@ -1989,16 +1991,16 @@ classdef TestTime < matlab.unittest.TestCase
         end
 
         function convertTimeScale_speed_oneMillionEpochs(testCase)
-            % Section B.7 publishes a 0.2 s target for a million UTC to TT
+            % The design published a 0.2 s target for a million UTC to TT
             % conversions and the suite has never measured it. It is the
             % conversion a reprocessing campaign does most often - every data
             % record carries a UTC tag and every model wants TT - so it is worth
             % a row in the report even though nothing about it is subtle.
             %
-            % 0.049 s, RE-DERIVED AT REV. 1.250 FROM THE SLOWEST OF THREE
+            % 0.049 s, RE-DERIVED FROM THE SLOWEST OF THREE
             % MEASURED MEDIANS, 0.024356 s - see the class help of
             % TestPerformance for the runs and the rule. The 0.2 s it replaces
-            % is the section B.7 budget, which was published before anything
+            % is the design budget, which was published before anything
             % measured this function and sat at 8x its cost.
             targetSeconds = 0.049;
             day = 60000 + floor(linspace(0, 999, 1000000)');
@@ -2266,14 +2268,14 @@ function localRepeat(operation, callCount, varargin)
 %LOCALREPEAT Call operation callCount times with fixed arguments, discarding
 %   the result.
 %   One call to iersConstants is far below the resolution of tic/toc, and it is
-%   the PER-CALL cost that prompt P28 changed, so the loop is the measurement
+%   the PER-CALL cost that caching changed, so the loop is the measurement
 %   and not an amplifier of it.
 %
-%   THE ARGUMENTS ARE PASSED THROUGH RATHER THAN CLOSED OVER (rev. 1.82). In
-%   rev. 1.81 this helper took no arguments, so iersConstants was timed through
+%   THE ARGUMENTS ARE PASSED THROUGH RATHER THAN CLOSED OVER. At first
+%   this helper took no arguments, so iersConstants was timed through
 %   a plain function handle while timeScale was timed through the anonymous
 %   wrapper @() timeScale("TT"). An anonymous call costs something, only one of
-%   the two rows paid it, and run 15 then reported 0.43 us against 7.25 us as
+%   the two rows paid it, and one run then reported 0.43 us against 7.25 us as
 %   though the difference were entirely in the functions. It was not entirely
 %   in the functions. Both rows now enter through the same construction.
 for k = 1:callCount
@@ -2283,7 +2285,7 @@ end
 
 function [first, second] = localTwoOutputs(operation, varargin)
 %LOCALTWOOUTPUTS Request two outputs from a function, so that a function which
-%   returns only one raises MATLAB:TooManyOutputs. Used by the decision D3
+%   returns only one raises MATLAB:TooManyOutputs. Used by the no-status
 %   diagnostics test, which asserts that no public function returns a status.
     [first, second] = operation(varargin{:});
 end

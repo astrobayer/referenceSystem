@@ -48,8 +48,10 @@ function azimuthElevationRange = enuToAzimuthElevation(enu, options)
 %
 % ACCURACY
 %   Exact to machine precision. Round trip through azimuthElevationToEnu
-%   reproduces the local vector to 3.7e-10 relative at every elevation, and
-%   the azimuth to 2.2e-16 rad away from the zenith.
+%   reproduces the local vector to 1e-15 relative at every elevation
+%   (8.2e-16 the largest found over elevations within 0.1 deg of the poles,
+%   72 azimuths and ranges from 1 m to 40 000 km), and the azimuth to
+%   2.2e-16 rad away from the zenith. The precision test asserts 2e-15.
 %
 %   AT ZERO RANGE THE DIRECTION IS UNDEFINED and the elevation is returned as
 %   NaN, with the azimuth 0 and the range 0. The point coincides with the

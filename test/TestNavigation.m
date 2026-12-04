@@ -1,19 +1,19 @@
 classdef TestNavigation < matlab.unittest.TestCase
 %TESTNAVIGATION Layer L5 test suite — navigation frames and strapdown kinematics.
 %
-%   Covers P26: rotationNavigationToBody, rotationRateFromAngularVelocity,
+%   Covers rotationNavigationToBody, rotationRateFromAngularVelocity,
 %   angularVelocityFromRotationRate, integrateAttitude and
 %   wanderAzimuthRotation.
 %
-%   Risk R21 governs integrateAttitude: the closed-form coning case is run over
+%   One risk governs integrateAttitude: the closed-form coning case is run over
 %   ten thousand steps, because a ten-step test looks perfect for an
 %   implementation that drifts. The coning truth is analytic on BOTH sides -
 %   the rate and the attitude each have a closed form - so this is a reference
 %   test with real truth and not a comparison of the two methods against each
-%   other, which could share a convention error (seam item 7).
+%   other, which could share a convention error.
 %
 %   The class lives outside +referenceSystem and calls referenceSystem.*
-%   explicitly; it must never import the package (handover section C.5 rule 4).
+%   explicitly; it must never import the package.
 %
 % -------------------------------------------------------------------------
 % referenceSystem v8.0
@@ -30,7 +30,7 @@ classdef TestNavigation < matlab.unittest.TestCase
     methods (Test, TestTags = {'contract'})
 
         function rotationNavigationToBody_contract_requiresTheConvention(testCase)
-            % Decision D36 and the P26 instruction: ENU and NED give the same
+            % ENU and NED give the same
             % three angles two different meanings and both produce a valid
             % rotation, so there is nothing at runtime to catch a wrong
             % default. The option therefore has none.
@@ -280,7 +280,7 @@ classdef TestNavigation < matlab.unittest.TestCase
         end
 
         function integrateAttitude_reference_closedFormConing(testCase)
-            % SEAM ITEM 7 and risk R21. The rotation vector traces a circle of
+            % THE CLOSED-FORM CONING CASE. The rotation vector traces a circle of
             % radius beta at rate Omega, so the attitude AND the body rate both
             % have closed forms:
             %   q(t)     = [cos(b/2); sin(b/2)cos(Wt); sin(b/2)sin(Wt); 0]
@@ -302,7 +302,7 @@ classdef TestNavigation < matlab.unittest.TestCase
         end
 
         function integrateAttitude_reference_theConingTermEarnsItsPlace(testCase)
-            % Obligation O8 applied before quoting a figure: the residual has
+            % The residual is split by cause before a figure is quoted. It has
             % TWO sources, the non-commutativity that the coning term removes
             % and the trapezoidal quadrature of omega between samples that it
             % cannot. For this motion the two happen to be equal, so dropping
@@ -347,7 +347,7 @@ classdef TestNavigation < matlab.unittest.TestCase
                     R, Rdot, 'Resolution', resolution);
                 % Bound: |omega| ~ 0.1 and eps(0.1) = 1.4e-17, so a round trip
                 % through two 3x3 products cannot close below one ulp of the
-                % quantity itself. The 1e-17 asserted before run 1 was BELOW
+                % quantity itself. The 1e-17 asserted at first was BELOW
                 % one ulp - a tolerance nothing could satisfy.
                 testCase.verifyEqual(recovered, omega, 'AbsTol', 1e-15, ...
                     "Round trip in the " + resolution + " resolution");
@@ -403,9 +403,9 @@ classdef TestNavigation < matlab.unittest.TestCase
         end
 
         function integrateAttitude_precision_convergesAtTheClaimedOrders(testCase)
-            % L-023, 7.2.0: the order claims were not tested as orders, and
-            % the coning term x(1 + 1e-6) went unnoticed (fault A2). Adopted
-            % from the review probe, which passed on A8.
+            % 7.2.0: the order claims were not tested as orders, and
+            % the coning term x(1 + 1e-6) went unnoticed. Adopted
+            % from the review probe.
             % ORACLE: closed-form coning motion (help of integrateAttitude):
             %   q(t) = [cos(b/2); sin(b/2)cos(Wt); sin(b/2)sin(Wt); 0]
             %   w(t) = W[-sin b sin Wt; sin b cos Wt; -(1-cos b)]
@@ -496,7 +496,7 @@ classdef TestNavigation < matlab.unittest.TestCase
 
         function integrateAttitude_precision_bothMethodsAreSampleLimited(testCase)
             % Comparing the two methods is a cross-check and NOT a substitute
-            % for the closed-form test (seam item 7). What it establishes is
+            % for the closed-form test. What it establishes is
             % the finding recorded in the ACCURACY block: with two rate samples
             % per interval both methods are limited by the reconstruction of
             % omega between them, not by the attitude integrator, so RK4 buys
@@ -575,7 +575,7 @@ classdef TestNavigation < matlab.unittest.TestCase
             for k = 1:n
                 single = referenceSystem.rotationRateFromAngularVelocity( ...
                     R(:, :, k), omega(:, k));
-                % Obligation O13: this goes through pagemtimes, so bit
+                % This goes through pagemtimes, so bit
                 % identity is a claim about BLAS blocking and not about the
                 % function. One ulp of the operand magnitude instead.
                 testCase.verifyEqual(batch(:, :, k), single, ...
@@ -589,7 +589,7 @@ classdef TestNavigation < matlab.unittest.TestCase
             % ONE ULP of the Earth rate 7.29e-05, whose eps is 1.4e-20, so it is in effect a
             % bit-identity claim. It is sound because the batch and the single call evaluate
             % the same elementwise expressions with no reduction across epochs; it would NOT be
-            % sound across a pagemtimes, where BLAS may block differently (obligation O13).
+            % sound across a pagemtimes, where BLAS may block differently.
             rngState = rng;
             restoreRng = onCleanup(@() rng(rngState));
             rng(1033);
@@ -620,15 +620,15 @@ classdef TestNavigation < matlab.unittest.TestCase
     methods (Test, TestTags = {'precision'})
 
         function integrateAttitude_precision_localProductMatchesTheAuthority(testCase)
-            % THE TEST integrateAttitude's HELP SAYS EXISTS. Since P27b the
-            % product lives in the package-private composeRotationVectors and
+            % THE TEST integrateAttitude's HELP SAYS EXISTS. The product now
+            % lives in the package-private composeRotationVectors and
             % is shared with integrateAttitudeIncrements, so this test now
             % guards ONE authority rather than one copy. It is a deliberate
             % optimisation - the L4b product normalises
             % and canonicalises the sign on every call, which a propagation
             % loop must then undo - and the help justifies it by claiming this
             % comparison at 1e-16. The claim was written and the test was not,
-            % which is obligation O16 exactly: an unchecked SENTENCE.
+            % which is exactly the failure to avoid: an unchecked SENTENCE.
             %
             % One step of the loop is reproduced by driving the function over a
             % single interval, and the same step is composed through the L4b
@@ -636,7 +636,7 @@ classdef TestNavigation < matlab.unittest.TestCase
             % q0 >= 0 and the integrator deliberately does not, so the sign is
             % removed before comparing rather than asserted equal.
             rateSeries = [0.011 0.011; -0.023 -0.023; 0.017 0.017];
-            % D9: the two-part epoch exists so a second survives at MJD 60310.
+            % The two-part epoch exists so a second survives at MJD 60310.
             % Adding 1/86400 to the day number BEFORE the call throws that
             % away - eps(60310) is 6.3e-07 s - and the step is then wrong by
             % 2.3e-07 s, which is 2e-08 rad against a 1e-15 tolerance. The
@@ -709,7 +709,7 @@ classdef TestNavigation < matlab.unittest.TestCase
     methods (Test, TestTags = {'reference'})
 
         function angularVelocityFromRotationRate_reference_graceFoRate(testCase)
-            % THE SHARPEST CHECK IN THE TOOLBOX, and the one R20 exists for.
+            % THE SHARPEST CHECK IN THE TOOLBOX ON THE ROTATION CONVENTIONS.
             % Real GRACE-FO attitude goes in and an orbital period comes out,
             % compared against orbital mechanics rather than against anything
             % this toolbox computed.
@@ -752,8 +752,8 @@ classdef TestNavigation < matlab.unittest.TestCase
     methods (Test, TestTags = {'contract'})
 
         function angularVelocityFromRotationRate_contract_shapeAndRefusals(testCase)
-            % Decision D76 split this from rotationRateFromAngularVelocity rather
-            % than adding a direction flag (section C.7 rule 2), and the partner
+            % This was split from rotationRateFromAngularVelocity rather than
+            % adding a direction flag, and the partner
             % had contract tests while this one had only a reference test.
             convention = referenceSystem.attitudeConvention();
             R = cat(3, referenceSystem.rotationZ(0.1), referenceSystem.rotationZ(0.2));
@@ -812,10 +812,10 @@ classdef TestNavigation < matlab.unittest.TestCase
     end
 
     % ---------------------------------------------------------------------
-    % PROMPT P27 - GRACE-FO IMU1B integrated angle increments.
+    % GRACE-FO IMU1B integrated angle increments.
     %
     % The fixture is 120 s of the real IMU1B_2020-01-01_C_04 product, chosen
-    % because it CONTAINS A COUNTER WRAP. Section H.5 asked for a constructed
+    % because it CONTAINS A COUNTER WRAP. The plan asked for a constructed
     % one; a real one is better and both are here, because the constructed case
     % is the only one with analytic truth and the real one is the only one that
     % can disagree with the handbook.
@@ -990,7 +990,7 @@ classdef TestNavigation < matlab.unittest.TestCase
             % authority: four axes at acos(-1/3) = 109.4712 deg is a claim the
             % table must satisfy and a mistyped digit would break. Re-typing the
             % table here would only assert that the same transcription was made
-            % twice (obligation O23).
+            % twice.
             for satellite = ["C", "D"]
                 alignment = referenceSystem.graceFoImuAlignment(satellite);
                 axes = alignment.gyroAxis;
@@ -1145,7 +1145,7 @@ classdef TestNavigation < matlab.unittest.TestCase
             % and then differenced, never differenced and then interpolated, so
             % the increments sum to the total angle turned exactly. Rebuilding
             % them from an interpolated rate would break this at the 1e-9 level
-            % and reintroduce exactly the sampling error P27 removes.
+            % and reintroduce exactly the sampling error the increments remove.
             imu = referenceSystem.readImu1b(testCase.imuFixture());
             deltaTheta = referenceSystem.graceFoImuIncrements(imu);
 
@@ -1210,12 +1210,13 @@ classdef TestNavigation < matlab.unittest.TestCase
         end
 
         function graceFoImuIncrements_diagnostics_gyroFourIsReportedNeverUsed(testCase)
-            % DECISION D83 IN ONE ASSERTION. No shipped file carries a fourth
-            % gyro, so the path is exercised synthetically - which is stated
-            % rather than left for a reader to discover. The solution must be
-            % BIT-IDENTICAL with and without gyro 4 present: both runs perform
-            % the same solve on the same three series, so AbsTol 0 is a claim
-            % about this function and not about BLAS blocking (obligation O13).
+            % GYRO 4 IS A DIAGNOSTIC, NEVER A CONTRIBUTOR, IN ONE ASSERTION.
+            % No shipped file carries a fourth gyro, so the path is exercised
+            % synthetically - which is stated rather than left for a reader to
+            % discover. The solution must be BIT-IDENTICAL with and without
+            % gyro 4 present: both runs perform the same solve on the same
+            % three series, so AbsTol 0 is a claim about this function and not
+            % about BLAS blocking.
             omegaImu = [0.02; 0.03; 0.05]*pi/180;
             biasRate = 1e-4;
             sampleInterval = 0.125;
@@ -1247,11 +1248,10 @@ classdef TestNavigation < matlab.unittest.TestCase
 
 
     % ---------------------------------------------------------------------
-    % PROMPT P27b - attitude from integrated angle increments (option C of
-    % section H.5a). The closed-form coning case has an analytic rate, an
-    % analytic INCREMENT and an analytic attitude, so every reference test
-    % below compares against truth on both sides rather than against the rate
-    % path, which could share a convention error.
+    % Attitude from integrated angle increments. The closed-form coning case
+    % has an analytic rate, an analytic INCREMENT and an analytic attitude, so
+    % every reference test below compares against truth on both sides rather
+    % than against the rate path, which could share a convention error.
     % ---------------------------------------------------------------------
 
     methods (Test, TestTags = {'contract'})
@@ -1334,8 +1334,8 @@ classdef TestNavigation < matlab.unittest.TestCase
             % THE CLAIM IN THE ACCURACY BLOCK, AS A TEST. The same motion, the
             % same interval, the same truth: one function is handed exact
             % increments and the other the exact rates at the same epochs.
-            % Section H.5a exists because the difference is the entire reason
-            % P27 was filed, and until now it was asserted and never measured.
+            % The difference is the entire reason this function exists, and
+            % until now it was asserted and never measured.
             interval = 0.02;
             stepCount = 100;
             [deltaTheta, epoch, truth] = ...
@@ -1494,8 +1494,8 @@ classdef TestNavigation < matlab.unittest.TestCase
 
         function integrateAttitudeIncrements_diagnostics_coningTermEarnsItsPlace(testCase)
             % ON RATES THE CONING TERM BUYS A FACTOR OF TWO, because the
-            % trapezoidal reconstruction of omega dominates and masks it
-            % (rev. 1.60). On exact increments there is nothing to mask it and
+            % trapezoidal reconstruction of omega dominates and masks it.
+            % On exact increments there is nothing to mask it and
             % it buys two orders. That contrast is the argument for this
             % function, so it is asserted rather than described.
             interval = 0.02;
@@ -1538,8 +1538,7 @@ classdef TestNavigation < matlab.unittest.TestCase
             %SCRATCHCOPY A temporary copy of the fixture with one edit applied.
             %   The edit is applied to the text and the whole file is written in
             %   one call, because open-for-write truncates before its argument
-            %   is evaluated and a formatting error would leave an empty file
-            %   (obligation O19).
+            %   is evaluated and a formatting error would leave an empty file.
             text = string(fileread(testCase.imuFixture()));
             path = string([tempname, '.txt']);
             testCase.addTeardown(@() delete(path));
@@ -1609,7 +1608,7 @@ classdef TestNavigation < matlab.unittest.TestCase
             %   tighter than that against it asserts nothing, and one did.
             %   The vector part of the relative quaternion resolves to 1e-16,
             %   and the atan2 form is well conditioned at every angle rather
-            %   than only at small ones. This is obligation O12's family: a
+            %   than only at small ones. This is a known family of error: a
             %   bound below the resolution of the INSTRUMENT rather than below
             %   one ulp of the quantity.
             if first.'*second < 0

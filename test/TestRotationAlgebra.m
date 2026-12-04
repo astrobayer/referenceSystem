@@ -1,11 +1,11 @@
 classdef TestRotationAlgebra < matlab.unittest.TestCase
 %TESTROTATIONALGEBRA Layer L4b test suite — rotation algebra.
 %
-%   Populated by P25. Risk R20 governs this class: a wrong Euler sense,
+%   One risk governs this class: a wrong Euler sense,
 %   quaternion order or product still yields an orthogonal matrix that round
 %   trips through its own inverse, so round-trip tests prove nothing on their
-%   own. Independent reference literals and the D35 convention struct are the
-%   defence, and both are exercised here.
+%   own. Independent reference literals and the attitudeConvention struct are
+%   the defence, and both are exercised here.
 %
 %   Every literal in the Constant block was computed by an independent Python
 %   implementation of the same published formulae, written and self-checked
@@ -16,13 +16,13 @@ classdef TestRotationAlgebra < matlab.unittest.TestCase
 %   matrix from their own mistake.
 %
 %   The class lives outside +referenceSystem and calls referenceSystem.*
-%   explicitly; it must never import the package (handover section C.5 rule 4).
+%   explicitly; it must never import the package.
 %
 % -------------------------------------------------------------------------
 % referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 12:20 (CEST, UTC+02:00)
-% Populated: 2026-07-26 08:10 (CEST, UTC+02:00) by prompt P25
+% Populated: 2026-07-26 08:10 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
     properties (Constant)
@@ -184,7 +184,7 @@ classdef TestRotationAlgebra < matlab.unittest.TestCase
         end
 
         function multiplyQuaternions_contract_refusesAConventionMismatch(testCase)
-            % SEAM ITEM 8, and the whole structural protection of D35: no wrong
+            % THE WHOLE STRUCTURAL PROTECTION OF THE CONVENTION STRUCT: no wrong
             % convention produces a non-orthogonal matrix, so this test is the
             % only thing standing between a caller and a silent error.
             [qa, geodetic] = referenceSystem.quaternionFromRotation( ...
@@ -663,7 +663,7 @@ classdef TestRotationAlgebra < matlab.unittest.TestCase
             % Registered as a cleanup so it fires on pass, on failure and on a
             % filtered assumption alike. See WarningRecordingPlugin.
             consumeWarning = onCleanup(@() lastwarn('', ''));
-            % Section C.6 rule 2 and seam item 9: one warning for the call,
+            % One warning for the call,
             % never one per epoch, however many pages are singular.
             rngState = rng;
             restoreRng = onCleanup(@() rng(rngState));
@@ -850,8 +850,8 @@ classdef TestRotationAlgebra < matlab.unittest.TestCase
                 single = referenceSystem.rotationFromEulerSequence(angles(:, k));
                 % pagemtimes over 25 pages need not sum in the same order
                 % as over one, so this is one ulp of an entry of order 1
-                % rather than bit-identity. It passed as AbsTol 0 in the
-                % S4 run; that was the blocking of the day, not a property.
+                % rather than bit-identity. It passed as AbsTol 0 in an
+                % earlier run; that was the blocking of the day, not a property.
                 testCase.verifyEqual(batch(:, :, k), single, 'AbsTol', 1e-15, ...
                     sprintf('Page %d must agree with the scalar call.', k));
             end
@@ -859,7 +859,7 @@ classdef TestRotationAlgebra < matlab.unittest.TestCase
 
         function quaternionFromRotation_vectorization_arrayEqualsLoop(testCase)
             % AbsTol 0 is sound because Shepperd's method is elementwise per page, with no
-            % reduction across pages (obligation O13).
+            % reduction across pages.
             rngState = rng;
             restoreRng = onCleanup(@() rng(rngState));
             rng(43);
@@ -874,7 +874,7 @@ classdef TestRotationAlgebra < matlab.unittest.TestCase
 
         function multiplyQuaternions_vectorization_singleOperandExpands(testCase)
             % 1e-15 rather than zero: one ulp of a unit component. The expanded operand is
-            % broadcast rather than indexed, so bit identity is not claimed (obligation O13).
+            % broadcast rather than indexed, so bit identity is not claimed.
             rngState = rng;
             restoreRng = onCleanup(@() rng(rngState));
             rng(47);
@@ -893,7 +893,7 @@ classdef TestRotationAlgebra < matlab.unittest.TestCase
 
         function rotationFromAxisAngle_vectorization_arrayEqualsLoop(testCase)
             % AbsTol 0 is sound because Rodrigues' formula is evaluated elementwise per page,
-            % with no reduction across pages (obligation O13).
+            % with no reduction across pages.
             rngState = rng;
             restoreRng = onCleanup(@() rng(rngState));
             rng(53);
@@ -933,13 +933,13 @@ classdef TestRotationAlgebra < matlab.unittest.TestCase
     methods (Test, TestTags = {'reference'})
 
         function rotationAlgebra_reference_matchesSpice(testCase)
-            % R20's VENDOR CRITERION. Every other independent check in this
+            % THE VENDOR CHECK ON THE ROTATION CONVENTIONS. Every other independent check in this
             % project runs in Python against a transcription of the MATLAB
             % source, so a misreading during transcription would agree with
             % itself. NAIF SPICE removes that link: JPL maintains it, it
             % documents its conventions explicitly, and it never saw this code.
             %
-            % Filtered rather than failed where MICE is absent (risk R18).
+            % Filtered rather than failed where MICE is absent.
             testCase.assumeTrue(exist('cspice_q2m', 'file') == 2 && ...
                 exist('cspice_qxq', 'file') == 2 && ...
                 exist('cspice_eul2m', 'file') == 2, ...
@@ -1005,7 +1005,7 @@ classdef TestRotationAlgebra < matlab.unittest.TestCase
             % Both were checked to 0.0 against the elementary matrices before
             % this test existed. The vector sense is the transpose.
             % Uppercase: attitudeConvention permits "XYZ" and refuses "xyz",
-            % which run 8 established by rejecting the lowercase form and
+            % which an early run established by rejecting the lowercase form and
             % naming the twelve it accepts.
             sequenceList = ["XYZ", "XZY", "YXZ", "YZX", "ZXY", "ZYX", ...
                 "XYX", "XZX", "YXY", "YZY", "ZXZ", "ZYZ"];
@@ -1049,14 +1049,14 @@ classdef TestRotationAlgebra < matlab.unittest.TestCase
 
 
     properties (Constant)
-        % P17 reference literals for the rotation algebra, computed in Python
+        % Reference literals for the rotation algebra, computed in Python
         % from the conventions the functions themselves document: extrinsic
         % (i,j,k) is A_i(a1) A_j(a2) A_k(a3) with A the FRAME rotations, and
         % intrinsic reverses both the sequence and the angles, so the toolbox
         % default of intrinsic ZYX with angles [yaw; pitch; roll] gives
         % R = rotationX(roll) rotationY(pitch) rotationZ(yaw).
         %
-        % RISK R20 IS WHY THESE ARE LITERALS AND NOT COMPUTED IN THE TEST. Every
+        % CONVENTION ERRORS ARE WHY THESE ARE LITERALS AND NOT COMPUTED IN THE TEST. Every
         % wrong sequence, sense or product yields a matrix that is orthogonal,
         % unit-determinant and round-trips through its own inverse, so a test
         % that builds its own expectation from the same misunderstanding passes.
@@ -1182,7 +1182,7 @@ classdef TestRotationAlgebra < matlab.unittest.TestCase
             % The other direction, from the same independently built pair. A
             % round trip through the toolbox alone would pass with a consistently
             % wrong sequence; starting from a quaternion computed outside it
-            % cannot (risk R20).
+            % cannot.
             angles = referenceSystem.eulerSequenceFromQuaternion( ...
                 TestRotationAlgebra.AttitudeQuaternion);
 
@@ -1256,7 +1256,7 @@ classdef TestRotationAlgebra < matlab.unittest.TestCase
 
             % 1e-15, not 1e-16: eps(0.697) is 1.1e-16, so a bound of 1e-16 is
             % BELOW ONE ULP of the largest component and unreachable however
-            % correct the function is. That is the trap revision 1.61 recorded
+            % correct the function is. That is a known trap
             % and this is its fourth appearance. 1e-15 is a few ulp of a
             % unit-norm component through a division by a square root of a sum
             % of four squares.
@@ -1337,10 +1337,10 @@ classdef TestRotationAlgebra < matlab.unittest.TestCase
             % 1 Hz star camera series into matrices, which is 86 400 pages a day
             % and a million pages in under a fortnight of data.
             %
-            % 0.14 s, RE-DERIVED AT REV. 1.250 FROM THE SLOWEST OF THREE
+            % 0.14 s, RE-DERIVED FROM THE SLOWEST OF THREE
             % MEASURED MEDIANS, 0.068180 s - see the class help of
-            % TestPerformance for the runs and the rule. It replaces the 0.30 s
-            % of rev. 1.76, twice the 0.148 s that host then measured; this
+            % TestPerformance for the runs and the rule. It replaces an older
+            % 0.30 s, twice the 0.148 s an earlier host measured; this
             % runner does the same work in 0.068 s.
             % THE RULE, so the next revision does not reinvent it: twice the
             % slowest host measured, rounded up. The hard failure stays at five

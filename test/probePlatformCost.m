@@ -4,7 +4,7 @@ function result = probePlatformCost(options)
 %   result = referenceSystem.test.probePlatformCost()
 %   result = probePlatformCost(ScratchDir = "D:\tmp\rsProbe")
 %
-%   WHY THIS EXISTS. Runs 81 to 83 took 99.7, 84.3 and 81.3 s on PCWIN64
+%   WHY THIS EXISTS. Three runs took 99.7, 84.3 and 81.3 s on PCWIN64
 %   against 47.3 s for the same suite on GLNXA64. The BENCHMARKS section was
 %   healthy in every one, so the compiled kernels are not the cost and the
 %   difference sits in whatever surrounds them.
@@ -15,7 +15,7 @@ function result = probePlatformCost(options)
 %   ratio of suite durations across two machines names the difference after
 %   whichever variable the reader happened to notice - here the operating
 %   system - when processor, clock, disk and MATLAB update all changed at the
-%   same time. That is precisely what O21 forbids: a speed claim needs a
+%   same time. That breaks a standing rule: a speed claim needs a
 %   measured baseline, and a number from another machine is not one.
 %
 %   SO THE FIELDS BELOW ARE BUILT TO BE COMPARABLE ANYWAY. fileRatio is
@@ -103,8 +103,8 @@ function result = probePlatformCost(options)
 %     callInCpuSteps larger
 %     than the other machine's   MATLAB-level overhead on this platform:
 %                                dispatch, arguments blocks, validators. There
-%                                is no fix in this toolbox, and the carried
-%                                items in the handover header - iersConstants
+%                                is no fix in this toolbox, and the open
+%                                optimisation items - iersConstants
 %                                at 36 calls per rotation, attitudeConvention
 %                                evaluated as a default - are worth more here
 %                                than they are on Linux.
@@ -112,7 +112,7 @@ function result = probePlatformCost(options)
 %                                BENCHMARKS section is within target on both
 %                                platforms.
 %
-%   THE THREE PAIRS ADDED AT REV. 1.197 DISCRIMINATE, AND EACH IS READ WITHIN
+%   THE THREE EXTRA PAIRS DISCRIMINATE, AND EACH IS READ WITHIN
 %   ONE MACHINE BEFORE THE TWO ARE COMPARED. The first probe established the
 %   SHAPE - a faster core surrounded by slower everything - and killed the
 %   tree-specific scanner hypothesis, but every one of its numbers mixed the
@@ -132,8 +132,8 @@ function result = probePlatformCost(options)
 %                            than the call itself. If this is much larger on
 %                            one host, the penalty is in the VALIDATION
 %                            machinery - many small allocations and calls -
-%                            and the carried optimisation items in the
-%                            handover header are the direct remedy. If it is
+%                            and the open optimisation items listed
+%                            above are the direct remedy. If it is
 %                            the same on both while callInCpuSteps differs,
 %                            the cost is bare dispatch and no change in this
 %                            toolbox can reach it.
@@ -142,7 +142,7 @@ function result = probePlatformCost(options)
 %   *Share* and *Ratio* fields and the two *InCpuSteps* fields, never the raw
 %   seconds. A single figure from one
 %   machine says nothing, and a raw figure from two different machines says
-%   something false, which is the whole of O21.
+%   something false.
 %
 % ACCURACY
 %   Not applicable; this function measures elapsed time and computes no
@@ -177,7 +177,7 @@ function result = probePlatformCost(options)
 % -------------------------------------------------------------------------
 
     arguments
-        % "" AND NOT tempdir: the D113 idiom, so an OMISSION can be told
+        % "" AND NOT tempdir: the empty-default idiom, so an OMISSION can be told
         % apart from a deliberate choice. The warning below fires only on
         % the omission, and a caller who names tempdir on purpose is not
         % second-guessed.
@@ -235,7 +235,7 @@ function result = probePlatformCost(options)
     % ONE EPOCH, MANY CALLS: this measures the wrapper and not the arithmetic.
     % TWO EPOCHS, because earthRotationAngle takes UT1 and REFUSES any other
     % scale rather than substituting one - so the UT1 epoch is built directly
-    % instead of converted, which also keeps the D113 warning out of a timed
+    % instead of converted, which also keeps the missing-DeltaUt1 warning out of a timed
     % loop.
     epoch = referenceSystem.daySecondToEpoch([60310 43200], "UTC");
     epochUt1 = referenceSystem.daySecondToEpoch([60310 43200], "UT1");
@@ -259,7 +259,7 @@ function result = probePlatformCost(options)
     result.callInCpuSteps = result.callOverhead/result.cpuScalarStep;
     result.mexInCpuSteps = result.mexOverhead/result.cpuScalarStep;
 
-    % THREE DISCRIMINATING PAIRS (rev. 1.197). The first probe established
+    % THREE DISCRIMINATING PAIRS. The first probe established
     % the SHAPE of the difference - a faster core surrounded by slower
     % everything - and eliminated the tree-specific scanner. It could not say
     % WHICH of the three surviving mechanisms is at work, because each of its

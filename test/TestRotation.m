@@ -1,33 +1,33 @@
 classdef TestRotation < matlab.unittest.TestCase
 %TESTROTATION Layer L2 test suite — Earth rotation, ITRS to GCRS.
 %
-%   Populated by P8 (cipCoordinates) and P9 (rotationItrsToGcrs and its
-%   derivatives). Carries the R13b equinox-versus-CIO cross-check and the D28
-%   finite-difference convergence sweep, which is why it also uses the
+%   Covers cipCoordinates and rotationItrsToGcrs with its derivatives.
+%   Carries the equinox-versus-CIO cross-check and the finite-difference
+%   convergence sweep, which is why it also uses the
 %   convergence tag.
 %
 %   Every reference literal here comes from the SOFA cookbook "SOFA Tools for
 %   Earth Attitude" (sofa_pn_c.pdf, release 20231011), worked example of
 %   2007-04-05 12:00:00 UTC. Its sections 5.3 and 5.5 give the SAME physical
 %   pole expressed against two different precession-nutation models, which is
-%   what makes it the right document to test finding C-2 against: a fixture
+%   what makes it the right document to test the CIP-model mismatch against: a fixture
 %   carrying one set of offsets could not show that both routes agree.
 %
 %   The class lives outside +referenceSystem and calls referenceSystem.*
-%   explicitly; it must never import the package (handover section C.5 rule 4).
+%   explicitly; it must never import the package.
 %
 % -------------------------------------------------------------------------
 % referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 12:20 (CEST, UTC+02:00)
-% Populated: 2026-07-25 23:05 (CEST, UTC+02:00) by prompts P8 and P9
+% Populated: 2026-07-25 23:05 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
     properties (Constant)
-        % D28's velocity budget, as rotationItrsToGcrs's help states it, and the
-        % orbit radius the handover evaluates it at. A rotation-rate error e
+        % The velocity budget, as rotationItrsToGcrs's help states it, and the
+        % orbit radius it is evaluated at. A rotation-rate error e
         % moves a velocity by about e*r, so the rate these tests may miss by is
-        % VelocityBudget / OrbitRadius = 1.43e-16 1/s (rev. 1.223, H.11 item 5).
+        % VelocityBudget / OrbitRadius = 1.43e-16 1/s.
         VelocityBudget = 1e-9       % m/s
         OrbitRadius = 7e6           % m
 
@@ -63,7 +63,7 @@ classdef TestRotation < matlab.unittest.TestCase
         CookbookPolarY = 0.4833163
         CookbookDut1 = -0.072073685
 
-        % P17 reference literals, assembled in Python from the IERS Conventions
+        % Reference literals, assembled in Python from the IERS Conventions
         % (2010) formulae and NOT taken from SOFA, so they check the assembly
         % and the marshalling rather than repeating the library under test.
         %
@@ -106,7 +106,7 @@ classdef TestRotation < matlab.unittest.TestCase
         end
 
         function rotationItrsToGcrs_contract_refusesAMissingEopValue(testCase)
-            % D129, end to end. A series that leaves dX blank where the epoch's
+            % End to end: a series that leaves dX blank where the epoch's
             % stencil reads it gave an all-NaN rotation with no error; it is
             % refused by name.
             testCase.assumeTrue(referenceSystem.mexInfo().built, ...
@@ -119,7 +119,7 @@ classdef TestRotation < matlab.unittest.TestCase
         end
 
         function rotationItrsToGcrs_contract_refusesAMismatchedCipModel(testCase)
-            % P19c DELIVERABLE 3. With the series no longer read on the
+            % With the series no longer read on the
             % interpolated path, the CIP model can only come from the
             % interpolant - and a caller who overrides it is asking for the
             % fitted X and Y to be reinterpreted against a different
@@ -152,8 +152,8 @@ classdef TestRotation < matlab.unittest.TestCase
             % BACKWARD COMPATIBILITY, ASSERTED AGAINST A FILE THAT PREDATES
             % THE CHANGE. test/fixtures/arc.eopi was written by an earlier
             % revision with six channels, and it is the only end-to-end
-            % evidence that the C API reads what MATLAB wrote. P19c adds a
-            % seventh; if that had invalidated the fixture the format change
+            % evidence that the C API reads what MATLAB wrote. A later format
+            % adds a seventh; if that had invalidated the fixture the format change
             % would have destroyed the check while claiming to extend it.
             %
             % The old interpolant keeps working on its own: it carries the six
@@ -203,14 +203,14 @@ classdef TestRotation < matlab.unittest.TestCase
             testCase.verifySize(rateClearOfIt, [3 3], ...
                 'One second earlier the shoulder is clear of the leap second.');
             % Accepted here; directPathTurnsOnceThroughALeapSecond holds the
-            % value to SI time, which this size check could not (rev. 1.235).
+            % value to SI time, which this size check could not.
             testCase.verifySize(referenceSystem.rotationItrsToGcrs(inside, 'Eop', eop), ...
                 [3 3], 'The direct path takes the leap second like any other epoch.');
         end
 
         function rotationItrsToGcrs_contract_cApiRateFixtureIsCurrent(testCase)
-            % THE C API'S RATE TRUTH MUST STILL BE WHAT MATLAB COMPUTES (rev.
-            % 1.222). test/c/testApi.c holds rsApiRotationRate to
+            % THE C API'S RATE TRUTH MUST STILL BE WHAT MATLAB COMPUTES.
+            % test/c/testApi.c holds rsApiRotationRate to
             % test/fixtures/arcFormat2Rate.csv, because the C-only truths share
             % the rate construction of rsCore and cannot see it differ from
             % MATLAB's. That file is a truth only while this function still
@@ -218,11 +218,11 @@ classdef TestRotation < matlab.unittest.TestCase
             % arcFormat2.eopi. A failure here
             % means the interpolated rotation or rate changed: decide which
             % side is right and regenerate the CSV as its header says, rather
-            % than widening these bounds (obligation O8).
+            % than widening these bounds.
             %
-            % Bounds as in the C test: P19c's 5e-12 on R, and on Rdot D28's
-            % 1 nm/s at 7000 km, 1.43e-16 1/s (rev. 1.223, H.11 item 5), with h
-            % read from the fixture (O33).
+            % Bounds as in the C test: 5e-12 on R, and on Rdot the
+            % 1 nm/s at 7000 km budget, 1.43e-16 1/s, with h
+            % read from the fixture rather than repeated as a literal.
             testCase.assumeTrue(referenceSystem.mexInfo().built, ...
                 'The MEX gateway is not built.');
             folder = fullfile(testCase.toolboxRoot(), 'test', 'fixtures');
@@ -232,8 +232,8 @@ classdef TestRotation < matlab.unittest.TestCase
             testCase.assertNumElements(stepLine, 1, 'The rate fixture names no step.');
             step = str2double(extractAfter(stepLine, "step "));
             rows = str2double(split(lines(~startsWith(lines, ["#", "step"])), ","));
-            % 32 rows since rev. 1.226: eight about the 2017-01-01 leap second,
-            % then the 24 of the P19c arc.
+            % 32 rows: eight about the 2017-01-01 leap second,
+            % then the 24 of the arc.
             testCase.assertSize(rows, [32, 19], 'The rate fixture lost rows or columns.');
 
             interpolant = referenceSystem.readInterpolant( ...
@@ -256,14 +256,14 @@ classdef TestRotation < matlab.unittest.TestCase
         end
 
         function rotationItrsToGcrs_contract_cApiDaySecondFixtureIsCurrent(testCase)
-            % THE SAME CONTRACT FOR THE C API'S DAY-AND-SECOND FORM (rev. 1.236).
+            % THE SAME CONTRACT FOR THE C API'S DAY-AND-SECOND FORM.
             % test/c/testApi.c holds rsApiRotationRateDaySecond to
             % test/fixtures/arcFormat2DaySecond.csv, which is this function at
             % a day and a second: seconds an MJD double cannot name, and six
             % epochs about the 2017-01-01 leap second, one of them 0.2 us before
             % 23:59:60. Recomputed here from the committed arcFormat2.eopi, so a
             % change on either side fails a test on that side. Regenerate the
-            % CSV as its header says, rather than widening these bounds (O8).
+            % CSV as its header says, rather than widening these bounds.
             %
             % Bounds as in cApiRateFixtureIsCurrent. Measured when written: 0
             % and 0 in MATLAB, and in C.
@@ -375,7 +375,7 @@ classdef TestRotation < matlab.unittest.TestCase
         end
 
         function rotationItrsToGcrsPartials_contract_ratePartialsAreGatedByNargout(testCase)
-            % Design principle 15: the three analytic partials are nearly free
+            % The three analytic partials are nearly free
             % and the three rate partials each cost two more evaluations, so
             % asking for four outputs must be the thing that pays for them.
             testCase.assumeTrue(referenceSystem.mexInfo().built, ...
@@ -411,7 +411,7 @@ classdef TestRotation < matlab.unittest.TestCase
                 fullfile(folder, "absent.eopi")), ...
                 'referenceSystem:readInterpolant:fileNotFound');
 
-            % VERSION 2 IS NOW A FORMAT THIS READER KNOWS (P19c), so the
+            % VERSION 2 IS NOW A FORMAT THIS READER KNOWS, so the
             % unknown-version case must name a version that does not exist.
             % Leaving it at 2 would have turned a guard into a test that
             % asserts the reader cannot read its own current output.
@@ -470,7 +470,7 @@ classdef TestRotation < matlab.unittest.TestCase
         end
 
         function cipCoordinates_contract_refusesOffsetsWithoutAModel(testCase)
-            % The C-2 failure mode made unreachable: offsets whose frame is
+            % The CIP-model mismatch made unreachable: offsets whose frame is
             % unknown are refused rather than assumed.
             tt = testCase.cookbookTt();
             testCase.verifyError(@() referenceSystem.cipCoordinates(tt, ...
@@ -510,8 +510,8 @@ classdef TestRotation < matlab.unittest.TestCase
         end
 
         function rotationItrsToGcrs_contract_twoOutputsBindAMatrix(testCase)
-            % SEAM ITEM 3, and the exact regression decision D25 exists to
-            % prevent: revisions 1.18 to 1.22 put the fundamental arguments in
+            % The exact regression the fixed output order exists to
+            % prevent: early versions put the fundamental arguments in
             % output slot 2, so [R, Rdot] silently bound a struct to Rdot and
             % failed three functions later inside pagemtimes.
             [R, Rdot] = testCase.cookbookRotation(2);
@@ -524,7 +524,7 @@ classdef TestRotation < matlab.unittest.TestCase
         end
 
         function rotationItrsToGcrs_contract_reportsTheDirectPath(testCase)
-            % Seam item 2.
+            % The info output names the path taken.
             [~, ~, ~, info] = testCase.cookbookRotation(4);
 
             testCase.verifyEqual(info.path, "direct");
@@ -544,7 +544,7 @@ classdef TestRotation < matlab.unittest.TestCase
             % test was asserting a fiction about MATLAB.
             % Four outputs, because the helper returns four. Asking for two
             % here bound Rdot to a variable named info and the test errored
-            % rather than failed - the same shape as the D25 regression this
+            % rather than failed - the same shape as the output-order regression this
             % file exists to guard, committed in the test itself.
             [R, ~, ~, info] = testCase.cookbookRotationWithInfo([]);
 
@@ -582,8 +582,8 @@ classdef TestRotation < matlab.unittest.TestCase
         end
 
         function rotationItrsToGcrs_contract_rejectsANonInterpolantStruct(testCase)
-            % THIS TEST GUARDED THE RESERVED SEAM UNTIL REV. 1.97, asserting
-            % notImplemented. The seam is now live, so what it has to guard
+            % THIS TEST ONCE GUARDED THE RESERVED OPTION, asserting
+            % notImplemented. The option is now live, so what it has to guard
             % instead is the case it always really covered: a struct that is
             % not an interpolant. The identifier changes from notImplemented to
             % badInterpolant and the call it makes is unchanged, which is the
@@ -663,8 +663,7 @@ classdef TestRotation < matlab.unittest.TestCase
         function applyRotation_contract_acceptsTheInverseNameValue(testCase)
             % This is the one place in the toolbox where MATLAB must separate
             % optional positional arguments from a name-value pair. Asserting
-            % it means the platform behaviour is measured rather than assumed
-            % (handover obligation O9).
+            % it means the platform behaviour is measured rather than assumed.
             R = referenceSystem.rotationGcrsToCirs(1e-3, 2e-5, -1e-8);
             r = [4.2e6; -3.1e6; 5.7e6];
 
@@ -701,7 +700,7 @@ classdef TestRotation < matlab.unittest.TestCase
     methods (Test, TestTags = {'reference'})
 
         function rotationItrsToGcrsPartials_reference_matchDifferencedRotations(testCase)
-            % THE ORACLE P20's PROMPT ASKS FOR, AND THE ONLY ONE WORTH HAVING.
+            % THE ORACLE THE SPECIFICATION ASKS FOR, AND THE ONLY ONE WORTH HAVING.
             % Each partial is compared against a central difference of
             % rotationItrsToGcrs with THE EOP SERIES ITSELF PERTURBED - not
             % against a second analytic expression, which would only confirm
@@ -744,20 +743,20 @@ classdef TestRotation < matlab.unittest.TestCase
                 'AbsTol', 1e-6*max(abs(dUt1), [], 'all'), ...
                 'd R / d Delta UT1 disagrees with a differenced rotation.');
 
-            % THE PROMPT ASKS FOR THE ACHIEVED FIGURE AND A PASSING TEST HIDES
-            % IT. P20 says "agreement to ~1e-8 relative; state the achieved
+            % THE SPECIFICATION ASKS FOR THE ACHIEVED FIGURE AND A PASSING TEST
+            % HIDES IT. It says "agreement to ~1e-8 relative; state the achieved
             % figure", and a verifyEqual that succeeds leaves no trace of the
-            % number it checked - the same defect as the P19 arc ratio at
-            % rev. 1.155. The three agreements are logged into the D28 block so
+            % number it checked - the same defect as the interpolated-mode arc
+            % ratio once had. The three agreements are logged into the CONVERGENCE block so
             % the report carries them.
             %
             % STATUS IS "roundoff-limited" AND NOT "asserted", BECAUSE THAT IS
             % WHAT THIS IS. The oracle's own floor is eps/delta: at a 1e-8 rad
-            % perturbation that is 2.2e-8 relative, so THE PROMPT'S ~1e-8
+            % perturbation that is 2.2e-8 relative, so THE SPECIFIED ~1e-8
             % FIGURE IS THE LIMIT OF ITS OWN ORACLE and not an accuracy of the
             % partials. Sweeping the perturbation would show order -1, not +2.
-            % Labelling it "asserted" would repeat the Rdot mislabel rev. 1.151
-            % had to correct.
+            % Labelling it "asserted" would repeat an earlier Rdot mislabel
+            % that had to be corrected.
             achieved = [ ...
                 max(abs(differenced("xp", poleStep) - dXp), [], 'all')/ ...
                     max(abs(dXp), [], 'all'), ...
@@ -788,7 +787,7 @@ classdef TestRotation < matlab.unittest.TestCase
         function cipCoordinates_reference_reproducesTheCookbookIau2000(testCase)
             % The IAU 2000A branch against the cookbook's OWN section 5.3
             % literals, not against section 5.5. Using one literal for both
-            % branches would make the C-2 statement untestable.
+            % branches would make the CIP-model statement untestable.
             [X, Y] = testCase.cookbookCip("IAU2000A");
 
             testCase.verifyEqual(X, TestRotation.CookbookX2000, 'AbsTol', 5e-15);
@@ -817,7 +816,7 @@ classdef TestRotation < matlab.unittest.TestCase
         end
 
         function earthRotationAngleRate_reference_isNotTheMeanRotationRate(testCase)
-            % Decision D63. The two constants differ by a relative 2.0e-8,
+            % The two constants differ by a relative 2.0e-8,
             % which is 10.3 micrometres per second of co-rotation velocity at
             % 7000 km, above the length-of-day term this toolbox insists on
             % including. A test asserting only "about 7.29e-5" passes with
@@ -825,8 +824,8 @@ classdef TestRotation < matlab.unittest.TestCase
             rate = referenceSystem.earthRotationAngleRate();
             constants = referenceSystem.iersConstants();
 
-            % THE VALUE IS LOGGED, BECAUSE THE HELP QUOTES IT (rev. 1.227, H.11
-            % item 11). Until then both help blocks quoted 7.292115146705669e-5,
+            % THE VALUE IS LOGGED, BECAUSE THE HELP QUOTES IT. Before, both
+            % help blocks quoted 7.292115146705669e-5,
             % which is 1.31e-17 from the exact value and would fail the 1e-17
             % below - so it was a transcription, not a reading from any host
             % this suite passes on. The log is how each runner's reading reaches
@@ -880,7 +879,7 @@ classdef TestRotation < matlab.unittest.TestCase
         end
 
         function rotationItrsToGcrs_precision_rddotIsTheSecondDerivativeOfR(testCase)
-            % L-019, 7.2.0. Until now nothing checked Rddot numerically:
+            % 7.2.0. Until now nothing checked Rddot numerically:
             % dropping Qddot or Wddot in rsCore.c passed every test. Oracle:
             % the 7-point (6th-order) central second difference of R itself,
             % d = 300 s, centred at 12h UTC so no sample comes within 42300 s
@@ -911,10 +910,10 @@ classdef TestRotation < matlab.unittest.TestCase
             % its centre's Chebyshev panel, continued past the panel end, as
             % the direct path reads its centre's cubic. Until then a shoulder
             % past a row read the next panel: Rdot differed from the direct
-            % path by up to 3.1e-15 1/s within h of a row (A8, run
+            % path by up to 3.1e-15 1/s within h of a row (CI run
             % 47168567526), and Rddot carried the slope jump / h. Oracles:
             % invariance of Rddot under h, as in rddotHasNoSpikeAtATableRow
-            % (1e-10 m/s^2 at 7000 km), and the direct path, to D28's 1 nm/s
+            % (1e-10 m/s^2 at 7000 km), and the direct path, to the 1 nm/s budget
             % on Rdot and the same 1e-10 m/s^2 on Rddot.
             testCase.assumeTrue(referenceSystem.mexInfo().built, ...
                 'The MEX gateway is not built.');
@@ -940,11 +939,11 @@ classdef TestRotation < matlab.unittest.TestCase
         end
 
         function rotationItrsToGcrsPartials_precision_dut1OracleSweep(testCase)
-            % OPEN ITEM A1, AND THE INSTRUMENT THAT SETTLES IT RATHER THAN AN
-            % ASSERTION THAT HIDES IT. Run 67 reported dR/dDeltaUT1 agreeing
+            % AN OPEN QUESTION, AND THE INSTRUMENT THAT SETTLES IT RATHER THAN
+            % AN ASSERTION THAT HIDES IT. One run reported dR/dDeltaUT1 agreeing
             % with its central-difference oracle to 1.66e-7, against 4.8e-9 and
             % 1.9e-9 for the two polar-motion partials, and it passed only
-            % because the bound (1e-6) is looser than P20's stated ~1e-8. One
+            % because the bound (1e-6) is looser than the specified ~1e-8. One
             % number at one perturbation cannot say which of two things it is.
             %
             % THE DISCRIMINANT IS THE SLOPE, NOT THE VALUE. A central
@@ -961,9 +960,9 @@ classdef TestRotation < matlab.unittest.TestCase
             % and four decades of sweep separate them with a factor of 1e4.
             %
             % THE ASSERTION IS THE HYPOTHESIS, WHICH IS THE POINT. If the slope
-            % comes out near -1 this closes A1 as an artefact of the oracle and
+            % comes out near -1 this closes the question as an artefact of the oracle and
             % identifies the floor constant, which is NOT the eps(R)/DeltaR
-            % estimate of 3.0e-9 the register worked from - that estimate
+            % estimate of 3.0e-9 first worked from - that estimate
             % predicts 1.66e-10*(1e-3/delta) and the sweep will say so. If the
             % slope comes out near 0 the test fails and the failure IS the
             % finding: a delta-independent inconsistency in the analytic
@@ -989,7 +988,7 @@ classdef TestRotation < matlab.unittest.TestCase
             end
 
             % EVERY POINT IS REPORTED, PASS OR FAIL. The row at 1e-3 is the one
-            % run 67 logged, so the report carries the sweep and the number it
+            % that first run logged, so the report carries the sweep and the number it
             % is explaining side by side, and the "floor" column - achieved
             % times delta - is CONSTANT if and only if the 1/delta law holds.
             % That column is the useful one: it is the floor constant itself,
@@ -1032,7 +1031,7 @@ classdef TestRotation < matlab.unittest.TestCase
         end
 
         function rotationItrsToGcrsPartials_precision_ratePartialFollowsD102(testCase)
-            % D102 SAYS WHICH ORDER, AND THIS ASSERTS THAT ORDER WAS TAKEN.
+            % THE DESIGN SAYS WHICH ORDER, AND THIS ASSERTS THAT ORDER WAS TAKEN.
             % dRdot/dp is the DIFFERENCE OF TWO ANALYTIC PARTIALS, so it must
             % reproduce exactly what differencing the partials by hand gives -
             % to roundoff, not to the differencing error, because it IS that
@@ -1049,9 +1048,9 @@ classdef TestRotation < matlab.unittest.TestCase
                 referenceSystem.rotationItrsToGcrsPartials(epoch, 'Eop', eop, ...
                 'DifferenceStep', step);
 
-            % D112: DifferenceStep is the HALF-OFFSET h everywhere - samples
+            % DifferenceStep is the HALF-OFFSET h everywhere - samples
             % at t-h and t+h, divisor 2h - the same meaning it has in
-            % rotationItrsToGcrs. Until rev. 1.184 both the function and this
+            % rotationItrsToGcrs. At first both the function and this
             % mirror used t-h/2 with divisor h, so the pair agreed while the
             % option meant something different in the sibling function.
             before = referenceSystem.daySecondToEpoch( ...
@@ -1072,11 +1071,11 @@ classdef TestRotation < matlab.unittest.TestCase
 
 
         function writeInterpolant_precision_roundTripIsBitIdentical(testCase)
-            % PROMPT P19 SERIALISER. The claim is EXACTNESS, not closeness, so
+            % THE INTERPOLANT SERIALISER. The claim is EXACTNESS, not closeness, so
             % the tolerance is AbsTol 0 - and that is legitimate here in a way
             % it rarely is: %.17g round-trips an IEEE-754 double exactly, no
-            % arithmetic happens between writing and reading, and obligation
-            % O13 does not apply because nothing goes through BLAS.
+            % arithmetic happens between writing and reading, and nothing
+            % goes through BLAS.
             %
             % A tolerance would have hidden the defect this test exists for. A
             % text format that lost one bit per coefficient would pass any
@@ -1129,15 +1128,15 @@ classdef TestRotation < matlab.unittest.TestCase
             for partial = {dXp, dYp, dUt1}
                 generator = partial{1} * rotation';
                 % AbsTol 1e-15 is roundoff on a product of orthogonal matrices
-                % whose elements are order one; obligation O13 applies because
-                % this is a BLAS product, so exact zero is not claimed.
+                % whose elements are order one; bit identity is not sound
+                % because this is a BLAS product, so exact zero is not claimed.
                 testCase.verifyEqual(generator + generator', zeros(3), ...
                     'AbsTol', 1e-15);
             end
         end
 
         function cipCoordinates_precision_bothModelsReachTheSamePole(testCase)
-            % SEAM ITEM 1, AND THE WHOLE OF FINDING C-2. The cookbook computed
+            % THE WHOLE OF THE CIP-MODEL MISMATCH. The cookbook computed
             % its two offset pairs by differencing iauXys00a and iauXys06a at
             % this epoch, so they describe one physical pole in two frames. An
             % implementation that applies the model bias unconditionally, or
@@ -1152,7 +1151,7 @@ classdef TestRotation < matlab.unittest.TestCase
         end
 
         function cipCoordinates_precision_theBiasIsLargeEnoughToMatter(testCase)
-            % The other half of C-2. If the two models agreed to within the
+            % The other half of the CIP-model mismatch. If the two models agreed to within the
             % tolerance above, the test above would pass for a broken
             % implementation too, so the bias is measured and required to be
             % large. Measured at 2025: 121 uas in X and 135 uas in Y, which is
@@ -1177,7 +1176,7 @@ classdef TestRotation < matlab.unittest.TestCase
         end
 
         function rotationItrsToGcrs_precision_isOrthogonal(testCase)
-            % Seam item 6, first half. Holds independently of the step.
+            % Orthogonality. Holds independently of the step.
             [R, Rdot] = testCase.arcRotation();
             residual = pagemtimes(R, 'transpose', R, 'none') - eye(3);
 
@@ -1223,18 +1222,18 @@ classdef TestRotation < matlab.unittest.TestCase
         end
 
         function rotationItrsToGcrs_precision_equinoxRouteAgrees(testCase)
-            % SEAM ITEM 5, risk R13b. The classical equinox route and the CIO
+            % The classical equinox route and the CIO
             % route describe the same rotation and must agree. A test asset
             % only: there is no user-facing 'Formulation' option. NOT AN
-            % INDEPENDENT CHECK OF THE SERIES (L-031): SOFA takes X, Y and the
+            % INDEPENDENT CHECK OF THE SERIES: SOFA takes X, Y and the
             % equation of the origins from the one matrix npb, so this tests
             % the assembly (ERA, s, composition order and sign). The series
             % is anchored by the cookbook tests.
             %
             % Observed pole offsets are excluded deliberately. Converting them
             % between the dX/dY and dPsi/dEpsilon parameterisations is a
-            % separate approximation already measured by readEop under
-            % decision D56, and including it here would confuse a conversion
+            % separate approximation already measured by readEop,
+            % and including it here would confuse a conversion
             % residual with a model inconsistency.
             day = (47892:1826:47892 + 11 * 1826)';
             second = repmat(43200, numel(day), 1);
@@ -1314,8 +1313,8 @@ classdef TestRotation < matlab.unittest.TestCase
             % product, which is what bounds this. The first run asserted
             % 1.2e-16, a figure measured for R'R at one epoch in C - a
             % different product over a different number of pages - and it
-            % failed at the true value of 4.4e-16, that is 2 ulp. Obligation
-            % O8: the bound must name the error that dominates it.
+            % failed at the true value of 4.4e-16, that is 2 ulp. The bound
+            % must name the error that dominates it.
             product = pagemtimes(R, Rinv);
             testCase.verifyLessThan( ...
                 max(abs(product - eye(3)), [], 'all'), 1e-15);
@@ -1357,8 +1356,8 @@ classdef TestRotation < matlab.unittest.TestCase
             % of an Rdot entry of order 7e-05, whose eps is 1.4e-20, so it is in effect a
             % bit-identity claim. It is sound because the arc and the single epoch run the
             % identical per-epoch C code with no reduction across epochs, and OpenMP is
-            % asserted bit-reproducible by decision D31; it would not be sound across a
-            % MATLAB-side pagemtimes (obligation O13).
+            % asserted bit-reproducible; it would not be sound across a
+            % MATLAB-side pagemtimes.
             eop = testCase.cookbookEop();
             day = repmat(57754, 5, 1);
             second = (0:3600:4 * 3600)';
@@ -1379,7 +1378,7 @@ classdef TestRotation < matlab.unittest.TestCase
         end
 
         function rotationItrsToGcrs_vectorization_singleEpochIsThreeByThree(testCase)
-            % Section B.9: the N = 1 call pays no vectorised setup, and the
+            % The N = 1 call pays no vectorised setup, and the
             % natural consequence is that MATLAB drops the trailing singleton
             % so the output is 3x3 and not 3x3x1.
             R = testCase.cookbookRotation(1);
@@ -1389,7 +1388,7 @@ classdef TestRotation < matlab.unittest.TestCase
         function applyRotation_vectorization_oneMatrixManyPoints(testCase)
             % 1e-14 relative bounds a three-term dot product of numbers of order unity against
             % the same product formed one column at a time. Not zero, because the batch goes
-            % through pagemtimes and BLAS may block the larger operand differently (O13).
+            % through pagemtimes and BLAS may block the larger operand differently.
             R = referenceSystem.rotationGcrsToCirs(1e-3, 2e-5, -1e-8);
             r = [7e6 * ones(1, 100); linspace(0, 1e5, 100); zeros(1, 100)];
 
@@ -1440,7 +1439,7 @@ classdef TestRotation < matlab.unittest.TestCase
             % silenced; the asserted rotationItrsToGcrs identifier is not.
             warningState = warning('off', 'referenceSystem:leapSecondTable:dubiousYear');
             restoreWarning = onCleanup(@() warning(warningState));
-            % Decision D62: one warning per call, naming this function rather
+            % One warning per call, naming this function rather
             % than leapSecondTable, which is not the function the user called.
             beyond = referenceSystem.leapSecondTable("validThroughDay") + 400;
             eop = testCase.syntheticEop(beyond);
@@ -1453,7 +1452,7 @@ classdef TestRotation < matlab.unittest.TestCase
         end
 
         function rotationItrsToGcrs_diagnostics_refusesAnUnknownCipModel(testCase)
-            % Seam item 1: an EOP struct whose model is not recognised must
+            % An EOP struct whose model is not recognised must
             % error, never silently produce a plausible-looking rotation.
             eop = testCase.cookbookEop();
             eop.meta.cipModel = "IAU1976";
@@ -1466,7 +1465,7 @@ classdef TestRotation < matlab.unittest.TestCase
 
         function rotationItrsToGcrs_diagnostics_neverPrints(testCase)
             % Library code does not print. The captured variables shadow
-            % nothing, which is the revision 1.43 lesson: a test that captures
+            % nothing, which is an early lesson: a test that captures
             % output must not itself generate any.
             % Used inside the evalc string below; the analyser cannot see through it.
             eopSeries = testCase.cookbookEop(); %#ok<NASGU>
@@ -1501,9 +1500,10 @@ classdef TestRotation < matlab.unittest.TestCase
                 ['The forward and inverse rotations of the same vector must ', ...
                 'differ. Equal results mean the Inverse name-value never ', ...
                 'reached the function.']);
-            % Norm, per O12. This assertion passed with an axis-aligned state
-            % only because R has nonzero off-diagonal elements, which is a
-            % property of this particular rotation and not of the contract.
+            % Norm, because a relative tolerance is undefined at zero. This
+            % assertion passed with an axis-aligned state only because R has
+            % nonzero off-diagonal elements, which is a property of this
+            % particular rotation and not of the contract.
             testCase.verifyLessThan(norm(inverse - R' * r) / norm(r), 1e-14, ...
                 'Inverse must apply the transpose.');
         end
@@ -1519,7 +1519,7 @@ classdef TestRotation < matlab.unittest.TestCase
     methods (Test, TestTags = {'convergence'})
 
         function rotationItrsToGcrs_convergence_stepRefinement(testCase)
-            % SEAM ITEM 4, decision D28. The obvious test - comparing Rdot
+            % The obvious test - comparing Rdot
             % against a central difference of R - is circular, because in
             % direct mode Rdot IS a central difference, so it passes for any
             % step including a badly chosen one. This sweep refines the step
@@ -1583,7 +1583,7 @@ classdef TestRotation < matlab.unittest.TestCase
     methods (Test, TestTags = {'reference'})
 
         function eopPartialsConstantAxis_reference_matchCentralDifferences(testCase)
-            % PROMPT P20. The partials are compared against central differences
+            % The partials are compared against central differences
             % of rotationItrsToGcrs with the EOP SERIES PERTURBED - not against
             % a second analytic derivation, which would only assert that two
             % pieces of algebra agree. A sign error survives any check that
@@ -1621,7 +1621,7 @@ classdef TestRotation < matlab.unittest.TestCase
         end
 
         function rotationItrsToGcrs_reference_interpolatedMatchesDirect(testCase)
-            % PROMPT P19b, AND THE FIRST CHECK THAT EXERCISES THE WHOLE CHAIN.
+            % THE FIRST CHECK THAT EXERCISES THE WHOLE INTERPOLANT CHAIN.
             % Everything before it tested a piece: the fit against the models,
             % the injected CIP against the model CIP, the gateway marshalling.
             % This one asks the question a user asks - does 'Interpolant' give
@@ -1657,8 +1657,8 @@ classdef TestRotation < matlab.unittest.TestCase
             testCase.verifyFalse(isfield(fittedInfo, 'interpolantResidual'));
 
             % R: 5e-12 on a direction cosine is 1.03 uas of angle (5e-12 x
-            % 2.063e11 uas/rad; rev. 1.217 corrects "1e-3 uas", a factor of
-            % 1000 out). It is P19c's accuracy requirement, and the term it
+            % 2.063e11 uas/rad; an older "1e-3 uas" was a factor of
+            % 1000 out). It is the interpolant's accuracy requirement, and the term it
             % bounds is the error the panels add to the chain, which the
             % builder caps at 0.5 uas per fitted angle (Tolerance default).
             % Measured on this arc: 2.2e-16, ONE ULP - the roundoff of the
@@ -1667,21 +1667,21 @@ classdef TestRotation < matlab.unittest.TestCase
             % one index wrong measured 3.9e-7, 7.7e4 times over.
             %
             % Rdot: NOT THE SAME NUMBER, BECAUSE A RATE IS NOT AN ANGLE, AND
-            % SINCE REV. 1.223 NOT DERIVED FROM R AT ALL. Both paths difference
+            % NO LONGER DERIVED FROM R AT ALL. Both paths difference
             % the samples at t-h and t+h, so a sample disagreement e reaches
             % Rdot as e/h: measured 5.5e-19 1/s against |dR(t+h) - dR(t-h)|/2h
-            % = 5.6e-19, while omega*dR is 1.6e-20. D123 stated the R claim in
+            % = 5.6e-19, while omega*dR is 1.6e-20. The bound once stated the R claim in
             % rate units, 5e-12/h (0.18 um/s at 7000 km at h = 200 s), and
-            % that was 175 times D28's 1 nm/s budget and moved with h. The
+            % that was 175 times the 1 nm/s budget and moved with h. The
             % bound is now the budget itself, 1.43e-16 1/s, whatever the step:
-            % 260 times the measured floor (H.11 item 5).
+            % 260 times the measured floor.
             testCase.verifyEqual(fitted, direct, 'AbsTol', 5e-12);
             testCase.verifyEqual(fittedDot, directDot, 'AbsTol', ...
                 TestRotation.VelocityBudget / TestRotation.OrbitRadius);
         end
 
         function rotationItrsToGcrs_reference_rateIsTheDerivativeOfTheRotation(testCase)
-            % D128: Rdot IS THE TIME DERIVATIVE OF THE R RETURNED. The oracle is
+            % Rdot IS THE TIME DERIVATIVE OF THE R RETURNED. The oracle is
             % the motion of R itself: the angular velocity
             % logm(R(t-h)' R(t+h)) / 2h, with R at t-h and t+h from this
             % function, is compared with R(t)' Rdot(t), at hourly epochs of one
@@ -1696,7 +1696,7 @@ classdef TestRotation < matlab.unittest.TestCase
             % difference at 2.0e-13 1/s with the tides (1.37 um/s at 7000 km)
             % and 5.8e-14 without, the same at h = 50, 100, 200 and 400 s.
             %
-            % BOUND 3e-16 1/s (2 nm/s at 7000 km), NOT D28's 1.43e-16: the
+            % BOUND 3e-16 1/s (2 nm/s at 7000 km), NOT THE BUDGET'S 1.43e-16: the
             % oracle's own floor at h = 200 s measured 1.1e-16 with the tides
             % and 1.05e-16 without - the ERA resolution of 1.6e-14 rad over
             % 400 s and the logarithm's roundoff - so the budget itself would
@@ -1735,7 +1735,7 @@ classdef TestRotation < matlab.unittest.TestCase
         end
 
         function rotationItrsToGcrs_reference_interpolantAcrossALeapSecondMatchesDirect(testCase)
-            % AN INTERPOLANT MAY SPAN A LEAP SECOND (rev. 1.226, H.11 item 9).
+            % AN INTERPOLANT MAY SPAN A LEAP SECOND.
             % Until then building one across 2017-01-01 failed toleranceNotMet
             % at 3.58e5: the panel ending in the leap second took its last node
             % at 0h of the next day, where UT1-UTC had already stepped by a
@@ -1744,8 +1744,8 @@ classdef TestRotation < matlab.unittest.TestCase
             %
             % THE EPOCHS STRADDLE THE BOUNDARY, two of them 86.4 s from it, so
             % that one difference shoulder at the default h = 200 s lies on
-            % each side. Bounds as in interpolatedMatchesDirect: P19c's 5e-12
-            % on R and D28's 1 nm/s at 7000 km on Rdot. Measured: R 2.2e-16,
+            % each side. Bounds as in interpolatedMatchesDirect: 5e-12
+            % on R and the 1 nm/s at 7000 km budget on Rdot. Measured: R 2.2e-16,
             % Rdot 5.5e-19 1/s - the same floors as a span with no leap second.
             %
             % 7.2.0: the last 6.9e-16 1/s (7.1.2, run 47182743748) was the
@@ -1754,7 +1754,7 @@ classdef TestRotation < matlab.unittest.TestCase
             % label, the panel on the centre's. Located channel by channel on
             % CI (xp 0.057 uas, yp 0.022 uas, dut1 1.0 ns; X, Y, s 1e-5 uas).
             %
-            % THE THIRTEENTH EPOCH IS 0.2 us BEFORE 23:59:60 (rev. 1.235), where
+            % THE THIRTEENTH EPOCH IS 0.2 us BEFORE 23:59:60, where
             % day + sec/86400 rounds up to the next whole MJD. The panel is
             % chosen by that MJD, and until the rounding was held below the
             % next day it read the next panel's dut1, a second higher, and the
@@ -1787,7 +1787,7 @@ classdef TestRotation < matlab.unittest.TestCase
 
         function rotationItrsToGcrs_reference_directPathTurnsOnceThroughALeapSecond(testCase)
             % THE DIRECT PATH IS HELD TO SI TIME, NOT TO THE INTERPOLATED PATH
-            % (rev. 1.235). Until then interpolateEop gave UT1 - UTC in the next
+            % Before a fix, interpolateEop gave UT1 - UTC in the next
             % day's convention through 23:59:60, and in the last 0.3 us before
             % it. UT1 ran a second ahead there and the rotation was 7.2e-5 rad
             % out. The interpolated path inherited the same error through its
@@ -1799,7 +1799,7 @@ classdef TestRotation < matlab.unittest.TestCase
             % 23:59:59.5 and 00:00:00.5, two SI seconds apart and each clear of
             % the defect, are joined along the geodesic, and the rotation at an
             % instant between them must lie on it at the fraction of SI time
-            % elapsed. Bound: P19c's 5e-12. It separates the 3.6e-5 that a
+            % elapsed. Bound: the interpolant's 5e-12. It separates the 3.6e-5 that a
             % second-early step leaves at the midpoint from everything that
             % bends the path in two seconds - the moving pole and CIP, and the
             % series read a second late at 23:59:60.5 - which together measured
@@ -1830,8 +1830,8 @@ classdef TestRotation < matlab.unittest.TestCase
         end
 
         function earthOrientationInterpolant_reference_matchesTheDirectChain(testCase)
-            % PROMPT P19. The claim the whole prompt rests on: an epoch the fit
-            % has never seen is reproduced to the accuracy section B.9.2
+            % The claim the whole interpolant rests on: an epoch the fit
+            % has never seen is reproduced to the accuracy the design
             % measured. The epochs are deliberately irrational fractions of a
             % day so that none of them can land on a fit node by accident -
             % a test that only queried node positions would pass for any
@@ -1846,7 +1846,7 @@ classdef TestRotation < matlab.unittest.TestCase
             % FROM THE REVISION THAT WIRED THE OPTION: it no longer raises
             % notImplemented, and the precision test above drives it directly.
             % The comparison here is still against the chain on purpose,
-            % because it is the builder's claim that is being tested. What P19's
+            % because it is the builder's claim that is being tested. What the
             % builder claims is exactly what is asserted here - that the panels
             % reproduce cipCoordinates and interpolateEop at epochs the fit
             % never saw. Wiring the option consumes this; it does not change
@@ -1856,7 +1856,7 @@ classdef TestRotation < matlab.unittest.TestCase
             query = referenceSystem.daySecondToEpoch( ...
                 [floor(queryMjd), (queryMjd - floor(queryMjd)) * 86400], "UTC");
 
-            % THE SUB-DAILY CORRECTIONS ARE APPLIED HERE TOO, and at rev. 1.90
+            % THE SUB-DAILY CORRECTIONS ARE APPLIED HERE TOO, and at first
             % they were not - in either place. The builder omitted them and so
             % did this test, so the two agreed and the test passed while the
             % interpolant was missing tens of microarcseconds of physics. It
@@ -1882,12 +1882,12 @@ classdef TestRotation < matlab.unittest.TestCase
                     interpolant, queryMjd(k), panel);
             end
 
-            % 1e-3 uas ON ALL FIVE ANGLES, 4.85e-15 rad, SINCE REV. 1.224 (H.11
-            % item 6). It bounds the error the panels add to each angle at an
-            % epoch the fit never saw, and the number is the builder's own
-            % ACCURACY claim for the pole, applied to the CIP as well.
+            % 1e-3 uas ON ALL FIVE ANGLES, 4.85e-15 rad. It bounds the error
+            % the panels add to each angle at an epoch the fit never saw, and
+            % the number is the builder's own ACCURACY claim for the pole,
+            % applied to the CIP as well.
             %
-            % WHY NOT THE 5e-12 IT REPLACES. That was P19c's bound on R, asserted
+            % WHY NOT THE 5e-12 IT REPLACES. That was the bound on R, asserted
             % per input: 1.03 uas, TWICE the 0.5 uas gate the builder applies
             % at its midpoints. It passed a degree-12 fit (xp 9.1e-13 rad, 0.19
             % uas) and a panel mapping about a second late (X moves 4.1e-12 rad
@@ -1897,7 +1897,7 @@ classdef TestRotation < matlab.unittest.TestCase
             % 8.4e-17 rad (1.7e-5 uas), the CIP series' own evaluation noise
             % rather than the fit - Y reads 8.4e-17 to 1.4e-16 at every degree
             % from 8 to 20. The truncation the degree controls shows in xp and
-            % yp at 8.8e-19 rad (1.8e-7 uas, B.9.2's order). The bound is 58
+            % yp at 8.8e-19 rad (1.8e-7 uas, the design's order). The bound is 58
             % times the noise floor, 5500 times the truncation.
             %
             % WHAT IT NOW SEES, MEASURED: degree 12 fails (xp 9.1e-13, 190 times
@@ -1906,8 +1906,7 @@ classdef TestRotation < matlab.unittest.TestCase
             % 1.05e-15 rad, 2.2e-4 uas) still passes, which is right: it meets
             % the accuracy the builder documents. WHY NOT THE CIP's 1e-4 uas:
             % Y's noise would leave a margin of six on one host, and noise
-            % that close to a bound fails on a compiler rather than on a fit
-            % (obligation O8).
+            % that close to a bound fails on a compiler rather than on a fit.
             microarcsecond = referenceSystem.iersConstants().arcsecondsToRadians * 1e-6;
             testCase.verifyEqual(fitted(:, 1:5), direct(:, 1:5), 'AbsTol', ...
                 1e-3 * microarcsecond);
@@ -1933,18 +1932,18 @@ classdef TestRotation < matlab.unittest.TestCase
             node = referenceSystem.evaluateInterpolant(interpolant, ...
                 interpolant.panelStartMjd(1), 1);
             % SIZED FROM THE INTERPOLANT, NOT FROM A LITERAL. This test held
-            % a 6 that P19c made a 7, which is obligation O33 in the tests
-            % rather than in the library. What matters is that the evaluator
+            % a 6 that a later format made a 7: a magic number that appears
+            % twice will eventually disagree with itself. What matters is that the evaluator
             % returns one value per fitted quantity, whatever that number is.
             testCase.verifySize(node, [1, numel(interpolant.quantity)]);
 
             % The panel start is a node, so the CIP X there must match the
             % direct chain to the same roundoff, not merely to the fit
             % tolerance. 1e-14 rad IS 2.1e-3 uas (1e-14 x 2.063e11 uas/rad),
-            % not the "about 2e-6 uas" this comment said until rev. 1.218
-            % (D124). The term it bounds is the arithmetic of the fit and of
-            % Clenshaw at u = -1, where the expansion interpolates its node
-            % exactly and no truncation enters. Measured here: 6.5e-18 rad,
+            % not the "about 2e-6 uas" this comment once said. The term it
+            % bounds is the arithmetic of the fit and of Clenshaw at u = -1,
+            % where the expansion interpolates its node exactly and no
+            % truncation enters. Measured here: 6.5e-18 rad,
             % 30 ulp of X (1.3e-6 uas). The bound is 1.5e3 above that floor
             % and 240 times below the 0.5 uas fit tolerance it has to be told
             % apart from. In time it is 2.4 ms of X's motion (4.1e-12 rad/s):
@@ -1962,7 +1961,7 @@ classdef TestRotation < matlab.unittest.TestCase
             % The builder measures itself at points it did not fit and refuses
             % to return if it missed. This asserts the number it reports is
             % real: degree 12 must be visibly worse than degree 20, or the
-            % residual is not measuring the fit at all. Section B.9.2 puts
+            % residual is not measuring the fit at all. The design puts
             % degree 12 at 0.2 uas and degree 20 at 2.6e-7 uas.
             eop = testCase.cookbookEop();
             span = referenceSystem.daySecondToEpoch([57754 0; 57756 0], "UTC");
@@ -1971,10 +1970,10 @@ classdef TestRotation < matlab.unittest.TestCase
             coarse = referenceSystem.earthOrientationInterpolant(span, ...
                 'Eop', eop, 'Degree', 12);
 
-            % Section B.9.2 puts degree 12 at 0.2 uas and degree 20 at
+            % The design puts degree 12 at 0.2 uas and degree 20 at
             % 2.6e-7 uas over a one-day panel, so the gap is about six orders.
             % Asserting a FACTOR rather than a difference is what makes this
-            % test able to fail: at rev. 1.90 the two degrees measured
+            % test able to fail: at first the two degrees measured
             % 3.566e-05 and 3.640e-05, indistinguishable, because the fitted
             % chain had no sub-daily terms in it and there was nothing for
             % degree to resolve.
@@ -1987,6 +1986,31 @@ classdef TestRotation < matlab.unittest.TestCase
     end
 
     methods (Test, TestTags = {'contract'})
+
+        function evaluateInterpolant_contract_gatewayMissingNamesBuildMex(testCase)
+            % Without the MEX gateway the call is refused by name. The gateway
+            % cannot be unloaded safely inside a running suite, so the test
+            % runs a copy of evaluateInterpolant.m from a scratch package with
+            % no private folder, placed first on the path: there mexGateway
+            % does not resolve, exactly as on an installation never built.
+            scratch = testCase.applyFixture( ...
+                matlab.unittest.fixtures.TemporaryFolderFixture).Folder;
+            packageCopy = fullfile(scratch, '+referenceSystem');
+            mkdir(packageCopy);
+            source = which('referenceSystem.evaluateInterpolant');
+            copyfile(source, packageCopy);
+            testCase.applyFixture(matlab.unittest.fixtures.PathFixture( ...
+                scratch, 'Position', 'begin'));
+            testCase.assertNotEqual( ...
+                string(which('referenceSystem.evaluateInterpolant')), ...
+                string(source), 'The scratch copy does not shadow the package.');
+
+            interpolant = struct('coefficient', zeros(9, 6), ...
+                'panelStartMjd', 57754, 'panelSpan', 1);
+            testCase.verifyError(@() referenceSystem.evaluateInterpolant( ...
+                interpolant, 57754.5, 1), ...
+                'referenceSystem:evaluateInterpolant:gatewayMissing');
+        end
 
         function evaluateInterpolant_contract_refusesWhatItCannotEvaluate(testCase)
             % The panel is NAMED by the caller rather than searched for, so
@@ -2015,7 +2039,7 @@ classdef TestRotation < matlab.unittest.TestCase
             % The tidal mismatch is refused rather than reconciled because a
             % caller who mixes them gets NO signal from the numbers: the
             % rotation stays smooth, orthogonal and plausible while being wrong
-            % by tens of microarcseconds. Revision 1.91 is the evidence - the
+            % by tens of microarcseconds. History is the evidence - the
             % builder omitted those terms and a reference test that omitted
             % them too agreed with it to 1e-14 for two revisions.
             eop = testCase.cookbookEop();
@@ -2071,13 +2095,13 @@ classdef TestRotation < matlab.unittest.TestCase
                 'Degree', 4), ...
                 'referenceSystem:earthOrientationInterpolant:toleranceNotMet');
             % Degree 4 over a day cannot resolve a semi-diurnal tide at all -
-            % section B.9.2 measures degree 8 at 30 uas - so this must breach
-            % the 0.5 uas default. At rev. 1.90 it did not, and that was the
+            % the design measures degree 8 at 30 uas - so this must breach
+            % the 0.5 uas default. At first it did not, and that was the
             % first sign that the sub-daily terms were missing from the fit.
         end
 
         function earthOrientationInterpolant_contract_refusesALeapSecondInsideAPanel(testCase)
-            % A PANEL CARRIES ONE TAI-UTC (rev. 1.226). Three-day panels align
+            % A PANEL CARRIES ONE TAI-UTC. Three-day panels align
             % to MJD 57753, so the 2017-01-01 leap second at 57754 falls inside
             % the second panel; that is refused by name before anything is
             % fitted, where it used to surface as toleranceNotMet. One-day
@@ -2129,8 +2153,8 @@ classdef TestRotation < matlab.unittest.TestCase
         end
 
         function earthOrientationInterpolant_contract_refusesANonIntegerPanelSpan(testCase)
-            % A FRACTION OF A DAY IS REFUSED UNDER THIS FUNCTION'S OWN NAME (rev.
-            % 1.237, H.11 item 12, Matthias's decision). Until then PanelSpan
+            % A FRACTION OF A DAY IS REFUSED UNDER THIS FUNCTION'S OWN NAME.
+            % Before, PanelSpan
             % 0.5 and 1.5 both failed with normalizeEpoch:nonIntegerDay from
             % inside the leap-second lookup, which names neither the function
             % nor the option. Both are asserted, below and above one day, and
@@ -2209,10 +2233,10 @@ classdef TestRotation < matlab.unittest.TestCase
 
         function rotationItrsToGcrs_speed_interpolatedArcBeatsTheExactPath(testCase)
             % MEASURED ON AN ARC, NOT ON ONE EPOCH, AND THE FIRST VERSION OF
-            % THIS TEST GOT THAT WRONG. It asserted P19's "< 15 us per
+            % THIS TEST GOT THAT WRONG. It asserted the specified "< 15 us per
             % single-epoch call" and measured 469 us against an exact path of
             % 491 us: a speedup of 0.99. That is the correct answer to the
-            % wrong question, and the prompt contains its own refutation two
+            % wrong question, and the specification contains its own refutation two
             % paragraphs later - "MATLAB's own call overhead is ~5-15 us and
             % cannot be optimised away, so an integrator needing better must
             % live in C". A single MATLAB call cannot be under 15 us when
@@ -2224,11 +2248,11 @@ classdef TestRotation < matlab.unittest.TestCase
             % Where it must win is an arc. At N = 5000 the exact path spends
             % about 8 us per epoch and roughly 0.1 us of that is amortised
             % overhead, so ~98 per cent is the per-epoch work the panels
-            % replace. That is the claim section B.9 actually supports and it
+            % replace. That is the claim the design actually supports and it
             % is what is asserted here. The single-epoch target is retired as
-            % internally inconsistent with the prompt that set it, and the C
+            % internally inconsistent with the specification that set it, and the C
             % API - measured at 0.564 us per call in test/c/testApi.c - is
-            % where P19's sub-microsecond promise is kept.
+            % where the sub-microsecond promise is kept.
             eop = testCase.cookbookEop();
             span = referenceSystem.daySecondToEpoch([57754 0; 57755 0], "UTC");
             interpolant = referenceSystem.earthOrientationInterpolant(span, ...
@@ -2252,7 +2276,7 @@ classdef TestRotation < matlab.unittest.TestCase
             end
 
             % BOTH ROWS ARE LOGGED, BECAUSE ONE OF THEM ALONE IS MISLEADING.
-            % Run 60 logged only the interpolated arc, at 5.698 ms. The nearest
+            % One run logged only the interpolated arc, at 5.698 ms. The nearest
             % exact row in the table is (N=5000,R+Rdot) at 47.814 ms - a
             % DIFFERENT test computing TWO outputs - so a reader comparing them
             % would infer a speedup from two rows that do not measure the same
@@ -2260,7 +2284,7 @@ classdef TestRotation < matlab.unittest.TestCase
             % precisely because the test passed: a quiet pass leaves no trace
             % of the number it checked.
             %
-            % BOTH TARGETS RE-DERIVED AT REV. 1.250 FROM THE SLOWEST OF THREE
+            % BOTH TARGETS RE-DERIVED FROM THE SLOWEST OF THREE
             % MEASURED MEDIANS, 0.050161 s and 0.007782 s, giving 0.11 s and
             % 0.016 s - see the class help of TestPerformance for the runs and
             % the rule. Neither row carries a hard assertion and neither
@@ -2276,7 +2300,7 @@ classdef TestRotation < matlab.unittest.TestCase
 
             % THE RATIO IS THE CLAIM AND IT SURVIVES A LOADED HOST, because
             % both paths are timed back to back on the same machine in the
-            % same second. The bound is deliberately modest: section B.9 is
+            % same second. The bound is deliberately modest: the design is
             % being asked whether the interpolant helps AT ALL on an arc, and
             % the honest first answer to that is a number, not a target.
             speedup = min(exactTime)/min(fastTime);
@@ -2290,19 +2314,19 @@ classdef TestRotation < matlab.unittest.TestCase
         end
 
         function rotationItrsToGcrsPartials_speed_marginalCostOverTheRotation(testCase)
-            % OPEN ITEM B1. P20's prompt states that "the marginal cost over
+            % The partials' specification states that "the marginal cost over
             % rotationItrsToGcrs is small" and NOTHING HAS EVER MEASURED IT.
-            % That is the same unmeasured-claim shape P19 carried, and P19's
-            % turned out to be wrong by a factor of thirty - which is the whole
+            % That is the same unmeasured-claim shape the interpolant carried,
+            % and that claim turned out to be wrong by a factor of thirty - which is the whole
             % reason this test exists rather than the sentence being believed.
             %
             % THE QUANTITY IS A RATIO ON ONE MACHINE IN ONE SECOND, NOT AN
-            % ABSOLUTE MICROSECOND FIGURE (obligation O21). An absolute target
+            % ABSOLUTE MICROSECOND FIGURE. An absolute target
             % for a function nobody has profiled would be invented, and a
             % ratio against the function it extends is the claim actually being
             % made. Both rows are logged, because one alone invites a reader to
             % pair it with some other row measuring something else - which is
-            % exactly how rev. 1.155 produced an 8.4x that was really 3.41x.
+            % exactly how an 8.4x was once reported that was really 3.41x.
             testCase.assumeTrue(referenceSystem.mexInfo().built, ...
                 'The MEX gateway is not built.');
             eop = testCase.cookbookEop();
@@ -2328,14 +2352,14 @@ classdef TestRotation < matlab.unittest.TestCase
                 partialRateTime(k) = toc(start);
             end
 
-            % Targets are the section B.7 shape - a number the report can be
+            % Targets are the usual benchmark shape - a number the report can be
             % read against - and not a claim. The three-output call does three
             % constant-axis generator products on top of one rotation, so
             % twice the rotation is the honest expectation; the six-output call
-            % adds D102's two extra rotations for the rate partials and is
+            % adds two extra rotations for the rate partials and is
             % therefore expected near four times.
             %
-            % ALL THREE RE-DERIVED AT REV. 1.250 FROM THE SLOWEST OF THREE
+            % ALL THREE RE-DERIVED FROM THE SLOWEST OF THREE
             % MEASURED MEDIANS, 0.010542, 0.011193 and 0.035995 s, giving
             % 0.022, 0.023 and 0.072 s - see the class help of TestPerformance
             % for the runs and the rule. The measured shape is 1.0 : 1.06 :
@@ -2353,11 +2377,11 @@ classdef TestRotation < matlab.unittest.TestCase
                 median(partialRateTime), 0.072, min(partialRateTime)));
 
             % THE MARGINAL COST IS THE ASSERTION. Ten times the rotation would
-            % not be "small" by any reading of P20's sentence, and would mean
+            % not be "small" by any reading of that sentence, and would mean
             % the partials are re-deriving the chain rather than reusing its
             % factors. The bound is deliberately generous: this is a first
             % measurement, and its job is to produce a number and to refuse
-            % only an answer that contradicts the prompt outright.
+            % only an answer that contradicts the specification outright.
             marginal = min(partialTime)/min(rotationTime);
             marginalWithRate = min(partialRateTime)/min(rotationTime);
             testCase.verifyLessThan(marginal, 10, sprintf( ...
@@ -2372,12 +2396,12 @@ classdef TestRotation < matlab.unittest.TestCase
         end
 
         function eopPartialsConstantAxis_speed_generatorsAreNegligible(testCase)
-            % OPEN ITEM B1, THE OTHER HALF. eopPartialsConstantAxis is the
+            % THE OTHER HALF. eopPartialsConstantAxis is the
             % constant-axis generator layer the rotation partials sit on, and
             % it does no astronomy at all - three fixed skew products per
             % epoch. If it is not far cheaper than the rotation it decorates,
-            % something is being rebuilt per call, which is the defect section
-            % B.9 found everywhere else in this toolbox.
+            % something is being rebuilt per call, which is the defect once
+            % found everywhere else in this toolbox.
             testCase.assumeTrue(referenceSystem.mexInfo().built, ...
                 'The MEX gateway is not built.');
             eop = testCase.cookbookEop();
@@ -2387,12 +2411,12 @@ classdef TestRotation < matlab.unittest.TestCase
 
             % TWENTY REPETITIONS, NOT FIVE, AND THE REASON IS IN THE REPORTS.
             % At five this row measured 0.000664, 0.000097 and 0.000658 s on
-            % runs 68, 71 and 72 - a 6.8x swing on a function NOTHING TOUCHED
+            % three runs - a 6.8x swing on a function NOTHING TOUCHED
             % between them. A few hundred microseconds is where timer
             % granularity and JIT live, not where this code lives, and a row
             % that swings sevenfold on its own invites the next reader to
-            % diagnose a regression that never happened (rev. 1.124 recorded
-            % exactly that trap about this table).
+            % diagnose a regression that never happened (that trap was once
+            % recorded about this table).
             %
             % THE ROTATION IS SUPPLIED, WHICH IS THE WHOLE POINT OF THE
             % MEASUREMENT. Passing 'Rotation' is the call shape an estimator
@@ -2414,7 +2438,7 @@ classdef TestRotation < matlab.unittest.TestCase
                 rotationTime(k) = toc(start);
             end
 
-            % 0.00033 s, RE-DERIVED AT REV. 1.250 FROM THE SLOWEST OF THREE
+            % 0.00033 s, RE-DERIVED FROM THE SLOWEST OF THREE
             % MEASURED MEDIANS, 0.000162 s - see the class help of
             % TestPerformance for the runs and the rule. The 0.05 s it replaces
             % was 309x the cost, which is not a target but a placeholder.
@@ -2429,13 +2453,13 @@ classdef TestRotation < matlab.unittest.TestCase
                 0.00033, min(partialTime)));
 
             % AND THE CLAIM IS THE RATIO, BECAUSE THE ABSOLUTE ROW CANNOT
-            % CARRY IT (obligation O21). What is being asserted is that the
+            % CARRY IT. What is being asserted is that the
             % generator layer does no astronomy - three fixed skew products
             % per epoch against a full SOFA evaluation - so it must be
             % SUBSTANTIALLY cheaper than the rotation it decorates. Measured
-            % between 3x and 38x across runs 68 to 72; three is the bound,
+            % between 3x and 38x across five runs; three is the bound,
             % and a value near one would mean something is being rebuilt per
-            % call, which is the defect section B.9 found everywhere else.
+            % call, which is the defect once found everywhere else.
             cheaper = min(rotationTime)/min(partialTime);
             testCase.verifyGreaterThan(cheaper, 3, sprintf( ...
                 ['eopPartialsConstantAxis is only %.2fx cheaper than the ', ...
@@ -2466,20 +2490,20 @@ classdef TestRotation < matlab.unittest.TestCase
 
             % The N = 1 target is call overhead and not arithmetic: one MEX
             % round trip, the arguments block, the EOP interpolation and the
-            % struct assembly. Section B.9 documents that cost and names the
-            % P19 C API, not a faster MATLAB call, as the fix for an
+            % struct assembly. The design documents that cost and names the
+            % C API, not a faster MATLAB call, as the fix for an
             % integrator hot loop.
-            % THE HARD ASSERTION IS ON THE FASTEST REPETITION (rev. 1.86). Run
-            % 17 measured these two rows at 6.9x and 5.4x their usual values on
-            % the same host and the same MEX binary, and run 18 put them back
+            % THE HARD ASSERTION IS ON THE FASTEST REPETITION. One run
+            % measured these two rows at 6.9x and 5.4x their usual values on
+            % the same host and the same MEX binary, and the next put them back
             % where they belong while doing the same thing to
             % convertCoordinates. External load can only add time, so the
             % fastest repetition estimates the code and the median reports the
             % machine. See TestDispatch/convertCoordinates_speed_manySinglePointCalls
             % for the full argument; it is not repeated here.
-            % BOTH ROWS FAILED AT ONE TIMES THEIR TARGET UNTIL REV. 1.250,
-            % WHICH IS NOT THE RULE THIS SUITE PUBLISHES. Section B.7, section
-            % D.1 and the class help of TestPerformance all say a benchmark
+            % BOTH ROWS USED TO FAIL AT ONE TIMES THEIR TARGET,
+            % WHICH IS NOT THE RULE THIS SUITE PUBLISHES. The project
+            % guidelines and the class help of TestPerformance all say a benchmark
             % warns at its target and fails at five times it, because the
             % target is a property of the machine and a fivefold miss is a
             % property of the code. These two called benchmarkRecord and then
@@ -2670,7 +2694,7 @@ classdef TestRotation < matlab.unittest.TestCase
     methods (Test, TestTags = {'contract'})
 
         function rotationTirsToItrs_contract_shapeAndScalarBroadcast(testCase)
-            % P17: rotationTirsToItrs reached session S6 with NO tests at all.
+            % rotationTirsToItrs once had NO tests at all.
             % It is the one L2 function nothing exercised, which is how the
             % METHOD-block defect corrected in this session survived nine runs.
             xp = [1e-7; 2e-7; 3e-7];
@@ -2695,7 +2719,7 @@ classdef TestRotation < matlab.unittest.TestCase
             % Both slots are checked, and separately: sidereal time needs UT1
             % for the rotation and TT for the precession and nutation, and
             % supplying one where the other belongs is the mistake worth
-            % catching. Two verifyError calls rather than one, per obligation O6.
+            % catching. Two verifyError calls rather than one, each with its identifier.
             ut1 = referenceSystem.daySecondToEpoch( ...
                 [TestRotation.CookbookDay TestRotation.CookbookUt1Second], "UT1");
             tt = testCase.cookbookTt();
@@ -2744,7 +2768,7 @@ classdef TestRotation < matlab.unittest.TestCase
         end
 
         function earthRotationAngleRate_contract_isAScalarPositiveRate(testCase)
-            % Decision D63 made the rate its own function so that it could not
+            % The rate is its own function so that it could not
             % be confused with iersConstants().earthRotationRate, which is the
             % MEAN angular velocity and differs by 2.0e-8 relative - 10.3 um/s
             % at low Earth orbit. The contract is only that this returns one
@@ -2835,7 +2859,7 @@ classdef TestRotation < matlab.unittest.TestCase
             % THE SPLIT ARGUMENT IS NOT AN IMPLEMENTATION DETAIL HERE. The same
             % series evaluated on a single-part Julian Date disagrees by
             % 1.19e-09 rad, because eps at JD 2454196 is 4.7e-10 days, that is
-            % 4.0e-05 s of rotation. That is decision D9's two-part epoch
+            % 4.0e-05 s of rotation. That is the two-part epoch
             % arguing for itself in the test that checks the function using it.
             %
             % AND THE SPLIT IS NOT UNIQUE, WHICH THE FIRST RUN OF THIS TEST
@@ -2866,7 +2890,7 @@ classdef TestRotation < matlab.unittest.TestCase
             % equation of the equinoxes, whose range is about +-1.2 arcseconds
             % and which is dominated by the 18.6-year nutation term. GAST's
             % ACCURACY is asserted where it belongs, in the continuous
-            % equinox-versus-CIO cross-check of risk R13b; what this test adds
+            % equinox-versus-CIO cross-check; what this test adds
             % is that the apparent branch is reached at all and lands in the
             % physically possible interval.
             arcsecond = referenceSystem.iersConstants().arcsecondsToRadians;
@@ -2911,8 +2935,7 @@ classdef TestRotation < matlab.unittest.TestCase
             % invertRotation moves values and does not compute, so the reference
             % is the transpose itself and the assertion is EXACT. AbsTol 0 is
             % sound here and only here: no arithmetic stands between input and
-            % output, so there is no summation whose blocking could differ
-            % (obligation O13).
+            % output, so there is no summation whose blocking could differ.
             R = cat(3, referenceSystem.rotationZ(0.3), ...
                 referenceSystem.rotationX(-1.1), referenceSystem.rotationY(2.7));
             Rdot = 1e-4 * cat(3, referenceSystem.rotationY(0.2), ...
@@ -3060,7 +3083,7 @@ end
 
 function varargout = localPartialsWithRates(epoch, eop)
 %LOCALPARTIALSWITHRATES Force the seven-output call that gates the rate partials.
-%   rotationItrsToGcrsPartials gates the D102 rate partials on nargout >= 5,
+%   rotationItrsToGcrsPartials gates the rate partials on nargout >= 5,
 %   and an anonymous function cannot make a multiple-output call, so the
 %   benchmark that has to pay for them needs a named one.
 

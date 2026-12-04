@@ -99,16 +99,8 @@ function Q = rotationGcrsToCirs(X, Y, s)
     Y = localBroadcast(Y, epochCount, "Y");
     s = localBroadcast(s, epochCount, "s");
 
-    try
-        Q = mexGateway('c2ixys', X, Y, s);
-    catch cause
-        if strcmp(cause.identifier, 'MATLAB:UndefinedFunction')
-            error('referenceSystem:rotationGcrsToCirs:gatewayMissing', ...
-                ['The rotation is assembled in C through the MEX gateway, ', ...
-                'which is not built. Run referenceSystem.buildMex once.']);
-        end
-        rethrow(cause);
-    end
+    Q = callGateway(@() mexGateway('c2ixys', X, Y, s), 'rotationGcrsToCirs', ...
+        'The rotation is assembled in C');
 end
 
 % -------------------------------------------------------------------------

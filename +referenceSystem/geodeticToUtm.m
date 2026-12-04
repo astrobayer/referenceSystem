@@ -176,7 +176,12 @@ function [eastingNorthing, zone, hemisphere, latitudeBand] = ...
         longitude = deg2rad(longitude);
     end
     checkLatitude(latitude, 'geodeticToUtm', 'point');
-    longitude = mod(longitude + pi, 2*pi) - pi;
+    % Only a longitude outside [-pi, pi) is wrapped: mod(x + pi, 2*pi) - pi
+    % on an in-range x rounds it by up to an ulp of pi (2.8 nm on the
+    % ground). The interval stays half-open, so 180 deg is -180 deg here,
+    % as before; wrapLongitude's (-pi, pi] would move that point's zone.
+    outOfRange = longitude >= pi | longitude < -pi;
+    longitude(outOfRange) = mod(longitude(outOfRange) + pi, 2*pi) - pi;
     nPoint = numel(latitude);
 
     if isempty(options.Zone)

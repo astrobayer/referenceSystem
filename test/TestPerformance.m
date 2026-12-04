@@ -1,16 +1,16 @@
 classdef TestPerformance < matlab.unittest.TestCase
 %TESTPERFORMANCE Cross-cutting speed suite and the report record formats.
 %
-%   Benchmarks are added by P17 as each layer completes, against the targets of
-%   handover section B.7. A benchmark warns when it is slower than its target
+%   Benchmarks are added as each layer completes, each against its own
+%   target. A benchmark warns when it is slower than its target
 %   and fails only beyond five times it, because the target is machine
 %   dependent while a fivefold miss is a defect.
 %
-%   EVERY TARGET IN THIS SUITE WAS RE-DERIVED FROM MEASUREMENT AT REV. 1.250,
+%   EVERY TARGET IN THIS SUITE WAS RE-DERIVED FROM MEASUREMENT,
 %   and this is the one place the derivation is written down rather than
 %   repeated at twenty-seven call sites. Each target is twice the slowest
 %   median the self-hosted PCWIN64 runner has reported for that row, rounded
-%   up to two significant figures - the section B.7 rule - over three
+%   up to two significant figures - the project's target rule - over three
 %   consecutive green runs at v2.3.0: Actions 35693657462, 35694215340 and
 %   35695072274. Two significant figures and no further, because a rounder
 %   number is slack nobody measured. Each call site states its own slowest
@@ -21,7 +21,7 @@ classdef TestPerformance < matlab.unittest.TestCase
 %   asks for twice the SLOWEST host, and several targets were deliberately
 %   held loose while only GLNXA64 had been measured. There is no second host
 %   to wait for: the MATLAB suite runs on the PCWIN64 runner alone and the
-%   Linux job runs only the C suite (rev. 1.227). What makes that safe rather
+%   Linux job runs only the C suite. What makes that safe rather
 %   than merely unavoidable is that PCWIN64 has been the SLOWER host in every
 %   paired measurement this project has made - 1.9x to 4.8x across the whole
 %   suite and across the two rotation rows - so a target taken from it cannot
@@ -45,7 +45,7 @@ classdef TestPerformance < matlab.unittest.TestCase
 %   and the runner owns only their layout — one authority each.
 %
 %   The class lives outside +referenceSystem and calls referenceSystem.*
-%   explicitly; it must never import the package (handover section C.5 rule 4).
+%   explicitly; it must never import the package.
 %
 % -------------------------------------------------------------------------
 % referenceSystem v8.0
@@ -59,9 +59,9 @@ classdef TestPerformance < matlab.unittest.TestCase
             % The runner parses these records with a fixed pipe-separated
             % pattern. If the two ever disagree the report silently loses every
             % benchmark row, which is why the format is asserted here.
-            % FIVE FIELDS SINCE REV. 1.86, and the FOUR-ARGUMENT CALL IS
+            % FIVE FIELDS, and the FOUR-ARGUMENT CALL IS
             % TESTED FIRST because that is the one that broke. Nine speed tests
-            % failed in run 20 for a defect in the optional argument's default,
+            % failed in one run for a defect in the optional argument's default,
             % and this test - which exists to guard exactly this format - did
             % not see it, because it always passed all the arguments. A test
             % for an optional argument that never omits it is testing the other
@@ -92,7 +92,7 @@ classdef TestPerformance < matlab.unittest.TestCase
         end
 
         function convergenceRecord_contract_matchesRunnerPattern(testCase)
-            % Same contract for the D28 convergence rows, including the case of
+            % Same contract for the convergence rows, including the case of
             % an undetermined order, which is printed as a dash rather than NaN.
             record = TestPerformance.convergenceRecord("Qdot", 600, 3.1e-5, NaN, "--");
             token = regexp(record, TestPerformance.recordPattern("CONVERGENCE", 5), ...
@@ -131,7 +131,7 @@ classdef TestPerformance < matlab.unittest.TestCase
         end
 
         function verifiedConvergence_contract_returnsTheRowItAsserted(testCase)
-            % OPEN ITEM D1. The property that matters is not that the helper
+            % The property that matters is not that the helper
             % verifies - verifyLessThan already did that - but that it CANNOT
             % verify without handing back something to log. So the test checks
             % the return value, in the passing case, which is precisely the
@@ -170,15 +170,15 @@ classdef TestPerformance < matlab.unittest.TestCase
     end
 
     methods (Test, TestTags = {'speed'})
-        % Benchmarks are added by P17 against the section B.7 targets.
+        % Benchmarks are added here against their targets.
     end
 
     methods (Test, TestTags = {'concurrency'})
-        % Section C.9 and decision D31. Added by P2 and P3: the leapSecondTable
-        % override must be shown not to reach parfor workers. The identical
-        % arc at one, two and N threads, compared on the raw bits, is
+        % The leapSecondTable override must be shown not to reach parfor
+        % workers. The identical arc at one, two and N threads, compared on
+        % the raw bits, is
         % TestDispatch/mexThreads_precision_theThreadCountDoesNotChangeABit
-        % (S-001, 7.3.0): it needs mexThreads, and it is a precision claim.
+        % (7.3.0): it needs mexThreads, and it is a precision claim.
     end
 
     methods (Static)
@@ -222,13 +222,13 @@ classdef TestPerformance < matlab.unittest.TestCase
 
 
         function residual = rotationRateSkewResidual(R, Rdot)
-            %ROTATIONRATESKEWRESIDUAL The seam item 6 invariant, in one place.
+            %ROTATIONRATESKEWRESIDUAL The skew invariant of Rdot, in one place.
             %   Differentiating R'R = I gives Rdot'R + R'Rdot = 0 for any
             %   proper rotation and its true derivative, at any step. It
             %   catches a sign error or a transposition that no magnitude
             %   comparison would.
             %
-            %   S5 seam item 6 asks for one invariant, one helper and two call
+            %   The design asks for one invariant, one helper and two call
             %   sites: rotationItrsToGcrs in TestRotation and
             %   rotationRateFromAngularVelocity in TestNavigation. Until this
             %   existed both carried their own copy of the expression, which is
@@ -238,7 +238,7 @@ classdef TestPerformance < matlab.unittest.TestCase
             %   cancels terms of order |Rdot|, so its floor is a few ulp of
             %   that: 1e-17 is right where |Rdot| ~ 7e-05, the Earth rotation
             %   case, and unreachable where |Rdot| ~ 0.1, a spacecraft rate.
-            %   Run 1 of S5 failed on exactly that difference. The invariant is
+            %   An early run failed on exactly that difference. The invariant is
             %   shared; the bound is a claim about the quantity under test and
             %   is stated at each call site.
             residual = pagemtimes(Rdot, 'transpose', R, 'none') + ...
@@ -252,7 +252,7 @@ classdef TestPerformance < matlab.unittest.TestCase
             %   inertial frame to SRF - the frame sense and quaternion layout
             %   attitudeConvention("geodetic") declares.
             %
-            %   RISK R20 IS WHY THIS DATA IS HERE. A wrong quaternion order,
+            %   CONVENTION ERRORS ARE WHY THIS DATA IS HERE. A wrong quaternion order,
             %   sense or product still yields an orthogonal, unit-determinant
             %   matrix that round-trips through its own inverse, so no
             %   self-test can catch a consistently wrong toolbox. The register
@@ -294,7 +294,7 @@ classdef TestPerformance < matlab.unittest.TestCase
             %   cartesianToGeodetic and TestDispatch for convertCoordinates -
             %   so that the two benchmarks are comparable by construction. Two
             %   copies would be free to drift into measuring different work
-            %   while both stayed green, which is the S5 seam item 6 lesson.
+            %   while both stayed green, as the skew invariant once showed.
             arguments
                 pointCount (1,1) double {mustBePositive, mustBeInteger}
             end
@@ -326,7 +326,7 @@ classdef TestPerformance < matlab.unittest.TestCase
             %   operation.
             %
             %   THE SECOND OUTPUT EXISTS BECAUSE THE MEDIAN CANNOT TELL A
-            %   REGRESSION FROM A LOAD SPIKE (rev. 1.86). Runs 17 and 18 each
+            %   REGRESSION FROM A LOAD SPIKE. Two consecutive runs each
             %   carried exactly one benchmark row about seven times its usual
             %   value while every other row stayed inside 0.7x to 1.5x - and it
             %   was a DIFFERENT row each time, so nothing in the toolbox had
@@ -340,7 +340,7 @@ classdef TestPerformance < matlab.unittest.TestCase
             %   estimator of the true cost, and the two together separate the
             %   cases - a slow median with a normal minimum is the machine, a
             %   slow minimum is the code.
-            %   Section D.1 requires at least three repetitions and the median
+            %   The test guidelines require at least three repetitions and the median
             %   rather than the mean, because a single run on a shared machine
             %   is dominated by whatever else that machine was doing. The
             %   operation is run once first and that run is discarded, so that
@@ -364,23 +364,23 @@ classdef TestPerformance < matlab.unittest.TestCase
 
         function record = benchmarkRecord(functionName, nEpoch, medianSeconds, ...
                 targetSeconds, fastestSeconds)
-            %BENCHMARKRECORD Format one BENCHMARKS row for the section D.3 report.
+            %BENCHMARKRECORD Format one BENCHMARKS row for the suite report.
             %
             %   functionName    1x1 string   label shown in the report
             %   nEpoch          1x1 double   problem size the median refers to
             %   medianSeconds   1x1 double   measured median over the repetitions
-            %   targetSeconds   1x1 double   section B.7 target for that size
+            %   targetSeconds   1x1 double   target for that size
             %   record          1x1 string   the formatted log record
             arguments
                 functionName (1,1) string
                 nEpoch (1,1) double {mustBeNonnegative}
                 medianSeconds (1,1) double {mustBeNonnegative, mustBeFinite}
                 targetSeconds (1,1) double {mustBePositive, mustBeFinite}
-                % NO VALIDATOR, AND THAT IS THE POINT (rev. 1.88). MATLAB
+                % NO VALIDATOR, AND THAT IS THE POINT. MATLAB
                 % validates the DEFAULT value of an arguments block, not only
                 % what a caller passes, so {mustBeNonnegative} on a NaN default
                 % made every call site that omitted this argument throw -
-                % nine speed tests in run 20, all with the same message, none
+                % nine speed tests in one run, all with the same message, none
                 % of them about speed. A validator that rejects its own default
                 % is a contradiction the language is right to refuse.
                 fastestSeconds (1,1) double = NaN
@@ -399,13 +399,13 @@ classdef TestPerformance < matlab.unittest.TestCase
             %NOTERECORD Format one NOTES row for the report.
             %
             %   THE SECTION THAT SHOULD HAVE EXISTED BEFORE ANYTHING WAS
-            %   LOGGED INTO IT. Twice - the Ceres skip at rev. 1.163 and the
-            %   comment-area diagnostic at rev. 1.165 - a test logged a
-            %   hand-written "SKIPPED|..." string and the handover recorded
-            %   the gap as closed. The runner parses BENCHMARK and CONVERGENCE
-            %   records and nothing else, so BOTH records went nowhere, in
-            %   revisions that cited obligation O17 as their justification.
-            %   Run 69's report is the evidence: neither string appears in it.
+            %   LOGGED INTO IT. Twice - the Ceres skip and the comment-area
+            %   diagnostic - a test logged a hand-written "SKIPPED|..." string
+            %   and the gap was recorded as closed. The runner parses BENCHMARK
+            %   and CONVERGENCE records and nothing else, so BOTH records went
+            %   nowhere, in changes whose stated purpose was to get them into
+            %   the report. The next report is the evidence: neither string
+            %   appears in it.
             %
             %   A record type without a section is a diagnostic that reaches
             %   nobody. This is that section's format, owned here as the other
@@ -425,9 +425,9 @@ classdef TestPerformance < matlab.unittest.TestCase
             % TRUSTED ABSENT. These fields carry text read from files - a
             % kernel comment area, a body name - so a stray pipe would split
             % one field into two and shift every column after it, and a stray
-            % control character is worse: run 70's report carried ONE NUL out
+            % control character is worse: one run's report carried ONE NUL out
             % of a kernel's fixed-width padding and the whole file stopped
-            % being a text file. Rev. 1.167 stripped only pipe and newline,
+            % being a text file. The first repair stripped only pipe and newline,
             % which is the half of the problem I had thought of.
             clean = @(text) strtrim(regexprep(text, '[|\x00-\x1F\x7F]+', " "));
             record = string(sprintf('NOTE|%s|%s|%s', clean(subject), ...
@@ -436,7 +436,7 @@ classdef TestPerformance < matlab.unittest.TestCase
 
         function record = convergenceRecord(quantity, stepSeconds, relativeError, ...
                 order, status)
-            %CONVERGENCERECORD Format one CONVERGENCE row for the report (D28).
+            %CONVERGENCERECORD Format one CONVERGENCE row for the report.
             %
             %   quantity        1x1 string   differentiated quantity, e.g. "Qdot"
             %   stepSeconds     1x1 double   finite-difference step h
@@ -465,11 +465,11 @@ classdef TestPerformance < matlab.unittest.TestCase
                 achieved, bound, order, status)
             %VERIFIEDCONVERGENCE Verify an achieved figure AND return its report row.
             %
-            %   OPEN ITEM D1's MECHANISM. A passing verifyLessThan leaves no
+            %   WHY THIS EXISTS. A passing verifyLessThan leaves no
             %   trace of the number it checked, and the report is therefore
             %   silent about exactly the measurements that went well. That was
-            %   repaired by hand three times - the P19 arc ratio, the
-            %   interpolant row, the P20 achieved figures - each time by
+            %   repaired by hand three times - the interpolated-mode arc ratio,
+            %   the interpolant row, the EOP-partials figures - each time by
             %   remembering to add a log call beside an assertion. The fourth
             %   instance would have been found the same way.
             %
@@ -511,7 +511,7 @@ classdef TestPerformance < matlab.unittest.TestCase
                 measuredSeconds, targetSeconds, fastestSeconds)
             %VERIFIEDBENCHMARK Verify a timing against its target AND return its row.
             %   The speed-test counterpart of verifiedConvergence, with the
-            %   section B.7 rule built in rather than restated at each call
+            %   target rule built in rather than restated at each call
             %   site: slower than the target WARNS through the diagnostic, and
             %   only beyond five times the target does it fail, because the
             %   target is machine dependent while a fivefold miss is a defect.
@@ -519,13 +519,13 @@ classdef TestPerformance < matlab.unittest.TestCase
             %   THE ASSERTION IS ON THE FASTEST REPETITION AND THE REPORT
             %   CARRIES THE MEDIAN. External load can only add time, so the
             %   fastest repetition estimates the code and the median reports
-            %   the machine (rev. 1.86).
+            %   the machine.
             %
             %   testCase         1x1 TestCase the calling test, for qualification
             %   functionName     1x1 string   label shown in the report
             %   nEpoch           1x1 double   problem size the timing refers to
             %   measuredSeconds  1x1 double   median over the repetitions
-            %   targetSeconds    1x1 double   section B.7 target for that size
+            %   targetSeconds    1x1 double   target for that size
             %   fastestSeconds   1x1 double   fastest repetition, NaN if not kept
             %   record           1x1 string   the formatted log record
             arguments

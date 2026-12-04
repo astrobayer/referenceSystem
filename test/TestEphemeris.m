@@ -1,7 +1,7 @@
 classdef TestEphemeris < matlab.unittest.TestCase
 %TESTEPHEMERIS Solar-system ephemeris provider and the topocentric TDB term.
 %
-%   Covers the S10 deliverables ephemerisBodies, barycentricBodyState,
+%   Covers ephemerisBodies, barycentricBodyState,
 %   geocentricBodyState, readEphemeris and the Observer name-value pair of
 %   convertTimeScale.
 %
@@ -15,7 +15,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
 %   from a different function, not against a second evaluation of iauDtdb.
 %
 %   The class lives outside +referenceSystem and calls referenceSystem.*
-%   explicitly, as required by handover section C.5 rule 4.
+%   explicitly and never imports the package.
 %
 % -------------------------------------------------------------------------
 % referenceSystem v8.0
@@ -25,7 +25,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
 
     properties (Constant)
         % THE ONE PLACE THIS PROJECT DECLARES WHICH EPHEMERIS GENERATIONS IT
-        % TREATS AS INTERCHANGEABLE, AND SINCE REV. 1.178 IT IS READ RATHER
+        % TREATS AS INTERCHANGEABLE, AND IT IS READ FROM THE PAPER RATHER
         % THAN ASSERTED. Park et al. (2021), AJ 161:105, the DE440/DE441
         % release paper, states that the two were fit to the SAME DATA SET and
         % differ in one modelling choice: DE441 assumes no damping between the
@@ -42,8 +42,8 @@ classdef TestEphemeris < matlab.unittest.TestCase
         % interchangeable. The paper's own guidance is DE440 for modern data
         % and DE441 for historic epochs before DE440's span.
         %
-        % RE-VERIFIED AT REV. 1.188 AGAINST THE PAPER ITSELF, not against the
-        % rev. 1.178 reading of it: same data set and the lunar-core damping
+        % RE-VERIFIED AGAINST THE PAPER ITSELF, not against an earlier
+        % reading of it: same data set and the lunar-core damping
         % difference (abstract); below 1 m for the planets over the 1100-year
         % span and below 2 m for the Moon across 1970-2020, growing outside it
         % and mostly along-track (section 1); DE440 1550-2650 against DE441
@@ -59,7 +59,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
         % works, so it is not a pedantic one.
         %
         % THE sb441 HALF IS NOW CITED TOO, AND THE CITATION CORRECTS THE
-        % CLAIM RATHER THAN CONFIRMING IT (rev. 1.189). Park et al. never
+        % CLAIM RATHER THAN CONFIRMING IT. Park et al. never
         % mentions the distribution files; the authority for those is
         % Farnocchia, IOM 392R-21-005, 2021 March 30, and it says three
         % things that matter here.
@@ -85,13 +85,13 @@ classdef TestEphemeris < matlab.unittest.TestCase
         %      over 1500-2500 and reach 1000 km at the ends of the -8001 to
         %      +9000 span, and the memo says explicitly that these measure
         %      CONVERGENCE AND NOT EPHEMERIS UNCERTAINTY. So no published
-        %      bound on Ceres is available even now: the 8 km measured at
-        %      run 74 against HORIZONS remains a comparison between a frozen
+        %      bound on Ceres is available even now: the 8 km measured
+        %      against HORIZONS remains a comparison between a frozen
         %      2021 sixth-iteration solution and a current one, and no
         %      planetary bound should be read against it.
         %
-        % CHECKED ACROSS THE TWO DOCUMENTS RATHER THAN BELIEVED (O23 - a
-        % reference must not be reconstructed by the route it verifies). The
+        % CHECKED ACROSS THE TWO DOCUMENTS RATHER THAN BELIEVED: a
+        % reference must not be reconstructed by the route it verifies. The
         % memo's Table 1 gives Ceres and Vesta in au^3/d^2, Park et al.
         % Table 2 gives them in km^3/s^2; converting with au = 1.495978707e8
         % km and 86400 s/day:
@@ -109,8 +109,8 @@ classdef TestEphemeris < matlab.unittest.TestCase
         % THE MEMO CONTRADICTS ITSELF TWICE AND NEITHER SLIP IS COPIED HERE:
         % its subject line reads "SB441-N16 and SB441-N343" while the body
         % describes SB441-N373 throughout, and one sentence calls the reduced
-        % file "SB431-N16" where SB441-N16 is meant. Named because O26 counts
-        % transcription failures in this project at about one row in four,
+        % file "SB431-N16" where SB441-N16 is meant. Named because this
+        % project has measured transcription failures at about one row in four,
         % and a source that is itself inconsistent is where they start.
         % Ceres is SPICE ID 2000001 in Table 1, which is the id this suite
         % addresses it by.
@@ -200,10 +200,10 @@ classdef TestEphemeris < matlab.unittest.TestCase
 
         function folder = kernelFolder(testCase)
             %KERNELFOLDER The SPICE folder of the data pool, or skip without one.
-            %   D133: KERNELS LIVE IN <pool>/SPICE, AND THE FOLDER IS ASKED FOR,
+            %   KERNELS LIVE IN <pool>/SPICE, AND THE FOLDER IS ASKED FOR,
             %   NOT COMPOSED. referenceSystem.dataPool spells the product
-            %   folder; a helper appending its own name would be the copy D119
-            %   deleted, back in the tests. A machine with no pool configured
+            %   folder; a helper appending its own name would bring back, in
+            %   the tests, the copy removed from the downloaders. A machine with no pool configured
             %   has no kernels, which is a filter and not a failure; any other
             %   refusal of the configuration is a real defect and propagates.
             try
@@ -234,9 +234,10 @@ classdef TestEphemeris < matlab.unittest.TestCase
         function ephemeris = requirePlanetaryKernel(testCase)
             %REQUIREPLANETARYKERNEL Furnish a COHERENT SPK set from the pool, or skip.
             %
-            %   D110 REMOVED THE REFUSAL THIS HELPER WAS LEANING ON. Until
-            %   rev. 1.175 it offered everything in the folder and let readEphemeris
-            %   refuse an incoherent set; now nothing refuses, so a folder
+            %   THE REFUSAL THIS HELPER WAS LEANING ON IS GONE: MIXED
+            %   GENERATIONS NOW WARN. Before that it offered everything in
+            %   the folder and let readEphemeris refuse an incoherent set; now
+            %   nothing refuses, so a folder
             %   holding DE430, DE440, DE441 and DE442 - which Matthias's does -
             %   would be furnished whole, and SPICE would resolve every
             %   overlapping body from whichever file happened to load last.
@@ -251,14 +252,13 @@ classdef TestEphemeris < matlab.unittest.TestCase
             %   figures the declaration rests on, and it is what admits the
             %   sb441 asteroid file beside a DE440 planetary kernel.
             %
-            %   UNTIL REV. 1.188 THIS BLOCK HELD A SECOND COPY OF THAT
-            %   ARGUMENT, AND THE COPY WENT STALE WHILE THE ORIGINAL DID NOT.
-            %   It said the paper "has NOT been read here" ten revisions after
-            %   rev. 1.178 read it, and it repeated the "one solution over two
-            %   spans" wording that the same revision corrected as wrong. A
-            %   reader ninety lines below the authority was told the opposite
-            %   of what the authority says - O20: a mirror derives or it
-            %   points; it never copies.
+            %   THIS BLOCK ONCE HELD A SECOND COPY OF THAT ARGUMENT, AND THE
+            %   COPY WENT STALE WHILE THE ORIGINAL DID NOT. It said the paper
+            %   "has NOT been read here" long after it had been read, and it
+            %   repeated the "one solution over two spans" wording that had
+            %   been corrected as wrong. A reader ninety lines below the
+            %   authority was told the opposite of what the authority says. A
+            %   mirror derives or it points; it never copies.
             %
             %   Digest is off: hashing a 650 MB small-body kernel per call
             %   would dominate the suite, and this helper checks pairing and
@@ -268,7 +268,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
                 'MICE is not on the path; the kernel-backed tier is skipped.');
             % ASKED FOR HERE, NOT THROUGH kernelFolder: the category audit
             % credits a function to a test through ONE helper only, and the
-            % reference tests reach dataPool through this one (D133).
+            % reference tests reach dataPool through this one.
             try
                 [~, location] = referenceSystem.dataPool();
             catch failure
@@ -307,8 +307,8 @@ classdef TestEphemeris < matlab.unittest.TestCase
                 verified(k) = single.meta.generationVerified;
             end
 
-            % AN UNLABELLED PLANETARY SPK IS LEFT OUT BESIDE A LABELLED ONE
-            % (D134). de421.bsp names no generation in its comment area, so the
+            % AN UNLABELLED PLANETARY SPK IS LEFT OUT BESIDE A LABELLED ONE.
+            % de421.bsp names no generation in its comment area, so the
             % rule above kept it, and it was furnished beside de440s.bsp; the
             % answers stayed DE440 only because de440s sorts after de421 and
             % SPICE takes the kernel loaded last. A planetary kernel that cannot
@@ -319,7 +319,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
                 keep(unlabelled) = false;
             end
 
-            % DE441 IS PREFERRED OVER DE440 WHEN BOTH ARE PRESENT (rev. 1.232).
+            % DE441 IS PREFERRED OVER DE440 WHEN BOTH ARE PRESENT.
             % sb441 is referenced to DE441 (see CompatibleGenerations), so
             % DE441 + sb441 is the strictly consistent set and DE440 + sb441 a
             % mixture bounded below 1 m. With a DE441 planetary kernel in the
@@ -491,10 +491,10 @@ classdef TestEphemeris < matlab.unittest.TestCase
             end
 
             function readEphemeris_contract_leapSecondKernelIsRefused(testCase)
-                % Decision D89, and the guard is deliberately reachable on a
-                % machine with no MICE: the refusal is checked BEFORE MICE is
-                % looked for, or it would only hold where it is least likely to be
-                % exercised.
+                % No leapseconds kernel is ever loaded, and the guard is
+                % deliberately reachable on a machine with no MICE: the refusal
+                % is checked BEFORE MICE is looked for, or it would only hold
+                % where it is least likely to be exercised.
                 testCase.verifyError( ...
                     @() referenceSystem.readEphemeris("naif0012.tls"), ...
                     'referenceSystem:readEphemeris:leapSecondKernelRefused');
@@ -533,7 +533,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
 
 
             function gcrsToBcrs_contract_scaleHasNoDefault(testCase)
-                % Decision D67's rule, applied a third time. "tcbCompatible"
+                % The no-silent-default rule, applied a third time. "tcbCompatible"
                 % and "tdbCompatible" differ by L_C*|r| = 9.5 cm at the Earth's
                 % surface, ninety-five times the 1 mm uncertainty the
                 % Conventions state for the formula, and neither choice is
@@ -588,7 +588,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
             end
 
             function dataCatalogue_contract_listsWithoutTouchingTheNetworkOrTheDisk(testCase)
-                % D135: THE CATALOGUE IS THE HARMLESS CALL. One entry is 646 MB,
+                % THE CATALOGUE IS THE HARMLESS CALL. One entry is 646 MB,
                 % so what a full fetch would bring must be readable without a
                 % transfer and without a pool; the bill is the sum of Bytes.
                 catalogue = referenceSystem.dataCatalogue();
@@ -600,11 +600,12 @@ classdef TestEphemeris < matlab.unittest.TestCase
             end
 
             function downloadData_contract_setsAccumulateAndAllMeansAll(testCase)
-                % D99, AND THE TEST IT REPLACES ASSERTED THE OPPOSITE. Rev. 1.134
-                % gave "all" the meaning "everything except the biggest file",
-                % documented it, and tested it - which turned a bad name into an
-                % enforced one. Driven through downloadData itself (its
-                % selection), with a Downloader that refuses every transfer.
+                % "all" MEANS ALL, AND THE TEST IT REPLACES ASSERTED THE
+                % OPPOSITE. An earlier version gave "all" the meaning
+                % "everything except the biggest file", documented it, and
+                % tested it - which turned a bad name into an enforced one.
+                % Driven through downloadData itself (its selection), with a
+                % Downloader that refuses every transfer.
                 minimal = TestEphemeris.selectedKernels("minimal", "short");
                 orientation = TestEphemeris.selectedKernels("orientation", "short");
                 everything = TestEphemeris.selectedKernels("all", "short");
@@ -616,7 +617,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
                 testCase.verifyTrue(any(everything == "sb441-n16.bsp"), ...
                     '"all" must include the small bodies. It means all.');
                 % "smallBodies" is "all" without the legacy de421.bsp, which
-                % only "all" fetches (D134): the difference, at the same Span,
+                % only "all" fetches: the difference, at the same Span,
                 % is exactly that one file and nothing else.
                 smallBodies = TestEphemeris.selectedKernels("smallBodies", "short");
                 testCase.verifyTrue(any(smallBodies == "sb441-n16.bsp"), ...
@@ -629,10 +630,10 @@ classdef TestEphemeris < matlab.unittest.TestCase
             end
 
             function downloadData_contract_spanSelectsOneIssueOrBothOnRequest(testCase)
-                % D114. de440s.bsp and de440.bsp are the SAME integration over
+                % de440s.bsp and de440.bsp are the SAME integration over
                 % different intervals, so they agree in the overlap and SPICE
                 % takes whichever was furnished last. This toolbox prevents an
-                % unknowing mixture, not a deliberate choice (D110): a NAMED
+                % unknowing mixture, not a deliberate choice: a NAMED
                 % span returns exactly one planetary kernel, and "both" exactly
                 % the union of the two, and Span disturbs nothing else.
                 for setName = ["minimal", "orientation", "all"]
@@ -652,7 +653,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
                         ["de440.bsp"; "de440s.bsp"], sprintf( ...
                         'Set "%s" Span "both" must return both issues.', setName));
                     % (:) ON BOTH SIDES: an empty's orientation is an artefact of
-                    % how it was made (run 82), so it is normalised, not asserted.
+                    % how it was made, so it is normalised, not asserted.
                     short = TestEphemeris.selectedKernels(setName, "short");
                     bothOther = sort(both(~startsWith(both, "de440")));
                     shortOther = sort(short(~startsWith(short, "de440")));
@@ -677,8 +678,8 @@ classdef TestEphemeris < matlab.unittest.TestCase
             end
 
             function dataCatalogue_contract_noLeapSecondKernelIsOfferedOrAccepted(testCase)
-                % D89 AT THE OTHER END OF THE PATH. readEphemeris refuses to
-                % furnish a .tls; the catalogue offers none, and a caller's
+                % NO LEAPSECONDS KERNEL, AT THE OTHER END OF THE PATH.
+                % readEphemeris refuses to furnish a .tls; the catalogue offers none, and a caller's
                 % catalogue that holds one is refused by downloadData before
                 % any transfer. Both ends, because either alone leaves a way
                 % through.
@@ -693,7 +694,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
             end
 
             function dataCatalogue_contract_orbitintegrationKernelsAreCatalogued(testCase)
-                % D134 (docs/DATA_POOL.md section 3): SPICE/ holds
+                % docs/DATA_POOL.md section 3: SPICE/ holds
                 % gm_de440.tpc and de421.bsp for orbitintegration. gm_de440
                 % pairs with the planetary ephemeris and is in every set;
                 % de421 is ANOTHER GENERATION and only "all" may select it.
@@ -715,9 +716,9 @@ classdef TestEphemeris < matlab.unittest.TestCase
             end
 
             function dataCatalogue_contract_smallBodiesUrlIsNotOnTheNaifTree(testCase)
-                % OBLIGATION O26, TURNED INTO A TEST. sb441-n16.bsp is a JPL SSD
+                % A CHECKED SOURCE, TURNED INTO A TEST. sb441-n16.bsp is a JPL SSD
                 % file; the NAIF asteroid directory holds codes_300ast_20100725.bsp,
-                % a DE405-era set whose use with DE440 is the D15 generation error.
+                % a DE405-era set whose use with DE440 is a generation mismatch.
                 catalogue = referenceSystem.dataCatalogue();
                 smallBodies = catalogue(catalogue.File == "sb441-n16.bsp", :);
                 testCase.verifyEqual(height(smallBodies), 1);
@@ -729,11 +730,11 @@ classdef TestEphemeris < matlab.unittest.TestCase
             end
 
             function downloadData_contract_aCallerCatalogueIsUsedAndHeldToTheRules(testCase)
-                % THE CATALOGUE OPTION (rev. 1.233, kept at D135). A caller's
+                % THE CATALOGUE OPTION. A caller's
                 % table replaces the built-in one, in its layout, and is held
                 % to its rules: every variable (badCatalogue), no
-                % leapseconds kernel (D89, the test above) and every file
-                % under its upstream name (renamedFile, D137).
+                % leapseconds kernel (the test above) and every file
+                % under its upstream name (renamedFile).
                 pool = string(tempname);
                 cleanupPool = onCleanup(@() TestEphemeris.removeFolder(pool));
                 given = TestEphemeris.abcCatalogue();
@@ -745,7 +746,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
                 testCase.verifyError(@() referenceSystem.downloadData("SPICE", ...
                     Catalogue = removevars(given, "Url"), Verbose = false), ...
                     'referenceSystem:downloadData:badCatalogue');
-                % D137: a row that would store its file under another name
+                % A row that would store its file under another name
                 % than the server publishes is refused before any transfer.
                 renamed = given;
                 renamed.File = "renamed.bin";
@@ -758,7 +759,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
             end
 
             function downloadData_contract_aPresentKernelIsKeptOnlyWithItsDigest(testCase)
-                % D135: A KERNEL IS SKIPPED WHEN PRESENT WITH THE RECORDED
+                % A KERNEL IS SKIPPED WHEN PRESENT WITH THE RECORDED
                 % DIGEST, and one present with ANOTHER digest is left exactly as
                 % it is and reported - a person's file is not this function's
                 % to overwrite - until Overwrite = true says otherwise.
@@ -819,13 +820,13 @@ classdef TestEphemeris < matlab.unittest.TestCase
             end
 
             function downloadData_contract_partialFetchWarnsAndReturnsTheManifest(testCase)
-                % D98, AND THE ONLY TEST IN THIS CLASS WRITTEN BECAUSE A REAL RUN
-                % FAILED. Rev. 1.134 raised on a partial fetch "so the rows that
+                % THE ONLY TEST IN THIS CLASS WRITTEN BECAUSE A REAL RUN
+                % FAILED. An earlier version raised on a partial fetch "so the rows that
                 % succeeded are not lost". A MATLAB function that throws returns
                 % NOTHING, so the manifest was destroyed by the very mechanism
                 % meant to preserve it. The contract is: WARN, and return.
                 %
-                % DETERMINISTIC AND OFF THE NETWORK SINCE D135. Until then the
+                % DETERMINISTIC AND OFF THE NETWORK. Before, the
                 % failed transfer was a HEAD request to a host under .invalid -
                 % a DNS lookup on every run. Now the injected Downloader raises,
                 % which fails on every machine and reaches nothing.
@@ -867,7 +868,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
 
             function downloadData_contract_realTransferOfTheEopSeries(testCase)
                 % THE ONE TEST THAT USES THE NETWORK, AND IT IS NOT IN THE FAST
-                % TIER (D135). It downloads the two EOP series (about 9 MB) into
+                % TIER. It downloads the two EOP series (about 9 MB) into
                 % a scratch pool - never the user's - through the built-in
                 % transfer, and reads them back with readEop: the end-to-end
                 % evidence the injected-Downloader tests cannot give. Run with
@@ -912,7 +913,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
             % de440s.bsp 1849-12-26 to 2150-01-22, the SAME integration at the
             % same Chebyshev degree, so the measured sizes must scale with the
             % spans, 1100/300.1 = 3.67. The catalogue carried DE441's 2.6 GB
-            % for de440.bsp until rev. 1.191; a ratio near 3.7 is what a
+            % for de440.bsp for a while; a ratio near 3.7 is what a
             % DE440 file must show. The 1 % band bounds the file header and
             % the partial records at the two ends, which do not scale with the
             % span; measured 2026-11-30, the two differ by 0.14 %.
@@ -928,7 +929,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
         function readEphemeris_reference_digestIsTheSha256OfTheFile(testCase)
             % THE DIGEST AGAINST AN AUTHORITY NOT BUILT HERE: Python's hashlib,
             % hashlib.sha256(b'KPL/PCK\nreferenceSystem digest fixture,
-            % rev. 1.261.\n').hexdigest(), 52 bytes. Until rev. 1.261
+            % rev. 1.261.\n').hexdigest(), 52 bytes. Before a repair
             % meta.digest was the SHA-256 of 52 ZERO bytes (7955cb2d...): its
             % private copy read the file through a Java call that filled a copy
             % of the buffer. downloadKernels had the same copy; its successor
@@ -962,8 +963,8 @@ classdef TestEphemeris < matlab.unittest.TestCase
             % smallest truncation residual below, so the ratios stay four - and
             % velocityFollowsTheResolutionsTimePart holds that half.
             %
-            % The test is a convergence test, not a tolerance test (decision
-            % D28). A correct derivative leaves a residual that falls as h^2; a
+            % The test is a convergence test, not a tolerance test. A correct
+            % derivative leaves a residual that falls as h^2; a
             % wrong one leaves a CONSTANT FLOOR. Halving h must therefore
             % quarter the residual, and that ratio is what is asserted -
             % measured 4.00 at every step from 100 s down to 3.125 s.
@@ -1002,12 +1003,12 @@ classdef TestEphemeris < matlab.unittest.TestCase
                 residual(k) = norm(difference - analytic);
             end
 
-            % LOGGED INTO THE D28 CONVERGENCE BLOCK, because this is the one
+            % LOGGED INTO THE CONVERGENCE BLOCK, because this is the one
             % place in the toolbox where the order genuinely is two: the Rdot
             % rows sit at a reference floor below machine epsilon and can only
             % report a baseline. The step list is chosen to stay in the
             % truncation-dominated region, which is what a straight-line
-            % trajectory failed to do at rev. 1.149.
+            % trajectory once failed to do.
             for k = 1:numel(step)
                 if k == 1
                     order = NaN;
@@ -1131,7 +1132,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
 
                 % THE ORACLE IS AN INDEPENDENTLY WRITTEN FORWARD MAP APPLIED
                 % TO THE FUNCTION'S OUTPUT. A dense solve of alpha*I +
-                % beta*V*V' was the oracle until rev. 1.147, when Resolution
+                % beta*V*V' was the oracle until Resolution
                 % B1.3's quadratic acceleration terms made the map nonlinear -
                 % NO MATRIX REPRESENTS IT, so the old oracle was testing a
                 % formula the function no longer implements. The full B1.3
@@ -1234,7 +1235,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
                 % (v_E . r_obs)/c2 to first order, so an equatorial station sweeps
                 % an amplitude of |v_E,equatorial| * a / c2. The Earth's barycentric
                 % velocity comes from barycentricBodyState - a different function,
-                % a different SOFA model - so the two prompts check each other with
+                % a different SOFA model - so the two functions check each other with
                 % physics neither of them contains. Measured residual 0.04 per cent
                 % at MJD 60000; the tolerance is 1 per cent, which the omitted
                 % potential and higher-order terms comfortably fit inside.
@@ -1365,8 +1366,8 @@ classdef TestEphemeris < matlab.unittest.TestCase
 
             function gcrsToBcrs_reference_termSizesAreWhatTheHelpClaims(testCase)
                 % THE HELP TEXT QUOTES THREE NUMBERS AND THIS ASSERTS THEM. An
-                % ACCURACY block whose figures nothing checks is the failure O16
-                % exists for, and these three are the numbers a reader uses to
+                % ACCURACY block whose figures nothing checks is an unchecked
+                % claim, and these three are the numbers a reader uses to
                 % decide whether the function matters to them at all.
                 testCase.requireGateway();
                 epoch = referenceSystem.daySecondToEpoch([60000 43200], "TT");
@@ -1533,8 +1534,8 @@ classdef TestEphemeris < matlab.unittest.TestCase
             end
 
             function gcrsToBcrs_precision_departsFromLinearityByTheQuadratic(testCase)
-                % THIS TEST ASSERTED LINEARITY AND WAS RIGHT TO FAIL. Until
-                % rev. 1.147 the transformation was IERS Eq. (11.18), exactly
+                % THIS TEST ASSERTED LINEARITY AND WAS RIGHT TO FAIL. At first
+                % the transformation was IERS Eq. (11.18), exactly
                 % linear in r. Resolution B1.3 adds r(a_E.r) and -(1/2)a_E r^2,
                 % both QUADRATIC, so linearity is now false by construction, and
                 % asserting a property the code deliberately gave up is worse than
@@ -1609,10 +1610,10 @@ classdef TestEphemeris < matlab.unittest.TestCase
     methods (Test, TestTags = {'speed'})
 
         function barycentricBodyState_speed_theWholeEphemerisLayer(testCase)
-            % OPEN ITEM B1. NONE OF THE SEVEN FUNCTIONS DELIVERED IN PART H
-            % HAD A BENCHMARK, and the register put that beside P20's
-            % unmeasured "the marginal cost is small" for a reason: the same
-            % shape of claim about P19 was wrong by a factor of thirty. This
+            % NONE OF THE SEVEN EPHEMERIS AND BODY-FRAME FUNCTIONS HAD A
+            % BENCHMARK, and that gap sat beside the EOP partials' unmeasured
+            % "the marginal cost is small" for a reason: the same shape of
+            % claim about interpolated mode was wrong by a factor of thirty. This
             % covers the four L5e entries in one method, because they are
             % called together and timing them apart would measure the setup
             % four times.
@@ -1656,7 +1657,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
             % and V. A single total would hide both relations, and the
             % relations are the only part of this a later reader can check.
             %
-            % TARGETS RE-DERIVED AT REV. 1.250 FROM THE SLOWEST OF THREE
+            % TARGETS RE-DERIVED FROM THE SLOWEST OF THREE
             % MEASURED MEDIANS - see the class help of TestPerformance for the
             % runs and the rule. 0.005158, 0.005069, 0.019527 and 0.018428 s
             % give 0.011, 0.011, 0.040 and 0.037 s.
@@ -1686,7 +1687,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
                 min(inverseTime)));
 
             % THE INVERSE IS SHERMAN-MORRISON ON A RANK-ONE UPDATE AND MUST
-            % NOT COST MORE THAN THE FORWARD MAP BY MUCH. D97 chose the closed
+            % NOT COST MORE THAN THE FORWARD MAP BY MUCH. The design chose the closed
             % form over forming and factorising the matrix; if the ratio is
             % large that choice bought nothing and the help says it did.
             ratio = min(inverseTime)/min(forwardTime);
@@ -1788,7 +1789,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
     methods (Test, TestTags = {'contract', 'realdata'})
 
         function readEphemeris_contract_onlyTheLiveSetAnswers(testCase)
-            % D130. SPICE answers from the loaded pool, not from the struct a
+            % SPICE answers from the loaded pool, not from the struct a
             % caller passes, so a result of readEphemeris is usable only while
             % its kernels are exactly the loaded SPK and binary PCK files. Three
             % ways that stops being true are each refused with staleEphemeris,
@@ -1809,7 +1810,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
             consumeWarning = onCleanup(@() lastwarn('', ''));
             % THE SECOND SPK IS CHOSEN FOR NAMING A GENERATION, NOT BY ITS PLACE
             % IN THE ALPHABET. The first other SPK used to be sb441-n16.bsp; with
-            % de421.bsp in the pool (D134) it is de421, whose comment area holds
+            % de421.bsp in the pool it is de421, whose comment area holds
             % no DE token, so the refusal at the end could not be exercised and
             % the test filtered (local gate, 2026-11-28). One that names its
             % generation is put first when the pool holds one.
@@ -1866,7 +1867,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
         end
 
         function readEphemeris_contract_warnsOnTwoGenerationsFurnishedTogether(testCase)
-            % D15's COMBINATION BRANCH, UNDER D110's RULE: IT WARNS, IT DOES
+            % THE MIXED-GENERATION BRANCH: IT WARNS, IT DOES
             % NOT REFUSE. Mixing generations is not harmless - different fits
             % differ by of order 100 km at the barycentre - but "not harmless"
             % is an argument for TELLING the caller, not for overruling them.
@@ -1917,8 +1918,8 @@ classdef TestEphemeris < matlab.unittest.TestCase
             % ONCE THE CALLER HAS DECIDED, THE WARNING MUST STOP - AND ONLY
             % FOR WHAT THEY DECIDED. A warning that keeps firing after the
             % question has been settled is how a WARNINGS section becomes
-            % something a reader skips, which is the failure O17 exists to
-            % prevent. So naming a set silences it for exactly that set.
+            % something a reader skips, and a diagnostic nobody reads reaches
+            % nobody. So naming a set silences it for exactly that set.
             %
             % TWO PROPERTIES, AND THE SECOND IS THE ONE THAT MATTERS. Naming
             % every generation present silences the warning; naming only some
@@ -1968,14 +1969,14 @@ classdef TestEphemeris < matlab.unittest.TestCase
         end
 
         function readEphemeris_contract_neverAcceptsAnUnverifiedGeneration(testCase)
-            % OPEN ITEM B5, REWRITTEN AFTER RUN 68 REFUTED THE FIRST VERSION.
+            % REWRITTEN AFTER A RUN REFUTED THE FIRST VERSION.
             % That version asserted that de440s.bsp with ExpectedEphemeris
             % "DE430" must raise mismatchedGeneration. IT DID NOT RAISE, and
             % the reason is a defect the test had no way to predict:
             % localCheckPairing returned the CALLER'S OWN declaration whenever
             % no comment area named a generation, and meta.ephemeris then
             % carried a declared value indistinguishable from a measured one -
-            % which is precisely the distinction D15 exists to draw. The test
+            % which is precisely the distinction the pairing check exists to draw. The test
             % found a real fault by asserting the right thing about the wrong
             % assumption, which is the best outcome available to a first test.
             %
@@ -1985,8 +1986,8 @@ classdef TestEphemeris < matlab.unittest.TestCase
             % REPORTED AS UNVERIFIED. What may never happen is the third
             % thing: silent agreement. That is checkable without knowing what
             % this particular kernel's comment area contains, which the
-            % previous version assumed and should not have (obligation O28 -
-            % the file is the authority, and it had not been read).
+            % previous version assumed and should not have: the file is the
+            % authority, and it had not been read.
             testCase.assumeTrue(exist('cspice_spkezr', 'file') == 2 || ...
                 exist('cspice_spkezr', 'file') == 3, ...
                 'MICE is not on the path; the kernel-backed tier is skipped.');
@@ -2008,7 +2009,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
             % this the WARNINGS section fills with warnings somebody asked for
             % and stops being worth reading. A cleanup rather than a trailing
             % statement, so it fires on failure and on a filtered assumption
-            % too - which rev. 1.167's trailing lastwarn('') did not.
+            % too - which an earlier trailing lastwarn('') did not.
             consumeWarning = onCleanup(@() lastwarn('', ''));
             lastwarn('');
             try
@@ -2051,7 +2052,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
     methods (Test, TestTags = {'reference', 'realdata'})
 
         function barycentricBodyState_reference_miceMatchesTheHorizonsFixture(testCase)
-            % THE CHECK SECTION H.7.5 ITEM 1 HAS BEEN WAITING FOR, AND THE
+            % THE CHECK THE "mice" PROVIDER HAS BEEN WAITING FOR, AND THE
             % FIRST TIME THE "mice" PROVIDER HAS EVER BEEN EXECUTED. The
             % fixture is a committed record of what JPL HORIZONS returned on
             % 2026-07-29 for five bodies at three epochs - an authority
@@ -2059,7 +2060,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
             %
             % HORIZONS SERVES DE441 AND THE FURNISHED KERNEL IS DE440, SO THIS
             % MEASURES THAT DIFFERENCE RATHER THAN ASSUMING IT AWAY, which is
-            % what section H.7.6 requires. The bound below is deliberately
+            % what a fair comparison requires. The bound below is deliberately
             % loose on the first pass and the measured residual is reported in
             % the diagnostic; it is to be tightened from the measurement, never
             % from an expectation.
@@ -2075,8 +2076,8 @@ classdef TestEphemeris < matlab.unittest.TestCase
                 {"sun", "moon", "mars", "jupiter"});
 
             % CERES IS ADDED WHEN, AND ONLY WHEN, THE FURNISHED KERNELS COVER
-            % IT (open item B4). The fixture has carried its three rows since
-            % rev. 1.146 - THE FIXTURE WAS NEVER THE BLOCKER - and the reason
+            % IT. The fixture has carried its three rows from the start
+            % - THE FIXTURE WAS NEVER THE BLOCKER - and the reason
             % they were never checked is that de440s.bsp contains no asteroid.
             % Until now the map had no entry either, so the rows would have
             % been skipped EVEN WITH sb441-n16.bsp furnished: the test could
@@ -2096,17 +2097,17 @@ classdef TestEphemeris < matlab.unittest.TestCase
             skipped = strings(0, 1);
             for k = 1:numel(fixture)
                 if ~isKey(name, char(fixture(k).body))
-                    % OPEN ITEM B4. THE SKIP IS NOW REPORTED RATHER THAN
+                    % THE CERES SKIP IS NOW REPORTED RATHER THAN
                     % SILENT. Ceres needs sb441-n16.bsp, which is not in the
                     % "orientation" kernel set, so its rows cannot be checked
                     % here - but a fixture row that is quietly stepped over is
                     % indistinguishable in the report from one that passed,
                     % and the small-body path through the kernels has
                     % therefore never been executed against an external
-                    % authority without anything saying so. Obligation O17: a
-                    % gap that reaches only the loop body reaches nobody.
+                    % authority without anything saying so. A gap that
+                    % reaches only the loop body reaches nobody.
                     %
-                    % SINCE REV. 1.171 THIS IS REACHED ONLY FOR A BODY THE
+                    % THIS IS NOW REACHED ONLY FOR A BODY THE
                     % FURNISHED KERNELS GENUINELY DO NOT COVER, not for one
                     % the test simply had no name for.
                     skipped(end+1, 1) = string(fixture(k).body); %#ok<AGROW>
@@ -2129,8 +2130,8 @@ classdef TestEphemeris < matlab.unittest.TestCase
                 % a comparison that was working perfectly - it had simply
                 % never been made before. A planetary ephemeris and a
                 % small-body one are two accuracy regimes and one number
-                % cannot bound both (obligation O8: a tolerance is a claim
-                % about which error dominates, and here there are two).
+                % cannot bound both: a tolerance is a claim about which
+                % error dominates, and here there are two.
                 bodyId = TestEphemeris.naifIdOfName( ...
                     name(char(fixture(k).body)));
                 if any(referenceSystem.ephemerisBodies().NaifId == bodyId)
@@ -2184,7 +2185,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
 
             % 1000 m FOR THE PLANETARY BODIES. This bounds the DE440-minus-
             % DE441 difference plus any residual frame or unit error, and it
-            % has held on every run since rev. 1.146.
+            % has held on every run so far.
             testCase.verifyLessThan(worstPosition(1), 1000, ...
                 sprintf('worst planetary position residual %.3f m', ...
                 worstPosition(1)));
@@ -2193,7 +2194,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
                 worstVelocity(1)));
 
             % 50 km AND 0.1 m/s FOR A SMALL BODY, FROM THE MEASUREMENT AND NOT
-            % FROM AN EXPECTATION. Run 74 measured 8021.9 m for Ceres, which
+            % FROM AN EXPECTATION. One run measured 8021.9 m for Ceres, which
             % is 2e-8 of its 2.77 au distance: a frozen 2021 small-body
             % integration against HORIZONS' current solution, over epochs from
             % 2000 to 2025. **That is the ephemerides disagreeing, not this
@@ -2209,7 +2210,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
             % are within about 1 km over 1500-2500, and it states explicitly
             % that these measure CONVERGENCE, NOT EPHEMERIS UNCERTAINTY. So
             % 50 km cannot be derived from a published bound even now, and it
-            % stays what it has been since rev. 1.177: a discrimination
+            % stays what it has been: a discrimination
             % threshold set from the measurement, with the measurement logged
             % beside it whether it passes or not.
             if worstPosition(2) > 0
@@ -2233,8 +2234,8 @@ classdef TestEphemeris < matlab.unittest.TestCase
             % that the refusal did not happen and not why. This logs the two
             % facts that settle it - what was parsed, and whether it was
             % parsed at all - so the next run explains itself instead of
-            % needing a separate command at the prompt (open item D1, in the
-            % shape it takes for a value that is not a tolerance).
+            % needing a separate command at the prompt. This is the report-row
+            % rule in the shape it takes for a value that is not a tolerance.
             %
             % It asserts nothing about WHICH generation. That is a property of
             % whichever kernel is installed, not of this toolbox, and a test
@@ -2252,11 +2253,11 @@ classdef TestEphemeris < matlab.unittest.TestCase
             ephemeris = referenceSystem.readEphemeris(string(kernel));
 
             % THE COMMENT AREA IS READ HERE, DIRECTLY, AND NOT THROUGH THE
-            % FUNCTION UNDER DIAGNOSIS. Run 69 established that no generation
+            % FUNCTION UNDER DIAGNOSIS. An earlier run established that no generation
             % is parsed from this kernel; it could not say whether the comment
             % area is EMPTY or merely worded in a way the DE-?\d{3} pattern
-            % misses, and those have different repairs - one closes B5 as a
-            % property of the file, the other is a defect in the pattern.
+            % misses, and those have different repairs - one closes the
+            % question as a property of the file, the other is a defect in the pattern.
             % Asking readEphemeris again would return the same silence.
             handle = cspice_dafopr(char(kernel));
             closeHandle = onCleanup(@() cspice_dafcls(handle));
@@ -2264,11 +2265,11 @@ classdef TestEphemeris < matlab.unittest.TestCase
             done = false;
             while ~done
                 % string(chunk), ONE STRING PER ROW OF THE CHAR MATRIX.
-                % Rev. 1.167 wrote string(chunk(:)) here because it copied
+                % An earlier version wrote string(chunk(:)) here because it copied
                 % the loop out of readEphemeris - INCLUDING ITS DEFECT - so
                 % the "independent" read reproduced the library's column-major
                 % flatten and the two agreed perfectly about nothing.
-                % Obligation O23 in its purest form: a reference reconstructed
+                % In its purest form: a reference reconstructed
                 % by the same route as the code under test is not a reference.
                 [chunk, done] = cspice_dafec(handle, 100, 1000);
                 comment = [comment; string(chunk)];         %#ok<AGROW>
@@ -2302,7 +2303,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
                 'comment area actually contains, which means the flag is ', ...
                 'not reporting the parse it claims to report.']);
 
-            % AND THE STRUCTURAL CHECK THAT WOULD HAVE CAUGHT REV. 1.167's
+            % AND THE STRUCTURAL CHECK THAT WOULD HAVE CAUGHT THAT EARLIER
             % SHARED DEFECT, WHICH THE AGREEMENT ABOVE COULD NOT. Both sides
             % flattened the char matrix column-major, so both saw 43077
             % one-character "lines" and agreed that no DE token was present.

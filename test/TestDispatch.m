@@ -1,10 +1,9 @@
 classdef TestDispatch < matlab.unittest.TestCase
 %TESTDISPATCH Layer L6 test suite — namespace integrity, layering, provenance.
 %
-%   At S0 this class holds the toolbox-wide static checks: the two namespace
-%   contract tests of handover section C.5, the path-misconfiguration guard of
-%   rule 1, the layering scan of section D.1 and the provenance scan of the same
-%   section. The dispatcher convertCoordinates is added by P15.
+%   This class holds the toolbox-wide static checks: the namespace contract
+%   tests, the path-misconfiguration guard, the layering scan and the
+%   provenance scan. It also tests the dispatcher convertCoordinates.
 %
 %   These tests are the reason the class lives outside +referenceSystem and never
 %   imports it: they must see the package exactly as a user does. An import would
@@ -20,7 +19,7 @@ classdef TestDispatch < matlab.unittest.TestCase
     properties (Access = private)
         % THE SUITE, READ ONCE. matlab.unittest builds a fresh TestCase for
         % every test method, so an instrument that reads the suite has nowhere
-        % to put the result - and four of them do. Before session S7 the ten
+        % to put the result - and four of them do. Before this change the ten
         % test classes, 9136 lines, were read five times and fully parsed
         % twice, at 0.552 s and 0.595 s for the two coverage instruments alone.
         % A TestClassSetup property is the framework's own answer: assigned
@@ -59,7 +58,7 @@ classdef TestDispatch < matlab.unittest.TestCase
     methods (Test, TestTags = {'contract'})
 
         function setupReferenceSystem_contract_staleCheckSeesTheTopOfMex(testCase)
-            % REV. 1.95. The staleness check read only 'mex/**/*.c', and the
+            % The staleness check once read only 'mex/**/*.c', and the
             % files that ever change - mexGateway.c, rsCore.c, rsCheb.c - live
             % at the TOP of mex/. sofa/ and iers/ are vendored and frozen, so
             % if ** skips the top level the maximum timestamp is pinned to
@@ -85,12 +84,12 @@ classdef TestDispatch < matlab.unittest.TestCase
         end
 
         function buildMex_contract_compilesEveryCoreSource(testCase)
-            % REV. 1.85. mex/rsCheb.c was added at rev. 1.83, was covered by the
+            % mex/rsCheb.c was added at one point, was covered by the
             % gcc harness, and was NOT in buildMex's source list - which named
             % mexGateway.c and rsCore.c one at a time. It would have compiled
             % under gcc forever and been absent from the .mexw64 the toolbox
             % actually calls, and the first symptom would have been an
-            % undefined symbol at P19 integration, a long way from the cause.
+            % undefined symbol at integration, a long way from the cause.
             %
             % The test reads the FOLDER and the SOURCE TEXT, not the build
             % report, so it holds on a machine with no compiler and it fails
@@ -118,7 +117,7 @@ classdef TestDispatch < matlab.unittest.TestCase
         end
 
         function mexSourceDigest_contract_changesWithContentNotWithTime(testCase)
-            % REV. 1.100. THE PROPERTY THE TIMESTAMP CHECK DID NOT HAVE.
+            % THE PROPERTY THE TIMESTAMP CHECK DID NOT HAVE.
             % Three revisions shipped a changed C source and none rebuilt,
             % because a ZIP stores naive local time and the archive was built
             % on a UTC machine and unpacked on a UTC+2 one. Touching a file
@@ -159,7 +158,7 @@ classdef TestDispatch < matlab.unittest.TestCase
                 fileparts(scratch)), base, ...
                 'A one-byte edit must change the digest.');
 
-            % A new file, which is how rev. 1.99 shipped rsApi.c.
+            % A new file, which is how rsApi.c was once added.
             fileId = fopen(fullfile(scratch, 'bFile.h'), 'w');
             fprintf(fileId, '#define B 1\n');
             fclose(fileId);
@@ -209,8 +208,8 @@ classdef TestDispatch < matlab.unittest.TestCase
         end
 
         function buildMex_contract_theCompilerLogIsCapturedNotPrinted(testCase)
-            % LIBRARY CODE DOES NOT PRINT (handover section B.1, principle 10),
-            % and mex prints its own progress and the compiler's. Every mex call in buildMex must go
+            % LIBRARY CODE DOES NOT PRINT, and mex prints its own progress and
+            % the compiler's. Every mex call in buildMex must go
             % through a handle evaluated by evalc, and the log of the gateway
             % build is returned in the report. Static, because a real build
             % takes a minute and a compiler.
@@ -230,7 +229,7 @@ classdef TestDispatch < matlab.unittest.TestCase
         end
 
         function downloadData_contract_smallBodiesLeavesTheLegacyKernelToAll(testCase)
-            % D134: "all" is the ONLY Set that reaches the legacy de421.bsp.
+            % "all" is the ONLY Set that reaches the legacy de421.bsp.
             % downloadData treated "smallBodies" as a synonym of "all" and
             % fetched de421.bsp with it, against dataCatalogue's own statement
             % and the comment above the switch. Read from the manifest in a
@@ -290,7 +289,7 @@ classdef TestDispatch < matlab.unittest.TestCase
         end
 
         function namespace_contract_packageResolvesUniquely(testCase)
-            % Section C.5 rule 0: nothing else on the path may answer to the name
+            % Namespace rule: nothing else on the path may answer to the name
             % referenceSystem. The package must also actually be reachable, which
             % is asserted through the function every later test needs first.
             toolboxRoot = testCase.toolboxRoot();
@@ -301,13 +300,13 @@ classdef TestDispatch < matlab.unittest.TestCase
                 "The name referenceSystem also resolves outside this toolbox: " + ...
                 TestDispatch.describeList(string(foreign)));
             % which, not exist: a package function is invisible to exist because
-            % the package folder is not on the path (section C.5 rule 9).
+            % the package folder is not on the path.
             testCase.verifyNotEmpty(which('referenceSystem.toolboxVersion'), ...
                 'The +referenceSystem package is not reachable from the MATLAB path.');
         end
 
         function namespace_contract_noBaseMatlabCollision(testCase)
-            % Section C.5 rule 3: an exported name that also names a base MATLAB
+            % Namespace rule: an exported name that also names a base MATLAB
             % function is a hazard for the documented import referenceSystem.*
             % workflow, and on a case-insensitive filesystem two names differing
             % only in case are one name. Every exported name is checked against
@@ -316,7 +315,7 @@ classdef TestDispatch < matlab.unittest.TestCase
             % Only *path-reachable* matches count. which also reports methods and
             % functions that live inside +namespace or @class folders; those are
             % not on the path, cannot be called unqualified and therefore cannot
-            % collide with anything (measured rev. 1.33: runTestSuite is reported
+            % collide with anything (measured: runTestSuite is reported
             % against a private method of matlab.unittest.TestRunner).
             toolboxRoot = testCase.toolboxRoot();
             exportedName = [testCase.exportedNames(); testCase.globalNames()];
@@ -342,7 +341,7 @@ classdef TestDispatch < matlab.unittest.TestCase
         end
 
         function namespace_contract_packageFolderNotOnPath(testCase)
-            % Section C.5 rule 1: only the distribution folder goes on the path.
+            % Namespace rule: only the distribution folder goes on the path.
             % Adding +referenceSystem itself makes every function visible both
             % qualified and unqualified and reintroduces every shadowing problem
             % the namespace was adopted to remove.
@@ -355,13 +354,13 @@ classdef TestDispatch < matlab.unittest.TestCase
         end
 
         function runTestSuite_contract_reportIsWrittenAndWellFormed(testCase)
-            % Seam contract S0 item 1: the harness must produce a valid section
-            % D.3 report before the toolbox is populated. Running the 'layering'
+            % The harness must produce a valid suite report even before the
+            % toolbox is populated. Running the 'layering'
             % tag alone keeps this test cheap and free of recursion into itself.
             reportFile = fullfile(tempdir, "referenceSystem_seamCheck.txt");
             removeFile = onCleanup(@() TestDispatch.deleteIfPresent(reportFile));
 
-            % Instruments = false, and rev. 1.198 is why: the platform
+            % Instruments = false, and here is why: the platform
             % instruments were added to runTestSuite so one report answers
             % everything, and this NESTED run would then profile the hot path
             % a second time inside a suite that is already profiling it -
@@ -375,7 +374,7 @@ classdef TestDispatch < matlab.unittest.TestCase
             testCase.verifyClass(results, 'matlab.unittest.TestResult');
 
             reportLine = split(string(fileread(reportFile)), newline);
-            % NOTES ADDED AT REV. 1.167, AND ITS ABSENCE IS WHY IT IS HERE.
+            % NOTES WAS ADDED LATE, AND ITS ABSENCE IS WHY IT IS HERE.
             % Two revisions logged records into a section that did not exist
             % and recorded the gap as closed; this list is the one instrument
             % that could have said otherwise, and it did not name the section
@@ -387,9 +386,9 @@ classdef TestDispatch < matlab.unittest.TestCase
                 testCase.verifyTrue(any(startsWith(reportLine, section)), ...
                     "The report has no " + section + " section.");
             end
-            % Rev. 1.203: a filtered test must never sit under the FAILURES
+            % A filtered test must never sit under the FAILURES
             % banner - the report made its own author read a green run as two
-            % failures. Rev. 1.204 splits the filtered section again, into the
+            % failures. The filtered section is also split, into the
             % skips the allow-list foresaw and the ones this machine caused,
             % because "assumption was not met" still reads as a defect when it
             % is printed on every run for the life of the toolbox.
@@ -412,7 +411,7 @@ classdef TestDispatch < matlab.unittest.TestCase
                 'The header must state the version and the D132 revision.');
             testCase.verifyTrue(any(startsWith(reportLine, "Generated")));
             testCase.verifyTrue(any(startsWith(reportLine, "MEX")));
-            % Rev. 1.199: the toolchain is a build variable, and a timing
+            % The toolchain is a build variable, and a timing
             % comparison that does not record it compares two unknowns.
             testCase.verifyTrue(any(startsWith(reportLine, "Compiler")), ...
                 'The header must name the compiler the gateway was built with.');
@@ -426,7 +425,7 @@ classdef TestDispatch < matlab.unittest.TestCase
             % stops matching - silently, because a name that matches nothing
             % looks exactly like a name that matches something not filtered
             % today. The report would then show an unexplained filtered test
-            % again, which is precisely the defect rev. 1.204 exists to remove,
+            % again, which is precisely the defect that split exists to remove,
             % reintroduced by an edit nobody would connect to it.
             %
             % Checked statically and deliberately so: building the whole suite
@@ -458,7 +457,7 @@ classdef TestDispatch < matlab.unittest.TestCase
         end
 
         function runTestSuite_contract_aNamedCapabilityIsOneTheTestProbes(testCase)
-            % D117 PUT A SECOND STATEMENT OF THE SAME FACT IN TWO FILES, AND
+            % CONDITIONAL SKIP ROWS PUT A SECOND STATEMENT OF THE SAME FACT IN TWO FILES, AND
             % THIS IS THE CHECK THAT KEEPS THEM EQUAL. A conditional row in
             % intendedFilterCatalogue excuses a skip only while the symbol it
             % names is absent, and the symbol is the one the test's own
@@ -467,7 +466,7 @@ classdef TestDispatch < matlab.unittest.TestCase
             % go on answering about a symbol nobody asks for: absent on every
             % machine, so the row would excuse the skip FOREVER, including on
             % the one machine where the test could have run. That is the exact
-            % failure D117 was written to prevent, arriving through the back
+            % failure those rows were written to prevent, arriving through the back
             % door of an unrelated edit.
             %
             % Static for the same reason as the staleness check beside it:
@@ -513,7 +512,7 @@ classdef TestDispatch < matlab.unittest.TestCase
         end
 
         function setupReferenceSystem_contract_configuresAndReportsThePath(testCase)
-            % Section C.10: setup is the documented way in, so it is tested like
+            % Setup is the documented way in, so it is tested like
             % any other entry point. The path is restored afterwards, because a
             % test that leaves the session changed is a defect of its own.
             originalPath = path();
@@ -543,7 +542,7 @@ classdef TestDispatch < matlab.unittest.TestCase
         end
 
         function dataPool_contract_refusesWithoutAPoolAndWritesNothing(testCase)
-            % D133: WITHOUT A CONFIGURED POOL THERE IS NO ANSWER, AND THE
+            % WITHOUT A CONFIGURED POOL THERE IS NO ANSWER, AND THE
             % TOOLBOX FOLDER IS NOT ONE. Until 3.0 a query with no preference
             % answered data/ beside the package and created it there; the
             % organisation's DATA_POOL.md forbids that fallback, because a
@@ -575,7 +574,7 @@ classdef TestDispatch < matlab.unittest.TestCase
         end
 
         function dataPool_contract_resolvesInTheContractOrder(testCase)
-            % D134/D136: DataPool > DATAPOOL > astrobayer/dataPool, the order
+            % DataPool > DATAPOOL > astrobayer/dataPool, the order
             % of docs/DATA_POOL.md section 1, each rule consulted only while
             % the ones above it are silent. Built up from the bottom so every
             % step shows a rule overriding the one below it, and a blank
@@ -621,10 +620,10 @@ classdef TestDispatch < matlab.unittest.TestCase
             % a setter without a reset is a trap rather than a setting: the
             % shipped behaviour would be unreachable once a preference existed.
             % shLowLevel.dataFolder in shAnalysis has the same three, and the
-            % two toolboxes are meant to feel identical here. D133: "the
+            % two toolboxes are meant to feel identical here. "The
             % default" after a reset is the next rule, here DATAPOOL.
-            % D134: the set writes the SHARED preference astrobayer/dataPool;
-            % a reset discards it. D136: the retired referenceSystem/dataFolder
+            % The set writes the SHARED preference astrobayer/dataPool;
+            % a reset discards it. The retired referenceSystem/dataFolder
             % is neither written, removed nor read, so a leftover one stays
             % where it is and changes nothing.
             isolation = TestDispatch.isolatedFromThePool();  %#ok<NASGU>
@@ -668,7 +667,7 @@ classdef TestDispatch < matlab.unittest.TestCase
             % an argument or a variable is visible where it is set.
             isolation = TestDispatch.isolatedFromThePool();  %#ok<NASGU>
             % THIS TEST ASSERTS A WARNING, SO IT CONSUMES IT (WarningRecordingPlugin):
-            % until rev. 1.261 the report listed oldLayout as a warning nobody claimed.
+            % before, the report listed oldLayout as a warning nobody claimed.
             consumeWarning = onCleanup(@() lastwarn('', ''));
             old = string(tempname());
             cleanupFolder = onCleanup(@() TestDispatch.removeIfPresent(old));
@@ -693,7 +692,7 @@ classdef TestDispatch < matlab.unittest.TestCase
         function dataPool_contract_datapoolOutranksEveryPreference(testCase)
             % Seen 2026-11-09 on the CI runner: a stored preference outranked
             % DATAPOOL, so referenceSystem read and wrote somewhere every other
-            % toolbox did not. D134 puts DATAPOOL above both preferences, so
+            % toolbox did not. DATAPOOL now ranks above both preferences, so
             % the state is now impossible rather than reported: with both
             % preferences pointing elsewhere, DATAPOOL answers, silently.
             isolation = TestDispatch.isolatedFromThePool();  %#ok<NASGU>
@@ -710,7 +709,7 @@ classdef TestDispatch < matlab.unittest.TestCase
         end
 
         function dataPool_contract_retiredSourcesAreIgnored(testCase)
-            % D136: the one-release fallbacks of 3.1 and 4.0 are gone. With
+            % The one-release fallbacks of 3.1 and 4.0 are gone. With
             % only the retired preference referenceSystem/dataFolder and
             % READING_DATA_POOL set, no rule names a pool: the query refuses
             % with noDataPool, and neither folder is created.
@@ -731,12 +730,12 @@ classdef TestDispatch < matlab.unittest.TestCase
         end
 
         function dataPool_contract_isTheOneAuthorityDownloadDataResolves(testCase)
-            % D119's WHOLE POINT, CARRIED TO D135. The two downloaders each
+            % ONE AUTHORITY FOR THE DATA LOCATION. The two downloaders each
             % once composed data/ from their own mfilename, so the toolbox held
             % two answers to one question. Their successor must write where
             % dataPool says: each file lands in location.<Product>, proved
             % here BEHAVIOURALLY through an injected Downloader into a scratch
-            % pool, which D135 makes possible without the network. The static
+            % pool, which the injected Downloader makes possible without the network. The static
             % half refuses a folder name composed in the source.
             isolation = TestDispatch.isolatedFromThePool();  %#ok<NASGU>
             pool = string(tempname());
@@ -764,7 +763,7 @@ classdef TestDispatch < matlab.unittest.TestCase
             % A PATH THAT IS ALREADY A FILE IS REFUSED RATHER THAN WORKED
             % AROUND. mkdir would otherwise fail later, inside a transfer, and
             % report a kernel when the defect is in the argument. ISOLATED,
-            % because DATAPOOL now outranks the preference being set (D134).
+            % because DATAPOOL now outranks the preference being set.
             restorePreference = TestDispatch.isolatedFromThePool();  %#ok<NASGU>
 
             occupied = [tempname() '.txt'];
@@ -779,7 +778,7 @@ classdef TestDispatch < matlab.unittest.TestCase
         end
 
         function downloadData_contract_refusesWithoutAPoolBeforeAnyTransfer(testCase)
-            % D133/D135: WITHOUT A POOL NOTHING IS WRITTEN ANYWHERE. The
+            % WITHOUT A POOL NOTHING IS WRITTEN ANYWHERE. The
             % refusal is raised by dataPool before the first transfer; the
             % injected Downloader raises if it is reached, so a call that got
             % that far would fail with another identifier.
@@ -817,7 +816,7 @@ classdef TestDispatch < matlab.unittest.TestCase
         end
 
         function dataCatalogue_contract_everyFileKeepsItsUpstreamName(testCase)
-            % D137 (docs/DATA_POOL.md section 2): FILES STAY AS DOWNLOADED.
+            % docs/DATA_POOL.md section 2: FILES STAY AS DOWNLOADED.
             % A catalogue File that differs from the last path element of its
             % Url is a rename the user would have to make by hand after a
             % manual download - which is how EOP 20 C04 came to be read as
@@ -839,8 +838,8 @@ classdef TestDispatch < matlab.unittest.TestCase
         end
 
         function setupReferenceSystem_contract_dataPoolIsResolvedAndStored(testCase)
-            % D118: A NAMED DataPool IS RESOLVED, CREATED AND STORED before
-            % any report reads it. Since D135 nothing is fetched, so what is
+            % A NAMED DataPool IS RESOLVED, CREATED AND STORED before
+            % any report reads it. Setup fetches nothing, so what is
             % asserted is the resolution, the folder creation and the stored
             % shared preference.
             originalPath = path();
@@ -871,8 +870,8 @@ classdef TestDispatch < matlab.unittest.TestCase
                 string(fullfile(testCase.toolboxRoot(), 'data')), ...
                 'DataPool was accepted and then ignored in favour of data/.');
 
-            % D133: DataPool IS THE POOL ROOT, and the products sit under
-            % it with the names dataPool spells. D134: it is STORED, as the
+            % DataPool IS THE POOL ROOT, and the products sit under
+            % it with the names dataPool spells. It is STORED, as the
             % shared astrobayer/dataPool every toolbox reads.
             testCase.verifyEqual(status.dataPool.source, "argument");
             testCase.verifyEqual(referenceSystem.dataPool(), status.dataPool.root, ...
@@ -887,10 +886,10 @@ classdef TestDispatch < matlab.unittest.TestCase
         end
 
         function setupReferenceSystem_contract_omittedPoolIsNeverTheToolbox(testCase)
-            % D113's idiom: an OMITTED DataPool is not the same argument as
+            % The empty-default idiom: an OMITTED DataPool is not the same argument as
             % one naming a folder. The omission follows the stored preference,
             % then DATAPOOL, and with neither it is "" - reported, never
-            % <toolboxRoot>/data (D133).
+            % <toolboxRoot>/data.
             originalPath = path();
             restorePath = onCleanup(@() path(originalPath));
             isolation = TestDispatch.isolatedFromThePool(); %#ok<NASGU>
@@ -931,7 +930,7 @@ classdef TestDispatch < matlab.unittest.TestCase
             % docs/DATA_POOL.md section 5, step 3: WITHOUT A POOL SETUP PRINTS
             % HOW TO SET DATAPOOL, lists every file as missing with its source
             % and folder, and neither fails nor warns - nothing was assumed.
-            % The injected-nothing call cannot download: since D135 setup has
+            % The injected-nothing call cannot download: setup has
             % no transfer to make.
             originalPath = path();
             restorePath = onCleanup(@() path(originalPath));
@@ -954,7 +953,7 @@ classdef TestDispatch < matlab.unittest.TestCase
         end
 
         function setupReferenceSystem_contract_printsTheStateOfEachFileAndWritesNothing(testCase)
-            % D3 OF THE PLAN, AND D135: one line per catalogue file, [ok] or
+            % THE DATA-POOL PLAN: one line per catalogue file, [ok] or
             % [missing] (or [size differs]), the source and folder of a missing
             % one, and the downloadData call last. The pool is a scratch folder
             % holding one EOP series and one kernel of the catalogue's size and
@@ -1001,8 +1000,8 @@ classdef TestDispatch < matlab.unittest.TestCase
         end
 
         function setupReferenceSystem_contract_removedDownloadOptionsNameTheirReplacement(testCase)
-            % D135: EACH DOWNLOAD OPTION OF 3.x IS REFUSED WITH ITS FIX, and
-            % D136 adds MovePool, gone in 5.0 with the old folder. A
+            % EACH DOWNLOAD OPTION OF 3.x IS REFUSED WITH ITS FIX, and
+            % so is MovePool, gone in 5.0 with the old folder. A
             % script written for 3.x must fail at once and say where the
             % option went, not with MATLAB's generic "invalid name" and not by
             % being silently ignored. Refused before the path is touched.
@@ -1074,7 +1073,7 @@ classdef TestDispatch < matlab.unittest.TestCase
             % Registered as a cleanup so it fires on pass, on failure and on a
             % filtered assumption alike. See WarningRecordingPlugin.
             consumeWarning = onCleanup(@() lastwarn('', ''));
-            % Section C.5 rule 1 is the misconfiguration setup exists to undo,
+            % The package folder on the path is the misconfiguration setup exists to undo,
             % so the repair is asserted rather than assumed.
             originalPath = path();
             restorePath = onCleanup(@() path(originalPath));
@@ -1084,7 +1083,7 @@ classdef TestDispatch < matlab.unittest.TestCase
             addpath(packageFolder);
 
             % Releases from R2024b on refuse a namespace folder on the path and
-            % D120 put the supported floor at R2026a, so this can no longer run
+            % the supported floor is R2026a, so this can no longer run
             % on any supported release. Kept: see intendedFilterCatalogue.
             % only warn, so the misconfiguration cannot be created and the repair
             % cannot be exercised. That is a filtered test, not a passing one.
@@ -1105,12 +1104,12 @@ classdef TestDispatch < matlab.unittest.TestCase
         end
 
         function buildMex_contract_aLockedOutputIsNotBlamedOnOpenMp(testCase)
-            % The S4 rebuild failed with ld's "cannot open output file ...
+            % One rebuild failed with ld's "cannot open output file ...
             % Permission denied" because the previous gateway was still mapped.
             % buildMex then RETRIED WITHOUT THE OPENMP FLAGS and, had that
             % retry succeeded, would have shipped a serial binary with a file
             % lock recorded in buildReport.openMpFallback - a wrong answer
-            % blamed on a compiler flag, which is revision 1.44's defect in a
+            % blamed on a compiler flag, which is an earlier defect in a
             % new costume.
             %
             % A static check, and deliberately so: the classifier is a local
@@ -1162,7 +1161,7 @@ classdef TestDispatch < matlab.unittest.TestCase
         function teardownReferenceSystem_contract_reportsWhatStillHoldsTheFolder(testCase)
             % The point of the function is step 5, not steps 1 to 4: it must
             % MEASURE whether the folder is still held rather than infer it
-            % from having run without error. Obligation O9. This test asserts
+            % from having run without error. This test asserts
             % that the measurement is reported, not what it says, because what
             % it says is a property of the machine and not of the code.
             previousFolder = pwd;
@@ -1173,7 +1172,7 @@ classdef TestDispatch < matlab.unittest.TestCase
             status = referenceSystem.teardownReferenceSystem();
 
             % The report file of this very run lives under the toolbox root, so
-            % this call reliably exercises the case that broke run 2: a file
+            % this call reliably exercises the case that broke an early run: a file
             % open inside the tree must be REPORTED and must still be open.
             testCase.verifyClass(status.filesOpenInTree, 'string');
             testCase.verifySize(status.filesOpenInTree, ...
@@ -1223,7 +1222,7 @@ classdef TestDispatch < matlab.unittest.TestCase
         end
 
         function namespace_contract_siblingCallsAreQualified(testCase)
-            % Measured MATLAB behaviour, revision 1.31: a namespace folder is
+            % Measured MATLAB behaviour: a namespace folder is
             % never on the MATLAB path, so an unqualified name inside a package
             % function resolves against the path and against its own file only.
             % A sibling must therefore be called as referenceSystem.<name>, from
@@ -1244,8 +1243,8 @@ classdef TestDispatch < matlab.unittest.TestCase
         end
 
         function leapSecondTable_contract_isTheOnlyTableInTheToolbox(testCase)
-            % Finding M-2. v1 carried three independent hardcoded leap-second
-            % tables, all frozen at 2017-01-01 and free to diverge. After P3
+            % v1 carried three independent hardcoded leap-second
+            % tables, all frozen at 2017-01-01 and free to diverge. Now
             % there is one, in mex/sofa/dat.c, and leapSecondTable is the only file
             % that reads it. The scan covers the package and the distribution
             % root - that is, every file a user's call can reach - and not the
@@ -1274,10 +1273,10 @@ classdef TestDispatch < matlab.unittest.TestCase
         end
 
         function leapSecondTable_contract_ownsTheGatewayDatCommand(testCase)
-            % Seam contract S1 item 2. leapSecondTable is the single authority only
+            % leapSecondTable is the single authority only
             % if it is the single caller: any other file reaching the gateway's
             % 'dat' command would bypass a session override and observe a
-            % different table, which is finding M-2 in a new place.
+            % different table, which is the old three-tables defect in a new place.
             packageFile = dir(fullfile(testCase.packageFolder(), '*.m'));
             offence = strings(0, 1);
 
@@ -1300,14 +1299,14 @@ classdef TestDispatch < matlab.unittest.TestCase
         end
 
         function normalizeEpoch_contract_hasNoLeapSecondStubLeft(testCase)
-            % Seam contract S1 item 4. P1 was allowed to stub the leap-second
-            % query behind a TODO while P3 did not exist yet; P3 had to remove
-            % it. A stub that survived the session would be a leap-second-blind
-            % normaliser, which is defect C-3 reintroduced, and it would not
-            % show up as a failure anywhere else - hence a grep.
+            % The epoch type was first allowed to stub the leap-second query
+            % behind a TODO while leapSecondTable did not exist yet; the stub
+            % then had to go. A stub that survived would be a leap-second-blind
+            % normaliser, an old v1 defect reintroduced, and it would not show
+            % up as a failure anywhere else - hence a grep.
             %
-            % THE GUARD MOVED WITH THE CODE IT GUARDS, AND IT CAUGHT THE MOVE
-            % (run 42, rev. 1.124). D88 put the carry in the package-private
+            % THE GUARD MOVED WITH THE CODE IT GUARDS, AND IT CAUGHT THE MOVE.
+            % The carry was moved into the package-private
             % carryEpoch so that normalizeEpoch and convertTimeScale reach ONE
             % implementation, and the leap-second consultation went with it -
             % so this grep, which read normalizeEpoch.m alone, stopped seeing
@@ -1345,8 +1344,8 @@ classdef TestDispatch < matlab.unittest.TestCase
         end
 
         function mexInfo_contract_reportsNotBuiltWithoutError(testCase)
-            % Seam contract S0 item 2: mexInfo must answer before P2 builds the
-            % gateway. Every field keeps its class and size in both states.
+            % mexInfo must answer before the gateway is built. Every field
+            % keeps its class and size in both states.
             mexState = referenceSystem.mexInfo();
 
             testCase.verifyClass(mexState, 'struct');
@@ -1354,10 +1353,10 @@ classdef TestDispatch < matlab.unittest.TestCase
             testCase.verifyClass(mexState.built, 'logical');
             testCase.verifyClass(mexState.summary, 'string');
             testCase.verifyClass(mexState.leapSecondsSummary, 'string');
-            % Rev. 1.199. The field exists in BOTH states and is a string in
+            % The field exists in BOTH states and is a string in
             % both, empty when no compiler can be interrogated - the same
             % contract every other field here keeps, and the reason this test
-            % exists at the seam rather than after the gateway is built.
+            % exists before the gateway is built rather than after.
             testCase.verifyClass(mexState.compiler, 'string');
             testCase.verifySize(mexState.compiler, [1 1]);
             testCase.verifyGreaterThan(strlength(mexState.summary), 0);
@@ -1366,7 +1365,7 @@ classdef TestDispatch < matlab.unittest.TestCase
         end
 
         function mexThreads_contract_setsReportsAndRestoresTheCount(testCase)
-            % S-001, 7.3.0. A set returns the count in force before it, so the
+            % 7.3.0. A set returns the count in force before it, so the
             % caller can restore it; mexInfo reads the same number; 0 returns
             % to the OpenMP default. The arguments block refuses what the
             % gateway would refuse, before the gateway is asked.
@@ -1401,7 +1400,7 @@ classdef TestDispatch < matlab.unittest.TestCase
     methods (Test, TestTags = {'layering'})
 
         function toolbox_layering_noFunctionCallsUpward(testCase)
-            % Section B.2: a function may call downward only. The layer of each
+            % Layering rule: a function may call downward only. The layer of each
             % function is read from Contents.m, which is the documented grouping
             % and therefore the single authority; a function missing from it
             % fails here rather than drifting silently.
@@ -1442,9 +1441,9 @@ classdef TestDispatch < matlab.unittest.TestCase
     methods (Test, TestTags = {'provenance'})
 
         function toolbox_provenance_helpTemplateIsFollowed(testCase)
-            % Section D.1: every function carries the version tag and the
-            % mandatory section C.3 blocks. The generated function reference
-            % (D33) parses exactly these headings, so this test is also the
+            % Every function carries the version tag and the
+            % mandatory help-template blocks. The generated function reference
+            % parses exactly these headings, so this test is also the
             % guarantee that the generator has a valid input.
             versionInfo = referenceSystem.toolboxVersion();
             helpTag = versionInfo.helpTag;
@@ -1457,7 +1456,7 @@ classdef TestDispatch < matlab.unittest.TestCase
 
             % ONE QUALIFICATION, NOT ONE PER CHECK. Eighty-two files times ten
             % checks is 820 qualifications, each building its own diagnostic
-            % string, and run 9 measured this test at 24.6 s - the second
+            % string, and an early run measured this test at 24.6 s - the second
             % slowest in the suite, for a scan that reads 82 files. The
             % offences are accumulated and reported together, which also reads
             % better: a template that has drifted has usually drifted in
@@ -1468,9 +1467,9 @@ classdef TestDispatch < matlab.unittest.TestCase
                 fileName = string(packageFile(k).name);
                 fileText = string(fileread(fullfile(packageFile(k).folder, fileName)));
 
-                % TWO LINES SINCE D103, AND THEY ARE ASSERTED SEPARATELY.
+                % TWO LINES, AND THEY ARE ASSERTED SEPARATELY.
                 % Naming the author in full beside the toolbox, the version and
-                % the model is 103 columns and section C.1 allows 100, so the
+                % the model is 103 columns and the coding standard allows 100, so the
                 % footer was split rather than the standard amended. Checking
                 % them as one concatenated string would reintroduce the
                 % coupling: a file that carried the authorship and had its
@@ -1503,13 +1502,13 @@ classdef TestDispatch < matlab.unittest.TestCase
                 end
             end
 
-            % THE DIAGNOSTIC NAMES THE USUAL CAUSE (rev. 1.85). Twice now a
+            % THE DIAGNOSTIC NAMES THE USUAL CAUSE. Twice now a
             % scratch .m file has been left in the distribution root - it is a
             % natural place to put one - and the failure then reads as though a
             % toolbox function had lost its help block. Any file in the root is
             % a global name a user can call, so the rule is right; it is the
-            % message that was unhelpful, and obligation O17 applies to a
-            % diagnostic that is true but sends the reader to the wrong file.
+            % message that was unhelpful: a diagnostic that is true but sends
+            % the reader to the wrong file does not reach the reader.
             testCase.verifyEmpty(offence, "Help template offences: " + ...
                 TestDispatch.describeList(offence) + ...
                 " | If a file named here is a scratch or measurement script " + ...
@@ -1520,7 +1519,7 @@ classdef TestDispatch < matlab.unittest.TestCase
         end
 
         function toolbox_provenance_ecefAndEciNameTheRigorousFrame(testCase)
-            % Section C.7 discoverability obligation: a function whose name
+            % Discoverability rule: a function whose name
             % carries the engineering shorthand must state the rigorous frame in
             % its METHOD block, so nobody has to guess which realization is meant.
             packageFile = dir(fullfile(testCase.packageFolder(), '*.m'));
@@ -1542,7 +1541,7 @@ classdef TestDispatch < matlab.unittest.TestCase
     methods (Test, TestTags = {'contract'})
 
         function buildMex_contract_rejectsAnInvalidOptionWithoutCompiling(testCase)
-            % OPEN ITEM B3, AND ONE OF THE TWO EXEMPTIONS THAT WAS WRONG WHEN
+            % ONE OF THE TWO EXEMPTIONS THAT WAS WRONG WHEN
             % IT WAS WRITTEN. buildMex was exempted from contract coverage on
             % the grounds that "calling it recompiles 255 sources and takes a
             % minute, so no test may". That is true of a VALID call. An
@@ -1552,7 +1551,7 @@ classdef TestDispatch < matlab.unittest.TestCase
             %
             % noCategoryExemptionIsStale catches an exemption that HAS BECOME
             % false; nothing caught one that was false the day it was written,
-            % which is what this open item was about. The mechanism added
+            % which is what this test is about. The mechanism added
             % alongside this test is noContractExemptionSurvivesAnArgumentsBlock.
             %
             % THE IDENTIFIER IS NOT NAMED AND THE REASON IS DELIBERATE.
@@ -1588,7 +1587,7 @@ classdef TestDispatch < matlab.unittest.TestCase
 
 
         function convertCoordinates_contract_graphDeclaresEveryEdgeTimeKind(testCase)
-            % Seam item 2: every edge declares timeKind, and the published
+            % Every edge declares timeKind, and the published
             % graph is what documentation and tests read. An edge with any
             % other value would be routed but never validated.
             adjacency = referenceSystem.convertCoordinates('graph');
@@ -1661,7 +1660,8 @@ classdef TestDispatch < matlab.unittest.TestCase
         function convertCoordinates_contract_theTwoComponentsAreNotJoined(testCase)
             % The deliberate disconnection. If this test ever starts passing a
             % path, the ITRF2014 -> GEODETIC -> ITRF2020 reinterpretation is
-            % reachable again and D29 is defeated from inside the graph.
+            % reachable again and the ban on that reinterpretation is defeated
+            % from inside the graph.
             testCase.verifyError(@() referenceSystem.convertCoordinates( ...
                 TestDispatch.Station, "ITRF2014", "GEODETIC", ...
                 'DecimalYear', 2020.0), ...
@@ -1721,7 +1721,7 @@ classdef TestDispatch < matlab.unittest.TestCase
     methods (Test, TestTags = {'diagnostics'})
 
         function setupReferenceSystem_diagnostics_warnsWhenTheMexBuildFails(testCase)
-            % REV. 1.101. Setup is quiet by default, does not stop on a build
+            % Setup is quiet by default, does not stop on a build
             % failure, and returns ready = 1 because ready means the path is
             % right. So a failed compile produced a struct that looked healthy
             % and the only trace was build.mexReason - a field nobody had a
@@ -1752,7 +1752,7 @@ classdef TestDispatch < matlab.unittest.TestCase
         end
 
         function convertCoordinates_diagnostics_geometryPathRefusesADecimalYear(testCase)
-            % Never silently ignore a supplied epoch (seam item 2). A caller
+            % Never silently ignore a supplied epoch. A caller
             % who passes one on a geometry path has misunderstood something,
             % and accepting it would leave them believing otherwise. Since
             % 7.0.0 it is refused as an unused option, like every other.
@@ -1768,7 +1768,7 @@ classdef TestDispatch < matlab.unittest.TestCase
             % "unknown frame" has been given the decision without the remedy.
             % verifyError's captured-exception output is `missing` in this
             % release, so the MException is taken from a try/catch instead:
-            % the message text is the point of this test (seam item 3) and
+            % the message text is the point of this test and
             % must be read directly rather than through a qualification.
             failure = MException.empty;
             try
@@ -1792,7 +1792,7 @@ classdef TestDispatch < matlab.unittest.TestCase
             % than sitting in the graph as a node nothing can reach.
             % verifyError's captured-exception output is `missing` in this
             % release, so the MException is taken from a try/catch instead:
-            % the message text is the point of this test (seam item 3) and
+            % the message text is the point of this test and
             % must be read directly rather than through a qualification.
             failure = MException.empty;
             try
@@ -1876,8 +1876,8 @@ classdef TestDispatch < matlab.unittest.TestCase
 
         function convertCoordinates_precision_geometryRoundTrip(testCase)
             % The origin is NOT axis aligned and the target is offset in all
-            % three components, so no expected value is exactly zero
-            % (obligation O12) and every axis is exercised.
+            % three components, so no expected value is exactly zero (a
+            % relative tolerance is undefined there) and every axis is exercised.
             origin = [0.9075712110370513 0.22689280275926285 100];
             expected = TestDispatch.Station + [1234.5 -2345.6 3456.7];
 
@@ -1893,7 +1893,7 @@ classdef TestDispatch < matlab.unittest.TestCase
         end
 
         function convertCoordinates_precision_realizationRoundTrip(testCase)
-            % D68: the inverse is solved, never obtained by negating the
+            % The inverse is solved, never obtained by negating the
             % parameters, so the round trip closes far below the 1e-3 m the
             % negated form would leave.
             expected = TestDispatch.Station;
@@ -1909,7 +1909,7 @@ classdef TestDispatch < matlab.unittest.TestCase
         end
 
         function mexThreads_precision_theThreadCountDoesNotChangeABit(testCase)
-            % S-001 of the numerics review, 7.3.0; section C.9 and D31. Every
+            % 7.3.0. Every
             % OpenMP loop in rsCore.c is schedule(static) over independent
             % epochs with no reduction, so the thread count must not change one
             % bit. ORACLE: the same 1000-epoch arc (above the gateway's
@@ -2010,7 +2010,7 @@ classdef TestDispatch < matlab.unittest.TestCase
             % written across two lines.
             %
             % The layer map is read from Contents.m, which is the same single
-            % authority the upward-call scan uses (D41).
+            % authority the upward-call scan uses.
             layerOfFunction = testCase.layerMap();
             offender = strings(1, 0);
 
@@ -2156,14 +2156,14 @@ classdef TestDispatch < matlab.unittest.TestCase
             %GLOBALNAMES Unqualified names the toolbox installs on the path.
             %   Everything else lives in the package; these are the only names a
             %   user sees without the referenceSystem prefix, so they carry the
-            %   whole collision risk (section C.10).
+            %   whole collision risk.
             rootFile = dir(fullfile(testCase.toolboxRoot(), '*.m'));
             name = erase(string({rootFile.name}), ".m");
             name = name(:);
         end
 
         function fileEntry = documentedFiles(testCase)
-            %DOCUMENTEDFILES Every .m file that must follow the section C.3 template.
+            %DOCUMENTEDFILES Every .m file that must follow the help template.
             fileEntry = [dir(fullfile(testCase.packageFolder(), '*.m')); ...
                 dir(fullfile(testCase.toolboxRoot(), '*.m'))];
         end
@@ -2171,7 +2171,7 @@ classdef TestDispatch < matlab.unittest.TestCase
         function layerOfFunction = layerMap(testCase)
             %LAYERMAP Function name to layer index, parsed from Contents.m.
             %   L4b maps to 3.5: rotation algebra sits below L4, so L4 may call
-            %   it while it may call nothing above L0 (decision D34).
+            %   it while it may call nothing above L0.
             contentsLine = split(string(fileread(fullfile(testCase.packageFolder(), ...
                 'Contents.m'))), newline);
             layerOfFunction = containers.Map('KeyType', 'char', 'ValueType', 'double');
@@ -2216,7 +2216,7 @@ classdef TestDispatch < matlab.unittest.TestCase
 
         function called = calledFunctions(testCase, callerName, candidateName)
             %CALLEDFUNCTIONS Package functions called from the code of one file.
-            %   Sibling calls are qualified (section C.5 rule 2), so that is the
+            %   Sibling calls are qualified, so that is the
             %   form searched for.
             code = TestDispatch.codeOnly(fileread(fullfile(testCase.packageFolder(), ...
                 callerName+".m")));
@@ -2251,7 +2251,7 @@ classdef TestDispatch < matlab.unittest.TestCase
             %   defaults cannot leave one call site behind - which is exactly
             %   how this trap would be sprung a second time.
             %
-            %   D135 REMOVED THE DOWNLOADS FROM SETUP (Fetch and TestData are
+            %   THE DOWNLOADS ARE GONE FROM SETUP (Fetch and TestData are
             %   now refused), so the list is down to the two that still change
             %   the machine or the console: Save and Verbose.
             option = {'Save', false, 'Verbose', false};
@@ -2288,7 +2288,7 @@ classdef TestDispatch < matlab.unittest.TestCase
             %   move where a person's data lives as a side effect of checking
             %   that it can be moved. BOTH preferences, the shared
             %   astrobayer/dataPool - which every other toolbox reads - and
-            %   the retired referenceSystem/dataFolder, which D136 no longer
+            %   the retired referenceSystem/dataFolder, which dataPool no longer
             %   reads but a test still sets to prove it.
             [group, name] = TestDispatch.poolPreferences();
             saved = cell(size(group));
@@ -2305,7 +2305,7 @@ classdef TestDispatch < matlab.unittest.TestCase
 
         function [group, name] = poolPreferences()
             %POOLPREFERENCES The shared preference dataPool reads, and the
-            %   retired one a test sets to prove it is ignored (D136).
+            %   retired one a test sets to prove it is ignored.
             group = ["astrobayer", "referenceSystem"];
             name = ["dataPool", "dataFolder"];
         end
@@ -2327,7 +2327,7 @@ classdef TestDispatch < matlab.unittest.TestCase
             %   them all back.
             %   The pool comes from DATAPOOL and astrobayer/dataPool; the
             %   retired READING_DATA_POOL and referenceSystem/dataFolder are
-            %   controlled too, so a test can set them to prove D136 ignores
+            %   controlled too, so a test can set them to prove dataPool ignores
             %   them. Restoring only a preference would leave a test's
             %   DATAPOOL in the session for every test after it. An absent
             %   variable is restored as absent (unsetenv), not as an empty one.
@@ -2548,7 +2548,7 @@ classdef TestDispatch < matlab.unittest.TestCase
     methods (Test, TestTags = {'provenance'})
 
         function toolbox_provenance_everyFunctionHasTheMandatoryCategories(testCase)
-            % PROMPT P17 ASKS FOR THE SECTION D.1 CATEGORIES PER FUNCTION, AND
+            % THE TEST GUIDELINES ASK FOR FOUR CATEGORIES PER FUNCTION, AND
             % UNTIL THIS TEST EXISTED NOTHING COUNTED THEM. Each layer suite is
             % green on its own, and a function with no reference literal is
             % invisible in a per-layer count: the shortfall appears only when
@@ -2625,31 +2625,31 @@ classdef TestDispatch < matlab.unittest.TestCase
         end
 
         function toolbox_provenance_disabledWarningsAndLastwarn(testCase)
-            % THE MEASUREMENT RUN 69 ASKED FOR, TAKEN DELIBERATELY INSTEAD OF
+            % THE MEASUREMENT AN EARLIER RUN ASKED FOR, TAKEN DELIBERATELY INSTEAD OF
             % THEORISED ABOUT. WarningRecordingPlugin clears lastwarn before
             % each method and reads it after, and its help states that a test
             % which deliberately exercises a warning path suppresses it with
             % warning('off', id) and "correctly never appears" in the report.
-            % Run 69 contradicted that: a test with the identifier switched
+            % One run contradicted that: a test with the identifier switched
             % off appeared in WARNINGS anyway.
             %
             % THE ANSWER WAS ALREADY WRITTEN DOWN, SIXTY LINES AWAY, IN
-            % CAPITALS. WarningRecordingPlugin's help has said since session
-            % S4: "SUPPRESSING A WARNING DOES NOT HIDE IT FROM lastwarn, and
+            % CAPITALS. WarningRecordingPlugin's help has long said:
+            % "SUPPRESSING A WARNING DOES NOT HIDE IT FROM lastwarn, and
             % the first run of this plugin is what established that", together
             % with the rule that replaces it - a test which raises a warning
             % deliberately CONSUMES it by registering
-            % onCleanup(@() lastwarn('', '')). I read run 69's WARNINGS
+            % onCleanup(@() lastwarn('', '')). I read that run's WARNINGS
             % section, formed a hypothesis, called it an open question across
-            % two revisions and never opened the file. **Obligation O28, with
-            % the source in the same folder.**
+            % two revisions and never opened the file, with the source in the
+            % same folder.
             %
             % THE PROBE STAYS, BECAUSE THE MEASUREMENT IS WORTH HAVING EVEN
             % THOUGH THE QUESTION WAS NOT OPEN. What it now asserts is the
             % measured behaviour rather than the plugin's retracted claim: a
             % disabled warning DOES update lastwarn on this release, and if a
             % future release changes that, the rule above stops being
-            % necessary and this test is what will say so. Run 73 measured
+            % necessary and this test is what will say so. A later run measured
             % "updates when off: true, when on: true".
             probeId = 'referenceSystem:testDispatch:lastwarnProbe';
             previousState = warning('off', probeId);
@@ -2703,15 +2703,15 @@ classdef TestDispatch < matlab.unittest.TestCase
         end
 
         function toolbox_provenance_noFileReSplitsTheVersionAuthority(testCase)
-            % THE GUARD REV. 1.164 PAID FOR. runTestSuite composed its report
+            % THE GUARD A BROKEN REPORT PAID FOR. runTestSuite composed its report
             % title as extractBefore(helpTag, " | "), which was correct only
             % while the toolbox name, the version and the model shared one
-            % string with a separator in it. D103 split that string in two, the
+            % string with a separator in it. That string was split in two, the
             % separator went with it, extractBefore returned <missing>, and
             % fprintf refused the ENTIRE report array - a green run of 577
             % tests wrote no report at all.
             %
-            % D38 makes toolboxVersion the single authority for these values.
+            % toolboxVersion is the single authority for these values.
             % A caller that takes a SUBSTRING of one of them has silently made
             % itself a second authority, and it will keep agreeing with the
             % first until the day the composition changes - which is precisely
@@ -2741,10 +2741,10 @@ classdef TestDispatch < matlab.unittest.TestCase
         end
 
         function toolbox_provenance_noContractExemptionSurvivesAnArgumentsBlock(testCase)
-            % OPEN ITEM B3'S MECHANISM. noCategoryExemptionIsStale catches an
+            % noCategoryExemptionIsStale catches an
             % exemption that HAS BECOME false. Nothing caught one that was
-            % false the day it was written, and the whole-list re-read at
-            % rev. 1.163 found two of sixteen in that state - buildMex and
+            % false the day it was written, and a re-read of the whole list
+            % found two of sixteen in that state - buildMex and
             % downloadEop, both exempted from contract, both refusing an
             % invalid argument in microseconds without entering their bodies.
             %
@@ -2753,7 +2753,7 @@ classdef TestDispatch < matlab.unittest.TestCase
             % runs before the body, and a test that drives it costs nothing
             % whatever the body would have cost. So contract may not be
             % exempted for such a function, and every function in this package
-            % has an arguments block by section C.1.
+            % has an arguments block by the coding standard.
             %
             % It does not attempt the same rule for reference or precision,
             % because those genuinely can be impossible - a function that
@@ -2785,11 +2785,11 @@ classdef TestDispatch < matlab.unittest.TestCase
         end
 
         function toolbox_provenance_onlyReadEphemerisFurnishesKernels(testCase)
-            % DECISION D89, AS A STATIC GUARD, AND IT LIVES HERE BECAUSE OF
+            % NO LEAPSECONDS KERNEL, AS A STATIC GUARD, AND IT LIVES HERE BECAUSE OF
             % WHERE IT FAILED. Written in TestEphemeris it used a plain
             % contains() and matched the words "cspice_furnsh" in a COMMENT in
             % downloadKernels.m - one sentence explaining why a partial
-            % transfer is dangerous - and reported a D26 violation that did not
+            % transfer is dangerous - and reported a single-wrapper violation that did not
             % exist. A guard that cannot tell a call from a mention will be
             % switched off the first time it is wrong about something
             % important. TestDispatch owns codeOnly, which blanks comments and
@@ -2800,7 +2800,7 @@ classdef TestDispatch < matlab.unittest.TestCase
             % Furnishing a leapseconds kernel would install a second
             % leap-second authority beside leapSecondTable, silently: the two
             % agree until a leapSecondTable("load") override is installed and
-            % SPICE does not see it. D26 permits exactly one wrapper.
+            % SPICE does not see it. The design permits exactly one wrapper.
             packageFolder = fullfile(testCase.toolboxRoot(), '+referenceSystem');
             candidateFile = dir(fullfile(packageFolder, '**', '*.m'));
 
@@ -2821,7 +2821,7 @@ classdef TestDispatch < matlab.unittest.TestCase
         end
 
         function toolbox_provenance_everyToleranceCarriesAJustification(testCase)
-            % SESSION S6 SEAM ITEM 2, AND DESIGN PRINCIPLE 15. A tolerance is a
+            % A tolerance is a
             % claim about which error dominates, so every one of them carries a
             % comment naming the algorithmic quantity it bounds. This is the
             % last point at which a bare number can be caught cheaply.
@@ -2830,8 +2830,8 @@ classdef TestDispatch < matlab.unittest.TestCase
             % implied: it asserts that a method containing a numeric tolerance
             % also contains a comment. It cannot judge whether the comment is
             % true, or whether it names the right quantity. That remains a
-            % review obligation and obligation O8 remains the rule for changing
-            % a bound. What the check does buy is the floor: a tolerance with no
+            % review obligation, and a bound is changed only after its
+            % residual is split by cause. What the check does buy is the floor: a tolerance with no
             % sentence beside it is a number nobody has had to justify, and 45
             % methods were in that state when the check was written.
             offence = testCase.methodsWithAnUnjustifiedTolerance();
@@ -2842,7 +2842,7 @@ classdef TestDispatch < matlab.unittest.TestCase
         end
 
         function toolbox_provenance_noToleranceIsJustifiedByEopMagnitude(testCase)
-            % SECTION D.1, IN THE ONE FORM THAT IS MECHANICALLY CHECKABLE.
+            % A TEST GUIDELINE, IN THE ONE FORM THAT IS MECHANICALLY CHECKABLE.
             % "A tolerance justified by EOP magnitudes is a defect" - it passes
             % a broken algorithm and must be re-argued every time the EOP series
             % improves. The phrasing that does this is recognisable: a comment
@@ -2876,7 +2876,7 @@ classdef TestDispatch < matlab.unittest.TestCase
             % THE WORKLOAD THE N = 1e6 BENCHMARK CANNOT SEE. Graph construction
             % is a FIXED cost per call, so at a million points it hides under
             % two per cent of the leg and at one point it is the entire call.
-            % Before session S7 the graph was rebuilt every time, at 2 to 3 ms
+            % Before a later change the graph was rebuilt every time, at 2 to 3 ms
             % on GLNXA64 and 20 to 39 ms on PCWIN64, so a loop over ten
             % thousand single-point conversions - a per-station or per-epoch
             % pipeline, which is an ordinary thing to write - spent between
@@ -2887,11 +2887,11 @@ classdef TestDispatch < matlab.unittest.TestCase
             % call of the session still pays the build; at a thousand calls
             % that is under four per cent of the budget below.
             %
-            % 1.7 s, AND THIS IS THE ONE TARGET IN THE SUITE THAT REV. 1.250
-            % LOOSENS. Every other row was a prediction or a bound far above
-            % what the code costs; this one was set at rev. 1.80 from the only
+            % 1.7 s, AND THIS IS THE ONE TARGET IN THE SUITE THAT THE
+            % RE-DERIVATION LOOSENS. Every other row was a prediction or a bound
+            % far above what the code costs; this one was set from the only
             % host then measured, GLNXA64 at 0.445 s, and explicitly HELD at
-            % 1.0 s rather than tightened, because section B.7 predicted that
+            % 1.0 s rather than tightened, because the design predicted that
             % PCWIN64 would be several times slower at exactly this kind of
             % work - a 194-edge path search repeated a thousand times.
             %
@@ -2907,10 +2907,10 @@ classdef TestDispatch < matlab.unittest.TestCase
             point = [4075532.4772, 931770.2186, 4801623.4210];
 
             % FIVE REPETITIONS, AND THE HARD ASSERTION IS ON THE FASTEST
-            % (rev. 1.86). Run 18 measured this row at 5.27 s against 0.74 s in
+            % One run measured this row at 5.27 s against 0.74 s in
             % the two runs either side of it, on the same host and the same MEX
             % binary, while every other benchmark stayed inside 0.7x to 1.5x.
-            % Run 17 did the same thing to rotationItrsToGcrs and left this row
+            % Another run did the same thing to rotationItrsToGcrs and left this row
             % alone. A regression does not move between tests between runs.
             %
             % External load can only ADD time, so the fastest repetition is the
@@ -2936,20 +2936,20 @@ classdef TestDispatch < matlab.unittest.TestCase
         end
 
         function convertCoordinates_speed_oneMillionPoints(testCase)
-            % THE DISPATCHER HAD NO BENCHMARK UNTIL P17, so the cost of routing
-            % has never appeared in a report. The target is stated in section
-            % B.7 as 1.0 s for the ITRS to GEODETIC edge at N = 1e6: the leg
+            % THE DISPATCHER HAD NO BENCHMARK AT FIRST, so the cost of routing
+            % had never appeared in a report. The design target is 1.0 s for
+            % the ITRS to GEODETIC edge at N = 1e6: the leg
             % itself is cartesianToGeodetic at 0.3 s, and the remaining 0.7 s is
             % the allowance for graph construction, path search and option
             % validation. If the measured figure sits near the leg's own target
             % the routing is free; if it sits near the whole budget, the graph
-            % is being rebuilt per call, which is what run 9 suggested when
+            % is being rebuilt per call, which is what an early run suggested when
             % convertCoordinates_contract_everyPublishedEdgeExecutes took 7.6 s
             % for about twenty calls.
-            % 0.15 s, RE-DERIVED AT REV. 1.250 FROM THE SLOWEST OF THREE
+            % 0.15 s, RE-DERIVED FROM THE SLOWEST OF THREE
             % MEASURED MEDIANS, 0.073529 s - see the class help of
-            % TestPerformance for the runs and the rule. It replaces the 0.30 s
-            % of rev. 1.76, twice the 0.124 s that host then measured.
+            % TestPerformance for the runs and the rule. It replaces an older
+            % 0.30 s, twice the 0.124 s an earlier host measured.
             % THE ROUTING IS STILL ESSENTIALLY FREE AT THIS SIZE, and this pair
             % of rows is now the cleanest evidence of it in the report: the
             % bare cartesianToGeodetic leg measures 0.074467 s on the same runs
@@ -2971,7 +2971,7 @@ classdef TestDispatch < matlab.unittest.TestCase
                     'convertCoordinates took %.3f s against a %.3f s target.', ...
                     medianSeconds, targetSeconds);
             end
-            % Section D.1: a benchmark warns at the target and fails at five
+            % A benchmark warns at the target and fails at five
             % times it, because the target is a property of the machine while a
             % fivefold miss is a property of the code.
             testCase.verifyLessThan(medianSeconds, 5 * targetSeconds);
@@ -2982,11 +2982,11 @@ classdef TestDispatch < matlab.unittest.TestCase
     methods (Test, TestTags = {'contract'})
 
         function buildDocumentation_contract_writesAPageAndReportsWhatItDid(testCase)
-            % THIS IS THE FIRST TEST THAT ACTUALLY RUNS THE GENERATOR. Until
-            % session S7 the shipped reference page was produced by an
+            % THIS IS THE FIRST TEST THAT ACTUALLY RUNS THE GENERATOR. Before
+            % it the shipped reference page was produced by an
             % equivalent parse outside MATLAB, and the MATLAB generator had
-            % never executed - which is the state obligation O2 exists to
-            % forbid. It survived two green runs because nothing called it.
+            % never executed - code that has never run is code nobody has
+            % tested. It survived two green runs because nothing called it.
             % Setup now calls it on every fresh clone, so a defect here would
             % greet every new user.
             %
@@ -3047,7 +3047,7 @@ classdef TestDispatch < matlab.unittest.TestCase
         end
 
         function coverage = categoryCoverage(testCase)
-            %CATEGORYCOVERAGE Package function name to the section D.1 tags exercising it.
+            %CATEGORYCOVERAGE Package function name to the category tags exercising it.
             %   One pass over every test class records, per method, its tags,
             %   the referenceSystem.* names it calls and the sibling test
             %   methods it calls. A second pass resolves ONE level of helper
@@ -3315,11 +3315,11 @@ classdef TestDispatch < matlab.unittest.TestCase
                 "published quantity to check against and no precision to " + ...
                 "assert. That the page it writes covers the package IS " + ...
                 "asserted, by functionReferenceCoversThePackage.");
-            % CONTRACT REMOVED AT REV. 1.163, AND IT WAS WRONG WHEN WRITTEN,
+            % CONTRACT REMOVED FROM THIS EXEMPTION: IT WAS WRONG WHEN WRITTEN,
             % not overtaken. The entry reasoned from an expensive SUCCESS to an
             % impossible test and never asked what a rejected call costs: an
             % arguments block runs before the body, so buildMex('OpenMp', "yes")
-            % is refused in microseconds and compiles nothing. Open item B3.
+            % is refused in microseconds and compiles nothing.
             exemption(end+1) = TestDispatch.exemption("buildMex", ...
                 ["reference", "precision"], ...
                 "A valid call recompiles 255 sources and takes a minute, so " + ...
@@ -3334,7 +3334,7 @@ classdef TestDispatch < matlab.unittest.TestCase
             exemption(end+1) = TestDispatch.exemption("teardownReferenceSystem", ...
                 ["reference", "precision"], ...
                 "Reports what holds the folder on this machine.");
-            % D135: downloadData replaces downloadKernels and downloadEop. Its
+            % downloadData replaces downloadKernels and downloadEop. Its
             % reference coverage is the FIPS 180-2 digest every kernel transfer
             % is checked against, driven through an injected Downloader.
             exemption(end+1) = TestDispatch.exemption("downloadData", ...
@@ -3342,11 +3342,11 @@ classdef TestDispatch < matlab.unittest.TestCase
                 "Transfers files and computes nothing, so there is no " + ...
                 "quantity whose precision could be asserted. A real transfer " + ...
                 "needs the network and runs in the realdata tier only.");
-            % REFERENCE COVERAGE REMOVED FROM THIS EXEMPTION AT REV. 1.146.
-            % Section H.7.7 wrote it with "REVISIT AT P22b: if the suite ever
-            % gains an optional kernel-backed tier, a reference test becomes
-            % possible and the staleness test will object - which is the
-            % intended outcome." P23b added that tier, the test objected, and
+            % REFERENCE COVERAGE REMOVED FROM THIS EXEMPTION. It was written
+            % with a note: if the suite ever gains an optional kernel-backed
+            % tier, a reference test becomes possible and the staleness test
+            % will object - which is the intended outcome. That tier was
+            % added, the test objected, and
             % this is the exemption retiring on schedule rather than being
             % patched around. Precision stays: readEphemeris still computes
             % nothing whose precision could be asserted.
@@ -3396,13 +3396,13 @@ classdef TestDispatch < matlab.unittest.TestCase
     methods (Test, TestTags = {'provenance'})
 
         function dataCatalogue_provenance_dataPoolSectionSixIsTheCatalogue(testCase)
-            % D3 OF THE PLAN OF 2026-11-29: docs/DATA_POOL.md section 6 is the
+            % THE DATA-POOL PLAN OF 2026-11-29: docs/DATA_POOL.md section 6 is the
             % same table as the catalogue in code, and a test keeps the two in
             % step. Every row of the section 6.2 table must be a catalogue row
             % with the same folder, file and URL, every catalogue row must be in
             % the table, and every kernel size the table quotes in bytes must be
-            % the catalogue's. A prose table no code reads is how the handover
-            % once carried a wrong kernel row for four sessions (O26).
+            % the catalogue's. A prose table no code reads is how the project
+            % notes once carried a wrong kernel row for four sessions.
             text = string(fileread(fullfile(testCase.toolboxRoot(), 'docs', ...
                 'DATA_POOL.md')));
             section = extractBetween(text, "### 6.2", "### 6.3");
@@ -3431,7 +3431,7 @@ classdef TestDispatch < matlab.unittest.TestCase
         end
 
         function toolbox_provenance_functionReferenceCoversThePackage(testCase)
-            % DECISION D33: the function reference is GENERATED, never
+            % The function reference is GENERATED, never
             % hand-written, so the risk is not that it is wrong but that it is
             % STALE - a page generated before the last three functions were
             % added looks exactly like a current one.
@@ -3467,11 +3467,11 @@ classdef TestDispatch < matlab.unittest.TestCase
     methods (Test, TestTags = {'contract'})
 
         function setupReferenceSystem_contract_reportsTheDocumentationState(testCase)
-            % Section C.10 makes setup a maintenance obligation rather than a
-            % convenience: a prompt that adds a prerequisite extends setup in
-            % the same session, because a setup function that silently stops
-            % covering the toolbox is worse than none. P18 adds the Help
-            % browser registration.
+            % Setup is a maintenance obligation rather than a
+            % convenience: a change that adds a prerequisite extends setup in
+            % the same change, because a setup function that silently stops
+            % covering the toolbox is worse than none. Setup also registers
+            % the Help browser pages.
             %
             % WHAT IS ASSERTED IS THAT THE STATE IS REPORTED, not what it says:
             % whether the pages are searchable is a property of this machine and
@@ -3482,7 +3482,7 @@ classdef TestDispatch < matlab.unittest.TestCase
             restorer = onCleanup(@() TestDispatch.restoreEnvironment( ...
                 previousFolder, previousPath));
 
-            % Save and Verbose are named because rev. 1.204 turned them on by
+            % Save and Verbose are named because a later change turned them on by
             % default. See TestDispatch.setupOptionsForTesting.
             status = setupReferenceSystem(TestDispatch.setupOptionsForTesting{:});
 

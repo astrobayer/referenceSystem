@@ -116,16 +116,8 @@ function W = rotationTirsToItrs(xp, yp, sPrime)
     yp = localBroadcast(yp, epochCount, "yp");
     sPrime = localBroadcast(sPrime, epochCount, "sPrime");
 
-    try
-        W = mexGateway('pom00', xp, yp, sPrime);
-    catch cause
-        if strcmp(cause.identifier, 'MATLAB:UndefinedFunction')
-            error('referenceSystem:rotationTirsToItrs:gatewayMissing', ...
-                ['The rotation is assembled in C through the MEX gateway, ', ...
-                'which is not built. Run referenceSystem.buildMex once.']);
-        end
-        rethrow(cause);
-    end
+    W = callGateway(@() mexGateway('pom00', xp, yp, sPrime), 'rotationTirsToItrs', ...
+        'The rotation is assembled in C');
 end
 
 % -------------------------------------------------------------------------

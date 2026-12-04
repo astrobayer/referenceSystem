@@ -110,15 +110,6 @@ function npb = rotationGcrsToTrueOfDate(epochTt)
             epochTt.scale);
     end
 
-    try
-        npb = mexGateway('pnm06a', epochTt.day, epochTt.sec);
-    catch cause
-        if strcmp(cause.identifier, 'MATLAB:UndefinedFunction')
-            error('referenceSystem:rotationGcrsToTrueOfDate:gatewayMissing', ...
-                ['The nutation series is evaluated in C through the MEX ', ...
-                'gateway, which is not built. Run referenceSystem.buildMex ', ...
-                'once.']);
-        end
-        rethrow(cause);
-    end
+    npb = callGateway(@() mexGateway('pnm06a', epochTt.day, epochTt.sec), ...
+        'rotationGcrsToTrueOfDate', 'The nutation series is evaluated in C');
 end
