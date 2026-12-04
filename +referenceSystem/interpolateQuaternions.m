@@ -138,7 +138,7 @@ function [q, info, convention] = interpolateQuaternions(nodeQuaternion, ...
 %   tangent: against q(t) = exp(phi(t)/2), phi = [0.3 sin 0.7t; 0.2 cos 0.5t +
 %   0.1t; 0.25t] rad, the first interval errs by 8.85e-4 / 2.17e-4 / 5.39e-5
 %   rad at h = 0.5 / 0.25 / 0.125 s, against 2.09e-4 / 2.53e-5 / 3.14e-6 rad
-%   in the interior (N-024, documented in 7.2.1). Where the ends matter, pass
+%   in the interior (N-024, documented in 7.2.2). Where the ends matter, pass
 %   one node beyond each end of the arc that is wanted.
 %
 %   SQUAD's control points are the classical uniform-spacing construction. With

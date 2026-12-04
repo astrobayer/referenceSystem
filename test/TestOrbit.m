@@ -417,7 +417,7 @@ classdef TestOrbit < matlab.unittest.TestCase
             end
             testCase.verifyEqual(log2(errSlerp(1:2)./errSlerp(2:3)), [2 2], 'AbsTol', 0.1);
             testCase.verifyGreaterThan(log2(errSquad(1:2)./errSquad(2:3)), [2.8 2.8]);
-            % N-024, 7.2.1: the first interval is second order, as the help documents
+            % N-024, 7.2.2: the first interval is second order, as the help documents
             % (8.85e-4/2.17e-4/5.39e-5 rad in the Python model).
             testCase.verifyEqual(log2(errSquadEnd(1:2)./errSquadEnd(2:3)), [2 2], ...
                 'AbsTol', 0.2);
@@ -873,7 +873,7 @@ classdef TestOrbit < matlab.unittest.TestCase
         end
 
         function orbitSunGeometry_precision_betaNearNinetyDegrees(testCase)
-            % N-026, 7.2.1: beta = asin(h . s) lost relative accuracy near |beta| = 90 deg,
+            % N-026, 7.2.2: beta = asin(h . s) lost relative accuracy near |beta| = 90 deg,
             % about eps/delta rad at delta = 90 deg - |beta| (2e-8 rad measured at worst).
             % ORACLE: the orbit normal is built at a known angle delta from the Sun
             % direction, so beta = pi/2 - delta exactly. 1e-14 rad is a few ulp of the

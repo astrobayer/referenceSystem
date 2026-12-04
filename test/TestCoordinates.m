@@ -420,7 +420,7 @@ classdef TestCoordinates < matlab.unittest.TestCase
         end
 
         function geodeticToUtm_reference_thePoleIsTheScaledQuadrant(testCase)
-            % Outside -80 to 84 degrees the projection is still computed (S-003, 7.2.1). At a
+            % Outside -80 to 84 degrees the projection is still computed (S-003, 7.2.2). At a
             % pole atanh(sin(lat)) is Inf and atan2/asinh take the limit, so every zone maps it
             % to the central meridian at k0 times the GRS80 meridian quadrant, 10001965.7293 m
             % (Moritz 1980). 1e-4 m bounds the n^3 Krueger truncation, measured at 7.0e-05 m.
