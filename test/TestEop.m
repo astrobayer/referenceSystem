@@ -670,6 +670,55 @@ classdef TestEop < matlab.unittest.TestCase
                 'A series that begins in the modern era must warn about nothing.');
         end
 
+        function interpolateEop_precision_sigmaIsPropagatedThroughTheWeights(testCase)
+            % S-002, 7.2.3: the row sigmas were interpolated like values, which is the limit
+            % of fully correlated errors. They are now propagated, sqrt(sum(w_i^2 s_i^2)).
+            % ORACLE 1: the weights are the function's own value path, read as impulse
+            % responses (xp = e_i, rows within 15 days; the spline's weight 15 rows out is
+            % (2 - sqrt(3))^15 = 3.8e-9). Linear and Lagrange to 1e-12 relative; the spline
+            % to 1e-5, which bounds its 22-row window (Python replica: 8.4e-7 of a weight).
+            % ORACLE 2: equal row sigmas at mid-interval give sqrt(sum(w_i^2)) times the row
+            % sigma, 1/sqrt(2) linear and sqrt(164)/16 Lagrange, and the row sigma at a row.
+            eop = referenceSystem.readEop(testCase.fixture('eop20c04.txt'));
+            utc = referenceSystem.daySecondToEpoch([57700 0.37*86400], "UTC");
+            near = find(abs(eop.mjd - 57700.37) <= 15);
+            tolerance = struct('linear', 1e-12, 'lagrange', 1e-12, 'spline', 1e-5);
+            for method = ["linear", "lagrange", "spline"]
+                weight = zeros(size(near));
+                for k = 1:numel(near)
+                    impulse = eop;
+                    impulse.xp = zeros(size(eop.xp));
+                    impulse.xp(near(k)) = 1;
+                    out = referenceSystem.interpolateEop(impulse, utc, ...
+                        'InterpolationMethod', method);
+                    weight(k) = out.xp;
+                end
+                expected = sqrt(sum(weight.^2 .* eop.sigma.xp(near).^2));
+                got = referenceSystem.interpolateEop(eop, utc, 'Sigma', true, ...
+                    'InterpolationMethod', method);
+                testCase.verifyEqual(got.sigma.xp, expected, ...
+                    'RelTol', tolerance.(method), method);
+            end
+
+            equal = eop;
+            equal.sigma.xp(:) = 1e-9;
+            middle = referenceSystem.daySecondToEpoch([57700 43200], "UTC");
+            atRow = referenceSystem.daySecondToEpoch([57700 0], "UTC");
+            linear = referenceSystem.interpolateEop(equal, middle, 'Sigma', true, ...
+                'InterpolationMethod', "linear");
+            lagrange = referenceSystem.interpolateEop(equal, middle, 'Sigma', true);
+            row = referenceSystem.interpolateEop(equal, atRow, 'Sigma', true);
+            testCase.verifyEqual(linear.sigma.xp, 1e-9/sqrt(2), 'RelTol', 1e-14);
+            testCase.verifyEqual(lagrange.sigma.xp, 1e-9*sqrt(164)/16, 'RelTol', 1e-14);
+            testCase.verifyEqual(row.sigma.xp, 1e-9, 'RelTol', 1e-14);
+
+            beyond = referenceSystem.daySecondToEpoch([57900 0], "UTC");
+            marked = referenceSystem.interpolateEop(eop, beyond, 'Sigma', true, ...
+                'ExtrapolationPolicy', "nan");
+            testCase.verifyTrue(isnan(marked.sigma.xp), ...
+                'An epoch marked NaN has no formal error either.');
+        end
+
         function interpolateEop_precision_reproducesTableAtNodes(testCase, fixtureName)
             % At a tabulated epoch, interpolation must return the tabulated
             % value exactly. The tolerance bounds the interpolation arithmetic,
