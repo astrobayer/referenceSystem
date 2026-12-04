@@ -2636,6 +2636,8 @@ Created: 2026-07-25 11:20 (CEST, UTC+02:00)
   referenceSystem:interpolateEop:missingMeta
   referenceSystem:interpolateEop:sizeMismatch
   referenceSystem:interpolateEop:stencilEpochMismatch
+  referenceSystem:interpolateEop:noSigma   Sigma=true, and the eop struct has
+                                           no .sigma with all six channels.
       StencilEpoch is not UTC or does not hold one entry per epoch.</pre>
 <h4>WARNINGS</h4>
 <pre>referenceSystem:interpolateEop:extrapolatedEop   One per call, however
@@ -6234,8 +6236,10 @@ Created: 2026-07-26 04:55 (CEST, UTC+02:00)
   zenith distance is pi/2 minus this.</pre>
 <h4>ACCURACY</h4>
 <pre>Exact to machine precision. Round trip through azimuthElevationToEnu
-  reproduces the local vector to 3.7e-10 relative at every elevation, and
-  the azimuth to 2.2e-16 rad away from the zenith.
+  reproduces the local vector to 1e-15 relative at every elevation
+  (8.2e-16 the largest found over elevations within 0.1 deg of the poles,
+  72 azimuths and ranges from 1 m to 40 000 km), and the azimuth to
+  2.2e-16 rad away from the zenith. The precision test asserts 2e-15.
 
   AT ZERO RANGE THE DIRECTION IS UNDEFINED and the elevation is returned as
   NaN, with the azimuth 0 and the range 0. The point coincides with the
@@ -12926,6 +12930,6 @@ Created: 2026-11-30 20:45 (CET, UTC+01:00)
 -------------------------------------------------------------------------</pre>
 <p class="top"><a href="#contents">back to contents</a></p>
 </div>
-<p class="foot">referenceSystem v8.0.0 &mdash; generated from the
+<p class="foot">referenceSystem v8.0.1 &mdash; generated from the
 package help blocks. See the handover document for the design.</p>
 </body></html>
