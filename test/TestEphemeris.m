@@ -1077,7 +1077,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
             factor = zeros(1, 2);
             for k = 1:2
                 [gcrs, gcrsRate] = referenceSystem.bcrsToGcrs(place, ...
-                    repmat(rate, 1, 3), epochs, Scale = scale(k));
+                    repmat(rate, 1, 3), epochs, CoordinateScale = scale(k));
                 timeRate = 0.5 * sum(earthVelocity.^2, 1) + potential;
                 integral = (2 * h / 6) * (timeRate(1) + 4 * timeRate(2) + timeRate(3));
                 alongTrack = sum(earthVelocity .* place, 1);
@@ -1523,8 +1523,9 @@ classdef TestEphemeris < matlab.unittest.TestCase
 
                 for scale = ["tcbCompatible", "tdbCompatible"]
                     forward = referenceSystem.gcrsToBcrs(station, [], epoch, ...
-                        Scale = scale);
-                    back = referenceSystem.bcrsToGcrs(forward, [], epoch, Scale = scale);
+                        CoordinateScale = scale);
+                    back = referenceSystem.bcrsToGcrs(forward, [], epoch, ...
+                        CoordinateScale = scale);
                     testCase.verifyEqual(back, repmat(station, 1, 4), ...
                         'AbsTol', 1e-7, ...
                         sprintf('Round trip failed for Scale "%s".', scale));
