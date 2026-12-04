@@ -50,8 +50,8 @@ function [Rinv, RdotInv, RddotInv] = invertRotation(R, Rdot, Rddot, options)
 %   3x3xN array transposes the wrong two dimensions.
 %
 %   ORTHOGONALITY IS A PROPERTY OF HOW R WAS BUILT, NOT OF THIS FUNCTION. The
-%   rotations this toolbox returns are guaranteed orthogonal because section
-%   B.9.1 rule 1 forbids interpolating a rotation matrix: interpolation is done
+%   rotations this toolbox returns are guaranteed orthogonal because the
+%   package never interpolates a rotation matrix: interpolation is done
 %   on the angles and the matrix is rebuilt, precisely so that this guarantee
 %   survives. A matrix a caller built some other way - averaged, interpolated
 %   element by element, read from a file, accumulated over an integration -
@@ -84,7 +84,7 @@ function [Rinv, RdotInv, RddotInv] = invertRotation(R, Rdot, Rddot, options)
 %   measurement of R'R at a single epoch. That is a different product in a
 %   different order over a different number of pages, and the test built on it
 %   failed on its first run. A tolerance is a claim about which error
-%   dominates (handover obligation O8): here the dominant error is
+%   dominates: here the dominant error is
 %   floating-point summation, whose scale is ulp, not a number carried over
 %   from another experiment.
 %
@@ -99,10 +99,11 @@ function [Rinv, RdotInv, RddotInv] = invertRotation(R, Rdot, Rddot, options)
 % EXAMPLE
 %   file = fullfile(fileparts(which("setupReferenceSystem")), "data", "eopc04.1962-now");
 %   eop = referenceSystem.readEop(file);
-%   % This series begins in 1962, so interpolateEop warns preUtcRowsIgnored.
+%   % Expected warning interpolateEop:preUtcRowsIgnored: this bundled series
+%   % begins in 1962, and rows before 1972 are not UTC and are skipped.
 %   utc = referenceSystem.daySecondToEpoch([57754 43200], "UTC");
 %   [R, Rdot] = referenceSystem.rotationItrsToGcrs(utc, 'Eop', eop);
-%   [rGcrsToItrs, rDotGcrsToItrs] = referenceSystem.invertRotation(R, Rdot);
+%   [RGcrsToItrs, RdotGcrsToItrs] = referenceSystem.invertRotation(R, Rdot);
 %
 % KEYWORDS
 %   rotation, inverse, transpose, orthogonality, pagetranspose, ITRS, GCRS,

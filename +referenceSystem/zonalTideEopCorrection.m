@@ -20,11 +20,12 @@ function correction = zonalTideEopCorrection(epoch)
 %   Name        Size   Type     Units    Description
 %   ----        ----   ----     -----    -----------
 %   correction  1x1    struct   -        Tagged correction. Fields below.
-%   .dut1       Nx1    double   s        Zonal tide effect on UT1, the
-%                                        change of eop.dut1 (UT1 - UTC).
+%   .dUt1       Nx1    double   s        Zonal tide effect on UT1, the
+%                                        change of eop.dut1. An increment,
+%                                        not UT1 - UTC.
 %   .dlod       Nx1    double   s        Effect on the excess length of day,
 %                                        the change of eop.lod (0.93e-3 s at
-%                                        most; see ACCURACY).
+%                                        most; see ACCURACY). An increment.
 %   .domega     Nx1    double   rad/s    Effect on rotational speed.
 %   .sense      1x1    string   -        "regularization". See METHOD.
 %   .source     1x1    string   -        "zonalTideEopCorrection".
@@ -35,9 +36,9 @@ function correction = zonalTideEopCorrection(epoch)
 %   al. (1981) elastic body tide, the Wahr and Bergen (1986) inelastic body tide
 %   and the Kantha et al. (1998) ocean tide models, as Chapter 8 recommends.
 %   Evaluated in C through the MEX gateway. This is new capability; v1 had no
-%   zonal tide model at all (handover approximation #6).
+%   zonal tide model at all.
 %
-%   WHAT THESE NUMBERS ARE FOR, decision D30, and the reason this help text
+%   WHAT THESE NUMBERS ARE FOR, and the reason this help text
 %   leads with a warning. The zonal tides make the Earth spin measurably faster
 %   and slower over periods from five days to 18.6 years. A measured UT1 series
 %   such as C04 already contains that signal, because it was observed. This
@@ -48,7 +49,7 @@ function correction = zonalTideEopCorrection(epoch)
 %   So the correct use is subtraction, and interpolateEop does the subtraction
 %   for you when it is asked to:
 %
-%       UT1R = UT1 - dut1
+%       UT1R - UTC = eop.dut1 - correction.dUt1
 %
 %   and the function therefore returns sense "regularization", which
 %   interpolateEop REFUSES unless 'Regularize', true is passed. Its counterpart
@@ -71,14 +72,15 @@ function correction = zonalTideEopCorrection(epoch)
 %
 % ACCURACY
 %   The port reproduces the original IERS Fortran to 1.7e-16 relative, measured
-%   in session S2 over 2001 epochs spanning 1960 to 2100 against RG_ZONT2.F
+%   over 2001 epochs spanning 1960 to 2100 against RG_ZONT2.F
 %   compiled with gfortran, and reproduces the routine's published test case
-%   exactly in dut1 and to 4e-20 in dlod.
+%   exactly in dUt1 and to 4e-20 in dlod.
 %
 %   HOW BIG THE MISTAKE IS, measured over one 18.6-year nodal period, because
-%   decision D30 rests on this number and it must not be a remembered one:
+%   the refusal by default rests on this number and it must not be a
+%   remembered one:
 %
-%     full 62-term model, peak |dut1|          167.7 ms   = 78 m at the equator
+%     full 62-term model, peak |dUt1|          167.7 ms   = 78 m at the equator
 %     short-period part alone, 35-day high-pass  2.07 ms  = 0.96 m
 %     peak |dlod|                              0.93 ms/day
 %
@@ -105,7 +107,8 @@ function correction = zonalTideEopCorrection(epoch)
 % EXAMPLE
 %   file = fullfile(fileparts(which("setupReferenceSystem")), "data", "eopc04.1962-now");
 %   eop = referenceSystem.readEop(file);
-%   % This series begins in 1962, so interpolateEop warns preUtcRowsIgnored.
+%   % Expected: interpolateEop warns preUtcRowsIgnored with this bundled series.
+%   % Its rows before 1972 are not UTC as this toolbox models it and are skipped.
 %   utc = referenceSystem.daySecondToEpoch([57754 0], "UTC");
 %   tt = referenceSystem.convertTimeScale(utc, "TT");
 %   correction = referenceSystem.zonalTideEopCorrection(tt);
@@ -136,20 +139,12 @@ function correction = zonalTideEopCorrection(epoch)
             'hide which scale drove a tidal model.'], epoch.scale);
     end
 
-    try
-        [dut1, dlod, domega] = mexGateway('zonaltide', epoch.day, epoch.sec);
-    catch cause
-        if strcmp(cause.identifier, 'MATLAB:UndefinedFunction')
-            error('referenceSystem:zonalTideEopCorrection:gatewayMissing', ...
-                ['The zonal tide model is evaluated in C through the MEX ', ...
-                'gateway, which is not built. Run referenceSystem.buildMex ', ...
-                'once.']);
-        end
-        rethrow(cause);
-    end
+    [dUt1, dlod, domega] = callGateway( ...
+        @() mexGateway('zonaltide', epoch.day, epoch.sec), ...
+        'zonalTideEopCorrection', 'The zonal tide model is evaluated in C');
 
     correction = struct( ...
-        'dut1', dut1, 'dlod', dlod, 'domega', domega, ...
+        'dUt1', dUt1, 'dlod', dlod, 'domega', domega, ...
         'sense', "regularization", ...
         'source', "zonalTideEopCorrection", ...
         'model', "RG_ZONT2, IERS Conventions (2010) Ch. 8, 62 terms");

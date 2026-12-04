@@ -9,9 +9,8 @@ function span = j2000NanosecondSpan()
 %   PACKAGE-PRIVATE, AND THE SINGLE AUTHORITY FOR THAT SPAN.
 %   j2000NanosecondsToEpoch bounds its argument with it and epochTo bounds the
 %   epoch's day number with it. Neither holds a literal of its own: both
-%   DERIVE the bounds here from intmax("int64") and the origin, which is
-%   obligation O20 - two instruments deriving from one authority rather than
-%   copying it.
+%   DERIVE the bounds here from intmax("int64") and the origin - two
+%   instruments deriving from one authority rather than copying it.
 %
 % INPUT ARGUMENTS
 %   (none)
@@ -24,7 +23,7 @@ function span = j2000NanosecondSpan()
 %                                              51544 = 2000-01-01.
 %   .originSecond        1x1    double  s      Seconds of that day at the
 %                                              origin, 43200 = 12h.
-%   .nanosecondPerDay    1x1    int64   ns     86400e9, one day.
+%   .nanosecondsPerDay   1x1    int64   ns     86400e9, one day.
 %   .originNanosecondOfDay 1x1  int64   ns     43200e9, originSecond in ns: how
 %                                              far into its day the origin is.
 %   .maxDayOffset        1x1    double  d      Largest |day - originDay| that
@@ -45,9 +44,10 @@ function span = j2000NanosecondSpan()
 %
 %   THE BOUND IS DERIVED, NOT CHOSEN. int64 arithmetic in MATLAB SATURATES at
 %   intmax rather than wrapping, so an overflow would return a plausible,
-%   monotone, wrong count with nothing to catch it - the silent degradation
-%   section C.6 forbids. maxDayOffset is the largest whole number of days from
-%   the origin for which day*86400e9 plus a full day of nanoseconds still fits,
+%   monotone, wrong count with nothing to catch it - a silent degradation this
+%   toolbox refuses everywhere. maxDayOffset is the largest whole number of days
+%   from the origin for which day*86400e9 plus a full day of nanoseconds still
+%   fits,
 %
 %       maxDayOffset = floor(intmax("int64")/86400e9) - 1 = 106750,
 %
@@ -76,9 +76,10 @@ function span = j2000NanosecondSpan()
 %   continuous seconds past 2000-01-01 12:00:00 GPS used as the time tag.
 %   IS-GPS-200N, Section 20.3.3.5.2.4 (GPS time is continuous, no leap
 %   seconds).
-%   Handover section B.3 (the epoch struct) and decision D6.
+%   Handover section B.3 (the epoch struct).
 %
 % EXAMPLE
+%   % Callable only from inside +referenceSystem:
 %   span = j2000NanosecondSpan();
 %   assert(span.upperNanosecond > 0 && span.lowerNanosecond < 0);
 %
@@ -96,20 +97,20 @@ function span = j2000NanosecondSpan()
     constants = referenceSystem.iersConstants();
     [originDay, originSecond] = splitDecimalMjd(constants.mjdJ2000);
 
-    nanosecondPerSecond = int64(1000000000);
-    nanosecondPerDay = int64(constants.secondsPerDay)*nanosecondPerSecond;
-    originNanosecondOfDay = int64(originSecond)*nanosecondPerSecond;
+    nanosecondsPerSecond = int64(1000000000);
+    nanosecondsPerDay = int64(constants.secondsPerDay)*nanosecondsPerSecond;
+    originNanosecondOfDay = int64(originSecond)*nanosecondsPerSecond;
 
     % Derived from intmax and nothing else; see METHOD for the subtracted day.
-    maxDayOffset = double(idivide(intmax('int64'), nanosecondPerDay, 'floor')) - 1;
+    maxDayOffset = double(idivide(intmax('int64'), nanosecondsPerDay, 'floor')) - 1;
 
     span = struct( ...
         'originDay', originDay, ...
         'originSecond', originSecond, ...
-        'nanosecondPerDay', nanosecondPerDay, ...
+        'nanosecondsPerDay', nanosecondsPerDay, ...
         'originNanosecondOfDay', originNanosecondOfDay, ...
         'maxDayOffset', maxDayOffset, ...
-        'lowerNanosecond', -int64(maxDayOffset)*nanosecondPerDay - originNanosecondOfDay, ...
-        'upperNanosecond', int64(maxDayOffset)*nanosecondPerDay + ...
-            nanosecondPerDay - int64(1) - originNanosecondOfDay);
+        'lowerNanosecond', -int64(maxDayOffset)*nanosecondsPerDay - originNanosecondOfDay, ...
+        'upperNanosecond', int64(maxDayOffset)*nanosecondsPerDay + ...
+            nanosecondsPerDay - int64(1) - originNanosecondOfDay);
 end

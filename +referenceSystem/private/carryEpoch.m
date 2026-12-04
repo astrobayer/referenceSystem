@@ -47,7 +47,7 @@ function [day, sec] = carryEpoch(day, sec, hasLeapSecondDays)
 %   operation is an addition or subtraction of an integer number of days or of
 %   86400, both exactly representable, so nothing is rounded.
 %
-%   UTC is different, and this is finding C-3. A UTC day that ends in a positive
+%   UTC is different. A UTC day that ends in a positive
 %   leap second is 86401 s long, so the plain carry would turn 23:59:60.5 into
 %   00:00:00.5 of the next day - a different instant, one second later,
 %   silently. The UTC branch therefore asks leapSecondTable for the length of
@@ -61,7 +61,7 @@ function [day, sec] = carryEpoch(day, sec, hasLeapSecondDays)
 %   than looking it up is the whole point: the registry lookup was 2.84 us of
 %   an 8.13 us normalizeEpoch call, made seventeen times per single-epoch
 %   rotation, and twelve of those seventeen were re-deriving what the caller
-%   already knew (prompt P28b).
+%   already knew.
 %
 %   GLONASS is UTC advanced by three hours, so a leap second falls in the middle
 %   of a GLONASS day rather than at its end and has no distinct representation
@@ -89,9 +89,10 @@ function [day, sec] = carryEpoch(day, sec, hasLeapSecondDays)
 % REFERENCES
 %   IERS Conventions (2010), IERS Technical Note 36, Ch. 1.
 %   ITU-R TF.460-6, Standard-frequency and time-signal emissions (UTC).
-%   Handover section B.3, finding C-3, decision D88 and section H.6.
+%   Handover section B.3 (the epoch struct).
 %
 % EXAMPLE
+%   % Callable only from inside +referenceSystem:
 %   [day, sec] = carryEpoch(57753, 86400.5, true);   % the 2016 leap second
 %   assert(day == 57753 && sec > 86400);
 %

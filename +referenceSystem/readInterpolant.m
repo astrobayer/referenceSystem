@@ -75,35 +75,35 @@ function interpolant = readInterpolant(file)
             'absolute or relative to the current folder; the MATLAB path ', ...
             'is not searched.'], file);
     end
-    line = string(splitlines(strtrim(fileread(file))));
+    fileLine = string(splitlines(strtrim(fileread(file))));
 
     % FORMATS 1 AND 2 ARE BOTH READ, AND THE CHANNEL COUNT COMES FROM THE
     % FILE'S OWN quantity LINE RATHER THAN FROM THE VERSION. Format 2 was
-    % introduced for a lod channel (P19c) that the fit no longer carries;
+    % introduced for a lod channel that the fit no longer carries;
     % everything below sizes itself from numel(quantity), so the only thing
     % the version guards is that an UNKNOWN format is refused.
     knownFormat = "referenceSystemInterpolant " + ["1", "2"];
-    if ~any(startsWith(line(1), knownFormat))
+    if ~any(startsWith(fileLine(1), knownFormat))
         error('referenceSystem:readInterpolant:badFormat', ...
             ['%s is not a version 1 or 2 interpolant file; its first line ', ...
             'reads "%s". A reader that guessed at an unknown version would ', ...
             'return coefficients that are plausible and wrong.'], ...
-            file, line(1));
+            file, fileLine(1));
     end
 
-    keyValue = @(key) localKeyValue(line, key, file);
+    keyValue = @(key) localKeyValue(fileLine, key, file);
     degree = str2double(keyValue("degree"));
     panelCount = str2double(keyValue("panelCount"));
     panelSpan = str2double(keyValue("panelSpan"));
     quantity = split(keyValue("quantity"))';
 
-    coefficientStart = find(line == "coefficient", 1) + 1;
+    coefficientStart = find(fileLine == "coefficient", 1) + 1;
     if isempty(coefficientStart)
         error('referenceSystem:readInterpolant:badFormat', ...
             '%s has no coefficient block.', file);
     end
     expected = (degree + 1) * numel(quantity) * panelCount;
-    body = str2double(line(coefficientStart:end));
+    body = str2double(fileLine(coefficientStart:end));
     if numel(body) ~= expected
         error('referenceSystem:readInterpolant:badFormat', ...
             ['%s holds %d coefficients and its header describes %d. A ', ...
@@ -124,7 +124,7 @@ function interpolant = readInterpolant(file)
             logical(str2double(keyValue("tidalCorrections")))));
     % Provenance written by writeInterpolant when the panels carry it.
     for key = ["method", "zonalTides"]
-        if any(startsWith(line, key + " "))
+        if any(startsWith(fileLine, key + " "))
             interpolant.meta.(key) = keyValue(key);
         end
     end
@@ -132,18 +132,18 @@ end
 
 % =========================== local functions ===========================
 
-function value = localKeyValue(line, key, file)
+function value = localKeyValue(fileLine, key, file)
 %LOCALKEYVALUE The text after "key " on the first header line that has it.
 %   A missing key is refused by name: read as an empty string it would
 %   become NaN, and a NaN panelSpan or firstPanelMjd gives panels that are
 %   wrong without any error.
 
-    row = find(startsWith(line, key + " "), 1);
+    row = find(startsWith(fileLine, key + " "), 1);
     if isempty(row)
         error('referenceSystem:readInterpolant:badFormat', ...
             ['%s has no "%s" header line. writeInterpolant always writes it, ', ...
             'so the file is damaged or was not written by writeInterpolant.'], ...
             file, key);
     end
-    value = strtrim(extractAfter(line(row), strlength(key)));
+    value = strtrim(extractAfter(fileLine(row), strlength(key)));
 end

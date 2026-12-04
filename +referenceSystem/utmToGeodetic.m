@@ -82,8 +82,13 @@ function geodetic = utmToGeodetic(eastingNorthing, zone, hemisphere, options)
 %   referenceSystem:utmToGeodetic:hemisphereCountMismatch
 %   referenceSystem:utmToGeodetic:invalidHemisphere
 %   referenceSystem:utmToGeodetic:invalidEllipsoid
-%       The Ellipsoid struct lacks a or n, or the value is neither a name nor
-%       a struct.
+%       Raised by the shared ellipsoid check: the Ellipsoid struct lacks a
+%       field this function reads (a, n), a shape field is not a finite
+%       real scalar in range (a, b > 0; f, e2, n in [0, 1); ep2 >= 0), or
+%       the value is neither a name nor a struct.
+%   MATLAB:validators:mustBeMember
+%       Raised on this function's behalf by ellipsoidParameters for an
+%       ellipsoid name it does not support.
 %
 % REFERENCES
 %   L. Krueger (1912), Konforme Abbildung des Erdellipsoids in der Ebene,
@@ -92,6 +97,8 @@ function geodetic = utmToGeodetic(eastingNorthing, zone, hemisphere, options)
 %   nanometers, Journal of Geodesy 85, 475-485.
 %
 % EXAMPLE
+%   % 49.145 N 12.878 E forced into zone 32; its standard zone is 33, in
+%   % which geodeticToUtm's example puts it.
 %   latLon = referenceSystem.utmToGeodetic([782787.19 5450815.03], 32, 1, ...
 %       'AngleUnit', "deg");
 %
@@ -104,7 +111,7 @@ function geodetic = utmToGeodetic(eastingNorthing, zone, hemisphere, options)
 % -------------------------------------------------------------------------
 % referenceSystem v7.3
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
-% Created: 2026-07-26 07:15 (CEST, UTC+02:00) - session S4, prompt P13
+% Created: 2026-07-26 07:15 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
 %#codegen
@@ -118,17 +125,8 @@ function geodetic = utmToGeodetic(eastingNorthing, zone, hemisphere, options)
             ["rad", "deg"])} = "rad"
     end
 
-    if ~ismatrix(eastingNorthing) || (size(eastingNorthing, 2) ~= 2 && ...
-            ~isempty(eastingNorthing))
-        error('referenceSystem:utmToGeodetic:wrongPointSize', ...
-            'eastingNorthing must be Nx2, one point per row; it is %s.', ...
-            mat2str(size(eastingNorthing)));
-    end
-    if isempty(eastingNorthing)
-        % [] means no points, as 0x2 does; left 0x0 it failed further down
-        % with a MATLAB-internal error (R-018, fixed in 7.2.0).
-        eastingNorthing = zeros(0, 2);
-    end
+    eastingNorthing = checkPointArray(eastingNorthing, 2, 'eastingNorthing', ...
+        'one point per row as [easting northing]', 'utmToGeodetic');
     nPoint = size(eastingNorthing, 1);
 
     zone = zone(:);
@@ -204,10 +202,8 @@ function geodetic = utmToGeodetic(eastingNorthing, zone, hemisphere, options)
     longitude = centralMeridian + atan2(sinh(etaPrime), ...
         cos(xiPrime));
 
-    % Wrap only what left (-pi, pi], so an in-range longitude keeps its bits.
-    outOfRange = longitude > pi | longitude <= -pi;
-    longitude(outOfRange) = longitude(outOfRange) - ...
-        2*pi*ceil((longitude(outOfRange) - pi)/(2*pi));
+    % Only what left (-pi, pi] is wrapped, so an in-range longitude keeps its bits.
+    longitude = wrapLongitude(longitude);
 
     if strcmp(options.AngleUnit, "deg")
         latitude = rad2deg(latitude);

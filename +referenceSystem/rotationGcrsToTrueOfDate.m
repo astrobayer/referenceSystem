@@ -27,8 +27,7 @@ function npb = rotationGcrsToTrueOfDate(epochTt)
 %   SOFA iauPnm06a, unmodified: frame bias, IAU 2006 precession and IAU 2000A
 %   nutation composed into one matrix.
 %
-%   WHY THIS IS PUBLIC AND WHY IT IS NOT A TRANSFORMATION PATH (risk R13b,
-%   decision D16). The toolbox transforms through the CIO and the Earth
+%   WHY THIS IS PUBLIC AND WHY IT IS NOT A TRANSFORMATION PATH. The toolbox transforms through the CIO and the Earth
 %   rotation angle, and there is deliberately no user-facing 'Formulation'
 %   option choosing between the two conventions: two paths would mean two error
 %   budgets, two sets of tests and a silent choice for anyone who did not read
@@ -38,8 +37,8 @@ function npb = rotationGcrsToTrueOfDate(epochTt)
 %   greenwichSiderealTime it builds the same rotation by a second assembly,
 %   and TestRotation differences the two over an epoch sweep on every run.
 %   THAT CHECK IS A CONSISTENCY CHECK OF THE ASSEMBLY, NOT AN INDEPENDENT ONE
-%   (L-031, reworded in 7.2.0; until then this paragraph said the routes
-%   share almost no arithmetic). SOFA iauXys06a takes X and Y from the
+%   (reworded in 7.2.0; until then this paragraph said the routes share
+%   almost no arithmetic). SOFA iauXys06a takes X and Y from the
 %   iauPnm06a matrix this function returns, and iauGst06a takes the equation
 %   of the origins from the same matrix: cipCoordinates X, Y equal
 %   npb(3,1:2) to 0 rad over twelve epochs. The check therefore catches a
@@ -60,8 +59,7 @@ function npb = rotationGcrsToTrueOfDate(epochTt)
 %
 %   NO OBSERVED POLE OFFSETS ARE APPLIED HERE. In the equinox parameterisation
 %   the offsets are dPsi and dEpsilon rather than dX and dY, and converting
-%   between the two is a separate approximation that readEop owns under
-%   decision D56. Mixing it in here would confuse a conversion residual with a
+%   between the two is a separate approximation that readEop owns. Mixing it in here would confuse a conversion residual with a
 %   model inconsistency, which is exactly what the cross-check exists to
 %   separate.
 %

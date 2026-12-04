@@ -43,7 +43,7 @@ function enu = nedToEnu(ned)
 % -------------------------------------------------------------------------
 % referenceSystem v7.3
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
-% Created: 2026-07-26 05:16 (CEST, UTC+02:00) - session S4, prompt P12
+% Created: 2026-07-26 05:16 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
 %#codegen
@@ -52,15 +52,8 @@ function enu = nedToEnu(ned)
         ned double {mustBeReal}
     end
 
-    if ~ismatrix(ned) || (size(ned, 2) ~= 3 && ~isempty(ned))
-        error('referenceSystem:nedToEnu:wrongPointSize', ...
-            'ned must be Nx3, one point per row; it is %s.', mat2str(size(ned)));
-    end
-    if isempty(ned)
-        % [] means no points, as 0x3 does; left 0x0 it failed further down
-        % with a MATLAB-internal error (R-018, fixed in 7.2.0).
-        ned = zeros(0, 3);
-    end
+    ned = checkPointArray(ned, 3, 'ned', ...
+        'one point per row as [north east down]', 'nedToEnu');
 
     enu = [ned(:, 2), ned(:, 1), -ned(:, 3)];
 end

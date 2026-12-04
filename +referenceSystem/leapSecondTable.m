@@ -13,7 +13,7 @@ function result = leapSecondTable(command, epochOrFile)
 %
 %   No other file in this toolbox contains a leap-second value or date. v1
 %   carried three independent hardcoded tables, all frozen at 2017-01-01 and
-%   free to diverge, which is finding M-2; a contract test now greps the source
+%   free to diverge, and did; a contract test now greps the source
 %   tree for the pattern and fails if a fourth appears.
 %
 % INPUT ARGUMENTS
@@ -24,6 +24,9 @@ function result = leapSecondTable(command, epochOrFile)
 %   epochOrFile   1x1    struct          -      For "deltaAt": the UTC epoch.
 %                 1x1    string | char   -      For "load": the file to read.
 %                                               Ignored by the other commands.
+%                                               Absent or of the wrong class
+%                                               for "deltaAt" or "load", it is
+%                                               refused with missingArgument.
 %
 % OUTPUT ARGUMENTS
 %   Name                Size   Type        Units  Description
@@ -76,25 +79,25 @@ function result = leapSecondTable(command, epochOrFile)
 %   the coverage of the bundled SOFA release. "reset" restores both.
 %
 %   TRAP, measured against SOFA 20231011 and the reason this function
-%   range-checks rather than trusting the status. iauDat answers a pre-1960
-%   date with status +1 - a warning, not an error - and leaves TAI - UTC at
-%   zero. A layer that applied section C.6 mechanically would turn that into a
-%   warning and hand back a silent zero. UTC before 1972-01-01 is a rate-based
-%   fractional offset that this toolbox's integer-second machinery does not
-%   model, so such an epoch is an error here, named as such.
+%   range-checks rather than trusting the status. iauDat answers a pre-1960 date
+%   with status +1 - a warning, not an error - and leaves TAI - UTC at zero. A
+%   layer that passed SOFA's status codes on as warnings, as this toolbox does
+%   elsewhere, would hand back a silent zero. UTC before 1972-01-01 is a
+%   rate-based fractional offset that this toolbox's integer-second machinery
+%   does not model, so such an epoch is an error here, named as such.
 %
-%   Section C.6 otherwise applies unchanged: status +1 from a supported epoch
+%   Otherwise the toolbox's status rule applies: status +1 from a supported epoch
 %   becomes one aggregated dubiousYear warning per call, whatever N is, and a
 %   negative status becomes an error naming the offending epochs. No numeric
 %   status is ever returned.
 %
-%   Concurrency, section C.9 rule 1. The override lives in a persistent
+%   Concurrency. The override lives in a persistent
 %   variable, so it lives in the memory of the process that installed it and is
 %   invisible inside a parfor worker, which would silently fall back to the
 %   SOFA table. Install the override inside the parfor body, or pass the table
 %   in as sliced data. leapSecondTable("state") reports which table answered.
 %
-%   THE COLUMNS "deltaAt" READS ARE DERIVED ONCE, NOT PER CALL (prompt P28b).
+%   THE COLUMNS "deltaAt" READS ARE DERIVED ONCE, NOT PER CALL.
 %   The step days, the offsets, the discretize edges, the date of the first
 %   row and the coverage end are all fixed for the life of the active table,
 %   and are computed when that table is installed: after the SOFA scan, after
@@ -119,6 +122,7 @@ function result = leapSecondTable(command, epochOrFile)
 %   referenceSystem:leapSecondTable:wrongScale
 %   referenceSystem:leapSecondTable:unacceptableDate
 %   referenceSystem:leapSecondTable:missingArgument
+%       "load" without a file name, or "deltaAt" without an epoch struct.
 %   referenceSystem:leapSecondTable:unsupportedFormat
 %   referenceSystem:leapSecondTable:unreadableFile
 %   MATLAB:validators:mustBeMember
@@ -135,7 +139,6 @@ function result = leapSecondTable(command, epochOrFile)
 %   IAU SOFA release 20231011, iauDat (mex/sofa/dat.c).
 %   ITU-R TF.460-6, Standard-frequency and time-signal emissions.
 %   IERS Bulletin C; IERS/IANA leap-seconds.list (NTP format).
-%   Handover finding M-2, decision D3 and sections C.6 and C.9.
 %
 % EXAMPLE
 %   % Needs the MEX gateway (referenceSystem.buildMex).
@@ -174,7 +177,7 @@ function result = leapSecondTable(command, epochOrFile)
     end
 
     % THE DERIVED COLUMNS ARE CACHED AND THE CACHE IS A MEASURED DECISION
-    % (prompt P28b, rev. 1.122). Profiled, one single-epoch rotationItrsToGcrs
+    % Profiled, one single-epoch rotationItrsToGcrs
     % reached this function six times, four of them on "deltaAt", and each of
     % those four rebuilt a datetime for 1858-11-17, subtracted it, called days
     % and floored the result - to recover a day number that has not changed
@@ -286,7 +289,7 @@ function deltaAt = localDeltaAt(epochIn, columns)
 %   The lookup is on the integer day number alone. A step takes effect at 0h
 %   UTC, so TAI - UTC is constant across a UTC day, and a day-based lookup is
 %   therefore exact and - unlike a lookup on the decimal MJD - gives the
-%   pre-step value throughout a positive leap second, which is finding C-3.
+%   pre-step value throughout a positive leap second.
 %
 %   columns holds the step days, the offsets, the discretize edges, the date
 %   of the first row and the coverage end, all derived once when the active
@@ -345,7 +348,7 @@ function [stepTable, validThrough, validThroughDay] = localScanSofaTable()
 %
 %   The coverage end is returned BOTH as a date and as a day number. The scan
 %   already holds the day number; returning only the date meant every deltaAt
-%   call converted it back, which is the cost prompt P28b removed.
+%   call converted it back, which is the cost this removes.
     scanFirstDay = localMjdOfDatetime(datetime(1972, 1, 1));
     scanLastDay = localMjdOfDatetime(datetime(2200, 1, 1));
     day = (scanFirstDay:scanLastDay)';
@@ -373,21 +376,14 @@ function [stepTable, validThrough, validThroughDay] = localScanSofaTable()
 end
 
 function [deltaAt, status] = localCallGateway(day)
-%LOCALCALLGATEWAY The only call to the MEX gateway in the whole toolbox.
-%   Seam contract S1 item 2: every consumer of leap seconds reaches the table
-%   through this function, so the override is observed everywhere by
-%   construction rather than by discipline. A static test asserts that no other
-%   package file mentions the 'dat' command.
-    try
-        [deltaAt, status] = mexGateway('dat', day, zeros(size(day)));
-    catch cause
-        if strcmp(cause.identifier, 'MATLAB:UndefinedFunction')
-            error('referenceSystem:leapSecondTable:gatewayMissing', ...
-                ['The MEX gateway is not built, so the leap-second table ', ...
-                'cannot be read. Run referenceSystem.buildMex once.']);
-        end
-        rethrow(cause);
-    end
+%LOCALCALLGATEWAY The only call to the gateway's 'dat' command in the toolbox.
+%   Every consumer of leap seconds reaches the table through this function,
+%   so the override is observed everywhere by construction rather than by
+%   discipline. A static test asserts that no other package file mentions the
+%   'dat' command.
+    [deltaAt, status] = callGateway( ...
+        @() mexGateway('dat', day, zeros(size(day))), ...
+        'leapSecondTable', 'The leap-second table is read');
 end
 
 function [stepTable, validThroughDay] = localReadOverrideFile(fileName)
@@ -398,8 +394,8 @@ function [stepTable, validThroughDay] = localReadOverrideFile(fileName)
 %   plain two-column text table of [dayNumber deltaAt]. validThroughDay is the
 %   day before that expiry, or NaN when the file states none. IERS Bulletin
 %   C is deliberately not parsed: it is prose that announces a step rather than
-%   a table, and a parser for it would be a guessing machine of the kind
-%   finding M-1 warns about. Convert it to either accepted format instead.
+%   a table, and a parser for it would be a guessing machine; this toolbox
+%   never guesses a format. Convert it to either accepted format instead.
     if ~isfile(fileName)
         error('referenceSystem:leapSecondTable:unreadableFile', ...
             'Cannot read the leap-second file "%s".', fileName);
@@ -461,7 +457,7 @@ end
 
 function day = localMjdOfDatetime(t)
 %LOCALMJDOFDATETIME Integer day number of a calendar date. MJD 0 = 1858-11-17.
-%   The origin is formed in one place since rev. 1.230: modifiedJulianDateOrigin.
+%   The origin is formed in one place: modifiedJulianDateOrigin.
     day = floor(days(t - modifiedJulianDateOrigin()));
 end
 

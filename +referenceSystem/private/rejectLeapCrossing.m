@@ -44,9 +44,9 @@ function rejectLeapCrossing(epoch, offset, functionName)
 %
 % REFERENCES
 %   ITU-R TF.460-6 (UTC leap seconds).
-%   Handover section C.2 (error identifiers).
 %
 % EXAMPLE
+%   % Callable only from inside +referenceSystem:
 %   epoch = referenceSystem.daySecondToEpoch([57753 86399], "UTC");
 %   rejectLeapCrossing(epoch, 2, 'addSeconds');   % raises leapSecondCrossed
 %

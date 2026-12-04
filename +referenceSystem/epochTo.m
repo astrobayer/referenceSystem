@@ -33,13 +33,13 @@ function value = epochTo(epoch, format)
 %                                    1980 GPS week epoch).
 %
 % METHOD
-%   The outbound direction is one function where the inbound direction is six
-%   (decision D32), and the asymmetry is deliberate rather than an oversight.
-%   A constructor receives a bare numeric array, which cannot declare what it
-%   is, so the function name has to fix the interpretation (finding M-1). Every
-%   outbound call instead receives an epoch struct, which can only be an
-%   epoch, so there is no ambiguity left for six names to resolve and six
-%   names would buy symmetry rather than safety (handover section C.7 rule 6).
+%   The outbound direction is one function where the inbound direction is six,
+%   and the asymmetry is deliberate rather than an oversight. A constructor
+%   receives a bare numeric array, which cannot declare what it is, so the
+%   function name has to fix the interpretation. Every outbound call instead
+%   receives an epoch struct, which can only be an epoch, so there is no
+%   ambiguity left for six names to resolve and six names would buy symmetry
+%   rather than safety.
 %
 %   Each format is the inverse of its constructor: "mjd" of mjdToEpoch,
 %   "daySecond" of daySecondToEpoch, and so on. "gpsWeek" and "j2000Nanoseconds"
@@ -91,7 +91,6 @@ function value = epochTo(epoch, format)
 % REFERENCES
 %   IERS Conventions (2010), IERS Technical Note 36, Ch. 1.
 %   IS-GPS-200N, Section 20.3.3.5.2.4 (GPS week number).
-%   Handover decision D32 and section C.7 rule 6.
 %
 % EXAMPLE
 %   epoch = referenceSystem.daySecondToEpoch([60310 43200], "TT");
@@ -129,9 +128,9 @@ function value = epochTo(epoch, format)
 
         case "j2000Seconds"
             localRefuseLeapBearing(epoch);
-            [originDay, originSecond] = splitDecimalMjd(constants.mjdJ2000);
+            [originDay, originSec] = splitDecimalMjd(constants.mjdJ2000);
             value = (epoch.day - originDay)*secondsPerDay + ...
-                (epoch.sec - originSecond);
+                (epoch.sec - originSec);
 
         case "gpsWeek"
             value = localToGpsWeek(epoch, constants);
@@ -152,10 +151,10 @@ function localRefuseLeapBearing(epoch)
 %   names is held here.
     if referenceSystem.timeScale(epoch.scale).isLeapBearing
         error('referenceSystem:epochTo:leapBearingScale', ...
-            ['Seconds since J2000.0 are not elapsed seconds on %s, which ', ...
-            'carries leap seconds, so "j2000Seconds" is refused for it. ', ...
+            ['Seconds since 2000-01-01T12:00 of %s are not elapsed seconds, ', ...
+            'because %s carries leap seconds, so "j2000Seconds" is refused. ', ...
             'Convert the epoch to TAI, TT or GPS with convertTimeScale ', ...
-            'first.'], epoch.scale);
+            'first.'], epoch.scale, epoch.scale);
     end
 end
 
@@ -203,7 +202,7 @@ function value = localToJ2000Nanoseconds(epoch)
     end
     % round, not fix: sec came back from a division by 1e9 and is short
     % of the integer by up to 0.0096 ns, which fix would truncate away.
-    value = int64(dayOffset)*span.nanosecondPerDay + ...
+    value = int64(dayOffset)*span.nanosecondsPerDay + ...
         int64(round(epoch.sec*1e9)) - span.originNanosecondOfDay;
 
     outside = value < span.lowerNanosecond | value > span.upperNanosecond;

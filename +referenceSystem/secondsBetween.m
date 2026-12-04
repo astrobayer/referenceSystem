@@ -12,7 +12,7 @@ function interval = secondsBetween(fromEpoch, toEpoch)
 %
 %   The arguments are not named epochFrom and epochTo, which would read better,
 %   because epochTo is the name of a sibling function: a parameter of that name
-%   would shadow it inside this file and would be reported by the section C.5
+%   would shadow it inside this file and would be reported by the toolbox's
 %   namespace scan, which flags any bare occurrence of a sibling name.
 %
 % OUTPUT ARGUMENTS

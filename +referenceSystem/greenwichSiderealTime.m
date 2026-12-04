@@ -39,7 +39,7 @@ function gst = greenwichSiderealTime(epochUt1, epochTt, options)
 %   rotation, and this function refuses it by demanding the scale of each
 %   argument explicitly.
 %
-%   WHY THIS IS PUBLIC (risk R13b, decision D16). This toolbox transforms
+%   WHY THIS IS PUBLIC. This toolbox transforms
 %   through the CIO and the Earth rotation angle, and no user-facing option
 %   selects the classical equinox route. Sidereal time is nevertheless a Tier 1
 %   quantity that users need in their own right - for hour angles, for
@@ -48,7 +48,7 @@ function gst = greenwichSiderealTime(epochUt1, epochTt, options)
 %   Exposing it as a function is what turns that cross-check from a private
 %   assertion into something a user can reproduce. The cross-check tests the
 %   assembly, not the precession-nutation series: the equation of the
-%   origins is taken from the same SOFA matrix as X and Y (L-031; see
+%   origins is taken from the same SOFA matrix as X and Y (see
 %   rotationGcrsToTrueOfDate).
 %
 %   The equation of the origins, ERA - GAST, is the distance from the equinox

@@ -1,9 +1,9 @@
-function epoch = j2000NanosecondsToEpoch(nanosecondsSinceJ2000)
+function epoch = j2000NanosecondsToEpoch(nanosecondsSince2000Noon)
 %J2000NANOSECONDSTOEPOCH Epoch from int64 GPS nanoseconds since 2000-01-01 12:00 GPS.
 %
-%   epoch = j2000NanosecondsToEpoch(nanosecondsSinceJ2000) converts the exact
+%   epoch = j2000NanosecondsToEpoch(nanosecondsSince2000Noon) converts the exact
 %   integer time tag of the GRACE and GRACE-FO Level-1B products to the
-%   canonical epoch struct of handover section B.3. The returned scale is
+%   canonical epoch struct (see normalizeEpoch). The returned scale is
 %   "GPS" by construction, and the conversion is exact: no intermediate double
 %   ever holds the full count.
 %
@@ -12,14 +12,17 @@ function epoch = j2000NanosecondsToEpoch(nanosecondsSinceJ2000)
 %   count j2000SecondsToEpoch(..., "GPS") takes, scaled to nanoseconds.
 %
 % INPUT ARGUMENTS
-%   Name                    Size   Type    Units  Description
-%   ----                    ----   ----    -----  -----------
-%   nanosecondsSinceJ2000   Nx1    int64   ns     Nanoseconds elapsed since
-%                                                 2000-01-01T12:00:00 GPS.
-%                                                 int64 and nothing else; a
-%                                                 double argument is refused
-%                                                 rather than converted, see
-%                                                 METHOD.
+%   Name                       Size   Type    Units  Description
+%   ----                       ----   ----    -----  -----------
+%   nanosecondsSince2000Noon   Nx1    int64   ns     Nanoseconds elapsed since
+%                                                    2000-01-01T12:00:00 GPS,
+%                                                    which is 51.184 s after
+%                                                    J2000.0. int64 and nothing
+%                                                    else; a double argument is
+%                                                    refused rather than
+%                                                    converted, see METHOD. A
+%                                                    column vector; a row is
+%                                                    refused.
 %
 % OUTPUT ARGUMENTS
 %   Name       Size   Type      Units  Description
@@ -98,14 +101,14 @@ function epoch = j2000NanosecondsToEpoch(nanosecondsSinceJ2000)
 % -------------------------------------------------------------------------
 
     arguments
-        nanosecondsSinceJ2000 (:,1) {mustBeA(nanosecondsSinceJ2000, "int64"), ...
+        nanosecondsSince2000Noon (:,1) {mustBeA(nanosecondsSince2000Noon, "int64"), ...
             mustBeNonempty}
     end
 
     span = j2000NanosecondSpan();
 
-    outside = nanosecondsSinceJ2000 < span.lowerNanosecond | ...
-        nanosecondsSinceJ2000 > span.upperNanosecond;
+    outside = nanosecondsSince2000Noon < span.lowerNanosecond | ...
+        nanosecondsSince2000Noon > span.upperNanosecond;
     if any(outside)
         first = find(outside, 1);
         error('referenceSystem:j2000NanosecondsToEpoch:outsideRepresentableSpan', ...
@@ -113,15 +116,15 @@ function epoch = j2000NanosecondsToEpoch(nanosecondsSinceJ2000)
             'ns, that is MJD %d to MJD %d. int64 arithmetic saturates rather ', ...
             'than wrapping, so a count beyond the span would convert to a ', ...
             'plausible and wrong epoch instead of failing.'], ...
-            first, nanosecondsSinceJ2000(first), span.lowerNanosecond, ...
+            first, nanosecondsSince2000Noon(first), span.lowerNanosecond, ...
             span.upperNanosecond, span.originDay - span.maxDayOffset, ...
             span.originDay + span.maxDayOffset);
     end
 
     % The add cannot saturate: the span above is exactly what bounds it.
-    sinceOriginDay = nanosecondsSinceJ2000 + span.originNanosecondOfDay;
-    dayOffset = idivide(sinceOriginDay, span.nanosecondPerDay, 'floor');
-    withinDay = sinceOriginDay - dayOffset*span.nanosecondPerDay;
+    sinceOriginDay = nanosecondsSince2000Noon + span.originNanosecondOfDay;
+    dayOffset = idivide(sinceOriginDay, span.nanosecondsPerDay, 'floor');
+    withinDay = sinceOriginDay - dayOffset*span.nanosecondsPerDay;
 
     epoch = referenceSystem.normalizeEpoch(struct( ...
         'day', span.originDay + double(dayOffset), ...

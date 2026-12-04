@@ -75,6 +75,32 @@ classdef TestEop < matlab.unittest.TestCase
                 'referenceSystem:readEop:fileNotFound');
         end
 
+        function readEop_contract_refusesAnUnreadableFile(testCase)
+            % 8.0.0: a file that exists but cannot be opened is refused with
+            % unreadableFile, no longer with noData, which means "no data row
+            % of the identified layout". The file is made unreadable by its
+            % permissions; where that does not stop fopen (an administrator
+            % account, or a file system without POSIX permissions) the test
+            % cannot construct the condition and is filtered, not passed.
+            folder = tempname();
+            mkdir(folder);
+            locked = fullfile(folder, "locked_eop.txt");
+            copyfile(testCase.fixture('eop20c04.txt'), locked);
+            restore = onCleanup(@() TestEop.removeLockedFolder(folder, locked));
+            revoked = fileattrib(char(locked), '-r', 'a');
+            testCase.assumeTrue(logical(revoked), ...
+                'Read permission cannot be revoked on this file system.');
+            probe = fopen(locked, 'r');
+            if probe >= 0
+                fclose(probe);
+            end
+            testCase.assumeLessThan(probe, 0, ...
+                'This account can read a file without read permission.');
+
+            testCase.verifyError(@() referenceSystem.readEop(locked), ...
+                'referenceSystem:readEop:unreadableFile');
+        end
+
         function readEop_contract_returnsDocumentedFields(testCase, fixtureName)
             eop = referenceSystem.readEop(testCase.fixture(fixtureName));
 
@@ -239,7 +265,7 @@ classdef TestEop < matlab.unittest.TestCase
                 'referenceSystem:interpolateEop:extrapolatedEop');
             testCase.verifyEqual(held.xp, eop.xp(end), 'AbsTol', 0, ...
                 'The hold policy must clamp to the edge value exactly.');
-            testCase.verifyEqual(held.meta.nExtrapolated, 1);
+            testCase.verifyEqual(held.meta.nOutsideTable, 1);
 
             marked = referenceSystem.interpolateEop(eop, outside, ...
                 'ExtrapolationPolicy', "nan");
@@ -369,9 +395,9 @@ classdef TestEop < matlab.unittest.TestCase
             testCase.verifyEqual(subdaily.sense, "additive");
             testCase.verifyEqual(zonal.sense, "regularization");
             testCase.verifyEqual(sort(string(fieldnames(subdaily))), ...
-                sort(["dxp"; "dyp"; "dut1"; "sense"; "source"; "model"]));
+                sort(["dxp"; "dyp"; "dUt1"; "sense"; "source"; "model"]));
             testCase.verifyEqual(sort(string(fieldnames(zonal))), ...
-                sort(["dut1"; "dlod"; "domega"; "sense"; "source"; "model"]));
+                sort(["dUt1"; "dlod"; "domega"; "sense"; "source"; "model"]));
             % Decision D55: no dlod on the sub-daily struct, because it would
             % be the libration part only and would look like the whole.
             testCase.verifyFalse(isfield(subdaily, 'dlod'));
@@ -483,7 +509,7 @@ classdef TestEop < matlab.unittest.TestCase
 
             correction = referenceSystem.zonalTideEopCorrection(tt);
 
-            testCase.verifyEqual(correction.dut1, 7.983287678576557467e-2, ...
+            testCase.verifyEqual(correction.dUt1, 7.983287678576557467e-2, ...
                 'AbsTol', 1e-15);
             testCase.verifyEqual(correction.dlod, 5.035331113978199288e-5, ...
                 'AbsTol', 1e-18);
@@ -508,7 +534,7 @@ classdef TestEop < matlab.unittest.TestCase
                 'AbsTol', 40e-6*as2r);
             testCase.verifyEqual(correction.dyp, 117.7908e-6*as2r, ...
                 'AbsTol', 40e-6*as2r);
-            testCase.verifyEqual(correction.dut1, -23.3909e-6, 'AbsTol', 4e-6);
+            testCase.verifyEqual(correction.dUt1, -23.3909e-6, 'AbsTol', 4e-6);
         end
 
     end
@@ -764,7 +790,7 @@ classdef TestEop < matlab.unittest.TestCase
                 [floor(eop.mjd), (eop.mjd - floor(eop.mjd))*86400], "UTC");
             rowTide = referenceSystem.zonalTideEopCorrection( ...
                 referenceSystem.convertTimeScale(rowUtc, "TT"));
-            eop.dut1 = rowTide.dut1;
+            eop.dut1 = rowTide.dUt1;
             eop.lod = rowTide.dlod;
 
             hour = (0:3600:86400*60-3600)';
@@ -777,12 +803,12 @@ classdef TestEop < matlab.unittest.TestCase
             interpolated = referenceSystem.interpolateEop(eop, query, ...
                 'ZonalTides', "interpolate");
 
-            missed = max(abs(interpolated.dut1 - truth.dut1));
+            missed = max(abs(interpolated.dut1 - truth.dUt1));
             testCase.log(1, sprintf(['zonal tide: restore misses by %.3g s ', ...
                 '(dut1) and %.3g s (lod); interpolating it misses by %.3g s'], ...
-                max(abs(restored.dut1 - truth.dut1)), ...
+                max(abs(restored.dut1 - truth.dUt1)), ...
                 max(abs(restored.lod - truth.dlod)), missed));
-            testCase.verifyEqual(restored.dut1, truth.dut1, 'AbsTol', 5e-14);
+            testCase.verifyEqual(restored.dut1, truth.dUt1, 'AbsTol', 5e-14);
             testCase.verifyEqual(restored.lod, truth.dlod, 'AbsTol', 1e-20);
             testCase.verifyGreaterThan(missed, 5e-7, ...
                 'Interpolating the tide itself should miss it; the check is blind.');
@@ -868,10 +894,10 @@ classdef TestEop < matlab.unittest.TestCase
             correction = referenceSystem.subdailyEopCorrection(utc);
 
             testCase.verifyLessThan(abs(mean(correction.dxp)), 0.05e-3*as2r);
-            testCase.verifyLessThan(abs(mean(correction.dut1)), 5e-6);
+            testCase.verifyLessThan(abs(mean(correction.dUt1)), 5e-6);
             testCase.verifyLessThan(max(abs(correction.dxp)), 1e-3*as2r, ...
                 'Sub-daily polar motion exceeds 1 mas, which it cannot.');
-            testCase.verifyLessThan(max(abs(correction.dut1)), 1e-4, ...
+            testCase.verifyLessThan(max(abs(correction.dUt1)), 1e-4, ...
                 'Sub-daily UT1 exceeds 100 us, which it cannot.');
         end
 
@@ -917,7 +943,7 @@ classdef TestEop < matlab.unittest.TestCase
                 single = referenceSystem.subdailyEopCorrection( ...
                     referenceSystem.daySecondToEpoch([57700 second(k)], "UTC"));
                 testCase.verifyEqual(wholeArc.dxp(k), single.dxp, 'AbsTol', 0);
-                testCase.verifyEqual(wholeArc.dut1(k), single.dut1, 'AbsTol', 0);
+                testCase.verifyEqual(wholeArc.dUt1(k), single.dUt1, 'AbsTol', 0);
             end
         end
 
@@ -1012,7 +1038,7 @@ classdef TestEop < matlab.unittest.TestCase
             testCase.verifyEqual(corrected.xp, plain.xp + subdaily.dxp, ...
                 'AbsTol', 0, ...
                 'The additive correction was not added, or was scaled.');
-            testCase.verifyEqual(corrected.dut1, plain.dut1 + subdaily.dut1, ...
+            testCase.verifyEqual(corrected.dut1, plain.dut1 + subdaily.dUt1, ...
                 'AbsTol', 0);
             testCase.verifyEqual(corrected.meta.corrections, ...
                 "subdailyEopCorrection");
@@ -1040,7 +1066,7 @@ classdef TestEop < matlab.unittest.TestCase
             regularized = referenceSystem.interpolateEop(eop, utc, ...
                 'Correction', zonal, 'Regularize', true);
 
-            testCase.verifyEqual(regularized.dut1, plain.dut1 - zonal.dut1, ...
+            testCase.verifyEqual(regularized.dut1, plain.dut1 - zonal.dUt1, ...
                 'AbsTol', 0, ...
                 'The regularization correction must be subtracted, not added.');
             testCase.verifyTrue(regularized.meta.regularized);
@@ -1049,7 +1075,7 @@ classdef TestEop < matlab.unittest.TestCase
         function interpolateEop_diagnostics_refusesUntaggedCorrection(testCase)
             eop = referenceSystem.readEop(testCase.fixture('eop20c04.txt'));
             utc = referenceSystem.daySecondToEpoch([57700 0], "UTC");
-            untagged = struct('dut1', 1e-6, 'source', "handmade");
+            untagged = struct('dUt1', 1e-6, 'source', "handmade");
 
             testCase.verifyError(@() referenceSystem.interpolateEop(eop, utc, ...
                 'Correction', untagged), ...
@@ -1071,7 +1097,7 @@ classdef TestEop < matlab.unittest.TestCase
                 testCase.verifyEqual(interpolated.meta.(name), eop.meta.(name), ...
                     "meta." + name + " was altered by interpolateEop.");
             end
-            testCase.verifyEqual(interpolated.meta.method, "lagrange");
+            testCase.verifyEqual(interpolated.meta.interpolationMethod, "lagrange");
             testCase.verifyEqual(interpolated.meta.zonalTides, "restore");
         end
 
@@ -1292,7 +1318,7 @@ classdef TestEop < matlab.unittest.TestCase
             atEpoch = referenceSystem.interpolateEop(eop, epoch, ...
                 'ZonalTides', "interpolate");
 
-            testCase.verifyEqual(atEpoch.meta.method, "lagrange", ...
+            testCase.verifyEqual(atEpoch.meta.interpolationMethod, "lagrange", ...
                 'Four-point Lagrange is the default method.');
             testCase.verifyEqual(atEpoch.xp, 1.1344456060268596e-06, ...
                 'AbsTol', 1e-20, 'The interpolated xp differs from the independent one.');
@@ -1376,8 +1402,8 @@ classdef TestEop < matlab.unittest.TestCase
                 zeros(size(day)) + 43200 + 4320], "TT");
 
             atCentre = referenceSystem.zonalTideEopCorrection(centre);
-            rate = (referenceSystem.zonalTideEopCorrection(after).dut1 - ...
-                referenceSystem.zonalTideEopCorrection(before).dut1) / 0.1;
+            rate = (referenceSystem.zonalTideEopCorrection(after).dUt1 - ...
+                referenceSystem.zonalTideEopCorrection(before).dUt1) / 0.1;
 
             % 1e-7 s/day bounds the SECOND-ORDER TRUNCATION at h = 0.1 day,
             % measured at 2.4e-08 s/day against the compiled Fortran over this
@@ -1390,6 +1416,12 @@ classdef TestEop < matlab.unittest.TestCase
     end
 
     methods (Static, Access = private)
+
+        function removeLockedFolder(folder, locked)
+            %REMOVELOCKEDFOLDER Give read permission back, then delete the folder.
+            [~] = fileattrib(char(locked), '+r', 'a');
+            [~] = rmdir(folder, 's');
+        end
 
         function name = quotedSeriesNames(sourceText)
             %QUOTEDSERIESNAMES The IERS product names a source file mentions.

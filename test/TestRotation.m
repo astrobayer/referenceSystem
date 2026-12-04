@@ -327,6 +327,53 @@ classdef TestRotation < matlab.unittest.TestCase
                 'No rate partials were asked for, so no step was used.');
         end
 
+        function rotationItrsToGcrsPartials_contract_forwardsInterpolation(testCase)
+            % InterpolationMethod reaches interpolateEop: "" and its default
+            % "lagrange" give the same bits, "linear" gives different ones,
+            % and an unknown name is refused by the arguments block.
+            testCase.assumeTrue(referenceSystem.mexInfo().built, ...
+                'The MEX gateway is not built.');
+            eop = testCase.cookbookEop();
+            epoch = testCase.cookbookUtc();
+
+            dXpDefault = referenceSystem.rotationItrsToGcrsPartials(epoch, ...
+                'Eop', eop);
+            dXpLagrange = referenceSystem.rotationItrsToGcrsPartials(epoch, ...
+                'Eop', eop, 'InterpolationMethod', "lagrange");
+            dXpLinear = referenceSystem.rotationItrsToGcrsPartials(epoch, ...
+                'Eop', eop, 'InterpolationMethod', "linear");
+
+            testCase.verifyEqual(dXpLagrange, dXpDefault);
+            testCase.verifyNotEqual(dXpLinear, dXpDefault, ...
+                'The option must reach interpolateEop.');
+            testCase.verifyError( ...
+                @() referenceSystem.rotationItrsToGcrsPartials(epoch, ...
+                'Eop', eop, 'InterpolationMethod', "cubic"), ...
+                'MATLAB:validators:mustBeMember');
+        end
+
+        function eopPartialsConstantAxis_contract_forwardsChainOptions(testCase)
+            % ApplySubdailyCorrection and CipModel are passed to
+            % rotationItrsToGcrs: the result must equal the one computed from
+            % a Rotation built with the same options.
+            testCase.assumeTrue(referenceSystem.mexInfo().built, ...
+                'The MEX gateway is not built.');
+            eop = testCase.cookbookEop();
+            epoch = testCase.cookbookUtc();
+            rotation = referenceSystem.rotationItrsToGcrs(epoch, 'Eop', eop, ...
+                'ApplySubdailyCorrection', false, 'CipModel', "IAU2000A");
+
+            [dXp, dYp, dUt1] = referenceSystem.eopPartialsConstantAxis(epoch, ...
+                'Eop', eop, 'ApplySubdailyCorrection', false, ...
+                'CipModel', "IAU2000A");
+            [dXpRef, dYpRef, dUt1Ref] = referenceSystem.eopPartialsConstantAxis( ...
+                epoch, 'Rotation', rotation);
+
+            testCase.verifyEqual(dXp, dXpRef);
+            testCase.verifyEqual(dYp, dYpRef);
+            testCase.verifyEqual(dUt1, dUt1Ref);
+        end
+
         function rotationItrsToGcrsPartials_contract_ratePartialsAreGatedByNargout(testCase)
             % Design principle 15: the three analytic partials are nearly free
             % and the three rate partials each cost two more evaluations, so
@@ -345,9 +392,9 @@ classdef TestRotation < matlab.unittest.TestCase
             testCase.verifyEqual(info.differenceStep, 200, ...
                 ['D112: the default half-offset is the D28 optimum ', ...
                 'rotationItrsToGcrs itself uses, not a third number.']);
-            testCase.verifySubstring(char(info.rateConstruction), ...
-                'difference of two analytic partials', ...
-                'D102 chose an order and info must record which.');
+            testCase.verifyEqual(info.rateConstruction, ...
+                "difference of two analytic partials", ...
+                'The order of differencing was chosen; info must record which.');
         end
 
 
@@ -392,6 +439,16 @@ classdef TestRotation < matlab.unittest.TestCase
             testCase.verifyError(@() referenceSystem.writeInterpolant( ...
                 struct('degree', 20), fullfile(folder, "x.eopi")), ...
                 'referenceSystem:writeInterpolant:badInterpolant');
+
+            % A meta without cipModel is refused before the file is opened,
+            % so no truncated file is left behind.
+            noModel = good;
+            noModel.meta = rmfield(noModel.meta, 'cipModel');
+            target = fullfile(folder, "noModel.eopi");
+            testCase.verifyError(@() referenceSystem.writeInterpolant( ...
+                noModel, target), ...
+                'referenceSystem:writeInterpolant:badInterpolant');
+            testCase.verifyFalse(isfile(target));
         end
 
         function eopPartialsConstantAxis_contract_refusesAMismatchedRotation(testCase)
@@ -448,7 +505,7 @@ classdef TestRotation < matlab.unittest.TestCase
             eop = struct('dX', 1e-9, 'dY', 0, ...
                 'meta', struct('cipModel', "IAU2006/2000A"));
             testCase.verifyError(@() referenceSystem.cipCoordinates(tt, ...
-                'Eop', eop, 'DX', 2e-9), ...
+                'EopAtEpoch', eop, 'DX', 2e-9), ...
                 'referenceSystem:cipCoordinates:conflictingOffsets');
         end
 
@@ -536,6 +593,34 @@ classdef TestRotation < matlab.unittest.TestCase
             testCase.verifyError(@() referenceSystem.rotationItrsToGcrs(utc, ...
                 'Eop', eop, 'Interpolant', struct('dummy', 1)), ...
                 'referenceSystem:rotationItrsToGcrs:badInterpolant');
+        end
+
+        function rotationItrsToGcrs_contract_rejectsAnInterpolantNotAStruct(testCase)
+            % A non-struct Interpolant and one without taiMinusUtc are refused
+            % by name, not with a raw "Unrecognized field" from deep inside.
+            utc = referenceSystem.daySecondToEpoch([57754 0], "UTC");
+            testCase.verifyError(@() referenceSystem.rotationItrsToGcrs(utc, ...
+                'Interpolant', 42), ...
+                'referenceSystem:rotationItrsToGcrs:badInterpolant');
+            fake = struct('panelStartMjd', 57754, 'panelSpan', 1, 'degree', 1, ...
+                'quantity', "X", 'coefficient', zeros(2, 1), ...
+                'meta', struct('cipModel', "IAU2006/2000A", ...
+                'tidalCorrections', true));
+            testCase.verifyError(@() referenceSystem.rotationItrsToGcrs(utc, ...
+                'Interpolant', fake), ...
+                'referenceSystem:rotationItrsToGcrs:badInterpolant');
+        end
+
+        function rotationItrsToGcrs_contract_infoNamesTheSubdailySetting(testCase)
+            % info.applySubdailyCorrection carries the option's own name.
+            testCase.assumeTrue(referenceSystem.mexInfo().built, ...
+                'The MEX gateway is not built.');
+            eop = testCase.cookbookEop();
+            utc = referenceSystem.daySecondToEpoch([57754 3600], "UTC");
+            [~, ~, ~, info] = referenceSystem.rotationItrsToGcrs(utc, 'Eop', eop, ...
+                'ApplySubdailyCorrection', false, 'Derivatives', 0);
+            testCase.verifyFalse(info.applySubdailyCorrection);
+            testCase.verifyFalse(isfield(info, 'tidalCorrections'));
         end
 
         function rotationItrsToGcrs_contract_requiresAnEopSource(testCase)
@@ -1784,7 +1869,7 @@ classdef TestRotation < matlab.unittest.TestCase
             eopAt = referenceSystem.interpolateEop(eop, query, ...
                 'Correction', correction);
             [X, Y, s] = referenceSystem.cipCoordinates( ...
-                referenceSystem.convertTimeScale(query, "TT"), 'Eop', eopAt);
+                referenceSystem.convertTimeScale(query, "TT"), 'EopAtEpoch', eopAt);
             direct = [X, Y, s, eopAt.xp, eopAt.yp, eopAt.dut1];
             testCase.assertSize(direct, [numel(queryMjd), ...
                 numel(interpolant.quantity)], ...
@@ -1869,7 +1954,7 @@ classdef TestRotation < matlab.unittest.TestCase
             eopAt = referenceSystem.interpolateEop(eop, utc, ...
                 'Correction', referenceSystem.subdailyEopCorrection(utc));
             [X, ~, ~] = referenceSystem.cipCoordinates( ...
-                referenceSystem.convertTimeScale(utc, "TT"), 'Eop', eopAt);
+                referenceSystem.convertTimeScale(utc, "TT"), 'EopAtEpoch', eopAt);
             testCase.verifyEqual(node(1), X, 'AbsTol', 1e-14);
         end
 
@@ -1923,7 +2008,7 @@ classdef TestRotation < matlab.unittest.TestCase
 
             testCase.verifyError(@() referenceSystem.evaluateInterpolant( ...
                 interpolant, interpolant.panelStartMjd(1) + 1.5, 1), ...
-                'referenceSystem:mex:outOfPanel');
+                'referenceSystem:evaluateInterpolant:outOfPanel');
         end
 
         function rotationItrsToGcrs_contract_refusesAMismatchedInterpolant(testCase)

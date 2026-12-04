@@ -2,7 +2,7 @@ function epoch = datetimeToEpoch(instant, scale)
 %DATETIMETOEPOCH Epoch from a MATLAB datetime array.
 %
 %   epoch = datetimeToEpoch(instant, scale) converts a datetime array to the
-%   canonical epoch struct of handover section B.3, reading the datetimes as
+%   canonical epoch struct (see normalizeEpoch), reading the datetimes as
 %   clock readings of the named time scale.
 %
 % INPUT ARGUMENTS
@@ -101,8 +101,8 @@ function epoch = datetimeToEpoch(instant, scale)
     % inherited until 7.0.1. Subtracting the start of the day as a datetime
     % first leaves a duration below 86400e3 ms, resolved to about 1e-11 ms.
     % The long difference only chooses the day; where its rounding crosses
-    % midnight the day is moved back by one, so sec stays in [0, 86400) and
-    % never reaches into a leap second datetime cannot express.
+    % midnight the day is moved by one day, back or forward, so sec stays in
+    % [0, 86400) and never reaches into a leap second datetime cannot express.
     origin = modifiedJulianDateOrigin();
     day = floor(days(instant - origin));
     sec = seconds(instant - (origin + days(day)));

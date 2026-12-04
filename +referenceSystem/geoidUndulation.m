@@ -13,7 +13,7 @@ function undulation = geoidUndulation(geodetic, geoidGrid, options)
 %   geodetic      Nx2    double   rad|deg  Query points, column 1 latitude,
 %                                          column 2 longitude, one per ROW. An
 %                                          Nx3 array is accepted and its third
-%                                          column ignored.
+%                                          column ignored. [] means no points.
 %   geoidGrid     1x1    struct   -        The grid; see below.
 %   .latitude     1xM    double   deg      Grid latitudes, strictly monotonic,
 %                                          ascending or descending.
@@ -124,7 +124,7 @@ function undulation = geoidUndulation(geodetic, geoidGrid, options)
 % -------------------------------------------------------------------------
 % referenceSystem v7.3
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
-% Created: 2026-07-26 07:40 (CEST, UTC+02:00) - session S4, prompt P13
+% Created: 2026-07-26 07:40 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
     arguments
@@ -136,11 +136,8 @@ function undulation = geoidUndulation(geodetic, geoidGrid, options)
             ["rad", "deg"])} = "rad"
     end
 
-    if ~ismatrix(geodetic) || (size(geodetic, 2) ~= 2 && size(geodetic, 2) ~= 3)
-        error('referenceSystem:geoidUndulation:wrongPointSize', ...
-            ['geodetic must be Nx2 or Nx3, one point per row as [lat lon]; ', ...
-            'it is %s.'], mat2str(size(geodetic)));
-    end
+    geodetic = checkPointArray(geodetic, [2 3], 'geodetic', ...
+        'one point per row as [lat lon]', 'geoidUndulation');
     for field = ["latitude", "longitude", "undulation"]
         if ~isfield(geoidGrid, field)
             error('referenceSystem:geoidUndulation:malformedGrid', ...
@@ -173,11 +170,11 @@ function undulation = geoidUndulation(geodetic, geoidGrid, options)
         queryLongitude = rad2deg(queryLongitude);
     end
 
-    % A query within rounding of a grid edge is ON the edge (R-015, fixed in
-    % 7.2.0): rad2deg(deg2rad(48)) is 48.000000000000007, and a radian query
-    % on the edge of a regional grid was refused as outside. The tolerance,
-    % four ulp of 360 degrees (2.5 um on the ground), is far below any grid
-    % spacing and only absorbs the unit conversion.
+    % A query within rounding of a grid edge is ON the edge (since 7.2.0):
+    % rad2deg(deg2rad(48)) is 48.000000000000007, and a radian query on the
+    % edge of a regional grid was refused as outside. The tolerance, four ulp
+    % of 360 degrees (2.3e-13 deg, about 25 nm on the ground), is far below
+    % any grid spacing and only absorbs the unit conversion.
     snapTolerance = 4*eps(360);
     edge = [gridLatitude(1), gridLatitude(end)];
     for k = 1:2

@@ -9,11 +9,18 @@ function epochOut = addSeconds(epochIn, offset)
 %   ----       ----        ----     -----  -----------
 %   epochIn    1x1         struct   -      Epoch struct, N entries.
 %   offset     1x1 | Nx1   double   s      Seconds to add. May be negative.
+%                                          A column vector; a row is
+%                                          refused.
 %
 % OUTPUT ARGUMENTS
 %   Name       Size   Type      Units  Description
 %   ----       ----   ----      -----  -----------
-%   epochOut   1x1    struct    -      Epoch struct, N entries, same scale.
+%   epochOut   1x1    struct    -      Canonical epoch, N entries, same scale.
+%   .day       Nx1    double    d      Integer MJD at 0h of the scale.
+%   .sec       Nx1    double    s      Seconds since that 0h, [0, 86400), or
+%                                      [0, 86401) on a positive leap-second
+%                                      day in UTC.
+%   .scale     1x1    string    -      Canonical scale name of epochIn.
 %   .source    1x1    string    -      "addSeconds".
 %
 % METHOD
@@ -21,14 +28,14 @@ function epochOut = addSeconds(epochIn, offset)
 %   the carry. Neither the day number nor the offset is ever routed through a
 %   decimal MJD, which is what keeps the operation exact over decades.
 %
-%   On a uniform scale a second of the scale is a second of proper time, so the
-%   result is unambiguous. On UTC and GLONASS it is not: an interval that
-%   spans a positive leap second contains one more second of proper time than
-%   its UTC seconds-of-day arithmetic suggests. This function therefore
-%   computes the exact answer where no leap second lies in the interval, and
-%   raises an error naming the offending entries where one does, rather than
-%   returning a value that is silently one second wrong. Convert to TAI, add
-%   there, and convert back - which is unambiguous by construction.
+%   On a uniform scale (see timeScale) the day-and-second labels have no steps,
+%   so adding seconds of the scale is unambiguous. On UTC and GLONASS it is not:
+%   an interval that spans a positive leap second contains one more elapsed
+%   second than its UTC seconds-of-day arithmetic suggests. This function
+%   therefore computes the exact answer where no leap second lies in the
+%   interval, and raises an error naming the offending entries where one does,
+%   rather than returning a value that is silently one second wrong. Convert to
+%   TAI, add there, and convert back - which is unambiguous by construction.
 %
 %   On UTC an offset of more than about one day is also refused, by the carry
 %   in normalizeEpoch (secondsOutOfRange): the length of each UTC day in

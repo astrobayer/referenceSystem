@@ -43,7 +43,12 @@ function eopAtEpoch = interpolateEop(eop, epoch, options)
 %                                                    from subdailyEopCorrection
 %                                                    or zonalTideEopCorrection,
 %                                                    evaluated at these N
-%                                                    epochs. The two kinds
+%                                                    epochs. Their increment
+%                                                    fields dxp, dyp, dUt1 and
+%                                                    dlod are added to (or, for
+%                                                    a regularization,
+%                                                    subtracted from) xp, yp,
+%                                                    dut1 and lod. The two kinds
 %                                                    carry different fields
 %                                                    and cannot be
 %                                                    concatenated: one call
@@ -59,7 +64,12 @@ function eopAtEpoch = interpolateEop(eop, epoch, options)
 %                                                    its own, so samples around
 %                                                    one instant lie on one
 %                                                    polynomial (since 7.1.0).
-%                                                    Ignored by "spline". See
+%                                                    With "spline" it selects no
+%                                                    rows, but it is still
+%                                                    validated and still places
+%                                                    a query across a leap
+%                                                    second in the stencil
+%                                                    day's convention. See
 %                                                    METHOD.
 %
 % OUTPUT ARGUMENTS
@@ -77,7 +87,8 @@ function eopAtEpoch = interpolateEop(eop, epoch, options)
 %                                                same units: the propagated
 %                                                formal error; see METHOD.
 %   .meta                 1x1    struct   -      eop.meta, plus the fields below.
-%   .meta.method          1x1    string   -      Interpolation method used.
+%   .meta.interpolationMethod
+%                         1x1    string   -      The InterpolationMethod used.
 %   .meta.zonalTides      1x1    string   -      The ZonalTides setting used.
 %   .meta.nPredicted      1x1    double   -      Epochs read past the last
 %                                                observed row of a channel,
@@ -85,7 +96,10 @@ function eopAtEpoch = interpolateEop(eop, epoch, options)
 %                                                METHOD.
 %   .meta.extrapolationPolicy
 %                         1x1    string   -      Policy in force.
-%   .meta.nExtrapolated   1x1    double   -      Epochs outside the table.
+%   .meta.nOutsideTable   1x1    double   -      Epochs outside the table,
+%                                                clamped ("hold") or marked
+%                                                NaN ("nan"); none is
+%                                                extrapolated.
 %   .meta.nPreUtcRowsIgnored
 %                         1x1    double   -      Series rows dropped because
 %                                                they precede the first row of
@@ -122,6 +136,8 @@ function eopAtEpoch = interpolateEop(eop, epoch, options)
 %   the stencil day's convention, which counts the inserted second (since
 %   7.1.2; until then it was read one second off, 2e-15 1/s in Rdot). An
 %   epoch in the last 0.3 us of its day reads that day's cubic (since 7.1.1).
+%   With "spline" there is no stencil to choose, but that leap-second
+%   placement still applies.
 %
 %   LEAP-SECOND-SAFE UT1. UT1 - UTC steps by one second at a leap second,
 %   while UT1 - TAI is smooth. The integer TAI - UTC of each row's own UTC day
@@ -244,7 +260,8 @@ function eopAtEpoch = interpolateEop(eop, epoch, options)
 % EXAMPLE
 %   file = fullfile(fileparts(which("setupReferenceSystem")), "data", "eopc04.1962-now");
 %   eop = referenceSystem.readEop(file);
-%   % This series begins in 1962, so every call warns preUtcRowsIgnored once.
+%   % Expected: every call warns preUtcRowsIgnored once with this bundled series.
+%   % Its rows before 1972 are not UTC as this toolbox models it and are skipped.
 %   utc = referenceSystem.daySecondToEpoch([57754*ones(86400,1) (0:86399)'], "UTC");
 %   subdaily = referenceSystem.subdailyEopCorrection(utc);
 %   e = referenceSystem.interpolateEop(eop, utc, 'Correction', subdaily);
@@ -313,11 +330,11 @@ function eopAtEpoch = interpolateEop(eop, epoch, options)
     % clamped epoch takes the day and second of its clamp, so "hold" returns
     % the edge row.
     queryDay = epoch.day;
-    querySecond = epoch.sec;
+    querySec = epoch.sec;
     clamped = queryMjd ~= unclampedMjd;
     queryDay(clamped) = floor(queryMjd(clamped));
-    querySecond(clamped) = (queryMjd(clamped) - queryDay(clamped))*secondsPerDay;
-    queryEpoch = referenceSystem.daySecondToEpoch([queryDay, querySecond], "UTC");
+    querySec(clamped) = (queryMjd(clamped) - queryDay(clamped))*secondsPerDay;
+    queryEpoch = referenceSystem.daySecondToEpoch([queryDay, querySec], "UTC");
 
     % The rows each epoch's stencil reads, and the rows any stencil reads. The
     % spline is global and reads every row, so it has no per-epoch stencil.
@@ -354,7 +371,7 @@ function eopAtEpoch = interpolateEop(eop, epoch, options)
     restoreZonal = options.ZonalTides == "restore";
     if restoreZonal
         rowTide = localZonalTide(tableEpoch);
-        ut1MinusTai(used) = ut1MinusTai(used) - rowTide.dut1;
+        ut1MinusTai(used) = ut1MinusTai(used) - rowTide.dUt1;
         lengthOfDay(used) = lengthOfDay(used) - rowTide.dlod;
     end
 
@@ -370,7 +387,7 @@ function eopAtEpoch = interpolateEop(eop, epoch, options)
         'dY', interpolate(eop.dY));
     if restoreZonal
         queryTide = localZonalTide(queryEpoch);
-        eopAtEpoch.dut1 = eopAtEpoch.dut1 + queryTide.dut1;
+        eopAtEpoch.dut1 = eopAtEpoch.dut1 + queryTide.dUt1;
         eopAtEpoch.lod = eopAtEpoch.lod + queryTide.dlod;
     end
 
@@ -385,7 +402,7 @@ function eopAtEpoch = interpolateEop(eop, epoch, options)
 
     if options.Sigma
         % Propagated through the interpolation weights, not interpolated
-        % (S-002, 7.2.3). The spline reads the rows its channel's value has.
+        % (since 7.2.3). The spline reads the rows its channel's value has.
         channelValue = struct('xp', eop.xp, 'yp', eop.yp, 'dut1', ut1MinusTai, ...
             'lod', lengthOfDay, 'dX', eop.dX, 'dY', eop.dY);
         eopAtEpoch.sigma = struct();
@@ -413,10 +430,10 @@ function eopAtEpoch = interpolateEop(eop, epoch, options)
 
     eopAtEpoch.meta = eop.meta;
     eopAtEpoch.meta.nPredicted = nPredicted;
-    eopAtEpoch.meta.method = method;
+    eopAtEpoch.meta.interpolationMethod = method;
     eopAtEpoch.meta.zonalTides = options.ZonalTides;
     eopAtEpoch.meta.extrapolationPolicy = options.ExtrapolationPolicy;
-    eopAtEpoch.meta.nExtrapolated = nOutside;
+    eopAtEpoch.meta.nOutsideTable = nOutside;
     eopAtEpoch.meta.nPreUtcRowsIgnored = nPreUtcRowsIgnored;
     eopAtEpoch.meta.corrections = correctionSource;
     eopAtEpoch.meta.regularized = regularized;
@@ -720,7 +737,7 @@ end
 function nPredicted = localWarnPredicted(queryMjd, isOutside, meta)
 %LOCALWARNPREDICTED One warning per call for epochs past the observations.
 %   A finals2000A Bulletin A row flagged P is the IERS's own extrapolation;
-%   until 7.2.0 it was returned as if observed (R-032). An epoch counts once,
+%   until 7.2.0 it was returned as if observed. An epoch counts once,
 %   however many channels it reads past their last observed row. An epoch
 %   marked NaN by the policy reads nothing and is not counted; one clamped by
 %   "hold" reads the edge row and is. A struct without lastObservedMjd, built
@@ -749,7 +766,9 @@ end
 
 function [eopAtEpoch, source, regularized] = localApplyCorrections(eopAtEpoch, ...
     correction, allowRegularization, seriesName, epochCount)
-%LOCALAPPLYCORRECTIONS The D30 sense contract, enforced at the consumer.
+%LOCALAPPLYCORRECTIONS The correction sense contract of METHOD, enforced here.
+%   Each correction's increment fields dxp, dyp, dUt1 and dlod are added to
+%   xp, yp, dut1 and lod with the sign its sense field gives.
 
     source = strings(1, 0);
     regularized = false;
@@ -774,7 +793,7 @@ function [eopAtEpoch, source, regularized] = localApplyCorrections(eopAtEpoch, .
             regularized = true;
         end
 
-        for name = ["dxp", "dyp", "dut1", "dlod"]
+        for name = ["dxp", "dyp", "dUt1", "dlod"]
             [target, present] = localTargetField(name, item);
             if ~present
                 continue
@@ -794,7 +813,7 @@ end
 
 function senseSign = localCorrectionSign(item, k, allowRegularization, seriesName)
 %LOCALCORRECTIONSIGN +1 for an additive correction, -1 for a regularization.
-%   The D30 sense contract: "regularization" is refused unless the caller
+%   The sense contract: "regularization" is refused unless the caller
 %   passed 'Regularize', true, and a sense this function does not know is
 %   refused always. k is the position of the correction, for the message.
 
@@ -828,7 +847,7 @@ end
 function [target, present] = localTargetField(name, item)
 %LOCALTARGETFIELD Which eop field a correction field adds to.
 
-    map = struct('dxp', 'xp', 'dyp', 'yp', 'dut1', 'dut1', 'dlod', 'lod');
+    map = struct('dxp', 'xp', 'dyp', 'yp', 'dUt1', 'dut1', 'dlod', 'lod');
     target = map.(name);
     present = isfield(item, name);
 end

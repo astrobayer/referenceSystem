@@ -77,20 +77,20 @@ function fa = fundamentalArguments(epoch, options)
 %   It is returned rather than left to the caller because the solid-Earth and
 %   ocean-tide models of Chapter 6 use exactly this set, and the tau relation
 %   in particular is easy to get wrong. Field names follow the IERS symbols
-%   verbatim (handover section C.7 Tier 1) rather than the function-name
-%   grammar, which is why they are single letters.
+%   verbatim rather than the toolbox's naming grammar, which is why they are
+%   single letters.
 %
 %   tau needs Greenwich Mean Sidereal Time and therefore UT1, which is a
 %   measured quantity from the Earth orientation series and not a function of
-%   TT. This is layer L0 and cannot reach the L1 series, so the caller supplies
-%   the UT1 epoch when it wants tau. Without it tau is NaN - the documented
-%   undefined-but-valid value permitted by section C.6 rule 5, chosen over an
+%   TT. This function sits below the EOP readers and does not read a series,
+%   so the caller supplies the UT1 epoch when it wants tau. Without it tau is
+%   NaN - a documented undefined-but-valid value, chosen over an
 %   error so that a caller wanting only the Delaunay set is not obstructed, and
 %   over a silent substitution of UTC for UT1, which would be wrong by up to
 %   0.9 s of Earth rotation, about 13.5 arcseconds. The other five Doodson
 %   arguments do not depend on UT1 and are always filled.
 %
-%   pA is the one field not wrapped to [0, 2*pi) (decision D52). It is the
+%   pA is the one field not wrapped to [0, 2*pi). It is the
 %   accumulated general precession, a secular quantity rather than a cyclic
 %   angle: it passes through zero at J2000.0 and reaches only about 0.16 rad
 %   over 1400 to 2600, so it never needs a wrap, and wrapping it would report
@@ -102,7 +102,7 @@ function fa = fundamentalArguments(epoch, options)
 %   wrong time scale, and because the caller that has a UTC epoch also has the
 %   information needed to convert it deliberately.
 %
-%   Decision D27, the duplication this function exposes. The toolbox computes
+%   The duplication this function exposes. The toolbox computes
 %   these arguments in two places: SOFA iauFa*03 here, and the ported IERS
 %   FUNDARG inside subdailyEopCorrection and zonalTideEopCorrection. Both are
 %   kept. This function is the public authority and no other MATLAB-level
@@ -117,16 +117,16 @@ function fa = fundamentalArguments(epoch, options)
 %   accuracy is that of Simon et al. (1994), a few microarcseconds per century
 %   over the twentieth and twenty-first centuries and degrading outside them.
 %
-%   Decision D27 agreement, re-measured in session S2 across 1960 to 2100
-%   rather than at the single epoch S1 used. SOFA iauFa*03 against the ported
-%   IERS FUNDARG in mex/iers/:
+%   Agreement of the two implementations, measured across 1960 to 2100
+%   rather than at a single epoch. SOFA iauFa*03 against the ported IERS
+%   FUNDARG in mex/iers/:
 %
 %       l, F, Omega    agree exactly, to the bit, at every epoch
 %       lPrime         9.75e-12 rad = 2.01 microarcseconds, worst case
 %       D              9.83e-12 rad = 2.03 microarcseconds, worst case
 %
-%   S1 recorded "better than 1e-13 rad" from one epoch. That was wrong, and
-%   the sweep is what found it. The discrepancy is not noise and it is not
+%   An earlier single-epoch check reported "better than 1e-13 rad". That was
+%   wrong, and the sweep is what found it. The discrepancy is not noise and it is not
 %   random: it is confined to exactly the two arguments whose leading constant
 %   the supplied FUNDARG.F carries with two digits fewer than SOFA does,
 %   1287104.79305 against 1287104.793048 and 1072260.70369 against
@@ -137,8 +137,8 @@ function fa = fundamentalArguments(epoch, options)
 %   FUNDARG.F's own header to 1e-16, and the supplied FUNDARG.F does not
 %   reproduce it. The file is internally inconsistent. This function uses SOFA
 %   and is therefore on the correct constants; the ported routines keep the
-%   file's constants so that their own published validation still stands
-%   (D27), and 2 microarcseconds of lunisolar argument reaches the tidal
+%   file's constants so that their own published validation still stands,
+%   and 2 microarcseconds of lunisolar argument reaches the tidal
 %   models as under 1e-9 microarcseconds of polar motion, which is nothing.
 %
 %   tau inherits the accuracy of the supplied Delta UT1, of order 10 us for the
@@ -197,7 +197,7 @@ function fa = fundamentalArguments(epoch, options)
     epochCount = numel(epoch.day);
     hasUt1 = ~isempty(options.Ut1Epoch);
     ut1Day = 0;
-    ut1Second = 0;
+    ut1Sec = 0;
 
     if hasUt1
         ut1 = referenceSystem.normalizeEpoch(options.Ut1Epoch);
@@ -211,21 +211,12 @@ function fa = fundamentalArguments(epoch, options)
                 'for %d.'], numel(ut1.day), epochCount);
         end
         ut1Day = ut1.day;
-        ut1Second = ut1.sec;
+        ut1Sec = ut1.sec;
     end
 
-    try
-        block = mexGateway('fa', epoch.day, epoch.sec, ut1Day, ut1Second, ...
-            double(hasUt1));
-    catch cause
-        if strcmp(cause.identifier, 'MATLAB:UndefinedFunction')
-            error('referenceSystem:fundamentalArguments:gatewayMissing', ...
-                ['The fundamental arguments come from SOFA through the MEX ', ...
-                'gateway, which is not built. Run referenceSystem.buildMex ', ...
-                'once.']);
-        end
-        rethrow(cause);
-    end
+    block = callGateway(@() mexGateway('fa', epoch.day, epoch.sec, ut1Day, ...
+        ut1Sec, double(hasUt1)), 'fundamentalArguments', ...
+        'The fundamental arguments come from SOFA');
 
     % Column order is fixed by the RS_FA_COLUMNS enum of mex/rsCore.h. The
     % names below are the only place that order is turned into field names, and

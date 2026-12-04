@@ -6,7 +6,7 @@ function [eop, info] = readEop(file, options)
 %   [eop, info] = readEop(file, ...)
 %
 %   Parses one of the supported IERS Earth orientation series and returns the
-%   eop struct of handover section B.3, with every quantity converted to SI at
+%   eop struct of this toolbox, with every quantity converted to SI at
 %   read time and a fully populated meta substruct. Nothing downstream of this
 %   function ever sees an arcsecond or a milliarcsecond.
 %
@@ -71,7 +71,8 @@ function [eop, info] = readEop(file, options)
 %                                            consistent with.
 %   .meta.file        1x1    string   -      Absolute path read.
 %   .meta.readTime    1x1    datetime -      When it was read.
-%   .meta.nRows       1x1    double   -      Number of data rows kept.
+%   .meta.nRows       1x1    double   -      Number of data rows kept; the
+%                                            same count as info.rowsKept.
 %   .meta.mjdRange    1x2    double   d      First and last MJD.
 %   .meta.samplingHour
 %                     1x1    double   h      UTC hour the series is sampled at.
@@ -86,7 +87,8 @@ function [eop, info] = readEop(file, options)
 %                                            other series: its last row.
 %   info              1x1    struct   -      Reading diagnostics, never printed.
 %   .rowsRead         1x1    double   -      Rows matching the data pattern.
-%   .rowsKept         1x1    double   -      Rows with usable values.
+%   .rowsKept         1x1    double   -      Rows with usable values; the
+%                                            same count as eop.meta.nRows.
 %   .rowsIncomplete   1x1    double   -      Rows dropped for missing values.
 %   .gapCount         1x1    double   -      Sampling gaps longer than one step.
 %   .largestGap       1x1    double   d      Longest gap, zero where none.
@@ -102,12 +104,12 @@ function [eop, info] = readEop(file, options)
 %   guessed, because guessing a column map produces a plausible series that is
 %   wrong by whatever the columns happen to mean.
 %
-%   THE CIP MODEL, which is finding C-2 and the reason this struct has a meta
-%   field at all. v1 assumed the published dX and dY were referred to IAU2000A
-%   and formed a per-epoch bias against IAU2006/2000A on that assumption. If
-%   the assumption is wrong the bias is injected rather than removed.
+%   THE CIP MODEL, which is the reason this struct has a meta field at all. v1
+%   assumed the published dX and dY were referred to IAU2000A and formed a
+%   per-epoch bias against IAU2006/2000A on that assumption. If the assumption
+%   is wrong the bias is injected rather than removed.
 %
-%   Measured in session S2 with SOFA iauXys06a against iauXys00a, the two
+%   Measured with SOFA iauXys06a against iauXys00a, the two
 %   models differ by 0 at J2000.0, by -2 uas in X and -37 uas in Y at 2007, and
 %   by -125 uas in X and -137 uas in Y at 2025, growing secularly. At the
 %   Earth's surface 137 uas is 4.2 mm, which is exactly the level this toolbox
@@ -136,7 +138,7 @@ function [eop, info] = readEop(file, options)
 %   with 'CipModel', carried with the data and checked by the consumer. Being
 %   wrong is a one-line correction instead of a rebuild.
 %
-%   dPsi/dEpsilon series (risk R13c) are converted to dX/dY here, so that
+%   dPsi/dEpsilon series are converted to dX/dY here, so that
 %   eop.dX always means dX, using the first-order relations of Capitaine and
 %   Wallace (2006) and IERS Technical Note 36 Chapter 5,
 %
@@ -155,7 +157,7 @@ function [eop, info] = readEop(file, options)
 %   physically absurd, and the range gate is the only thing between that and a
 %   plausible wrong answer.
 %
-%   History, finding M-6: v1 read the file with fgetl into a growing cell
+%   History: v1 read the file with fgetl into a growing cell
 %   array, identified the header by sniffing for the substring ' DX ',
 %   supported neither the 20 C04 nor the finals series, and printed on every
 %   call. Here the file is read in one pass, the format comes from the
@@ -197,6 +199,8 @@ function [eop, info] = readEop(file, options)
 %
 % ERRORS
 %   referenceSystem:readEop:fileNotFound
+%   referenceSystem:readEop:unreadableFile
+%       The file exists but cannot be opened for reading.
 %   referenceSystem:readEop:unknownFormat
 %   referenceSystem:readEop:noData
 %   referenceSystem:readEop:notMonotonic
@@ -296,18 +300,18 @@ end
 function registry = localFormatRegistry()
 %LOCALFORMATREGISTRY The supported series, one entry each.
 %   This is the single authority for what a column means. A column map that
-%   lives anywhere else is a second source of truth, which is finding M-2 in a
-%   different costume.
+%   lives anywhere else is a second source of truth, free to diverge.
 %
 %   Column indices for the delimited formats are positions in the whitespace-
 %   split numeric row. For the fixed-width format they are [first last]
-%   character positions, one-based and inclusive, verified in session S2
-%   against real rows of finals2000A.all rather than taken from documentation.
+%   character positions, one-based and inclusive, verified against real rows of
+%   finals2000A.all rather than taken from documentation.
 %
 %   rowSize is the EXACT number of numeric fields of a delimited data row, and
 %   the MINIMUM length in characters of a fixed-width record.
 %
-%   scale is the factor that takes the published unit to SI. arcsecondsToRadians
+%   unitFactor is the factor that takes the published unit to SI.
+%   arcsecondsToRadians
 %   comes from iersConstants, which is the single authority for it.
 
     as2r = referenceSystem.iersConstants().arcsecondsToRadians;
@@ -316,7 +320,7 @@ function registry = localFormatRegistry()
 
     registry = struct( ...
         'name', {}, 'fixedWidth', {}, 'commentPrefix', {}, 'rowSize', {}, ...
-        'index', {}, 'scale', {}, 'cipModel', {}, 'itrf', {}, ...
+        'index', {}, 'unitFactor', {}, 'cipModel', {}, 'itrf', {}, ...
         'poleOffsetsAreEquinoxBased', {}, 'samplingHour', {}, 'stepDays', {}, ...
         'hasBulletinB', {}, 'signature', {});
 
@@ -326,7 +330,7 @@ function registry = localFormatRegistry()
         'index', struct('mjd', 4, 'xp', 5, 'yp', 6, 'dut1', 7, 'lod', 8, ...
             'dX', 9, 'dY', 10, 'sigmaXp', 11, 'sigmaYp', 12, 'sigmaDut1', 13, ...
             'sigmaLod', 14, 'sigmaDX', 15, 'sigmaDY', 16), ...
-        'scale', struct('xp', as2r, 'yp', as2r, 'dut1', 1, 'lod', 1, ...
+        'unitFactor', struct('xp', as2r, 'yp', as2r, 'dut1', 1, 'lod', 1, ...
             'dX', as2r, 'dY', as2r), ...
         'cipModel', "IAU2006/2000A", 'itrf', "ITRF2014", ...
         'poleOffsetsAreEquinoxBased', false, 'samplingHour', 0, 'stepDays', 1, ...
@@ -338,7 +342,7 @@ function registry = localFormatRegistry()
         'index', struct('mjd', 5, 'xp', 6, 'yp', 7, 'dut1', 8, 'lod', 13, ...
             'dX', 9, 'dY', 10, 'sigmaXp', 14, 'sigmaYp', 15, 'sigmaDut1', 16, ...
             'sigmaLod', 21, 'sigmaDX', 17, 'sigmaDY', 18), ...
-        'scale', struct('xp', as2r, 'yp', as2r, 'dut1', 1, 'lod', 1, ...
+        'unitFactor', struct('xp', as2r, 'yp', as2r, 'dut1', 1, 'lod', 1, ...
             'dX', as2r, 'dY', as2r), ...
         'cipModel', "IAU2006/2000A", 'itrf', "ITRF2020", ...
         'poleOffsetsAreEquinoxBased', false, 'samplingHour', 0, 'stepDays', 1, ...
@@ -362,7 +366,7 @@ function registry = localFormatRegistry()
             'bulletinBXp', [135 144], 'bulletinBYp', [145 154], ...
             'bulletinBDut1', [155 165], 'bulletinBDX', [166 175], ...
             'bulletinBDY', [176 185]), ...
-        'scale', struct('xp', as2r, 'yp', as2r, 'dut1', 1, 'lod', ms2s, ...
+        'unitFactor', struct('xp', as2r, 'yp', as2r, 'dut1', 1, 'lod', ms2s, ...
             'dX', mas2r, 'dY', mas2r), ...
         'cipModel', "IAU2006/2000A", 'itrf', "ITRF2020", ...
         'poleOffsetsAreEquinoxBased', false, 'samplingHour', 0, 'stepDays', 1, ...
@@ -373,7 +377,7 @@ function entry = localLookup(registry, formatName)
 %LOCALLOOKUP The registry entry for a format name.
 %   The comparison is between string arrays, not strcmp on {registry.name}:
 %   strcmp returns false for every element of a cell array of string scalars,
-%   so the lookup would find nothing without saying so (rev. 1.41). The guard
+%   so the lookup would find nothing without saying so. The guard
 %   below makes a failed lookup fail by name.
 
     match = [registry.name] == formatName;
@@ -392,8 +396,9 @@ function headerText = localReadHead(file)
 
     fid = fopen(file, 'r');
     if fid < 0
-        error('referenceSystem:readEop:noData', ...
-            'Could not open "%s" for reading.', file);
+        error('referenceSystem:readEop:unreadableFile', ...
+            ['"%s" exists but could not be opened for reading. Check its ', ...
+            'permissions, and that no other program holds it locked.'], file);
     end
     closeFile = onCleanup(@() fclose(fid));
     headerText = string(fread(fid, 4096, '*char')');
@@ -479,7 +484,7 @@ function [column, rowsRead] = localReadDelimited(file, entry)
         mapped(:, k) = raw(:, entry.index.(name(k)));
     end
     column = array2table(mapped, 'VariableNames', cellstr(name));
-    column = localApplyScale(column, entry);
+    column = localApplyUnitFactor(column, entry);
 end
 
 function name = localColumnNames()
@@ -517,7 +522,7 @@ function [column, rowsRead] = localReadFixedWidth(file, entry, bulletin)
             % spans bulletinBXp, bulletinBDut1, ..., and the lookup built
             % bulletinBxp: isfield is case-sensitive, nothing matched, and
             % the MJD was skipped with the rest, so every row failed the
-            % completeness test (found by the R-032 test).
+            % completeness test (found by a Bulletin B regression test).
             spanName = "bulletinB" + upper(extractBefore(name(k), 2)) + ...
                 extractAfter(name(k), 1);
             if isfield(entry.index, spanName)
@@ -530,11 +535,11 @@ function [column, rowsRead] = localReadFixedWidth(file, entry, bulletin)
     end
 
     column = array2table(raw, 'VariableNames', cellstr(name));
-    column = localApplyScale(column, entry);
+    column = localApplyUnitFactor(column, entry);
 
     % The I/P flag of each Bulletin A channel: I is an IERS value, P a
     % prediction. They are kept so that meta.lastObservedMjd can say where the
-    % observations end (R-032, 7.2.0); before, a prediction was returned as if
+    % observations end (since 7.2.0); before, a prediction was returned as if
     % observed. Bulletin B carries final values only.
     flagPosition = struct('Pole', 17, 'Dut1', 58, 'Nutation', 96);
     for channel = string(fieldnames(flagPosition))'
@@ -557,8 +562,8 @@ function value = localSlice(lineText, span)
     value = str2double(extractBetween(padded, span(1), span(2)));
 end
 
-function column = localApplyScale(column, entry)
-%LOCALAPPLYSCALE Published units to SI, once, here.
+function column = localApplyUnitFactor(column, entry)
+%LOCALAPPLYUNITFACTOR Published units to SI, once, here.
 %   The value column and its formal error carry the same unit and therefore the
 %   same factor, so the pairing is stated explicitly rather than derived from
 %   the name by string surgery, which would be shorter and unreadable.
@@ -567,7 +572,7 @@ function column = localApplyScale(column, entry)
     sigmaName = ["sigmaXp", "sigmaYp", "sigmaDut1", "sigmaLod", "sigmaDX", "sigmaDY"];
 
     for k = 1:numel(valueName)
-        factor = entry.scale.(valueName(k));
+        factor = entry.unitFactor.(valueName(k));
         column.(valueName(k)) = column.(valueName(k)) * factor;
         column.(sigmaName(k)) = column.(sigmaName(k)) * factor;
     end
@@ -666,9 +671,12 @@ function localValidate(eop, formatName)
             eop.mjd(first), first + 1, eop.mjd(first + 1));
     end
 
-    % Physical bounds, generous by an order of magnitude on the observed range.
-    % These exist to catch a column map applied to the wrong file, which is the
-    % one reading error that produces numbers rather than an exception.
+    % Physical bounds, set well outside the observed range but not by a fixed
+    % factor: xp and yp 2 arcsec against about 0.6, dut1 1.5 s against the 0.9 s
+    % that UTC is kept within (a factor of 1.7), lod 20 ms against a few ms, dX
+    % and dY 50 mas against under a few mas. These exist to catch a column map
+    % applied to the wrong file, which is the one reading error that produces
+    % numbers rather than an exception.
     as2r = referenceSystem.iersConstants().arcsecondsToRadians;
     limit = struct('xp', 2*as2r, 'yp', 2*as2r, 'dut1', 1.5, 'lod', 0.02, ...
         'dX', 0.05*as2r, 'dY', 0.05*as2r);

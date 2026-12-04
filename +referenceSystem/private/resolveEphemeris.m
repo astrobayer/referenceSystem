@@ -45,7 +45,7 @@ function provider = resolveEphemeris(ephemeris, builtIn, functionName)
 %   referenceSystem:<caller>:ephemerisRequired
 %
 % REFERENCES
-%   Handover section C.2 (identifiers name the public caller).
+%   None.
 %
 % EXAMPLE
 %   % Not called directly; see ephemerisBodies and bodyRotationElements.

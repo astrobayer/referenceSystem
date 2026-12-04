@@ -96,6 +96,40 @@ classdef TestCoordinates < matlab.unittest.TestCase
             end
         end
 
+        function coordinateFunctions_contract_emptyBracketsInNx2OrNx3Inputs(testCase)
+            % 8.0.0: the functions that take Nx2 or Nx3 points refused []
+            % with wrongPointSize/wrongOriginSize while the Nx3 functions
+            % above accepted it. [] now means "no points" everywhere.
+            grid = TestCoordinates.regionalGrid();
+            testCase.verifySize(referenceSystem.rotationItrsToEnu([]), [3 3 0]);
+            testCase.verifySize(referenceSystem.rotationItrsToNed([]), [3 3 0]);
+            [eastingNorthing, zone, hemisphere, band] = ...
+                referenceSystem.geodeticToUtm([]);
+            testCase.verifySize(eastingNorthing, [0 2]);
+            testCase.verifyEmpty(zone);
+            testCase.verifyEmpty(hemisphere);
+            testCase.verifyEmpty(band);
+            testCase.verifyEqual(size(referenceSystem.geoidUndulation([], grid), 1), 0);
+            % A wrong width is still refused.
+            testCase.verifyError(@() referenceSystem.rotationItrsToEnu(zeros(2, 4)), ...
+                'referenceSystem:rotationItrsToEnu:wrongOriginSize');
+            testCase.verifyError(@() referenceSystem.geodeticToUtm(zeros(2, 1)), ...
+                'referenceSystem:geodeticToUtm:wrongPointSize');
+        end
+
+        function geodeticToCartesian_contract_latitudeMessageGivesDegrees(testCase)
+            % The latitudeOutOfRange message states the offending value in
+            % radians AND degrees, so a caller who passed degrees recognises it.
+            try
+                referenceSystem.geodeticToCartesian([95 0 0], 'AngleUnit', "deg");
+                testCase.verifyFail('A latitude of 95 degrees was accepted.');
+            catch caught
+                testCase.verifyEqual(string(caught.identifier), ...
+                    "referenceSystem:geodeticToCartesian:latitudeOutOfRange");
+                testCase.verifySubstring(caught.message, '(95 deg)');
+            end
+        end
+
         function ellipsoid_contract_refusesAStructThatIsNoEllipsoid(testCase)
             % R-016 (7.2.0): a custom ellipsoid struct was checked for its
             % field names only, and e2 = 1.2 gave complex coordinates without

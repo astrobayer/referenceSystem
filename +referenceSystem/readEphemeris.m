@@ -127,7 +127,7 @@ function ephemeris = readEphemeris(kernelFile, options)
 % WARNINGS
 %   referenceSystem:readEphemeris:mixedGenerations
 %       The furnished kernels name more than one planetary ephemeris. A
-%       WARNING and not an error since decision D110: the choice of models and
+%       WARNING and not an error: the choice of models and
 %       of their combination belongs to the caller, and comparing two
 %       generations is ordinary work. Silenced for a set named in
 %       AllowGenerations.

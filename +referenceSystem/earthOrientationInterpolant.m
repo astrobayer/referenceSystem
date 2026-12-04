@@ -30,8 +30,8 @@ function interpolant = earthOrientationInterpolant(epoch, options)
 %                                        pole and UT1 are measured and cannot
 %                                        be modelled.
 %   Degree      1x1    double   20       Chebyshev degree per panel. The
-%                                        default is decision D82 and is
-%                                        measured, not assumed - see METHOD.
+%                                        default is measured, not assumed -
+%                                        see METHOD.
 %   PanelSpan   1x1    double   1        Panel length in whole days. A
 %                                        fraction of a day is refused with
 %                                        nonIntegerPanelSpan: boundaries lie
@@ -149,7 +149,7 @@ function interpolant = earthOrientationInterpolant(epoch, options)
 %   which reaches its double-precision floor at degree 8 over a day, but the
 %   sub-daily ocean tide and libration, whose semi-diurnal terms need degree 20
 %   to reach 2.6e-7 uas. Degree 16 reaches 3.6e-4 uas and degree 12 only
-%   0.2 uas (handover section B.9.2).
+%   0.2 uas.
 %
 %   THE RESIDUAL IS COMPUTED AT POINTS THE FIT HAS NOT SEEN. Evaluating at the
 %   nodes returns the node values to roundoff by construction and would report
@@ -201,12 +201,12 @@ function interpolant = earthOrientationInterpolant(epoch, options)
 %
 % REFERENCES
 %   IERS Conventions (2010), IERS Technical Note 36, chapter 5.
-%   Handover section B.9.1 and B.9.2, decisions D22 and D82, risk R5.
 %
 % EXAMPLE
 %   file = fullfile(fileparts(which("setupReferenceSystem")), "data", "eopc04.1962-now");
 %   eop = referenceSystem.readEop(file);
-%   % This series begins in 1962, so interpolateEop warns preUtcRowsIgnored.
+%   % Expected warning interpolateEop:preUtcRowsIgnored: this bundled series
+%   % begins in 1962, and rows before 1972 are not UTC and are skipped.
 %   span = referenceSystem.daySecondToEpoch([57754 0; 57764 0], "UTC");
 %   ip = referenceSystem.earthOrientationInterpolant(span, 'Eop', eop);
 %   utc = referenceSystem.daySecondToEpoch([57758 43200], "UTC");
@@ -239,8 +239,8 @@ function interpolant = earthOrientationInterpolant(epoch, options)
             ['An EOP series is required. The pole coordinates and UT1 are ', ...
             'measured quantities and there is no model to fall back on.']);
     end
-    % A FRACTION OF A DAY IS REFUSED BY NAME (rev. 1.237, H.11 item 12). Until
-    % then PanelSpan 0.5 or 1.5 failed inside the leap-second lookup with
+    % A FRACTION OF A DAY IS REFUSED BY NAME. Before this check PanelSpan 0.5
+    % or 1.5 failed inside the leap-second lookup with
     % normalizeEpoch:nonIntegerDay, an error that names neither this function
     % nor the option. Supporting it would put boundaries off midnight, where
     % neither the EOP rows nor the leap seconds change, and degree 20 over a
@@ -278,12 +278,12 @@ function interpolant = earthOrientationInterpolant(epoch, options)
     panelCount = numel(panelStartMjd);
 
     % A PANEL CARRIES ONE TAI-UTC, SO A LEAP SECOND MAY FALL ON A PANEL BOUNDARY
-    % AND NOWHERE ELSE (rev. 1.226, H.11 item 9). One-day panels always meet
-    % that, because leap seconds start a UTC day. A longer PanelSpan can put
-    % one strictly inside a panel, and that is refused here by name - until
-    % this revision it surfaced as toleranceNotMet, with advice to raise Degree
-    % that could not help.
-    taiAtStart = localLeapSeconds(panelStartMjd);
+    % AND NOWHERE ELSE. One-day panels always meet that, because leap seconds
+    % start a UTC day. A longer PanelSpan can put one strictly inside a
+    % panel, and that is refused here by name - without this check it
+    % surfaced as toleranceNotMet, with advice to raise Degree that could not
+    % help.
+    taiMinusUtcAtStart = localTaiMinusUtc(panelStartMjd);
     for k = 1:panelCount
         panelEnd = panelStartMjd(k) + options.PanelSpan;
         interiorDay = (floor(panelStartMjd(k)) + 1:ceil(panelEnd) - 1)';
@@ -291,7 +291,7 @@ function interpolant = earthOrientationInterpolant(epoch, options)
         if isempty(interiorDay)
             continue
         end
-        changed = localLeapSeconds(interiorDay) ~= taiAtStart(k);
+        changed = localTaiMinusUtc(interiorDay) ~= taiMinusUtcAtStart(k);
         if any(changed)
             error('referenceSystem:earthOrientationInterpolant:leapSecondInsidePanel', ...
                 ['A leap second starts MJD %d, which lies inside panel %d ', ...
@@ -315,8 +315,8 @@ function interpolant = earthOrientationInterpolant(epoch, options)
         options.Eop, options.ApplySubdailyCorrection);
 
     % THE LAST NODE OF A PANEL THAT ENDS IN A LEAP SECOND IS TAKEN AT 23:59:60,
-    % AS THE LEFT LIMIT OF ITS OWN PANEL (rev. 1.226). Until this revision it
-    % was taken at 0h of the next day, where the series has already stepped:
+    % AS THE LEFT LIMIT OF ITS OWN PANEL. Taken at 0h of the next day, as it
+    % once was, it falls where the series has already stepped:
     % with the sub-daily terms, UT1-UTC read +0.591313 s at 2017-01-01 0h
     % against -0.408687 s one second before 23:59:60, so the panel fitted a
     % one-second step and the build failed at 3.58e5. At 23:59:60 the TT, the
@@ -324,14 +324,14 @@ function interpolant = earthOrientationInterpolant(epoch, options)
     % row 1 of its panel: rsChebNodes puts u = cos(0) = 1, the panel's end,
     % first.
     %
-    % UNTIL REV. 1.235 THE STEP IN TAI-UTC WAS SUBTRACTED HERE, because
+    % THE STEP IN TAI-UTC IS NOT SUBTRACTED HERE. It once was, because
     % interpolateEop reported UT1-UTC at 23:59:60 in the new day's
     % convention. That was interpolateEop's defect, not a property of the
     % second, and it also turned the Earth one second ahead on the direct path.
     % It is fixed there, so nothing is subtracted here: doing both would fit
     % the one-second step again.
-    taiAtEnd = localLeapSeconds(panelStartMjd + options.PanelSpan);
-    endsInLeap = find(taiAtEnd ~= taiAtStart);
+    taiMinusUtcAtEnd = localTaiMinusUtc(panelStartMjd + options.PanelSpan);
+    endsInLeap = find(taiMinusUtcAtEnd ~= taiMinusUtcAtStart);
     if ~isempty(endsInLeap)
         endRow = (endsInLeap - 1) * nodeCount + 1;
         leapDay = panelStartMjd(endsInLeap) + options.PanelSpan - 1;
@@ -343,9 +343,9 @@ function interpolant = earthOrientationInterpolant(epoch, options)
     end
 
     % THE CHANNEL COUNT IS TAKEN FROM THE DATA, NOT WRITTEN DOWN A SECOND
-    % TIME (obligation O33). localQuantityNames is the single authority for
-    % what the columns are - six, since the length-of-day channel P19c added
-    % was removed again at rev. 1.239 - and everything else counts them.
+    % TIME. localQuantityNames is the single authority for what the columns
+    % are - six, since a length-of-day channel added for format 2 was removed
+    % again - and everything else counts them.
     coefficient = zeros(nodeCount, size(value, 2), panelCount);
     for k = 1:panelCount
         rows = (k - 1) * nodeCount + (1:nodeCount);
@@ -357,7 +357,7 @@ function interpolant = earthOrientationInterpolant(epoch, options)
         'panelSpan', options.PanelSpan, ...
         'degree', options.Degree, ...
         'quantity', localQuantityNames(), ...
-        'taiMinusUtc', localLeapSeconds(panelStartMjd), ...
+        'taiMinusUtc', localTaiMinusUtc(panelStartMjd), ...
         'coefficient', coefficient, ...
         'meta', struct());
 
@@ -373,7 +373,7 @@ function interpolant = earthOrientationInterpolant(epoch, options)
         referenceSystem.earthRotationAngleRate() / constants.arcsecondsToRadians;
     if any(asAngle > options.Tolerance)
         [worst, worstIndex] = max(asAngle);
-        % A SERIES WHOSE ROWS ARE NOT AT MIDNIGHT IS NAMED (R-030, 7.2.0).
+        % A SERIES WHOSE ROWS ARE NOT AT MIDNIGHT IS NAMED (since 7.2.0).
         % The interpolated EOP change slope at every row; panels are whole
         % UTC days bounded at midnight, where a leap second can fall, so a
         % series sampled at noon (EOP 20 C04 dPsiDEpsilon) puts that kink
@@ -396,8 +396,9 @@ function interpolant = earthOrientationInterpolant(epoch, options)
         error('referenceSystem:earthOrientationInterpolant:toleranceNotMet', ...
             ['The fit reached %.4g uas of rotation in %s against a tolerance ', ...
             'of %.4g uas (dut1 counted at 15.04 uas per us). Raise Degree or ', ...
-            'shorten PanelSpan; handover section B.9.2 tabulates what each ', ...
-            'buys.'], worst, name(worstIndex), options.Tolerance);
+            'shorten PanelSpan: over one day, degree 12 reaches about 0.2 uas, ', ...
+            'degree 16 3.6e-4 uas and degree 20 2.6e-7 uas.'], worst, ...
+            name(worstIndex), options.Tolerance);
     end
 
     versionInfo = referenceSystem.toolboxVersion();
@@ -438,7 +439,7 @@ function [value, cipModel, interpolation] = localEvaluateEpochs(utc, eop, applyT
         eopAt = referenceSystem.interpolateEop(eop, utc);
     end
     tt = referenceSystem.convertTimeScale(utc, "TT");
-    [X, Y, s] = referenceSystem.cipCoordinates(tt, 'Eop', eopAt);
+    [X, Y, s] = referenceSystem.cipCoordinates(tt, 'EopAtEpoch', eopAt);
 
     value = [X, Y, s, eopAt.xp, eopAt.yp, eopAt.dut1];
     assert(size(value, 2) == numel(localQuantityNames()), ...
@@ -503,8 +504,8 @@ function name = localQuantityNames()
     name = ["X", "Y", "s", "xp", "yp", "dut1"];
 end
 
-function taiMinusUtc = localLeapSeconds(panelStartMjd)
-%LOCALLEAPSECONDS TAI minus UTC at the start of each panel, in seconds.
+function taiMinusUtc = localTaiMinusUtc(panelStartMjd)
+%LOCALTAIMINUSUTC TAI minus UTC at the start of each panel, in seconds.
 %   Obtained by converting and differencing rather than by reading the leap
 %   second table directly, so that this function and every other consumer of
 %   TAI in the toolbox agree by construction about what the offset is.

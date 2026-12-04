@@ -44,6 +44,10 @@ function cartesian = applyHelmert7(cartesian, parameters, options)
 %   cartesian   Nx3    double   m      Transformed positions.
 %
 % METHOD
+%   The positions are earth-fixed Cartesian coordinates: the ITRS or a datum
+%   frame, the terrestrial frame commonly called ECEF. The inertial frame
+%   commonly called ECI, the GCRS, is not involved.
+%
 %       XS = T + (1 + s)*R*X
 %
 %   with R the linearised small-angle rotation matrix. The two conventions
@@ -58,8 +62,8 @@ function cartesian = applyHelmert7(cartesian, parameters, options)
 %   frame - and choosing the wrong one is a pure sign error on the rotations
 %   that leaves the result looking entirely plausible. For the ITRF93
 %   parameters, the ITRF entry with the largest rotations (up to 4.33 mas),
-%   the two conventions differ by about 0.27 m at the surface. A default here would be a
-%   silent 50 percent chance of that error, so there is none.
+%   the two conventions differ by about 0.27 m at the surface. A default here
+%   would be a silent 50 percent chance of that error, so there is none.
 %
 %   THE UNITS HAVE NO DEFAULT EITHER, for the same reason at a larger scale:
 %   the same seven numbers mean a millimetre-level or a metre-level shift
@@ -70,8 +74,7 @@ function cartesian = applyHelmert7(cartesian, parameters, options)
 %   system solved by mrdivide - not R'*(XS - T)/(1 + s), because the linearised
 %   R is not orthogonal - and NOT by negating the seven parameters. Negation is
 %   a linearisation of the inverse and its error grows with the rotations and
-%   the scale. Measured
-%   on a 6.4e6 m position:
+%   the scale. Measured on a 6.4e6 m position:
 %
 %       parameters                     exact solve   parameter negation
 %       ITRF-scale (0 as, 0.4 ppb)     0.0e+00 m     1.2e-10 m
@@ -128,14 +131,14 @@ function cartesian = applyHelmert7(cartesian, parameters, options)
 %
 % KEYWORDS
 %   Helmert, Bursa-Wolf, seven parameter, similarity, datum, position vector,
-%   coordinate frame, ITRF, transformation
+%   coordinate frame, ITRF, transformation, ECEF, ECI, ITRS
 %
 % See also CONVERTITRF, ITRFPARAMETERS, APPLYMOLODENSKY.
 %
 % -------------------------------------------------------------------------
 % referenceSystem v7.3
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
-% Created: 2026-07-26 06:20 (CEST, UTC+02:00) - session S4, prompt P11
+% Created: 2026-07-26 06:20 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
 %#codegen
@@ -151,16 +154,8 @@ function cartesian = applyHelmert7(cartesian, parameters, options)
         options.Inverse (1,1) logical = false
     end
 
-    if ~ismatrix(cartesian) || (size(cartesian, 2) ~= 3 && ~isempty(cartesian))
-        error('referenceSystem:applyHelmert7:wrongPointSize', ...
-            'cartesian must be Nx3, one point per row; it is %s.', ...
-            mat2str(size(cartesian)));
-    end
-    if isempty(cartesian)
-        % [] means no points, as 0x3 does; left 0x0 it failed further down
-        % with a MATLAB-internal error (R-018, fixed in 7.2.0).
-        cartesian = zeros(0, 3);
-    end
+    cartesian = checkPointArray(cartesian, 3, 'cartesian', ...
+        'one point per row as [X Y Z]', 'applyHelmert7');
     if strcmp(options.HelmertConvention, "")
         error('referenceSystem:applyHelmert7:helmertConventionRequired', ...
             ['HelmertConvention must be named: "positionVector" (EPSG, IERS and the ', ...
@@ -223,21 +218,23 @@ end
 function [translation, rotation, scale] = toSiUnits(parameters, units)
 %TOSIUNITS Convert one published parameter set to metres, radians and unity.
 
+    % Conversion factors from the published units to metres, radians and the
+    % dimensionless scale correction.
     if strcmp(units, "si")
-        translationScale = 1;
-        rotationScale = 1;
-        scaleScale = 1;
+        toMetre = 1;
+        toRadian = 1;
+        toUnity = 1;
     elseif strcmp(units, "itrf")
-        translationScale = 1e-3;
-        rotationScale = pi/180/3600*1e-3;
-        scaleScale = 1e-9;
+        toMetre = 1e-3;
+        toRadian = pi/180/3600*1e-3;
+        toUnity = 1e-9;
     else
-        translationScale = 1;
-        rotationScale = pi/180/3600;
-        scaleScale = 1e-6;
+        toMetre = 1;
+        toRadian = pi/180/3600;
+        toUnity = 1e-6;
     end
 
-    translation = reshape(double(parameters.translation), 1, 3)*translationScale;
-    rotation = reshape(double(parameters.rotation), 1, 3)*rotationScale;
-    scale = double(parameters.scale)*scaleScale;
+    translation = reshape(double(parameters.translation), 1, 3)*toMetre;
+    rotation = reshape(double(parameters.rotation), 1, 3)*toRadian;
+    scale = double(parameters.scale)*toUnity;
 end

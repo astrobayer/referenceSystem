@@ -41,7 +41,7 @@ function Q = rotationGcrsToCirs(X, Y, s)
 %   derivative study, without any of those having to pretend to be a time. The
 %   epoch-driven convenience is rotationItrsToGcrs, which owns the whole chain.
 %
-%   NO DIRECTION OPTION (decision D23). Q is orthogonal, so the CIRS to GCRS
+%   NO DIRECTION OPTION. Q is orthogonal, so the CIRS to GCRS
 %   rotation is its transpose and needs no separate function, no flag and no
 %   recomputation: use invertRotation, or applyRotation with 'Inverse', true,
 %   which passes the transpose straight to pagemtimes at zero cost.
@@ -60,7 +60,7 @@ function Q = rotationGcrsToCirs(X, Y, s)
 %   over twelve epochs spanning 1990 to 2050. This checks the assembly (ERA,
 %   s, composition), not the series: X, Y and the equation of the origins
 %   both come from the one SOFA matrix, so a wrong precession-nutation series
-%   would pass it (L-031, reworded in 7.2.0). The cookbook example above is
+%   would pass it (reworded in 7.2.0). The cookbook example above is
 %   the external anchor for the series.
 %
 % ERRORS

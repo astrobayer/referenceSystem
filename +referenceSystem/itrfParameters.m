@@ -61,6 +61,14 @@ function itrfInfo = itrfParameters(name)
 %   time: P(t) = P(epoch) + Pdot*(t - epoch). The epoch is 2015.0 for every
 %   current entry, which is why it is carried per entry rather than assumed.
 %
+%   TIME IS A DECIMAL YEAR HERE, NOT AN EPOCH STRUCT, and that is the one
+%   exception to the toolbox's time representation in this family. The IGN
+%   table gives the reference epoch as a decimal year and every rate per year,
+%   so the model is linear in the decimal year and nothing else. The time
+%   scale does not matter at this level: the 69 s between UTC and TT move a
+%   point by under 0.1 um. convertItrf and convertCoordinates take their
+%   evaluation time in the same form for the same reason.
+%
 %   THE MODEL IS THE POSITION VECTOR CONVENTION. The sign of M's off-diagonal
 %   terms says so: a positive Rz turns the position vector, not the axes. The
 %   EPSG registry classifies these same parameters as "Time-dependent Position
@@ -116,7 +124,7 @@ function itrfInfo = itrfParameters(name)
 % -------------------------------------------------------------------------
 % referenceSystem v7.3
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
-% Created: 2026-07-26 05:40 (CEST, UTC+02:00) - session S4, prompt P10
+% Created: 2026-07-26 05:40 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
 %#codegen

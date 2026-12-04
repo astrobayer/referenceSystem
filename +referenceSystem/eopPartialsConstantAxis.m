@@ -16,10 +16,11 @@ function [dRdXp, dRdYp, dRdDut1, info] = eopPartialsConstantAxis(epoch, options)
 %
 %   WHICH PARTIAL FUNCTION TO USE. rotationItrsToGcrsPartials is the exact
 %   one: analytic, exact to roundoff, with the rate partials dRdot/dp and the
-%   CipModel and ApplySubdailyCorrection options of rotationItrsToGcrs. This
-%   function is the cheap approximate one: its relative error is of order the
-%   pole offset, below 5e-6 (see ACCURACY), but it accepts a rotation
-%   already computed ('Rotation') or an 'Interpolant', and with 'Rotation' it
+%   CipModel, ApplySubdailyCorrection and InterpolationMethod options of
+%   rotationItrsToGcrs. This function is the cheap approximate one: its
+%   relative error is of order the pole offset, below 5e-6 (see ACCURACY),
+%   but it accepts a rotation already computed ('Rotation') or an
+%   'Interpolant', and with 'Rotation' it
 %   costs three matrix products. Use rotationItrsToGcrsPartials unless R is
 %   already at hand or the interpolated path is in use.
 %
@@ -35,12 +36,26 @@ function [dRdXp, dRdYp, dRdDut1, info] = eopPartialsConstantAxis(epoch, options)
 %   Eop           1x1    struct   none     Series from readEop, as
 %                                          rotationItrsToGcrs takes it.
 %   Interpolant   1x1    struct   []       Panels from
-%                                          earthOrientationInterpolant.
+%                                          earthOrientationInterpolant. Give
+%                                          Eop or Interpolant, not both
+%                                          (conflictingEopSource).
+%   ApplySubdailyCorrection
+%                 1x1    logical  true     Passed to rotationItrsToGcrs, with
+%                                          its default. Must match an
+%                                          Interpolant's setting, or the call
+%                                          is refused with tidalMismatch - set
+%                                          it false for an interpolant built
+%                                          without the sub-daily terms.
+%   CipModel      1x1    string   "auto"   Passed to rotationItrsToGcrs, with
+%                                          its default; see there.
 %   Rotation      3x3xN   double  []       A rotation ITRS to GCRS already
 %                                          computed for these epochs, in the
 %                                          "pages" layout. Supply it and the
 %                                          chain is not evaluated again; the
-%                                          partials are three matrix products.
+%                                          partials are three matrix products,
+%                                          and Eop, Interpolant,
+%                                          ApplySubdailyCorrection and
+%                                          CipModel are not read.
 %
 % OUTPUT ARGUMENTS
 %   Name      Size     Type     Units    Description
@@ -48,11 +63,11 @@ function [dRdXp, dRdYp, dRdDut1, info] = eopPartialsConstantAxis(epoch, options)
 %   dRdXp     3x3xN    double   1/rad    dR/dxp.
 %   dRdYp     3x3xN    double   1/rad    dR/dyp.
 %   dRdDut1   3x3xN    double   1/s      dR/d(UT1-UTC), the eop field dut1.
-%   info      1x1      struct   -        .generatorAxis, the three
-%                                        terrestrial axes used, as a 3x3
-%                                        whose columns correspond to the
-%                                        three outputs; and .rotationSupplied,
-%                                        whether the caller provided R.
+%   info      1x1      struct   -        Fields below.
+%   .generatorAxis     3x3  double  -,rad/s  The three terrestrial axes used,
+%                                        one column per output, in output
+%                                        order; the dut1 column carries omega.
+%   .rotationSupplied  1x1  logical  -   Whether the caller provided R.
 %
 % METHOD
 %   ITRS is the terrestrial frame commonly called ECEF, here realized by the
@@ -113,15 +128,27 @@ function [dRdXp, dRdYp, dRdDut1, info] = eopPartialsConstantAxis(epoch, options)
 %
 % ERRORS
 %   referenceSystem:eopPartialsConstantAxis:sizeMismatch
+%   referenceSystem:rotationItrsToGcrs:eopRequired
+%   referenceSystem:rotationItrsToGcrs:conflictingEopSource
+%       Both Eop and Interpolant were given.
+%   referenceSystem:rotationItrsToGcrs:tidalMismatch
+%       ApplySubdailyCorrection differs from the Interpolant's setting.
+%   referenceSystem:rotationItrsToGcrs:cipModelMismatch
+%   referenceSystem:rotationItrsToGcrs:unknownCipModel
+%   referenceSystem:rotationItrsToGcrs:badInterpolant
+%   referenceSystem:rotationItrsToGcrs:outsideInterpolant
+%   referenceSystem:rotationItrsToGcrs:gatewayMissing
+%       Raised on this function's behalf by rotationItrsToGcrs when no
+%       Rotation is supplied; see there for its EOP errors as well.
 %
 % REFERENCES
 %   IERS Conventions (2010), IERS Technical Note 36, chapter 5.
-%   Handover section H.10 (P20) for the measured generators.
 %
 % EXAMPLE
 %   file = fullfile(fileparts(which("setupReferenceSystem")), "data", "eopc04.1962-now");
 %   eop = referenceSystem.readEop(file);
-%   % This series begins in 1962, so interpolateEop warns preUtcRowsIgnored.
+%   % Expected warning interpolateEop:preUtcRowsIgnored: this bundled series
+%   % begins in 1962, and rows before 1972 are not UTC and are skipped.
 %   utc = referenceSystem.daySecondToEpoch([57754 0], "UTC");
 %   [dRdXp, dRdYp, dRdDut1] = referenceSystem.eopPartialsConstantAxis(utc, ...
 %       'Eop', eop);
@@ -143,11 +170,16 @@ function [dRdXp, dRdYp, dRdDut1, info] = eopPartialsConstantAxis(epoch, options)
         epoch (1,1) struct
         options.Eop struct = struct([])
         options.Interpolant = []
+        options.ApplySubdailyCorrection (1,1) logical = true
+        options.CipModel (1,1) string = "auto"
         options.Rotation double = []
     end
 
     if isempty(options.Rotation)
-        forwarded = {};
+        % The two options are always passed on; their defaults are
+        % rotationItrsToGcrs's own, so a call that omits them is unchanged.
+        forwarded = {'ApplySubdailyCorrection', options.ApplySubdailyCorrection, ...
+            'CipModel', options.CipModel};
         if ~isempty(options.Eop)
             forwarded = [forwarded, {'Eop', options.Eop}];
         end
@@ -196,13 +228,13 @@ function [dRdXp, dRdYp, dRdDut1, info] = eopPartialsConstantAxis(epoch, options)
     end
 end
 
-function product = localApplyGenerator(rotation, axis)
-%LOCALAPPLYGENERATOR R * skew(axis), page by page.
+function product = localApplyGenerator(rotation, generator)
+%LOCALAPPLYGENERATOR R * skew(generator), page by page.
 %   pagemtimes rather than a loop: the generator is one 3-by-3 and broadcasts
 %   across every page, so an arc of 86400 epochs is one call.
 
-    skew = [0, -axis(3), axis(2); ...
-            axis(3), 0, -axis(1); ...
-            -axis(2), axis(1), 0];
+    skew = [0, -generator(3), generator(2); ...
+            generator(3), 0, -generator(1); ...
+            -generator(2), generator(1), 0];
     product = pagemtimes(rotation, skew);
 end

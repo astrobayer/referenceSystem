@@ -2,13 +2,13 @@ function [R, rates, info] = wanderAzimuthRotation(origin, wanderAngle, options)
 %WANDERAZIMUTHROTATION Wander-azimuth local-level mechanisation, free of the polar singularity.
 %
 %   R = wanderAzimuthRotation(origin, wanderAngle) returns the 3x3xN rotation
-%   from the ITRS (earth-fixed) frame to the wander-azimuth local-level frame at each
-%   origin. The wander-azimuth frame exists for one reason: it is not slaved to
+%   from the ITRS (earth-fixed) frame to the wander-azimuth local-level frame
+%   at each origin. The wander-azimuth frame exists for one reason: it is not slaved to
 %   north, so it has no singularity at the pole, where a north-slaved
 %   local-level frame must spin at a rate that diverges as tan(latitude).
 %
-%   [R, rates] = wanderAzimuthRotation(origin, wanderAngle, 'Velocity', v) also
-%   returns the earth rate and the transport rate resolved in that frame, and
+%   [R, rates] = wanderAzimuthRotation(origin, wanderAngle, 'GroundVelocity', v)
+%   also returns the earth rate and the transport rate resolved in that frame, and
 %   the rate at which the wander angle itself must be propagated.
 %
 % INPUT ARGUMENTS
@@ -21,6 +21,7 @@ function [R, rates, info] = wanderAzimuthRotation(origin, wanderAngle, options)
 %                                                 Height defaults to zero and
 %                                                 affects only the transport
 %                                                 rate, never the rotation.
+%                                                 [] means no origins.
 %   wanderAngle   Nx1 or 1x1    double   rad|deg  Wander angle, measured from
 %                                                 the local-level frame towards
 %                                                 the wander frame about the
@@ -28,66 +29,70 @@ function [R, rates, info] = wanderAzimuthRotation(origin, wanderAngle, options)
 %                                                 every origin.
 %
 % OPTIONAL NAME-VALUE ARGUMENTS
-%   Name         Size          Type            Default      Description
-%   ----         ----          ----            -------      -----------
-%   Velocity     Nx2 or Nx3    double          zeros        Ground
-%                                                           velocity in
-%                                                           the LOCAL
-%                                                           LEVEL frame
-%                                                           named by the
-%                                                           convention,
-%                                                           m/s. A third
-%                                                           (vertical)
-%                                                           column is
-%                                                           accepted and
-%                                                           not used.
-%   Ellipsoid    1x1           string|struct   "GRS80"      Name or
-%                                                           struct.
-%   AngleUnit    1x1           string          "rad"        Unit of the
-%                                                           input angles.
-%   Convention   1x1           string|struct   "geodetic"   .localFrame
-%                                                           selects ENU
-%                                                           or NED;
-%                                                           .sense
-%                                                           "vector"
-%                                                           returns R
-%                                                           transposed.
+%   Name             Size         Type            Default      Description
+%   ----             ----         ----            -------      -----------
+%   GroundVelocity   Nx2 or Nx3   double          zeros        m/s, in the LOCAL LEVEL frame of
+%                                                              the convention: [east north] under
+%                                                              ENU, [north east] under NED. Ground
+%                                                              velocity relative to the earth. A
+%                                                              third (vertical) column is accepted
+%                                                              and not used. One row applies to
+%                                                              every origin.
+%   Ellipsoid        1x1          string|struct   "GRS80"      Name or struct.
+%   AngleUnit        1x1          string          "rad"        Unit of the input angles.
+%   Convention       1x1          string|struct   "geodetic"   "geodetic" (local frame ENU),
+%                                                              "aerospace" (NED), or a struct from
+%                                                              attitudeConvention; its .localFrame
+%                                                              selects ENU or NED, and .sense
+%                                                              "vector" returns R transposed.
 %
 % OUTPUT ARGUMENTS
-%   Name              Size     Type     Units    Description
-%   ----              ----     ----     -----    -----------
-%   R                 3x3xN    double   -        ITRS to wander-azimuth
-%                                                rotation, one page per origin.
-%   rates             1x1      struct   -        Angular rates in the WANDER
-%                                                frame.
-%   .earth            3xN      double   rad/s    omega_ie, the earth rate.
-%   .transport        3xN      double   rad/s    omega_ew, the transport rate.
-%                                                ITS VERTICAL COMPONENT IS
-%                                                EXACTLY ZERO, by definition of
-%                                                the mechanisation.
-%   .wanderAngleRate  1xN      double   rad/s    d(wanderAngle)/dt, which the
-%                                                caller must integrate. NaN at
-%                                                the pole with a nonzero east
-%                                                velocity (see METHOD).
-%   .total            3xN      double   rad/s    omega_iw = earth + transport,
-%                                                what a gyro senses when the
-%                                                platform is stationary in the
-%                                                wander frame.
-%   info              1x1      struct   -        Diagnostics.
-%   .localFrame       1x1      string   -        "ENU" or "NED".
-%   .northSlavedVertical 1xN   double   rad/s    The vertical transport rate a
-%                                                NORTH-SLAVED frame would need.
-%                                                This is the term that diverges
-%                                                at the pole and the number the
-%                                                mechanisation exists to avoid.
-%   .primeVerticalRadius 1xN   double   m        R_N + h.
-%   .meridianRadius   1xN      double   m        R_M + h.
+%   Name                   Size    Type     Units  Description
+%   ----                   ----    ----     -----  -----------
+%   R                      3x3xN   double   -      ITRS to wander-azimuth
+%                                                  rotation, one page per
+%                                                  origin (transposed under a
+%                                                  "vector" sense convention).
+%   rates                  1x1     struct   -      Angular rates in the WANDER
+%                                                  frame, one COLUMN per
+%                                                  origin (see METHOD).
+%   .earth                 3xN     double   rad/s  omega_ie, the earth rate.
+%   .transport             3xN     double   rad/s  omega_ew, the transport
+%                                                  rate. ITS VERTICAL
+%                                                  COMPONENT IS EXACTLY ZERO,
+%                                                  by definition of the
+%                                                  mechanisation.
+%   .wanderAngleRate       1xN     double   rad/s  d(wanderAngle)/dt, which the
+%                                                  caller must integrate. NaN
+%                                                  at the pole with a nonzero
+%                                                  east velocity (see METHOD).
+%   .total                 3xN     double   rad/s  omega_iw = earth +
+%                                                  transport, what a gyro
+%                                                  senses when the platform is
+%                                                  stationary in the wander
+%                                                  frame.
+%   info                   1x1     struct   -      Diagnostics.
+%   .localFrame            1x1     string   -      "ENU" or "NED".
+%   .northSlavedVertical   1xN     double   rad/s  The vertical transport rate
+%                                                  a NORTH-SLAVED frame would
+%                                                  need. This is the term that
+%                                                  diverges at the pole and
+%                                                  the number the
+%                                                  mechanisation exists to
+%                                                  avoid.
+%   .primeVerticalRadius   1xN     double   m      R_N + h.
+%   .meridianRadius        1xN     double   m      R_M + h.
 %
 % METHOD
 %   The ITRS is the terrestrial frame commonly called ECEF; the origin and
 %   R refer to whichever ITRF the caller's coordinates are in. The GCRS
 %   (commonly called ECI) is not involved: the earth rate below is the
 %   ITRS's rotation as seen from inertial space.
+%
+%   LAYOUT. The inputs hold one origin per ROW, like the coordinate
+%   functions; the rates are returned with one origin per COLUMN (3xN, and
+%   1xN for the scalars), the layout of applyRotation, so that a rate can be
+%   passed to the rotation functions without a transpose.
 %
 %   THE FRAME. The wander frame is the local-level frame rotated about the
 %   local vertical by the wander angle, so
@@ -175,11 +180,28 @@ function [R, rates, info] = wanderAzimuthRotation(origin, wanderAngle, options)
 % ERRORS
 %   referenceSystem:wanderAzimuthRotation:wrongOriginSize
 %   referenceSystem:wanderAzimuthRotation:wrongAngleSize
-%   referenceSystem:wanderAzimuthRotation:wrongVelocitySize
+%   referenceSystem:wanderAzimuthRotation:wrongGroundVelocitySize
 %   referenceSystem:wanderAzimuthRotation:sizeMismatch
 %   referenceSystem:wanderAzimuthRotation:localFrameRequired
 %   referenceSystem:wanderAzimuthRotation:invalidEllipsoid
-%       Ellipsoid is neither a name nor a struct with fields a and e2.
+%       Raised by the shared ellipsoid check: the Ellipsoid struct lacks a
+%       field this function reads (a, e2), a shape field is not a finite
+%       real scalar in range (a, b > 0; f, e2, n in [0, 1); ep2 >= 0), or
+%       the value is neither a name nor a struct.
+%   MATLAB:validators:mustBeMember
+%       Raised on this function's behalf by ellipsoidParameters for an
+%       ellipsoid name it does not support.
+%   referenceSystem:rotationItrsToEnu:latitudeOutOfRange
+%   referenceSystem:rotationItrsToNed:latitudeOutOfRange
+%       Raised on this function's behalf by the local-level rotation for a
+%       latitude outside [-pi/2, pi/2].
+%   referenceSystem:attitudeConvention:unknownPreset
+%   referenceSystem:attitudeConvention:wrongType
+%   referenceSystem:attitudeConvention:unknownField
+%   referenceSystem:attitudeConvention:missingField
+%   referenceSystem:attitudeConvention:unknownValue
+%       Raised on this function's behalf by attitudeConvention for a
+%       Convention that is no valid preset name or convention struct.
 %
 % REFERENCES
 %   D. H. Titterton and J. L. Weston (2004), Strapdown Inertial Navigation
@@ -189,8 +211,9 @@ function [R, rates, info] = wanderAzimuthRotation(origin, wanderAngle, options)
 %   IERS Conventions (2010), IERS Technical Note 36, Table 1.1, for omega_E.
 %
 % EXAMPLE
+%   % East 200, North 150 m/s under the default (ENU) convention.
 %   [R, rates] = referenceSystem.wanderAzimuthRotation([52 13 100], 37, ...
-%       'AngleUnit', "deg", 'Velocity', [200 150]);
+%       'AngleUnit', "deg", 'GroundVelocity', [200 150]);
 %
 % KEYWORDS
 %   wander azimuth, free azimuth, local level, transport rate, earth rate,
@@ -202,13 +225,13 @@ function [R, rates, info] = wanderAzimuthRotation(origin, wanderAngle, options)
 % -------------------------------------------------------------------------
 % referenceSystem v7.3
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
-% Created: 2026-07-26 22:40 (CEST, UTC+02:00) - session S5, prompt P26
+% Created: 2026-07-26 22:40 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
     arguments
         origin double {mustBeReal, mustBeFinite}
         wanderAngle double {mustBeReal, mustBeFinite}
-        options.Velocity double {mustBeReal, mustBeFinite} = zeros(0, 2)
+        options.GroundVelocity double {mustBeReal, mustBeFinite} = zeros(0, 2)
         options.Ellipsoid = "GRS80"
         options.AngleUnit (1,1) string {mustBeMember(options.AngleUnit, ...
             ["rad", "deg"])} = "rad"
@@ -224,8 +247,8 @@ function [R, rates, info] = wanderAzimuthRotation(origin, wanderAngle, options)
     end
     isNed = strcmp(convention.localFrame, "NED");
 
-    [nOrigin, wanderAngle, velocity] = broadcastInputs(origin, wanderAngle, ...
-        options.Velocity);
+    [origin, nOrigin, wanderAngle, velocity] = broadcastInputs(origin, ...
+        wanderAngle, options.GroundVelocity);
 
     latitude = origin(:, 1);
     if strcmp(options.AngleUnit, "deg")
@@ -264,9 +287,10 @@ function [R, rates, info] = wanderAzimuthRotation(origin, wanderAngle, options)
     % frame-sense only - they offer no sense option - so driving rotationZ with
     % a vector-sense convention would multiply a transposed factor by an
     % untransposed one and yield a matrix that is still orthogonal, still unit
-    % determinant, and not the rotation either convention asks for. That is the
-    % D35 failure mode exactly, and it is reachable: both presets are frame
-    % sense, but a hand-built convention need not be.
+    % determinant, and not the rotation either convention asks for - the
+    % silent failure the convention struct exists to prevent (decision D35).
+    % It is reachable: both presets are frame sense, but a hand-built
+    % convention need not be.
     internalConvention = referenceSystem.attitudeConvention();
     wanderRotation = referenceSystem.rotationZ(reshape(wanderAngle, 1, []), ...
         'Convention', internalConvention);
@@ -308,7 +332,7 @@ end
 
 % -------------------------------------------------------------------------
 
-function rotated = rotateAboutVertical(vector, angle)
+function rotated = rotateAboutVertical(vector, wanderAngle)
 %ROTATEABOUTVERTICAL Frame rotation of a 3xN set about its third axis.
 %   Written out rather than routed through pagemtimes because the operand is a
 %   vector series and not a page series, and building N pages of a 3x3 to
@@ -316,8 +340,8 @@ function rotated = rotateAboutVertical(vector, angle)
 %   The sign follows rotationZ in the frame sense, which the contract test
 %   asserts by comparing against it.
 
-    cosineAngle = reshape(cos(angle), 1, []);
-    sineAngle = reshape(sin(angle), 1, []);
+    cosineAngle = reshape(cos(wanderAngle), 1, []);
+    sineAngle = reshape(sin(wanderAngle), 1, []);
     rotated = [cosineAngle.*vector(1, :) + sineAngle.*vector(2, :); ...
         -sineAngle.*vector(1, :) + cosineAngle.*vector(2, :); ...
         vector(3, :)];
@@ -325,18 +349,15 @@ end
 
 % -------------------------------------------------------------------------
 
-function [nOrigin, wanderAngle, velocity] = broadcastInputs(origin, wanderAngle, ...
-        velocityOption)
+function [origin, nOrigin, wanderAngle, velocity] = broadcastInputs(origin, ...
+        wanderAngle, velocityOption)
 %BROADCASTINPUTS Validate the origin, angle and velocity sizes and broadcast.
 %   A scalar angle and a single velocity row apply to every origin; an empty
-%   velocity is zero ground speed.
+%   velocity is zero ground speed; [] for the origin means no origins.
 
-    if ~ismatrix(origin) || (size(origin, 2) ~= 2 && size(origin, 2) ~= 3)
-        error('referenceSystem:wanderAzimuthRotation:wrongOriginSize', ...
-            ['origin must be Nx2 or Nx3, one origin per row; it is %s. ', ...
-            'Columns are latitude, longitude and optionally height.'], ...
-            mat2str(size(origin)));
-    end
+    origin = checkPointArray(origin, [2 3], 'origin', ...
+        'one origin per row as [lat lon] or [lat lon h]', ...
+        'wanderAzimuthRotation', 'wrongOriginSize');
     nOrigin = size(origin, 1);
 
     wanderAngle = reshape(wanderAngle, [], 1);
@@ -345,7 +366,8 @@ function [nOrigin, wanderAngle, velocity] = broadcastInputs(origin, wanderAngle,
             ['wanderAngle must be scalar or hold one angle per origin; %d ', ...
             'angles were given for %d origins.'], numel(wanderAngle), nOrigin);
     end
-    if isscalar(wanderAngle) && nOrigin > 1
+    if isscalar(wanderAngle) && nOrigin ~= 1
+        % nOrigin = 0 included, so that no origins give no angles.
         wanderAngle = repmat(wanderAngle, nOrigin, 1);
     end
 
@@ -354,9 +376,9 @@ function [nOrigin, wanderAngle, velocity] = broadcastInputs(origin, wanderAngle,
         velocity = zeros(nOrigin, 2);
     end
     if ~ismatrix(velocity) || (size(velocity, 2) ~= 2 && size(velocity, 2) ~= 3)
-        error('referenceSystem:wanderAzimuthRotation:wrongVelocitySize', ...
-            ['Velocity must be Nx2 or Nx3, one velocity per row in the ', ...
-            'local level frame; it is %s.'], mat2str(size(velocity)));
+        error('referenceSystem:wanderAzimuthRotation:wrongGroundVelocitySize', ...
+            ['GroundVelocity must be Nx2 or Nx3, one velocity per row in the ', ...
+            'local level frame, m/s; it is %s.'], mat2str(size(velocity)));
     end
     if size(velocity, 1) == 1 && nOrigin > 1
         velocity = repmat(velocity, nOrigin, 1);

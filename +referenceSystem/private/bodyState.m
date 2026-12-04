@@ -10,9 +10,9 @@ function [position, velocity, info] = bodyState(body, epoch, options, ...
 %   body is the arrangement rsRotationItrsToGcrs and rsRotationItrsToGcrsFromCip
 %   already use in C: two entry points, one assembly.
 %
-%   IT RAISES IDENTIFIERS NAMING ITS CALLER, NOT ITSELF. Section C.2 binds an
+%   IT RAISES IDENTIFIERS NAMING ITS CALLER, NOT ITSELF. The package binds an
 %   identifier to the function the user called, and the user never calls this
-%   one; carryEpoch sets the same precedent. functionName is therefore not
+%   one; the private carryEpoch does the same. functionName is therefore not
 %   cosmetic and must be the caller's own name.
 %
 % INPUT ARGUMENTS
@@ -53,7 +53,7 @@ function [position, velocity, info] = bodyState(body, epoch, options, ...
 %   referenceSystem:<caller>:ephemerisRequired
 %
 % REFERENCES
-%   Handover sections C.2 (identifiers), C.5 rule 2 (private helpers), C.6.
+%   None.
 %
 % EXAMPLE
 %   % Not called directly; see barycentricBodyState.
@@ -167,8 +167,7 @@ function [state, status] = localMiceState(tdb, entry, originIndex, ...
 %   cspice_spkezr takes TDB seconds past J2000 directly and convertTimeScale has
 %   already produced TDB, so furnishing naif0012.tls would install a second
 %   leap-second authority beside leapSecondTable, observed by whichever code
-%   happened to ask SPICE instead of the package. That is decision D89 and it is
-%   why this function converts in MATLAB and hands over a number.
+%   happened to ask SPICE instead of the package. That is why this function converts in MATLAB and hands over a number.
 
     if isempty(ephemeris)
         % Unreachable: ephemerisBodies has already refused an empty struct.

@@ -80,7 +80,7 @@ function [R, convention] = rotationZ(angle, options)
 % -------------------------------------------------------------------------
 % referenceSystem v7.3
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
-% Created: 2026-07-26 02:10 (CEST, UTC+02:00) - session S4, prompt P25
+% Created: 2026-07-26 02:10 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
 %#codegen

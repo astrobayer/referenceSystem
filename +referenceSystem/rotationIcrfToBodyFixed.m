@@ -59,14 +59,15 @@ function [rotation, info] = rotationIcrfToBodyFixed(body, epoch, options)
 %   inclination of the body equator to the celestial equator is 90 - delta0,
 %   and W is measured from Q to the prime meridian along the body equator.
 %
-%   THE ROTATIONS ARE BUILT HERE AND NOT TAKEN FROM rotationX AND rotationZ,
-%   WHICH IS DELIBERATE AND NOT DUPLICATION. Those functions take their sense
-%   from attitudeConvention(), which a caller may set. The WGCCRE frame is
-%   defined by the report and cannot depend on a session preference: a body
-%   frame that silently transposed because somebody changed a global would be
-%   a wrong answer with no symptom. The matrices used here are frame
-%   (passive) rotations, fixed by this file, and the pole test below is what
-%   proves the composition rather than the comment.
+%   THE ROTATIONS ARE NOT TAKEN FROM rotationX AND rotationZ, WHICH IS
+%   DELIBERATE AND NOT DUPLICATION. Those functions take their sense from
+%   attitudeConvention(), which a caller may set for the session. The WGCCRE
+%   frame is defined by the report, so the body frame must not depend on that
+%   setting: a frame that silently transposed when a caller chose the other
+%   convention would be a wrong answer with no symptom. The matrices used
+%   here are frame (passive) rotations with the fixed SOFA sense, built by the
+%   package-private pageFrameRotation, and the pole test below is what proves
+%   the composition rather than the comment.
 %
 %   THE COMPOSITION IS ASSERTED BY A PROPERTY, NOT BY INSPECTION. Applying the
 %   result to the pole direction (alpha0, delta0) expressed in the ICRF must
@@ -152,36 +153,10 @@ function [rotation, info] = rotationIcrfToBodyFixed(body, epoch, options)
         return
     end
 
-    rotation = localRotationZ(primeMeridian);
-    rotation = pagemtimes(rotation, localRotationX(pi/2 - declination));
-    rotation = pagemtimes(rotation, localRotationZ(pi/2 + rightAscension));
+    % pageFrameRotation is private and has the fixed SOFA sense; see METHOD.
+    rotation = pageFrameRotation('z', primeMeridian);
+    rotation = pagemtimes(rotation, pageFrameRotation('x', pi/2 - declination));
+    rotation = pagemtimes(rotation, pageFrameRotation('z', pi/2 + rightAscension));
 
     info.composition = "Rz(W)*Rx(pi/2 - delta0)*Rz(pi/2 + alpha0)";
-end
-
-% =========================== local functions ===========================
-
-function rotation = localRotationZ(angle)
-%LOCALROTATIONZ Frame rotation about z, 3-by-3-by-N.
-%   FIXED SENSE, INDEPENDENT OF attitudeConvention(). See METHOD.
-
-    n = numel(angle);
-    cosine = reshape(cos(angle), 1, 1, n);
-    sine = reshape(sin(angle), 1, 1, n);
-    zero = zeros(1, 1, n);
-    one = ones(1, 1, n);
-
-    rotation = [cosine, sine, zero; -sine, cosine, zero; zero, zero, one];
-end
-
-function rotation = localRotationX(angle)
-%LOCALROTATIONX Frame rotation about x, 3-by-3-by-N.
-
-    n = numel(angle);
-    cosine = reshape(cos(angle), 1, 1, n);
-    sine = reshape(sin(angle), 1, 1, n);
-    zero = zeros(1, 1, n);
-    one = ones(1, 1, n);
-
-    rotation = [one, zero, zero; zero, cosine, sine; zero, -sine, cosine];
 end

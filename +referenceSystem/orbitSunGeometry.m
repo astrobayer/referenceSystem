@@ -255,7 +255,7 @@ function [beta, u, info] = orbitSunGeometry(r, v, epoch, options)
 
     % atan2 of the sine and the cosine keeps full relative accuracy at every
     % angle; asin of the dot product loses it near |beta| = 90 deg, where its
-    % derivative is unbounded (about 2e-8 rad there; N-026, fixed in 7.2.2).
+    % derivative is unbounded (about 2e-8 rad there; fixed in 7.2.2).
     sineOfBeta = vecnorm(cross(orbitNormal, sunDirection, 1), 2, 1);
     beta = atan2(sum(orbitNormal.*sunDirection, 1), sineOfBeta);
 

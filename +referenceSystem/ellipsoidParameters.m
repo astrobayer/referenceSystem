@@ -43,7 +43,7 @@ function ellipsoidInfo = ellipsoidParameters(name)
 %       n   = f/(2-f)
 %   The struct echoes the requested name as a string. Carrying it makes the
 %   ellipsoid self-describing, so a downstream function can verify rather than
-%   assume which ellipsoid a coordinate set belongs to (design principle 3).
+%   assume which ellipsoid a coordinate set belongs to.
 %   That the field is a string and not a char row vector is deliberate and is
 %   documented here because v1's refell returned char and callers indexed it.
 %
@@ -63,8 +63,9 @@ function ellipsoidInfo = ellipsoidParameters(name)
 %   other geodetic product uses.
 %
 %   WGS84 and GRS80 share a but not 1/f. Their semi-minor axes differ by
-%   1.05e-4 m, so at sub-millimetre precision the two are not interchangeable
-%   and the choice must be stated, never defaulted, by the caller.
+%   1.05e-4 m, so at sub-millimetre precision the two are not interchangeable.
+%   The coordinate functions default to GRS80 (see geodeticToCartesian for
+%   why); state the ellipsoid explicitly for sub-millimetre work.
 %
 % ERRORS
 %   MATLAB:validators:mustBeMember
@@ -116,9 +117,9 @@ end
 
 function ellipsoidInfo = localNamedEllipsoid(name)
 %LOCALNAMEDELLIPSOID Defining pair of one ellipsoid and everything derived from it.
-%   Held separately from the main function so that localBuildEllipsoidTable can reach
-%   it without calling the main function by name: inside a package file only
-%   file-local names and qualified names resolve (§C.5 rule 2).
+%   Held separately from the main function so that localBuildEllipsoidTable can
+%   reach it without calling the main function by name: inside a package file
+%   only file-local names and qualified names resolve.
 
     % An if-chain on strcmp rather than a switch: MATLAB Coder accepts a switch
     % expression only if it is numeric, char or an enumeration, and the whole
