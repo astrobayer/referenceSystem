@@ -240,6 +240,19 @@ classdef TestCoordinates < matlab.unittest.TestCase
                 'Zone', 61), 'referenceSystem:geodeticToUtm:zoneOutOfRange');
         end
 
+        function geodeticToUtm_contract_wrapsOnlyAnOutOfRangeLongitude(testCase)
+            % 8.0.1: a longitude in [-180, 180) is used as given (the old
+            % mod-based wrap rounded every one of them); one outside is
+            % wrapped onto the same interval, so 180 is still -180 and 190 is
+            % -170, in the same zone as before.
+            atWrap = referenceSystem.geodeticToUtm([10 180; 10 -180], ...
+                'AngleUnit', "deg");
+            testCase.verifyEqual(atWrap(1, :), atWrap(2, :));
+            beyond = referenceSystem.geodeticToUtm([10 190; 10 -170], ...
+                'AngleUnit', "deg");
+            testCase.verifyEqual(beyond(1, :), beyond(2, :), 'AbsTol', 1e-6);
+        end
+
         function utmToGeodetic_contract_requiresAValidHemisphere(testCase)
             testCase.verifyError(@() referenceSystem.utmToGeodetic( ...
                 TestCoordinates.StationUtm, 32, 0), ...
@@ -480,6 +493,24 @@ classdef TestCoordinates < matlab.unittest.TestCase
     end
 
     methods (Test, TestTags = {'precision'})
+
+        function enuToAzimuthElevation_precision_roundTripIsMachinePrecision(testCase)
+            % The ACCURACY figure of enuToAzimuthElevation: the local vector
+            % comes back to 1e-15 relative (8.2e-16 the largest found), at
+            % every elevation up to 0.1 deg from the poles and from 1 m to
+            % 40 000 km. Until 8.0.1 the help said 3.7e-10, a figure that
+            % belongs to cartesianToEnu in metres.
+            [azimuthDeg, elevationDeg, slantRange] = ndgrid(0:5:355, ...
+                linspace(-89.9, 89.9, 361), [1 1e3 1e6 4e7]);
+            aer = [deg2rad(azimuthDeg(:)), deg2rad(elevationDeg(:)), ...
+                slantRange(:)];
+            enu = referenceSystem.azimuthElevationToEnu(aer);
+            back = referenceSystem.azimuthElevationToEnu( ...
+                referenceSystem.enuToAzimuthElevation(enu));
+            relative = vecnorm(back - enu, 2, 2) ./ vecnorm(enu, 2, 2);
+            testCase.verifyLessThanOrEqual(max(relative), 2e-15, ...
+                sprintf('Round trip reached %.2e relative.', max(relative)));
+        end
 
         function cartesianToGeodetic_precision_roundTripOverTheGlobe(testCase)
             latitude = linspace(-90, 90, 181).';
@@ -1067,8 +1098,9 @@ classdef TestCoordinates < matlab.unittest.TestCase
 
             % 2e-8 degrees is 2.2e-03 m at this latitude and bounds the n^3
             % Krueger truncation of the inverse series, 7.1e-04 m worst case
-            % over the zone against an n^6 forward grid. It is a TRUNCATION bound, not a rounding one, and it must be
-            % re-derived rather than relaxed if the series order changes.
+            % over the zone against an n^6 forward grid. It is a TRUNCATION
+            % bound, not a rounding one, and it must be re-derived rather than
+            % relaxed if the series order changes.
             testCase.verifyEqual(geodetic(1:2), ...
                 TestCoordinates.StationGeodetic(1:2), 'AbsTol', 2e-8, ...
                 'The inverse projection does not return the published point.');

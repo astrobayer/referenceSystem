@@ -128,17 +128,8 @@ function [era, eraRate] = earthRotationAngle(epochUt1, options)
     end
     epochCount = numel(epochUt1.day);
 
-    try
-        era = mexGateway('era00', epochUt1.day, epochUt1.sec);
-    catch cause
-        if strcmp(cause.identifier, 'MATLAB:UndefinedFunction')
-            error('referenceSystem:earthRotationAngle:gatewayMissing', ...
-                ['The Earth rotation angle comes from SOFA through the MEX ', ...
-                'gateway, which is not built. Run referenceSystem.buildMex ', ...
-                'once.']);
-        end
-        rethrow(cause);
-    end
+    era = callGateway(@() mexGateway('era00', epochUt1.day, epochUt1.sec), ...
+        'earthRotationAngle', 'The Earth rotation angle comes from SOFA');
 
     % THE OPTION IS VALIDATED BEFORE THE NARGOUT GATE, NOT AFTER IT: a
     % function validates what it was handed, and what it was asked for decides

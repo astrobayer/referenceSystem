@@ -239,6 +239,8 @@ function eopAtEpoch = interpolateEop(eop, epoch, options)
 %   referenceSystem:interpolateEop:missingMeta
 %   referenceSystem:interpolateEop:sizeMismatch
 %   referenceSystem:interpolateEop:stencilEpochMismatch
+%   referenceSystem:interpolateEop:noSigma   Sigma=true, and the eop struct has
+%                                            no .sigma with all six channels.
 %       StencilEpoch is not UTC or does not hold one entry per epoch.
 %
 % WARNINGS
@@ -298,6 +300,15 @@ function eopAtEpoch = interpolateEop(eop, epoch, options)
             ['The eop struct has no meta substruct. Metadata travels with ', ...
             'the data in this toolbox: cipModel reaches cipCoordinates ', ...
             'through it. Build the series with readEop.']);
+    end
+    sigmaNames = ["xp", "yp", "dut1", "lod", "dX", "dY"];
+    if options.Sigma && (~isfield(eop, 'sigma') || ...
+            ~all(isfield(eop.sigma, sigmaNames)))
+        error('referenceSystem:interpolateEop:noSigma', ...
+            ['Sigma=true asks for formal errors, and this eop struct has ', ...
+            'no .sigma with the fields %s. readEop returns them; a series ', ...
+            'built by hand needs them, or call without Sigma.'], ...
+            join(sigmaNames, ", "));
     end
 
     epoch = referenceSystem.normalizeEpoch(epoch);

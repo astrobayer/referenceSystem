@@ -352,6 +352,21 @@ classdef TestEop < matlab.unittest.TestCase
                 'referenceSystem:interpolateEop:tooFewUsableRows');
         end
 
+        function interpolateEop_contract_sigmaNeedsTheSigmaOfTheSeries(testCase)
+            % 8.0.1: Sigma=true on a series without .sigma was a raw
+            % "Unrecognized field name" deep in the function; it is now
+            % refused by name before anything is computed.
+            eop = referenceSystem.readEop(testCase.fixture('eop20c04.txt'));
+            stripped = rmfield(eop, 'sigma');
+            utc = referenceSystem.daySecondToEpoch([57700 3600], "UTC");
+
+            testCase.verifyError(@() referenceSystem.interpolateEop( ...
+                stripped, utc, 'Sigma', true), ...
+                'referenceSystem:interpolateEop:noSigma');
+            withoutSigma = referenceSystem.interpolateEop(stripped, utc);
+            testCase.verifyFalse(isfield(withoutSigma, 'sigma'));
+        end
+
         function interpolateEop_contract_sigmaIsOptional(testCase)
             eop = referenceSystem.readEop(testCase.fixture('eop20c04.txt'));
             utc = referenceSystem.daySecondToEpoch([57700 3600], "UTC");

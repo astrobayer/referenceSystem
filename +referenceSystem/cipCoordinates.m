@@ -177,18 +177,8 @@ function [X, Y, s] = cipCoordinates(epoch, options)
 
     [deltaX, deltaY, cipModel] = localOffsets(options, epochCount);
 
-    try
-        [X, Y, s] = mexGateway('cip', epoch.day, epoch.sec, cipModel, ...
-            deltaX, deltaY);
-    catch cause
-        if strcmp(cause.identifier, 'MATLAB:UndefinedFunction')
-            error('referenceSystem:cipCoordinates:gatewayMissing', ...
-                ['The CIP series is evaluated in C through the MEX ', ...
-                'gateway, which is not built. Run referenceSystem.buildMex ', ...
-                'once.']);
-        end
-        rethrow(cause);
-    end
+    [X, Y, s] = callGateway(@() mexGateway('cip', epoch.day, epoch.sec, cipModel, ...
+        deltaX, deltaY), 'cipCoordinates', 'The CIP series is evaluated in C');
 end
 
 % -------------------------------------------------------------------------

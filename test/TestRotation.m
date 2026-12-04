@@ -1988,6 +1988,31 @@ classdef TestRotation < matlab.unittest.TestCase
 
     methods (Test, TestTags = {'contract'})
 
+        function evaluateInterpolant_contract_gatewayMissingNamesBuildMex(testCase)
+            % Without the MEX gateway the call is refused by name. The gateway
+            % cannot be unloaded safely inside a running suite, so the test
+            % runs a copy of evaluateInterpolant.m from a scratch package with
+            % no private folder, placed first on the path: there mexGateway
+            % does not resolve, exactly as on an installation never built.
+            scratch = testCase.applyFixture( ...
+                matlab.unittest.fixtures.TemporaryFolderFixture).Folder;
+            packageCopy = fullfile(scratch, '+referenceSystem');
+            mkdir(packageCopy);
+            source = which('referenceSystem.evaluateInterpolant');
+            copyfile(source, packageCopy);
+            testCase.applyFixture(matlab.unittest.fixtures.PathFixture( ...
+                scratch, 'Position', 'begin'));
+            testCase.assertNotEqual( ...
+                string(which('referenceSystem.evaluateInterpolant')), ...
+                string(source), 'The scratch copy does not shadow the package.');
+
+            interpolant = struct('coefficient', zeros(9, 6), ...
+                'panelStartMjd', 57754, 'panelSpan', 1);
+            testCase.verifyError(@() referenceSystem.evaluateInterpolant( ...
+                interpolant, 57754.5, 1), ...
+                'referenceSystem:evaluateInterpolant:gatewayMissing');
+        end
+
         function evaluateInterpolant_contract_refusesWhatItCannotEvaluate(testCase)
             % The panel is NAMED by the caller rather than searched for, so
             % both ways of naming it wrongly have to be refused: an index past

@@ -130,15 +130,7 @@ function gst = greenwichSiderealTime(epochUt1, epochTt, options)
             numel(epochUt1.day), numel(epochTt.day));
     end
 
-    try
-        gst = mexGateway('gst', epochUt1.day, epochUt1.sec, ...
-            epochTt.day, epochTt.sec, double(options.Type == "apparent"));
-    catch cause
-        if strcmp(cause.identifier, 'MATLAB:UndefinedFunction')
-            error('referenceSystem:greenwichSiderealTime:gatewayMissing', ...
-                ['Sidereal time comes from SOFA through the MEX gateway, ', ...
-                'which is not built. Run referenceSystem.buildMex once.']);
-        end
-        rethrow(cause);
-    end
+    gst = callGateway(@() mexGateway('gst', epochUt1.day, epochUt1.sec, ...
+        epochTt.day, epochTt.sec, double(options.Type == "apparent")), ...
+        'greenwichSiderealTime', 'Sidereal time comes from SOFA');
 end
