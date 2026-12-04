@@ -20,7 +20,8 @@ function [eastingNorthing, zone, hemisphere, latitudeBand] = ...
 %                                              ROW. A third column is accepted
 %                                              and ignored: UTM is a projection
 %                                              of the ellipsoid surface and does
-%                                              not carry height.
+%                                              not carry height. [] means no
+%                                              points.
 %
 % OPTIONAL NAME-VALUE ARGUMENTS
 %   Name            Size          Type            Default   Description
@@ -99,13 +100,13 @@ function [eastingNorthing, zone, hemisphere, latitudeBand] = ...
 %   THE ROUND TRIP THROUGH utmToGeodetic DOES NOT CLOSE AT MACHINE PRECISION.
 %   Measured: 6.0e-04 m of ground distance at the station above, 3.0e-04 m at
 %   Sydney, and 7.4e-04 m worst case over -79.5 to 83.5 degrees, peaking near
-%   +-55. The forward alpha
-%   series and the inverse beta series are inverse to O(n^3) only; they are two
-%   independently truncated series and not exact inverses of one another, so
-%   their errors add rather than cancel. The residual decomposes as 6.2e-05 m
-%   from this function and 7.1e-04 m from the inverse, which means the inverse
-%   conformal-latitude series is the dominant term in the pair and is where an
-%   extra order would pay if one is ever wanted.
+%   +-55. The forward alpha series and the inverse beta series are inverse to
+%   O(n^3) only; they are two independently truncated series and not exact
+%   inverses of one another, so their errors add rather than cancel. The
+%   residual decomposes as 6.2e-05 m from this function and 7.1e-04 m from the
+%   inverse, which means the inverse conformal-latitude series is the dominant
+%   term in the pair and is where an extra order would pay if one is ever
+%   wanted.
 %
 %   UTM is defined for latitudes -80 to 84 degrees. Outside that the projection
 %   is still computed and grows rapidly distorted; the latitude band is returned
@@ -119,8 +120,13 @@ function [eastingNorthing, zone, hemisphere, latitudeBand] = ...
 %   referenceSystem:geodeticToUtm:zoneOutOfRange
 %   referenceSystem:geodeticToUtm:zoneCountMismatch
 %   referenceSystem:geodeticToUtm:invalidEllipsoid
-%       The Ellipsoid struct lacks a, e2 or n, or the value is neither a name
-%       nor a struct.
+%       Raised by the shared ellipsoid check: the Ellipsoid struct lacks a
+%       field this function reads (a, e2, n), a shape field is not a finite
+%       real scalar in range (a, b > 0; f, e2, n in [0, 1); ep2 >= 0), or
+%       the value is neither a name nor a struct.
+%   MATLAB:validators:mustBeMember
+%       Raised on this function's behalf by ellipsoidParameters for an
+%       ellipsoid name it does not support.
 %
 % REFERENCES
 %   L. Krueger (1912), Konforme Abbildung des Erdellipsoids in der Ebene,
@@ -140,9 +146,9 @@ function [eastingNorthing, zone, hemisphere, latitudeBand] = ...
 % See also UTMTOGEODETIC, GEODETICTOCARTESIAN, ELLIPSOIDPARAMETERS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
-% Created: 2026-07-26 07:00 (CEST, UTC+02:00) - session S4, prompt P13
+% Created: 2026-07-26 07:00 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
 %#codegen
@@ -157,11 +163,8 @@ function [eastingNorthing, zone, hemisphere, latitudeBand] = ...
             options.ZoneException, ["none", "norway"])} = "none"
     end
 
-    if ~ismatrix(geodetic) || (size(geodetic, 2) ~= 2 && size(geodetic, 2) ~= 3)
-        error('referenceSystem:geodeticToUtm:wrongPointSize', ...
-            ['geodetic must be Nx2 or Nx3, one point per row as [lat lon] ', ...
-            'or [lat lon h]; it is %s.'], mat2str(size(geodetic)));
-    end
+    geodetic = checkPointArray(geodetic, [2 3], 'geodetic', ...
+        'one point per row as [lat lon] or [lat lon h]', 'geodeticToUtm');
 
     ellipsoid = resolveEllipsoid(options.Ellipsoid, {'a', 'e2', 'n'}, ...
         "geodeticToUtm");
@@ -172,12 +175,7 @@ function [eastingNorthing, zone, hemisphere, latitudeBand] = ...
         latitude = deg2rad(latitude);
         longitude = deg2rad(longitude);
     end
-    if any(abs(latitude) > pi/2 + 1e-12)
-        bad = find(abs(latitude) > pi/2 + 1e-12, 1);
-        error('referenceSystem:geodeticToUtm:latitudeOutOfRange', ...
-            'Latitude of point %d is %.6g rad, outside [-pi/2, pi/2].', ...
-            bad, latitude(bad));
-    end
+    checkLatitude(latitude, 'geodeticToUtm', 'point');
     longitude = mod(longitude + pi, 2*pi) - pi;
     nPoint = numel(latitude);
 

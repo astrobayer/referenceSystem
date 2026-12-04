@@ -49,12 +49,13 @@ function file = writeInterpolant(interpolant, file)
 %   referenceSystem:writeInterpolant:cannotOpen
 %
 % REFERENCES
-%   mex/rsApi.h for the same layout on the C side; handover D82.
+%   mex/rsApi.h for the same layout on the C side.
 %
 % EXAMPLE
 %   file = fullfile(fileparts(which("setupReferenceSystem")), "data", "eopc04.1962-now");
 %   eop = referenceSystem.readEop(file);
-%   % This series begins in 1962, so interpolateEop warns preUtcRowsIgnored.
+%   % Expected warning interpolateEop:preUtcRowsIgnored: this bundled series
+%   % begins in 1962, and rows before 1972 are not UTC and are skipped.
 %   span = referenceSystem.daySecondToEpoch([57754 0; 57757 0], "UTC");
 %   ip = referenceSystem.earthOrientationInterpolant(span, 'Eop', eop);
 %   written = referenceSystem.writeInterpolant(ip, fullfile(tempdir, "arc.eopi"));
@@ -65,7 +66,7 @@ function file = writeInterpolant(interpolant, file)
 % See also EARTHORIENTATIONINTERPOLANT, READINTERPOLANT, EVALUATEINTERPOLANT.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-27 21:10 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -78,6 +79,12 @@ function file = writeInterpolant(interpolant, file)
     required = ["panelStartMjd", "panelSpan", "degree", "quantity", ...
         "coefficient", "taiMinusUtc", "meta"];
     missing = required(~isfield(interpolant, required));
+    if isempty(missing)
+        % The meta keys the header needs are checked BEFORE the file is
+        % opened, so a bad struct never leaves a truncated file behind.
+        metaRequired = ["cipModel", "tidalCorrections"];
+        missing = "meta." + metaRequired(~isfield(interpolant.meta, metaRequired));
+    end
     if ~isempty(missing)
         error('referenceSystem:writeInterpolant:badInterpolant', ...
             'The interpolant is missing %s.', strjoin(missing, ", "));
@@ -91,8 +98,8 @@ function file = writeInterpolant(interpolant, file)
     cleanup = onCleanup(@() fclose(fileId));
 
     panelCount = numel(interpolant.panelStartMjd);
-    % FORMAT 2. Introduced at P19c for a seventh channel, lod, which
-    % earthOrientationInterpolant no longer fits (rev. 1.239); the header
+    % FORMAT 2. Introduced for a seventh channel, lod, which
+    % earthOrientationInterpolant no longer fits; the header
     % stays 2 and the channel count is whatever the quantity line lists. BOTH
     % readers accept 1 and 2: the committed arc.eopi fixture is format 1 and
     % is the end-to-end evidence that the C side reads what MATLAB wrote.

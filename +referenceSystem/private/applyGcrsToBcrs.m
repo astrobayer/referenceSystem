@@ -3,9 +3,8 @@ function [position, velocity] = applyGcrsToBcrs(ingredient, position, velocity)
 %
 %   [position, velocity] = applyGcrsToBcrs(ingredient, position, velocity)
 %
-%   PACKAGE-PRIVATE, AND A FILE RATHER THAN A LOCAL FUNCTION, because both
-%   gcrsToBcrs and bcrsToGcrs call it: a local function is visible only inside
-%   the file that holds it, and a private file is shared across the package.
+%   PACKAGE-PRIVATE. Its one caller is gcrsToBcrs; it is a file beside
+%   applyBcrsToGcrs, the map it inverts, so that the two are read together.
 %
 % INPUT ARGUMENTS
 %   Name         Size   Type      Units  Description
@@ -13,13 +12,14 @@ function [position, velocity] = applyGcrsToBcrs(ingredient, position, velocity)
 %   ingredient   1x1    struct    -      From bcrsTransform: earthVelocity,
 %                                        earthAcceleration, externalPotential,
 %                                        cSquared, scaleTerm.
-%   position     3xN    double    m      Geocentric separation vector.
+%   position     3xN    double    m      Geocentric separation vector in
+%                                        GCRS coordinates.
 %   velocity     3xN    double    m/s    Its derivative, or [] for none.
 %
 % OUTPUT ARGUMENTS
 %   Name       Size   Type     Units  Description
 %   ----       ----   ----     -----  -----------
-%   position   3xN    double   m      The vector in the other frame.
+%   position   3xN    double   m      The vector in BCRS coordinates.
 %   velocity   3xN    double   m/s    Its derivative, or [] if none was given.
 %
 % METHOD
@@ -47,11 +47,16 @@ function [position, velocity] = applyGcrsToBcrs(ingredient, position, velocity)
 % See also BCRSTRANSFORM, GCRSTOBCRS, BCRSTOGCRS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-08-02 09:20 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
+    % FIXED-POINT ITERATION ON THE FORWARD MAP. Each pass corrects the
+    % estimate by the residual of applyBcrsToGcrs. The map differs from the
+    % identity by about 1.5e-8 of r, so each pass shrinks the error by that
+    % factor: after two the remainder is below roundoff, and a third would
+    % change nothing.
     target = position;
     targetVelocity = velocity;
     for iteration = 1:2

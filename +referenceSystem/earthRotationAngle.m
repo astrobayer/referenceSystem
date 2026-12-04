@@ -49,7 +49,7 @@ function [era, eraRate] = earthRotationAngle(epochUt1, options)
 %   which is 10.3 micrometres per second of co-rotation velocity at a low Earth
 %   orbit radius of 7000 km. That is the same order as the LOD correction this
 %   function offers and two hundred times the polar-motion rate term, so using
-%   the wrong one is not a rounding question (decision D63).
+%   the wrong one is not a rounding question.
 %
 %   The rate is therefore not a literal here. It is measured once per session
 %   from iauEra00 itself, by differencing the angle over a 1000 s interval of
@@ -108,7 +108,7 @@ function [era, eraRate] = earthRotationAngle(epochUt1, options)
 % See also GREENWICHSIDEREALTIME, ROTATIONITRSTOGCRS, INTERPOLATEEOP.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-25 21:55 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -142,7 +142,7 @@ function [era, eraRate] = earthRotationAngle(epochUt1, options)
 
     % THE OPTION IS VALIDATED BEFORE THE NARGOUT GATE, NOT AFTER IT: a
     % function validates what it was handed, and what it was asked for decides
-    % only what it computes (P17).
+    % only what it computes.
     lod = options.Lod;
     if isscalar(lod)
         lod = repmat(lod, epochCount, 1);

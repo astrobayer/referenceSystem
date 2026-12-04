@@ -34,6 +34,17 @@ function value = evaluateInterpolant(interpolant, mjd, panelIndex)
 %   because in an integrator hot loop the panel changes once per day and
 %   searching for it at every step would cost more than the evaluation.
 %
+%   THE TIME IS A DECIMAL UTC MJD, NOT AN EPOCH STRUCT, DELIBERATELY. This is
+%   the MATLAB twin of the public C API (mex/rsApi.h), which takes a decimal
+%   MJD, and it sits in an integrator's hot loop where building an epoch
+%   struct per call would cost more than the Clenshaw sum. The price is
+%   resolution: a double near MJD 60000 resolves about 7e-12 d, roughly
+%   0.6 microseconds. The fitted channels move by a negligible amount in that
+%   time, but a caller forming the Earth rotation angle from the same decimal
+%   MJD carries up to about 5e-11 rad (10 uas) from it. A sample inside a
+%   leap second (23:59:60) has no decimal MJD of its own; rotationItrsToGcrs,
+%   which takes an epoch struct, refuses it there by name.
+%
 % ACCURACY
 %   Exact to roundoff against the coefficients it is given. The accuracy of
 %   those coefficients against the direct chain is earthOrientationInterpolant's
@@ -41,16 +52,19 @@ function value = evaluateInterpolant(interpolant, mjd, panelIndex)
 %
 % ERRORS
 %   referenceSystem:evaluateInterpolant:badPanel
-%   referenceSystem:mex:outOfPanel   An mjd outside [panelStartMjd(k),
-%       panelStartMjd(k) + panelSpan]; the message names the panel's range.
+%   referenceSystem:evaluateInterpolant:outOfPanel   An mjd outside
+%       [panelStartMjd(k), panelStartMjd(k) + panelSpan]; the message names
+%       the panel's range.
+%   referenceSystem:evaluateInterpolant:gatewayMissing
 %
 % REFERENCES
-%   Handover sections B.9.1 and B.9.2, decision D82.
+%   mex/rsApi.h and mex/rsCheb.h for the same evaluation on the C side.
 %
 % EXAMPLE
 %   file = fullfile(fileparts(which("setupReferenceSystem")), "data", "eopc04.1962-now");
 %   eop = referenceSystem.readEop(file);
-%   % This series begins in 1962, so interpolateEop warns preUtcRowsIgnored.
+%   % Expected warning interpolateEop:preUtcRowsIgnored: this bundled series
+%   % begins in 1962, and rows before 1972 are not UTC and are skipped.
 %   span = referenceSystem.daySecondToEpoch([57754 0; 57755 0], "UTC");
 %   ip = referenceSystem.earthOrientationInterpolant(span, 'Eop', eop);
 %   value = referenceSystem.evaluateInterpolant(ip, 57754.5, 1);
@@ -61,7 +75,7 @@ function value = evaluateInterpolant(interpolant, mjd, panelIndex)
 % See also EARTHORIENTATIONINTERPOLANT, ROTATIONITRSTOGCRS, READINTERPOLANT.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-27 10:40 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -84,11 +98,16 @@ function value = evaluateInterpolant(interpolant, mjd, panelIndex)
         value = mexGateway('chebeval', interpolant.coefficient(:, :, panelIndex), ...
             interpolant.panelStartMjd(panelIndex), interpolant.panelSpan, mjd);
     catch cause
+        if strcmp(cause.identifier, 'MATLAB:UndefinedFunction')
+            error('referenceSystem:evaluateInterpolant:gatewayMissing', ...
+                ['The panels are evaluated in C through the MEX gateway, ', ...
+                'which is not built. Run referenceSystem.buildMex once.']);
+        end
         if strcmp(cause.identifier, 'referenceSystem:mex:outOfPanel')
             % The gateway knows only that some epoch missed its panel; the
-            % range and the remedy are added here, under the same identifier.
+            % range and the remedy are added here, under this function's name.
             panelStart = interpolant.panelStartMjd(panelIndex);
-            error('referenceSystem:mex:outOfPanel', ...
+            error('referenceSystem:evaluateInterpolant:outOfPanel', ...
                 ['The epochs span MJD %.6f to %.6f and panel %d covers MJD ', ...
                 '%.6f to %.6f. Chebyshev panels diverge outside their ', ...
                 'interval, so this is refused. Name the panel of each epoch, ', ...

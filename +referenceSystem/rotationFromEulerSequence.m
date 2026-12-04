@@ -105,9 +105,9 @@ function [R, convention] = rotationFromEulerSequence(angles, options)
 % See also EULERSEQUENCEFROMROTATION, ROTATIONFROMROLLPITCHYAW, ATTITUDECONVENTION.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
-% Created: 2026-07-26 02:20 (CEST, UTC+02:00) - session S4, prompt P25
+% Created: 2026-07-26 02:20 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
 %#codegen
@@ -154,7 +154,7 @@ end
 
 % -------------------------------------------------------------------------
 
-function A = elementary(axis, angle)
+function A = elementary(axisLetter, rotationAngle)
 %ELEMENTARY One elementary frame rotation, dispatched on the axis letter.
 %   Held local rather than calling the sibling rotationX/Y/Z. Passing the
 %   caller's convention to the siblings would apply the sense to each factor,
@@ -165,18 +165,18 @@ function A = elementary(axis, angle)
 %   validations per call. The arithmetic is identical to the siblings and the
 %   agreement is a reference test.
 
-    nAngle = numel(angle);
-    cosAngle = reshape(cos(angle), 1, 1, nAngle);
-    sinAngle = reshape(sin(angle), 1, 1, nAngle);
+    nAngle = numel(rotationAngle);
+    cosAngle = reshape(cos(rotationAngle), 1, 1, nAngle);
+    sinAngle = reshape(sin(rotationAngle), 1, 1, nAngle);
     A = zeros(3, 3, nAngle);
 
-    if axis == 'X'
+    if axisLetter == 'X'
         A(1, 1, :) = 1;
         A(2, 2, :) = cosAngle;
         A(2, 3, :) = sinAngle;
         A(3, 2, :) = -sinAngle;
         A(3, 3, :) = cosAngle;
-    elseif axis == 'Y'
+    elseif axisLetter == 'Y'
         A(1, 1, :) = cosAngle;
         A(1, 3, :) = -sinAngle;
         A(2, 2, :) = 1;

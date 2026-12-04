@@ -1,8 +1,8 @@
-function [startQuaternion, step, sampleTime] = prepareAttitudePropagation( ...
+function [startQuaternion, stepSeconds, sampleTime] = prepareAttitudePropagation( ...
         initialQuaternion, epoch, firstEpoch, convention, functionName)
 %PREPAREATTITUDEPROPAGATION Step lengths and start attitude of a propagation.
 %
-%   [startQuaternion, step, sampleTime] = prepareAttitudePropagation(
+%   [startQuaternion, stepSeconds, sampleTime] = prepareAttitudePropagation(
 %   initialQuaternion, epoch, firstEpoch, convention, functionName)
 %
 %   PACKAGE-PRIVATE. The common prologue of integrateAttitude and
@@ -18,17 +18,18 @@ function [startQuaternion, step, sampleTime] = prepareAttitudePropagation( ...
 %                                              ordered by the convention.
 %   epoch               1x1    struct   -      Epoch struct, N entries.
 %   firstEpoch          1x1    struct   -      The first entry of epoch,
-%                                              normalised.
+%                                              normalised (firstEntryOfEpoch).
 %   convention          1x1    struct   -      Validated caller convention;
 %                                              .quaternionOrder is read.
 %   functionName        1x1    string   -      Public caller, for the identifier.
 %
 % OUTPUT ARGUMENTS
-%   Name              Size   Type     Units  Description
-%   ----              ----   ----     -----  -----------
-%   startQuaternion   4x1    double   -      Unit, scalar first.
-%   step              1x(N-1) double  s      Interval lengths, all positive.
-%   sampleTime        1xN    double   s      Seconds after the first epoch.
+%   Name              Size      Type     Units  Description
+%   ----              ----      ----     -----  -----------
+%   startQuaternion   4x1       double   -      Unit, scalar first, q0 >= 0
+%                                               (normalizeQuaternion's sign).
+%   stepSeconds       1x(N-1)   double   s      Interval lengths, all positive.
+%   sampleTime        1xN       double   s      Seconds after the first epoch.
 %
 % METHOD
 %   The intervals come from secondsBetween, so a series in a leap-bearing
@@ -54,16 +55,16 @@ function [startQuaternion, step, sampleTime] = prepareAttitudePropagation( ...
 % See also INTEGRATEATTITUDE, INTEGRATEATTITUDEINCREMENTS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-12-03 12:00 (CET, UTC+01:00)
 % -------------------------------------------------------------------------
 
     sampleTime = reshape(referenceSystem.secondsBetween(firstEpoch, epoch), 1, []);
 
-    step = diff(sampleTime);
-    if any(step <= 0)
-        bad = find(step <= 0, 1);
+    stepSeconds = diff(sampleTime);
+    if any(stepSeconds <= 0)
+        bad = find(stepSeconds <= 0, 1);
         error(sprintf('referenceSystem:%s:epochsNotIncreasing', functionName), ...
             ['Sample epochs must be strictly increasing; sample %d is ', ...
             '%.9f s and sample %d is %.9f s after the first.'], bad, ...

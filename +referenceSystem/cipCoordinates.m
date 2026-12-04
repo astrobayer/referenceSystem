@@ -2,15 +2,16 @@ function [X, Y, s] = cipCoordinates(epoch, options)
 %CIPCOORDINATES CIP coordinates and CIO locator, IAU 2006/2000A.
 %
 %   [X, Y, s] = cipCoordinates(epoch)
-%   [X, Y, s] = cipCoordinates(epoch, 'Eop', eopAtEpoch)
+%   [X, Y, s] = cipCoordinates(epoch, 'EopAtEpoch', eopAtEpoch)
 %   [X, Y, s] = cipCoordinates(epoch, 'DX', dX, 'DY', dY, ...
 %                              'CipModel', "IAU2006/2000A")
 %
 %   Returns the coordinates X and Y of the Celestial Intermediate Pole in the
-%   GCRS and the CIO locator s, evaluated directly from the IAU 2006/2000A
-%   precession-nutation model and optionally corrected by the observed
-%   celestial pole offsets. The offsets are added in the frame they are
-%   referred to, which is the whole point of this function; see METHOD.
+%   GCRS (the celestial frame commonly called ECI) and the CIO locator s,
+%   evaluated directly from the IAU 2006/2000A precession-nutation model and
+%   optionally corrected by the observed celestial pole offsets. The offsets
+%   are added in the frame they are referred to, which is the whole point of
+%   this function; see METHOD.
 %
 % INPUT ARGUMENTS
 %   Name    Size   Type     Units  Description
@@ -20,14 +21,18 @@ function [X, Y, s] = cipCoordinates(epoch, options)
 % OPTIONAL NAME-VALUE ARGUMENTS
 %   Name          Size        Type            Default  Description
 %   ----          ----        ----            -------  -----------
-%   Eop           1x1         struct          none     Output of
-%                                                      interpolateEop at these
-%                                                      epochs. Supplies dX, dY
-%                                                      and meta.cipModel in one
+%   EopAtEpoch    1x1         struct          none     Output of
+%                                                      interpolateEop AT THESE
+%                                                      EPOCHS, not the readEop
+%                                                      series the rotation
+%                                                      functions take as Eop.
+%                                                      Supplies dX, dY and
+%                                                      meta.cipModel in one
 %                                                      argument.
 %   DX            1x1 | Nx1   double          0        Observed dX in radians,
 %                                                      the quantity eop.dX,
-%                                                      when Eop is not given.
+%                                                      when EopAtEpoch is not
+%                                                      given.
 %   DY            1x1 | Nx1   double          0        Observed dY in radians,
 %                                                      the quantity eop.dY.
 %   CipModel      1x1         string          "auto"   Precession-nutation
@@ -35,8 +40,9 @@ function [X, Y, s] = cipCoordinates(epoch, options)
 %                                                      and dY refer to, either
 %                                                      "IAU2006/2000A" or
 %                                                      "IAU2000A". "auto"
-%                                                      takes Eop.meta.cipModel;
-%                                                      with no Eop it is
+%                                                      takes
+%                                                      EopAtEpoch.meta.cipModel;
+%                                                      with no EopAtEpoch it is
 %                                                      allowed only while both
 %                                                      offsets are zero, where
 %                                                      IAU 2006/2000A is
@@ -54,19 +60,19 @@ function [X, Y, s] = cipCoordinates(epoch, options)
 %                                 direction is unchanged by precession-nutation.
 %
 % METHOD
-%   FINDING C-2, WHICH IS WHY THIS FUNCTION EXISTS SEPARATELY. The observed
-%   celestial pole offsets dX and dY are corrections to a model, and they are
-%   meaningless without knowing which model. v1 assumed IAU 2000A always, and
+%   WHY THIS FUNCTION EXISTS SEPARATELY. The observed celestial pole offsets
+%   dX and dY are corrections to a model, and they are meaningless without
+%   knowing which model. The first release assumed IAU 2000A always, and
 %   therefore added the model bias (X00 - X06) at every epoch:
 %
-%       v1:    X = X06 + (X00 - X06) + dX      unconditionally
+%       first release:  X = X06 + (X00 - X06) + dX      unconditionally
 %
 %   For a series whose offsets are already referred to IAU 2006/2000A that
 %   injects the bias as a spurious offset. Measured with the bundled SOFA
 %   release, (X00 - X06, Y00 - Y06) is (2.5, 39.1) microarcseconds at 2007 and
 %   (121.3, 134.7) at 2025, growing secularly. At 2025 that is 4.2 mm at the
 %   Earth's surface, which is exactly the level GRACE-like processing cares
-%   about. v1 also paid for a second full nutation series to compute it.
+%   about. That release also paid for a second full nutation series to compute it.
 %
 %   Here the frame of the offsets is a property of the data:
 %
@@ -81,7 +87,7 @@ function [X, Y, s] = cipCoordinates(epoch, options)
 %   check downstream can catch.
 %
 %   The decision itself lives in C, in rsCipAt of mex/rsCore.c, and is reached
-%   from here and from rotationItrsToGcrs alike (decision D61). Putting it in
+%   from here and from rotationItrsToGcrs alike. Putting it in
 %   MATLAB would have meant either two implementations of one fix or six MEX
 %   round trips per single-epoch rotation.
 %
@@ -140,20 +146,21 @@ function [X, Y, s] = cipCoordinates(epoch, options)
 %   assert(abs(X - 0.0007122638811749682) < 1e-15);
 %
 % KEYWORDS
-%   CIP, CIO, celestial intermediate pole, precession, nutation, dX, dY, SOFA
+%   CIP, CIO, celestial intermediate pole, precession, nutation, dX, dY, SOFA,
+%   GCRS, ECI
 %
 % See also ROTATIONGCRSTOCIRS, ROTATIONITRSTOGCRS, INTERPOLATEEOP, READEOP,
 %   EVALUATEINTERPOLANT.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-25 21:40 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
     arguments
         epoch (1,1) struct
-        options.Eop struct = struct([])
+        options.EopAtEpoch struct = struct([])
         options.DX (:,1) double = 0
         options.DY (:,1) double = 0
         options.CipModel (1,1) string = "auto"
@@ -190,25 +197,25 @@ function [deltaX, deltaY, cipModel] = localOffsets(options, epochCount)
 %LOCALOFFSETS Resolve the pole offsets and the frame they are referred to.
 %
 %   Local to this file: a package function's local functions see only their own
-%   file, so nothing here calls a sibling (handover section C.5 rule 2).
+%   file, so nothing here calls a sibling.
 
-    hasEop = ~isempty(options.Eop);
+    hasEop = ~isempty(options.EopAtEpoch);
     hasExplicit = any(options.DX ~= 0) || any(options.DY ~= 0);
 
     if hasEop && hasExplicit
         error('referenceSystem:cipCoordinates:conflictingOffsets', ...
-            ['Both an Eop struct and explicit DX or DY were given. ', ...
+            ['Both an EopAtEpoch struct and explicit DX or DY were given. ', ...
             'Supply one or the other, so that there is no question which ', ...
             'set of offsets reached the model.']);
     end
 
     modelName = options.CipModel;
     if hasEop
-        deltaX = options.Eop.dX;
-        deltaY = options.Eop.dY;
-        if modelName == "auto" && isfield(options.Eop, 'meta') && ...
-                isfield(options.Eop.meta, 'cipModel')
-            modelName = string(options.Eop.meta.cipModel);
+        deltaX = options.EopAtEpoch.dX;
+        deltaY = options.EopAtEpoch.dY;
+        if modelName == "auto" && isfield(options.EopAtEpoch, 'meta') && ...
+                isfield(options.EopAtEpoch.meta, 'cipModel')
+            modelName = string(options.EopAtEpoch.meta.cipModel);
         end
     else
         deltaX = options.DX;
@@ -222,9 +229,9 @@ function [deltaX, deltaY, cipModel] = localOffsets(options, epochCount)
         if modelName == "auto"
             error('referenceSystem:cipCoordinates:cipModelRequired', ...
                 ['Pole offsets were supplied but the model they are ', ...
-                'referred to is unknown. Set CipModel, or pass an Eop ', ...
-                'struct whose meta.cipModel carries it. Guessing is what ', ...
-                'finding C-2 was: the wrong choice shifts the pole by about ', ...
+                'referred to is unknown. Set CipModel, or pass an ', ...
+                'EopAtEpoch struct whose meta.cipModel carries it. It is not ', ...
+                'guessed: the wrong choice shifts the pole by about ', ...
                 '135 microarcseconds at 2025, which is 4 mm at the surface ', ...
                 'and produces a rotation that looks entirely healthy.']);
         end
@@ -242,7 +249,8 @@ function [deltaX, deltaY, cipModel] = localOffsets(options, epochCount)
         otherwise
             error('referenceSystem:cipCoordinates:unknownCipModel', ...
                 ['CipModel is "%s"; it must be "IAU2006/2000A" or ', ...
-                '"IAU2000A", or "auto" to take it from the Eop struct. These ', ...
+                '"IAU2000A", or "auto" to take it from the EopAtEpoch struct. ', ...
+                'These ', ...
                 'are the two frames an IERS series publishes its celestial ', ...
                 'pole offsets in.'], modelName);
     end

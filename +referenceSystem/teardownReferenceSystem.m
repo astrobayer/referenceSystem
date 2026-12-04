@@ -1,13 +1,17 @@
 function status = teardownReferenceSystem(options)
 %TEARDOWNREFERENCESYSTEM Release the toolbox so its folder can be deleted.
 %
-%   status = teardownReferenceSystem() unloads the MEX gateway, closes any file
-%   the toolbox left open, leaves the folder if it is the current one, and
-%   removes the toolbox root from the search path. It then MEASURES whether the
-%   folder is still held and reports what is holding it.
+%   status = teardownReferenceSystem() reports - and does not close - any file
+%   open inside the toolbox tree, leaves the folder if it is the current one,
+%   unloads the MEX gateway and removes the toolbox root from the search path.
+%   It then MEASURES whether the folder is still held and reports what is
+%   holding it.
 %
 %   status = teardownReferenceSystem('Save', true) also calls savepath, so the
-%   removal survives the MATLAB session.
+%   removal survives the MATLAB session. setupReferenceSystem saves the path
+%   by default and this function does not: after a default setup, pass
+%   Save=true here to make the removal permanent, or the root is back on the
+%   path at the next start of MATLAB.
 %
 % INPUT ARGUMENTS
 %   This function takes no positional arguments. It acts on the toolbox it is
@@ -17,7 +21,9 @@ function status = teardownReferenceSystem(options)
 % OPTIONAL NAME-VALUE ARGUMENTS
 %   Name   Size   Type      Default   Description
 %   ----   ----   ----      -------   -----------
-%   Save   1x1    logical   false     Call savepath after removing the root.
+%   Save   1x1    logical   false     Call savepath after removing the root;
+%                                       it writes the ENTIRE current MATLAB
+%                                       path to the pathdef.m in use.
 %
 % OUTPUT ARGUMENTS
 %   Name                 Size   Type      Units  Description
@@ -31,7 +37,7 @@ function status = teardownReferenceSystem(options)
 %   .mexStillLoaded      1x1    logical   -      Whether it is STILL in memory
 %                                                after the unload attempt. This
 %                                                is the one field to read.
-%   .filesOpenInTree     1xN    string    -      Files inside the tree that are
+%   .filesOpenInTree     Nx1    string    -      Files inside the tree that are
 %                                                open. REPORTED, NOT CLOSED; see
 %                                                METHOD.
 %   .leftCurrentFolder   1x1    logical   -      Whether the current folder had
@@ -40,7 +46,8 @@ function status = teardownReferenceSystem(options)
 %                                                function was called, whether
 %                                                or not it was left, so a
 %                                                caller can cd back to it.
-%   .removedFromPath     1xN    string    -      Path entries removed.
+%   .removedFromPath     Nx1    string    -      Path entries removed, possibly
+%                                                empty.
 %   .pathSaved           1x1    logical   -      True if savepath succeeded.
 %   .folderIsHeld        1x1    logical   -      Measured, see METHOD. Also
 %                                                false where the probe does not
@@ -91,9 +98,9 @@ function status = teardownReferenceSystem(options)
 %   4. Remove from the path, optionally saving.
 %
 %   5. MEASURE, and this is the point of the function. Success is not inferred
-%      from the four steps having run without error - that is obligation O9's
-%      failure mode exactly, and this toolbox has already been bitten by it once
-%      in buildMex. Two independent measurements are taken:
+%      from the four steps having run without error - an unmeasured success is
+%      exactly how this toolbox was once misled by buildMex. Two independent
+%      measurements are taken:
 %
 %        inmem   - the second output of inmem lists the MEX files in memory. If
 %                  the gateway is still there after `clear mex`, it did not
@@ -170,9 +177,9 @@ function status = teardownReferenceSystem(options)
 % See also SETUPREFERENCESYSTEM, BUILDMEX, MEXINFO.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
-% Created: 2026-07-26 12:30 (CEST, UTC+02:00) - session S4, folder-lock report
+% Created: 2026-07-26 12:30 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
     arguments
@@ -191,12 +198,12 @@ function status = teardownReferenceSystem(options)
     mexWasLoaded = any(strcmp(mexInMemory, 'mexGateway'));
 
     % 1. REPORT the files open inside the tree; do not close them. See METHOD.
-    filesOpenInTree = strings(1, 0);
+    filesOpenInTree = strings(0, 1);
     openId = listOpenFiles();
     for k = 1:numel(openId)
         openName = string(fopen(openId(k)));
         if strlength(openName) > 0 && startsWith(openName, toolboxRoot)
-            filesOpenInTree(end+1) = openName; %#ok<AGROW>
+            filesOpenInTree(end+1, 1) = openName; %#ok<AGROW>
         end
     end
 
@@ -213,13 +220,13 @@ function status = teardownReferenceSystem(options)
     %    clear mex UNLOADS the gateway, which Windows locks while it is loaded.
     clear mex %#ok<CLMEX>
 
-    % 4. leave the search path as it was before setupReferenceSystem
-    removedFromPath = strings(1, 0);
+    % 4. remove the toolbox root from the path (only that entry)
+    removedFromPath = strings(0, 1);
     entry = split(string(path()), pathsep);
     onPath = entry(strcmp(entry, toolboxRoot));
     if ~isempty(onPath)
         rmpath(char(toolboxRoot));
-        removedFromPath = reshape(onPath, 1, []);
+        removedFromPath = reshape(onPath, [], 1);
     end
     pathSaved = false;
     if options.Save

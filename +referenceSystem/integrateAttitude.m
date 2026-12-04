@@ -48,8 +48,10 @@ function [q, info, convention] = integrateAttitude(initialQuaternion, omega, ...
 %   ----                  ----   ----     -----  -----------
 %   q                     4xN    double   -      Attitude at each epoch, column
 %                                                one being the initial attitude
-%                                                renormalised. SIGN CONTINUOUS
-%                                                along the series.
+%                                                at unit norm and with q0 >= 0
+%                                                (negated if it came in with
+%                                                q0 < 0). SIGN CONTINUOUS along
+%                                                the series from there.
 %   info                  1x1    struct   -      Diagnostics.
 %   .method               1x1    string   -      The method that ran.
 %   .stepCount            1x1    double   -      N-1.
@@ -76,9 +78,8 @@ function [q, info, convention] = integrateAttitude(initialQuaternion, omega, ...
 %   is applied as q_next = q (x) exp(phi) by the package-private
 %   composeRotationVectors, which is the single authority for the exponential
 %   map and is shared with integrateAttitudeIncrements; the increment joins on
-%   the RIGHT
-%   because it is expressed in the body frame and, with the Hamilton product in
-%   the frame sense, R(a (x) b) = R(b) R(a).
+%   the RIGHT because it is expressed in the body frame and, with the Hamilton
+%   product in the frame sense, R(a (x) b) = R(b) R(a).
 %
 %   WHY THE CONING TERM MATTERS. Under oscillatory motion the rate vector
 %   sweeps a cone and successive increments do not commute. Dropping the term
@@ -168,6 +169,12 @@ function [q, info, convention] = integrateAttitude(initialQuaternion, omega, ...
 %   referenceSystem:addSeconds:leapSecondCrossed
 %       Raised on this function's behalf for a leap-bearing scale whose span
 %       crosses a leap second.
+%   referenceSystem:normalizeQuaternion:zeroQuaternion
+%       Raised on this function's behalf when initialQuaternion has zero norm.
+%   referenceSystem:normalizeEpoch:<reason>
+%       Any of normalizeEpoch's identifiers, for a malformed epoch.
+%   referenceSystem:attitudeConvention:<reason>
+%       Any of attitudeConvention's identifiers, for an invalid 'Convention'.
 %
 % REFERENCES
 %   J. E. Bortz (1971), A New Mathematical Formulation for Strapdown Inertial
@@ -187,12 +194,12 @@ function [q, info, convention] = integrateAttitude(initialQuaternion, omega, ...
 %   strapdown, attitude, gyro, coning, rotation vector, quaternion, IMU,
 %   inertial navigation, propagation
 %
-% See also ANGULARVELOCITYTOROTATIONRATE, INTERPOLATEQUATERNIONS, ROTATIONNAVIGATIONTOBODY.
+% See also ROTATIONRATEFROMANGULARVELOCITY, INTERPOLATEQUATERNIONS, ROTATIONNAVIGATIONTOBODY.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
-% Created: 2026-07-26 22:25 (CEST, UTC+02:00) - session S5, prompt P26
+% Created: 2026-07-26 22:25 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
     arguments
@@ -227,16 +234,15 @@ function [q, info, convention] = integrateAttitude(initialQuaternion, omega, ...
             'supplied. A single sample spans no interval.'], sampleCount);
     end
 
-    firstEpoch = referenceSystem.normalizeEpoch(epoch);
-    if numel(firstEpoch.day) ~= sampleCount
+    normalizedEpoch = referenceSystem.normalizeEpoch(epoch);
+    if numel(normalizedEpoch.day) ~= sampleCount
         error('referenceSystem:integrateAttitude:sizeMismatch', ...
             ['epoch holds %d epochs and omega holds %d samples; they must ', ...
-            'agree.'], numel(firstEpoch.day), sampleCount);
+            'agree.'], numel(normalizedEpoch.day), sampleCount);
     end
-    firstEpoch.day = firstEpoch.day(1);
-    firstEpoch.sec = firstEpoch.sec(1);
-    [startQuaternion, step] = prepareAttitudePropagation(initialQuaternion, ...
-        epoch, firstEpoch, convention, "integrateAttitude");
+    firstEpoch = firstEntryOfEpoch(normalizedEpoch);
+    [startQuaternion, stepSeconds] = prepareAttitudePropagation( ...
+        initialQuaternion, epoch, firstEpoch, convention, "integrateAttitude");
 
     rateBefore = omega(:, 1:end-1);
     rateAfter = omega(:, 2:end);
@@ -247,9 +253,9 @@ function [q, info, convention] = integrateAttitude(initialQuaternion, omega, ...
         % are formed for the whole arc and the propagation is left to the one
         % authority that both integrators share. This is the same arithmetic
         % the loop performed step by step, in the same order.
-        rotationVector = step.*(rateBefore + rateAfter)/2;
+        rotationVector = stepSeconds.*(rateBefore + rateAfter)/2;
         if options.ConingCorrection
-            coningTerm = (step.^2/12).*cross(rateBefore, rateAfter);
+            coningTerm = (stepSeconds.^2/12).*cross(rateBefore, rateAfter);
             rotationVector = rotationVector + coningTerm;
             coningAngle = sqrt(sum(coningTerm.^2, 1));
         end
@@ -265,7 +271,7 @@ function [q, info, convention] = integrateAttitude(initialQuaternion, omega, ...
         current = startQuaternion;
         for k = 1:(sampleCount-1)
             [current, stepAngle(k)] = rungeKutta4(current, rateBefore(:, k), ...
-                rateAfter(:, k), step(k));
+                rateAfter(:, k), stepSeconds(k));
             if mod(k, options.RenormalizeEvery) == 0 || k == sampleCount-1
                 current = current/sqrt(sum(current.^2));
             end
@@ -295,24 +301,26 @@ end
 
 % -------------------------------------------------------------------------
 
-function [q, angle] = rungeKutta4(current, rateBefore, rateAfter, interval)
-%RUNGEKUTTA4 Classical RK4 on qdot = 0.5 q (x) [0; omega].
-%   omega at the midpoint is the mean of the two samples, which is the only
-%   estimate two samples support. That reconstruction, not the integrator, is
-%   what limits the result - see the ACCURACY block of the main function.
+function [q, stepAngle] = rungeKutta4(current, rateBefore, rateAfter, stepSeconds)
+%RUNGEKUTTA4 Classical RK4 on qdot = 0.5 q (x) [0; omega], one step.
+%   current is the attitude at the start of the step and stepSeconds its
+%   length. omega at the midpoint is the mean of the two samples, which is the
+%   only estimate two samples support. That reconstruction, not the
+%   integrator, is what limits the result - see the ACCURACY block of the
+%   main function.
 
     rateMiddle = (rateBefore + rateAfter)/2;
     k1 = quaternionDerivative(current, rateBefore);
-    k2 = quaternionDerivative(current + interval/2*k1, rateMiddle);
-    k3 = quaternionDerivative(current + interval/2*k2, rateMiddle);
-    k4 = quaternionDerivative(current + interval*k3, rateAfter);
-    q = current + interval/6*(k1 + 2*k2 + 2*k3 + k4);
-    angle = interval*sqrt(sum(rateMiddle.^2));
+    k2 = quaternionDerivative(current + stepSeconds/2*k1, rateMiddle);
+    k3 = quaternionDerivative(current + stepSeconds/2*k2, rateMiddle);
+    k4 = quaternionDerivative(current + stepSeconds*k3, rateAfter);
+    q = current + stepSeconds/6*(k1 + 2*k2 + 2*k3 + k4);
+    stepAngle = stepSeconds*sqrt(sum(rateMiddle.^2));
 end
 
 function qdot = quaternionDerivative(q, omega)
 %QUATERNIONDERIVATIVE The rate 0.5 q (x) [0; omega], body-resolved omega.
-%   The same tangent-vector object as in angularVelocityToRotationRate, and
+%   The same tangent-vector object as in rotationRateFromAngularVelocity, and
 %   local for the same reason: it is not a rotation product.
 
     qdot = 0.5*[-q(2:4).'*omega; q(1)*omega + cross(q(2:4), omega)];

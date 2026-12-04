@@ -22,7 +22,11 @@ function bodies = ephemerisBodies(options)
 %                                                   bundled models, or the
 %                                                   struct readEphemeris
 %                                                   returns for the furnished
-%                                                   kernels (MICE).
+%                                                   kernels (MICE). "iau" is
+%                                                   the name the body-frame
+%                                                   functions use for their
+%                                                   bundled table and is
+%                                                   refused here.
 %
 % OUTPUT ARGUMENTS
 %   Name              Size   Type     Units  Description
@@ -120,7 +124,7 @@ function bodies = ephemerisBodies(options)
 % See also BARYCENTRICBODYSTATE, GEOCENTRICBODYSTATE, READEPHEMERIS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-28 10:05 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -148,7 +152,7 @@ function bodies = localSofaRegistry()
 %   fetches every body and requires its heliocentric distance to fall in the
 %   band that body alone occupies - a permuted enum cannot survive it, whereas
 %   a test comparing this table against a second copy of the same list would
-%   survive it comfortably (obligation O23).
+%   survive it comfortably.
 
     name = ["sun"; "mercury"; "venus"; "earth"; "moon"; "mars"; "jupiter"; ...
         "saturn"; "uranus"; "neptune"; "earthMoonBarycentre"];
@@ -180,7 +184,7 @@ function bodies = localKernelRegistry(ephemeris)
 %   The list is NOT hard-coded: it is whatever the furnished kernels contain,
 %   which readEphemeris obtained from cspice_spkobj. A hard-coded list would be
 %   a second authority beside the kernel and would go stale the first time a
-%   different kernel was furnished - finding M-2 in a new place. de440s.bsp
+%   different kernel was furnished. de440s.bsp
 %   and de440.bsp cover different intervals and sb441-n16.bsp adds sixteen
 %   asteroids; resolveEphemeris has already refused anything but a
 %   readEphemeris struct.

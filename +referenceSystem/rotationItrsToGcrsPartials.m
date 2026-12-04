@@ -11,12 +11,17 @@ function [dRdXp, dRdYp, dRdDut1, info, dRdotdXp, dRdotdYp, ...
 %   are ANALYTIC and cost about as much as one extra matrix product each.
 %
 %   WHICH PARTIAL FUNCTION TO USE. This function is the exact one: analytic,
-%   exact to roundoff, with the rate partials dRdot/dp and the CipModel and
-%   ApplySubdailyCorrection options of rotationItrsToGcrs. earthOrientationPartials
+%   exact to roundoff, with the rate partials dRdot/dp and the CipModel,
+%   ApplySubdailyCorrection and InterpolationMethod options of
+%   rotationItrsToGcrs. eopPartialsConstantAxis
 %   is the cheap approximate one: constant-axis generators with a relative
 %   error below 5e-6, but it accepts a rotation already computed ('Rotation')
 %   or an 'Interpolant'. Use this function unless R is already at hand or the
 %   interpolated path is in use.
+%
+%   THE EOP COME FROM AN Eop SERIES ONLY. Unlike rotationItrsToGcrs, this
+%   function takes no EopFile, EopFormat or Interpolant: read the file with
+%   readEop first, and use eopPartialsConstantAxis on the Interpolant path.
 %
 % INPUT ARGUMENTS
 %   Name    Size   Type     Units  Description
@@ -43,7 +48,7 @@ function [dRdXp, dRdYp, dRdDut1, info, dRdotdXp, dRdotdYp, ...
 %                                               at t-h and t+h and divide by
 %                                               2h, EXACTLY the meaning the
 %                                               same option has in
-%                                               rotationItrsToGcrs (D112).
+%                                               rotationItrsToGcrs.
 %                                               Ignored when the rate partials
 %                                               are not requested.
 %   ApplySubdailyCorrection
@@ -53,6 +58,12 @@ function [dRdXp, dRdYp, dRdDut1, info, dRdotdXp, dRdotdYp, ...
 %                                               rotationItrsToGcrs does. The
 %                                               zonal tides are always removed
 %                                               and restored by interpolateEop.
+%   InterpolationMethod
+%                     1x1    string    ""       Passed to interpolateEop
+%                                               ("lagrange", "linear" or
+%                                               "spline"), as in
+%                                               rotationItrsToGcrs; "" leaves
+%                                               interpolateEop's own default.
 %
 % OUTPUT ARGUMENTS
 %   Name              Size    Type     Units      Description
@@ -72,7 +83,8 @@ function [dRdXp, dRdYp, dRdDut1, info, dRdotdXp, dRdotdYp, ...
 %   dRdotdYp          3x3xN   double   1/(rad s)  d Rdot / d yp.
 %   dRdotdDut1        3x3xN   double   1/s^2      d Rdot / d dut1.
 %
-%   OUTPUTS ARE nargout-GATED AND ORDERED BY COST (design principle 15). The
+%   OUTPUTS ARE nargout-GATED AND ORDERED BY COST, the package's rule for
+%   multi-output functions. The
 %   three rotation partials are analytic and nearly free, info is free, and the
 %   three rate partials each need two more evaluations - so asking for FIVE
 %   outputs is where the cost changes.
@@ -83,7 +95,7 @@ function [dRdXp, dRdYp, dRdDut1, info, dRdotdXp, dRdotdYp, ...
 %   info behind the expensive one makes the cheap path unable to report itself:
 %   with info seventh, asking for provenance would trip the gate and compute
 %   all three rate partials, and info.differenceStep = NaN - the value that
-%   says no rate was computed - would be unreachable. Principle 15 orders by
+%   says no rate was computed - would be unreachable. The rule orders by
 %   increasing cost, and info costs nothing.
 %
 % METHOD
@@ -108,24 +120,25 @@ function [dRdXp, dRdYp, dRdDut1, info, dRdotdXp, dRdotdYp, ...
 %   polar-motion partials and to neither of the others.
 %
 %   omega_ERA IS iersConstants().eraRatePerUt1Second AND NOT earthRotationRate.
-%   The two differ by 2.0e-8 relative, and earthRotationRate's own help forbids
-%   using it to propagate an angle: it is a nominal mean rate, while ERA is
+%   The two differ by 2.0e-8 relative, and iersConstants' help forbids using
+%   its earthRotationRate to propagate an angle: it is a nominal mean rate,
+%   while ERA is
 %   exactly linear in UT1 with the slope 2*pi*1.00273781191135448/86400. Using
 %   the wrong one biases every dut1 partial by 2e-8, systematically and
 %   invisibly. earthRotationAngleRate() measures the same slope from iauEra00
 %   and agrees with eraRatePerUt1Second to 6.8e-19 rad/s. Length of day does
 %   not enter: LOD relates UT1 to TAI, not ERA to UT1.
 %
-%   THE RATE PARTIALS ARE THE DIFFERENCE OF TWO ANALYTIC PARTIALS (decision
-%   D102), not the derivative of a differenced quantity:
+%   THE RATE PARTIALS ARE THE DIFFERENCE OF TWO ANALYTIC PARTIALS, not the
+%   derivative of a differenced quantity:
 %
 %     dRdot/dp  =  [ dR/dp (t+h) - dR/dp (t-h) ] / (2h),   h = DifferenceStep
 %
 %   Differentiate with respect to the parameter first, difference in time
-%   second. h here IS the h of rotationItrsToGcrs's Rdot under D28 - the
-%   half-offset, samples at t-h and t+h, divisor 2h - and the default 200 s is
-%   that function's measured default, so with the defaults the rate partial is
-%   the partial of the Rdot the rotation actually returns (decision D112).
+%   second. h here IS the h of rotationItrsToGcrs's Rdot - the half-offset,
+%   samples at t-h and t+h, divisor 2h - and the default 200 s is that
+%   function's measured default, so with the defaults the rate partial is the
+%   partial of the Rdot the rotation actually returns.
 %   The other order - differentiating the already-differenced Rdot -
 %   would agree only to the differencing error and would drift from Rdot as
 %   the step changed. info.rateConstruction records which was done, because
@@ -141,19 +154,19 @@ function [dRdXp, dRdYp, dRdDut1, info, dRdotdXp, dRdotdYp, ...
 %   floor.
 %
 %   THE RATE PARTIALS CARRY THE DIFFERENCING ERROR AND NOTHING BETTER. They are
-%   O(h^2) accurate like Rdot, and the default h = 200 s is the measured D28
+%   O(h^2) accurate like Rdot, and the default h = 200 s is the measured
 %   optimum rotationItrsToGcrs uses for Rdot itself; a smaller step trades
 %   truncation for cancellation and the convergence block in the test report
 %   shows where the floor is.
 %
-%   THERE ARE NO PARTIALS OF Rddot, AND THAT IS A DECISION (D105, open item
-%   B2). P20 delivers dR/dp and dRdot/dp; the second derivative is untouched.
+%   THERE ARE NO PARTIALS OF Rddot, AND THAT IS A DECISION. This function
+%   delivers dR/dp and dRdot/dp; the second derivative is untouched.
 %   Rddot exists because Qddot reaches 1.4e-10 m/s^2, the GRACE accelerometer
 %   noise floor, which is a FORCE-MODEL argument: it matters to an integrator
 %   propagating a state, not to an estimator solving for EOP. A normal matrix
 %   is built from partials of the OBSERVED quantities, and no observation in
 %   this toolbox's scope is a function of Rddot. Adding them would cost two
-%   further evaluations per epoch, following D102's ordering a second time, to
+%   further evaluations per epoch, following the same ordering a second time, to
 %   populate a block nothing multiplies. Recorded rather than left ambiguous:
 %   the question was asked and answered, not overlooked. If an estimator ever
 %   does need them, the construction is the one already used here and the
@@ -169,16 +182,31 @@ function [dRdXp, dRdYp, dRdDut1, info, dRdotdXp, dRdotdYp, ...
 % ERRORS
 %   referenceSystem:rotationItrsToGcrsPartials:eopRequired
 %   referenceSystem:rotationItrsToGcrsPartials:gatewayMissing
+%   referenceSystem:cipCoordinates:unknownCipModel
+%   referenceSystem:cipCoordinates:cipModelRequired
+%       Raised on this function's behalf by cipCoordinates: CipModel is not a
+%       known model, or is "auto" and the series declares none.
+%   referenceSystem:interpolateEop:outOfRange
+%   referenceSystem:interpolateEop:beforeUtcEpoch
+%   referenceSystem:interpolateEop:missingValue
+%   referenceSystem:interpolateEop:tooFewUsableRows
+%       Raised on this function's behalf by interpolateEop.
+%
+% WARNINGS
+%   referenceSystem:interpolateEop:preUtcRowsIgnored
+%   referenceSystem:interpolateEop:predictedEop
+%   referenceSystem:interpolateEop:extrapolatedEop
+%       Raised on this function's behalf by interpolateEop; see there.
 %
 % REFERENCES
 %   IERS Conventions (2010), IERS Technical Note 36, Ch. 5.
 %   IAU SOFA release 20231011, iauPom00, iauC2ixys, iauEra00, iauSp00.
-%   Handover decisions D9 (EOP estimation in scope), D28, D102.
 %
 % EXAMPLE
 %   file = fullfile(fileparts(which("setupReferenceSystem")), "data", "eopc04.1962-now");
 %   eop = referenceSystem.readEop(file);
-%   % This series begins in 1962, so interpolateEop warns preUtcRowsIgnored.
+%   % Expected warning interpolateEop:preUtcRowsIgnored: this bundled series
+%   % begins in 1962, and rows before 1972 are not UTC and are skipped.
 %   utc = referenceSystem.daySecondToEpoch([57754 43200], "UTC");
 %   [dRdXp, dRdYp, dRdDut1] = referenceSystem.rotationItrsToGcrsPartials(utc, ...
 %       'Eop', eop);
@@ -187,11 +215,11 @@ function [dRdXp, dRdYp, dRdDut1, info, dRdotdXp, dRdotdYp, ...
 %   partial derivative, EOP, polar motion, UT1, estimation, POD, Jacobian,
 %   ITRS, GCRS, ECEF, ECI
 %
-% See also ROTATIONITRSTOGCRS, EARTHORIENTATIONPARTIALS, INTERPOLATEEOP,
+% See also ROTATIONITRSTOGCRS, EOPPARTIALSCONSTANTAXIS, INTERPOLATEEOP,
 %   IERSCONSTANTS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-08-05 09:30 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -202,6 +230,8 @@ function [dRdXp, dRdYp, dRdDut1, info, dRdotdXp, dRdotdYp, ...
         options.CipModel (1,1) string = "auto"
         options.DifferenceStep (1,1) double {mustBePositive} = 200
         options.ApplySubdailyCorrection (1,1) logical = true
+        options.InterpolationMethod (1,1) string {mustBeMember( ...
+            options.InterpolationMethod, ["", "lagrange", "linear", "spline"])} = ""
     end
 
     if isempty(options.Eop)
@@ -218,7 +248,7 @@ function [dRdXp, dRdYp, dRdDut1, info, dRdotdXp, dRdotdYp, ...
 
     if wantRate
         % DifferenceStep is the HALF-OFFSET h, the meaning it has in
-        % rotationItrsToGcrs: samples at t-h and t+h, divisor 2h (D112).
+        % rotationItrsToGcrs: samples at t-h and t+h, divisor 2h.
         h = options.DifferenceStep;
         [beforeXp, beforeYp, beforeUt1] = localPartials( ...
             localShift(epoch, -h), options);
@@ -238,24 +268,24 @@ function [dRdXp, dRdYp, dRdDut1, info, dRdotdXp, dRdotdYp, ...
         step = NaN;
     end
     % info REPORTS THE MODEL ACTUALLY USED, NOT THE OPTION AS GIVEN. With the
-    % default the option is empty and the series decides, so echoing the
+    % default "auto" the series decides, so echoing the
     % option back would answer a different question than the field name asks.
     % It comes from the first localPartials call, so the cheap path pays for
     % no extra evaluation.
     info = struct( ...
         'cipModel', resolvedModel, ...
         'differenceStep', step, ...
-        'rateConstruction', "difference of two analytic partials (D102)", ...
+        'rateConstruction', "difference of two analytic partials", ...
         'polarMotionUnits', "radian");
 end
 
 % =========================== local functions ===========================
 
-function shifted = localShift(epoch, seconds)
-%LOCALSHIFT Move an epoch by a number of seconds, keeping the split form.
+function shifted = localShift(epoch, offsetSeconds)
+%LOCALSHIFT Move an epoch by offsetSeconds, keeping the split form.
 
     shifted = referenceSystem.normalizeEpoch(epoch);
-    shifted.sec = shifted.sec + seconds;
+    shifted.sec = shifted.sec + offsetSeconds;
     shifted = referenceSystem.normalizeEpoch(shifted);
 end
 
@@ -272,15 +302,22 @@ function [dRdXp, dRdYp, dRdDut1, cipModel] = localPartials(epoch, options)
     % The same EOP sampling as rotationItrsToGcrs: interpolateEop takes the
     % sub-daily terms as a 'Correction' struct from subdailyEopCorrection;
     % ApplySubdailyCorrection is this function's switch for building it.
+    % InterpolationMethod is passed on only when given, so that "" keeps
+    % interpolateEop's own default, as in rotationItrsToGcrs.
+    interpolation = {};
+    if options.InterpolationMethod ~= ""
+        interpolation = {'InterpolationMethod', options.InterpolationMethod};
+    end
     correction = struct([]);
     if options.ApplySubdailyCorrection
         correction = referenceSystem.subdailyEopCorrection(utc);
     end
     if isempty(correction)
-        sampled = referenceSystem.interpolateEop(options.Eop, utc);
+        sampled = referenceSystem.interpolateEop(options.Eop, utc, ...
+            interpolation{:});
     else
         sampled = referenceSystem.interpolateEop(options.Eop, utc, ...
-            'Correction', correction);
+            interpolation{:}, 'Correction', correction);
     end
     tt = referenceSystem.convertTimeScale(utc, "TT");
     ut1 = referenceSystem.convertTimeScale(utc, "UT1", ...
@@ -301,9 +338,9 @@ function [dRdXp, dRdYp, dRdDut1, cipModel] = localPartials(epoch, options)
         % DOES IT, AND THE OFFSETS COME FROM THE SAMPLE. The model is passed
         % by name ("IAU2006/2000A" or "IAU2000A", checked by cipCoordinates),
         % not as the C layer's integer code. The interpolated offsets are
-        % passed as DX and DY rather than the sample as 'Eop', because
-        % cipCoordinates refuses Eop together with non-zero offsets and the
-        % model name here may be the caller's override.
+        % passed as DX and DY rather than the sample as 'EopAtEpoch': the
+        % model is already resolved above, so cipCoordinates is given both
+        % halves explicitly and resolves nothing a second time.
         [cipX, cipY, cipS] = referenceSystem.cipCoordinates(tt, ...
             'DX', sampled.dX, 'DY', sampled.dY, ...
             'CipModel', cipModel);
@@ -317,7 +354,7 @@ function [dRdXp, dRdYp, dRdDut1, cipModel] = localPartials(epoch, options)
         rethrow(cause);
     end
 
-    z = localPageRotationZ(era(:).');
+    z = pageFrameRotation('z', era(:).');
     zDot = localPageRotationZDerivative(era(:).');
 
     xp = sampled.xp(:).';
@@ -326,9 +363,9 @@ function [dRdXp, dRdYp, dRdDut1, cipModel] = localPartials(epoch, options)
 
     % W = Rx(-yp) Ry(-xp) Rz(s'). THE NEGATED ARGUMENTS ARE WHY EACH POLAR
     % MOTION PARTIAL PICKS UP A FACTOR OF -1 and the dut1 one does not.
-    rzSPrime = localPageRotationZ(sPrimeRow);
-    ryXp = localPageRotationY(-xp);
-    rxYp = localPageRotationX(-yp);
+    rzSPrime = pageFrameRotation('z', sPrimeRow);
+    ryXp = pageFrameRotation('y', -xp);
+    rxYp = pageFrameRotation('x', -yp);
     w = pagemtimes(rxYp, pagemtimes(ryXp, rzSPrime));
 
     dWdXp = pagemtimes(rxYp, ...
@@ -343,22 +380,8 @@ function [dRdXp, dRdYp, dRdDut1, cipModel] = localPartials(epoch, options)
         pagemtimes(zDot*constants.eraRatePerUt1Second, q)));
 end
 
-function m = localPageRotationZ(angle)
-%LOCALPAGEROTATIONZ SOFA-sense frame rotation about z, 3-by-3-by-N.
-%   The same convention as rsRotationZ in mex/rsCore.c, which is asserted
-%   rather than assumed: a test compares this against the gateway's own
-%   assembly of the full rotation.
-
-    n = numel(angle);
-    c = reshape(cos(angle), 1, 1, n);
-    s = reshape(sin(angle), 1, 1, n);
-    o = zeros(1, 1, n);
-    one = ones(1, 1, n);
-    m = [c, s, o; -s, c, o; o, o, one];
-end
-
 function m = localPageRotationZDerivative(angle)
-%LOCALPAGEROTATIONZDERIVATIVE d/dtheta of localPageRotationZ.
+%LOCALPAGEROTATIONZDERIVATIVE d/dtheta of pageFrameRotation('z', theta).
 %   Matches rsRotationZFirstDerivative in mex/rsCore.c element for element.
 %   THIS IS NOT A ROTATION - it is singular - which is exactly why rsCore
 %   writes it out rather than calling iauRz on an identity.
@@ -370,19 +393,8 @@ function m = localPageRotationZDerivative(angle)
     m = [-s, c, o; -c, -s, o; o, o, o];
 end
 
-function m = localPageRotationY(angle)
-%LOCALPAGEROTATIONY SOFA-sense frame rotation about y, 3-by-3-by-N.
-
-    n = numel(angle);
-    c = reshape(cos(angle), 1, 1, n);
-    s = reshape(sin(angle), 1, 1, n);
-    o = zeros(1, 1, n);
-    one = ones(1, 1, n);
-    m = [c, o, -s; o, one, o; s, o, c];
-end
-
 function m = localPageRotationYDerivative(angle)
-%LOCALPAGEROTATIONYDERIVATIVE d/dtheta of localPageRotationY.
+%LOCALPAGEROTATIONYDERIVATIVE d/dtheta of pageFrameRotation('y', theta).
 
     n = numel(angle);
     c = reshape(cos(angle), 1, 1, n);
@@ -391,19 +403,8 @@ function m = localPageRotationYDerivative(angle)
     m = [-s, o, -c; o, o, o; c, o, -s];
 end
 
-function m = localPageRotationX(angle)
-%LOCALPAGEROTATIONX SOFA-sense frame rotation about x, 3-by-3-by-N.
-
-    n = numel(angle);
-    c = reshape(cos(angle), 1, 1, n);
-    s = reshape(sin(angle), 1, 1, n);
-    o = zeros(1, 1, n);
-    one = ones(1, 1, n);
-    m = [one, o, o; o, c, s; o, -s, c];
-end
-
 function m = localPageRotationXDerivative(angle)
-%LOCALPAGEROTATIONXDERIVATIVE d/dtheta of localPageRotationX.
+%LOCALPAGEROTATIONXDERIVATIVE d/dtheta of pageFrameRotation('x', theta).
 
     n = numel(angle);
     c = reshape(cos(angle), 1, 1, n);

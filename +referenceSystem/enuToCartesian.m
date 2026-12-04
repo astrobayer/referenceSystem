@@ -48,9 +48,21 @@ function cartesian = enuToCartesian(enu, origin, options)
 %   referenceSystem:enuToCartesian:wrongPointSize
 %   referenceSystem:enuToCartesian:wrongOriginSize
 %   referenceSystem:enuToCartesian:originCountMismatch
+%   referenceSystem:geodeticToCartesian:latitudeOutOfRange
+%       Raised on this function's behalf when a "geodetic" origin has a
+%       latitude outside [-pi/2, pi/2], which is what a Cartesian triple
+%       passed under the default OriginFormat looks like.
+%   referenceSystem:cartesianToGeodetic:nearGeocentre
+%       Raised on this function's behalf for a "cartesian" origin inside the
+%       region about 85 km across around the geocentre.
 %   referenceSystem:enuToCartesian:invalidEllipsoid
-%       The Ellipsoid struct lacks a field, or the value is neither a name nor
-%       a struct.
+%       Raised by the shared ellipsoid check: the Ellipsoid struct lacks a
+%       field this function reads (a, e2), a shape field is not a finite
+%       real scalar in range (a, b > 0; f, e2, n in [0, 1); ep2 >= 0), or
+%       the value is neither a name nor a struct.
+%   MATLAB:validators:mustBeMember
+%       Raised on this function's behalf by ellipsoidParameters for an
+%       ellipsoid name it does not support.
 %
 % REFERENCES
 %   W. Torge and J. Mueller (2012), Geodesy, 4th ed., de Gruyter, Sect. 4.1.
@@ -66,9 +78,9 @@ function cartesian = enuToCartesian(enu, origin, options)
 % See also CARTESIANTOENU, ROTATIONITRSTOENU, AZIMUTHELEVATIONTOENU.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
-% Created: 2026-07-26 05:10 (CEST, UTC+02:00) - session S4, prompt P12
+% Created: 2026-07-26 05:10 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
 %#codegen
@@ -83,15 +95,8 @@ function cartesian = enuToCartesian(enu, origin, options)
             ["rad", "deg"])} = "rad"
     end
 
-    if ~ismatrix(enu) || (size(enu, 2) ~= 3 && ~isempty(enu))
-        error('referenceSystem:enuToCartesian:wrongPointSize', ...
-            'enu must be Nx3, one point per row; it is %s.', mat2str(size(enu)));
-    end
-    if isempty(enu)
-        % [] means no points, as 0x3 does; left 0x0 it failed further down
-        % with a MATLAB-internal error (R-018, fixed in 7.2.0).
-        enu = zeros(0, 3);
-    end
+    enu = checkPointArray(enu, 3, 'enu', ...
+        'one point per row as [east north up]', 'enuToCartesian');
     nPoint = size(enu, 1);
     nOrigin = size(origin, 1);
     [originCartesian, R] = resolveLocalOrigin(origin, nPoint, options, ...

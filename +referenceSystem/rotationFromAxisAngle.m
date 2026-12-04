@@ -91,9 +91,9 @@ function [R, convention] = rotationFromAxisAngle(rotationAxis, rotationAngle, op
 % See also AXISANGLEFROMROTATION, ROTATIONFROMQUATERNION, ATTITUDECONVENTION.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
-% Created: 2026-07-26 03:35 (CEST, UTC+02:00) - session S4, prompt P25
+% Created: 2026-07-26 03:35 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
 %#codegen
@@ -127,9 +127,10 @@ function [R, convention] = rotationFromAxisAngle(rotationAxis, rotationAngle, op
             'counts must agree.'], nAxis, nAngle);
     end
 
-    % Below this norm the components are rounding noise and the direction
-    % means nothing.
-    zeroNorm = 1e-12;
+    % Below this norm the components are rounding noise and their direction
+    % means nothing; the threshold is shared by every function that refuses
+    % a zero-norm quaternion or axis.
+    zeroNorm = zeroNormThreshold();
     norms = sqrt(sum(rotationAxis.^2, 1));
     if any(norms < zeroNorm)
         bad = find(norms < zeroNorm, 1);

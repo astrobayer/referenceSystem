@@ -19,7 +19,7 @@ classdef TestBodyFrames < matlab.unittest.TestCase
 %   fourteen unbalanced ends (rev. 1.139).
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-30 22:10 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -63,17 +63,17 @@ classdef TestBodyFrames < matlab.unittest.TestCase
             % D119: THE FOLDER IS ASKED FOR, NOT COMPOSED. This helper built
             % <toolboxRoot>/data from its own mfilename - a third copy of the
             % location after the two D119 deleted in the downloaders - so a
-            % user who moved their data with referenceSystem.dataFolder was
+            % user who moved their data with referenceSystem.dataPool was
             % told the kernels were missing while they sat where they had put
             % them. Run 94 reported exactly that, through D117. D133: the
             % folder is now <pool>/SPICE.
             % ASKED FOR HERE, NOT THROUGH kernelFolder: the category audit
             % credits a function to a test through ONE helper only, and the
-            % reference tests reach dataFolder through this one (D133).
+            % reference tests reach dataPool through this one (D133).
             try
-                [~, location] = referenceSystem.dataFolder();
+                [~, location] = referenceSystem.dataPool();
             catch failure
-                if failure.identifier ~= "referenceSystem:dataFolder:noDataPool"
+                if failure.identifier ~= "referenceSystem:dataPool:noDataPool"
                     rethrow(failure);
                 end
                 testCase.assumeFail(['No data pool is configured (DATAPOOL ', ...
@@ -159,11 +159,11 @@ classdef TestBodyFrames < matlab.unittest.TestCase
             [rightAscension, declination, primeMeridian, info] = ...
                 referenceSystem.bodyRotationElements("Mars", epoch);
 
-            testCase.verifySize(rightAscension, [1 5]);
-            testCase.verifySize(declination, [1 5]);
-            testCase.verifySize(primeMeridian, [1 5]);
+            testCase.verifySize(rightAscension, [5 1]);
+            testCase.verifySize(declination, [5 1]);
+            testCase.verifySize(primeMeridian, [5 1]);
             testCase.verifyEqual(sort(string(fieldnames(info))), ...
-                sort(["body"; "rotationRate"; "sense"; "siderealPeriod"; ...
+                sort(["body"; "rotationRatePerDay"; "sense"; "siderealPeriod"; ...
                 "poleDefinition"; "source"; "frame"; "reference"; ...
                 "epochScale"]));
             testCase.verifyEqual(info.body, "mars", ...
@@ -464,7 +464,7 @@ classdef TestBodyFrames < matlab.unittest.TestCase
             % before wrapping, where one ulp is 3.6e-15 - some 1.4e-15 of
             % the 2.63 rad step. It bounds the mod arithmetic, not the
             % table.
-            testCase.verifyEqual(step, repmat(expected, 1, 2), ...
+            testCase.verifyEqual(step, repmat(expected, 2, 1), ...
                 'RelTol', 1e-12, 'The daily advance of W is wrong.');
         end
 
@@ -601,6 +601,27 @@ classdef TestBodyFrames < matlab.unittest.TestCase
                     sprintf('%s frame is not orthonormal.', name));
                 testCase.verifyEqual(det(rotation), 1, 'AbsTol', 1e-12);
             end
+        end
+
+    end
+
+    methods (Test, TestTags = {'contract', 'realdata'})
+
+        function bodyRotationElements_contract_kernelPathShapeAndSource(testCase)
+            % The kernel provider returns the same Nx1 shapes and info fields
+            % as the bundled table, and names itself "kernels".
+            ephemeris = testCase.requireOrientationKernels();
+            epoch = testCase.sampleEpoch(3);
+
+            [rightAscension, declination, primeMeridian, info] = ...
+                referenceSystem.bodyRotationElements("mars", epoch, ...
+                Ephemeris = ephemeris);
+
+            testCase.verifySize(rightAscension, [3 1]);
+            testCase.verifySize(declination, [3 1]);
+            testCase.verifySize(primeMeridian, [3 1]);
+            testCase.verifyEqual(info.source, "kernels");
+            testCase.verifyTrue(isfield(info, 'rotationRatePerDay'));
         end
 
     end

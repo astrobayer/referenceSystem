@@ -92,7 +92,7 @@ function alignment = graceFoImuAlignment(satellite)
 %   Wen, H. Y., et al. (2019), GRACE-FO Level-1 Data Product User Handbook,
 %   JPL D-56935, Tables 23 and 24 (section 4.2.10) and Table 3 (section 2.5.1).
 %   Fischer, D. (2017), AOCS Sensor Alignment, GFO-TN-ADSF-AO-50002328 Issue 3,
-%   Airbus DS GmbH — the source of Tables 23 and 24.
+%   Airbus DS GmbH - the source of Tables 23 and 24.
 %
 % EXAMPLE
 %   alignment = referenceSystem.graceFoImuAlignment("C");
@@ -104,9 +104,9 @@ function alignment = graceFoImuAlignment(satellite)
 % See also GRACEFOIMUINCREMENTS, READIMU1B, INTEGRATEATTITUDE.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
-% Created: 2026-07-27 21:05 (CEST, UTC+02:00) - session S9, prompt P27
+% Created: 2026-07-27 21:05 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
     arguments

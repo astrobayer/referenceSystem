@@ -45,7 +45,7 @@ function requireFurnished(ephemeris, functionName)
 % See also READEPHEMERIS, BARYCENTRICBODYSTATE, ROTATIONICRFTOBODYFIXED.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-09-15 22:30 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -79,12 +79,12 @@ function file = localLoaded(kind)
     end
 end
 
-function text = localList(file)
+function listText = localList(file)
 %LOCALLIST A readable list, "none" when empty.
 
     if isempty(file)
-        text = "none";
+        listText = "none";
     else
-        text = strjoin(file, ", ");
+        listText = strjoin(file, ", ");
     end
 end

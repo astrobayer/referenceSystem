@@ -34,7 +34,7 @@ function vectors = broadcastVectors(vectors, epochCount, name, functionName)
 %   referenceSystem:<caller>:sizeMismatch
 %
 % REFERENCES
-%   Handover section C.2 (identifiers name the public caller), C.5 rule 2.
+%   None.
 %
 % EXAMPLE
 %   % Not called directly; see gcrsToBcrs.
@@ -45,7 +45,7 @@ function vectors = broadcastVectors(vectors, epochCount, name, functionName)
 % See also GCRSTOBCRS, BCRSTOGCRS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-28 15:40 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------

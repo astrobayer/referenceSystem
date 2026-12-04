@@ -109,8 +109,8 @@ jobs:
             mkdir(pool);
             setenv('DATAPOOL', pool);
         end
-        referenceSystem.dataFolder("reset");
-        [root, location] = referenceSystem.dataFolder();
+        referenceSystem.dataPool("reset");
+        [root, location] = referenceSystem.dataPool();
         assert(location.source == "DATAPOOL", 'referenceSystem:ci:poolNotFromDatapool', ...
             'After the reset the pool must come from DATAPOOL, not %s.', location.source);
         fprintf('tier     : %s\n', tier);

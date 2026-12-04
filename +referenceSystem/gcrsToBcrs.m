@@ -1,17 +1,19 @@
-function [rBcrs, vBcrs, info] = gcrsToBcrs(rGcrs, vGcrs, epoch, options)
+function [rGeocentricBcrs, vGeocentricBcrs, info] = gcrsToBcrs(rGcrs, vGcrs, epoch, options)
 %GCRSTOBCRS Express a geocentric vector in barycentric (BCRS) coordinates.
 %
-%   rBcrs = gcrsToBcrs(rGcrs, [], epoch, Scale = "tdbCompatible")
-%   [rBcrs, vBcrs] = gcrsToBcrs(rGcrs, vGcrs, epoch, Scale = "tdbCompatible")
-%   [rBcrs, vBcrs, info] = gcrsToBcrs(rGcrs, vGcrs, epoch, Name, Value)
+%   rGeocentricBcrs = gcrsToBcrs(rGcrs, [], epoch, CoordinateScale = "tdbCompatible")
+%   [rGeocentricBcrs, vGeocentricBcrs] = gcrsToBcrs(rGcrs, vGcrs, epoch, ...
+%       CoordinateScale = "tdbCompatible")
+%   [rGeocentricBcrs, vGeocentricBcrs, info] = gcrsToBcrs(rGcrs, vGcrs, epoch, ...
+%       Name, Value)
 %
 %   Applies the spatial part of IAU 2000 Resolution B1.3 in the direction
 %   GCRS to BCRS: the Lorentz contraction along the Earth's barycentric
 %   velocity, the scaling by the external gravitational potential, the two
 %   acceleration terms and - for "tdbCompatible" - the TT-to-TDB length scale
 %   L_C. Without the acceleration terms this is IERS Conventions (2010)
-%   Eq. (11.19), or Eq. (11.18) with Scale "tcbCompatible". On request the
-%   velocity is transformed with the same resolution's time part.
+%   Eq. (11.19), or Eq. (11.18) with CoordinateScale "tcbCompatible". On
+%   request the velocity is transformed with the same resolution's time part.
 %
 %   IT RETURNS THE SAME SEPARATION VECTOR IN DIFFERENT COORDINATES, NOT A
 %   BARYCENTRIC POSITION. See METHOD.
@@ -28,7 +30,8 @@ function [rBcrs, vBcrs, info] = gcrsToBcrs(rGcrs, vGcrs, epoch, options)
 % OPTIONAL NAME-VALUE ARGUMENTS
 %   Name         Size   Type            Default    Description
 %   ----         ----   ----            -------    -----------
-%   Scale        1x1    string          required   "tdbCompatible" (GCRS in
+%   CoordinateScale
+%                1x1    string          required   "tdbCompatible" (GCRS in
 %                                                  TT-compatible and BCRS in
 %                                                  TDB-compatible units) or
 %                                                  "tcbCompatible" (GCRS in
@@ -39,23 +42,30 @@ function [rBcrs, vBcrs, info] = gcrsToBcrs(rGcrs, vGcrs, epoch, options)
 %   Ephemeris    1x1    string|struct   "sofa"     Provider for U, V and A:
 %                                                  "sofa", or the struct
 %                                                  readEphemeris returns.
+%                                                  "iau", the name of the
+%                                                  body-frame functions'
+%                                                  table, is refused.
 %
 % OUTPUT ARGUMENTS
 %   Name                   Size   Type     Units    Description
 %   ----                   ----   ----     -----    -----------
-%   rBcrs                  3xN    double   m        The vector in BCRS coordinates.
-%   vBcrs                  3xN    double   m/s      Its rate per second of BCRS
+%   rGeocentricBcrs        3xN    double   m        The same geocentric vector
+%                                                   in BCRS coordinates.
+%   vGeocentricBcrs        3xN    double   m/s      Its rate per second of BCRS
 %                                                   coordinate time, or [] when
 %                                                   vGcrs was [].
 %   info                   1x1    struct   -        Fields listed below.
-%   .scale                 1x1    string   -        The Scale actually applied.
+%   .scale                 1x1    string   -        The CoordinateScale applied.
 %   .scaleTerm             1x1    double   1        L_C, or 0 for "tcbCompatible".
-%   .externalPotential     1xN    double   m^2/s^2  U at the geocentre.
+%   .externalPotential     Nx1    double   m^2/s^2  U at the geocentre, one
+%                                                   row per epoch.
 %   .potentialBodies       1x1    string   -        Bodies summed into U.
 %   .reference             1x1    string   -        Equations implemented.
 %   .statedUncertainty     1x1    double   m        1e-3, the Conventions' own.
 %
 % METHOD
+%   The GCRS is the geocentric celestial frame commonly called ECI.
+%
 %   THIS IS A CHANGE OF COORDINATES FOR A VECTOR, NOT A CHANGE OF ORIGIN. The
 %   barycentric POSITION of the point is
 %
@@ -110,11 +120,11 @@ function [rBcrs, vBcrs, info] = gcrsToBcrs(rGcrs, vGcrs, epoch, options)
 %   "tcbCompatible" and 2.0e-5 m/s under "tdbCompatible".
 %
 % ERRORS
-%   referenceSystem:gcrsToBcrs:scaleRequired
-%       Scale has no default. The two settings differ by 9.5 cm at the Earth's
-%       surface, ninety-five times the formula's own uncertainty, and neither
-%       is visible in the result.
-%   referenceSystem:gcrsToBcrs:unknownScale
+%   referenceSystem:gcrsToBcrs:coordinateScaleRequired
+%       CoordinateScale has no default. The two settings differ by 9.5 cm at
+%       the Earth's surface, ninety-five times the formula's own uncertainty,
+%       and neither is visible in the result.
+%   referenceSystem:gcrsToBcrs:unknownCoordinateScale
 %   referenceSystem:gcrsToBcrs:sizeMismatch
 %   referenceSystem:barycentricBodyState:wrongScale
 %       Raised for a UT1 epoch.
@@ -145,16 +155,18 @@ function [rBcrs, vBcrs, info] = gcrsToBcrs(rGcrs, vGcrs, epoch, options)
 % EXAMPLE
 %   t = referenceSystem.datetimeToEpoch(datetime(2023, 3, 1), "TT");
 %   station = [4517590; 837897; 4442892];
-%   rBcrs = referenceSystem.gcrsToBcrs(station, [], t, Scale = "tdbCompatible");
-%   fprintf('length changes by %.4f m\n', norm(rBcrs) - norm(station));
+%   rGeocentricBcrs = referenceSystem.gcrsToBcrs(station, [], t, ...
+%       CoordinateScale = "tdbCompatible");
+%   fprintf('length changes by %.4f m\n', norm(rGeocentricBcrs) - norm(station));
 %
 % KEYWORDS
-%   BCRS, GCRS, barycentric, Lorentz, L_C, TT-compatible, TDB-compatible, scale
+%   BCRS, GCRS, ECI, barycentric, Lorentz, L_C, TT-compatible, TDB-compatible,
+%   scale
 %
 % See also BCRSTOGCRS, BARYCENTRICBODYSTATE, GEOCENTRICBODYSTATE, IERSCONSTANTS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-28 15:35 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -163,7 +175,7 @@ function [rBcrs, vBcrs, info] = gcrsToBcrs(rGcrs, vGcrs, epoch, options)
         rGcrs (3,:) double {mustBeReal, mustBeFinite}
         vGcrs (:,:) double {mustBeReal, mustBeFinite}
         epoch (1,1) struct
-        options.Scale (1,1) string = ""
+        options.CoordinateScale (1,1) string = ""
         options.Ephemeris = "sofa"
     end
 
@@ -177,7 +189,7 @@ function [rBcrs, vBcrs, info] = gcrsToBcrs(rGcrs, vGcrs, epoch, options)
             size(vGcrs, 1));
     end
 
-    ingredient = bcrsTransform(epoch, options, options.Scale, "gcrsToBcrs");
+    ingredient = bcrsTransform(epoch, options, options.CoordinateScale, "gcrsToBcrs");
 
     % INFO CARRIES ONLY THE DOCUMENTED FIELDS. bcrsTransform's struct also
     % holds earthVelocity, earthAcceleration and cSquared, which are
@@ -185,7 +197,7 @@ function [rBcrs, vBcrs, info] = gcrsToBcrs(rGcrs, vGcrs, epoch, options)
     info = struct( ...
         'scale', ingredient.scale, ...
         'scaleTerm', ingredient.scaleTerm, ...
-        'externalPotential', ingredient.externalPotential, ...
+        'externalPotential', ingredient.externalPotential(:), ...
         'potentialBodies', ingredient.potentialBodies, ...
         'reference', ingredient.reference, ...
         'statedUncertainty', ingredient.statedUncertainty);
@@ -196,5 +208,5 @@ function [rBcrs, vBcrs, info] = gcrsToBcrs(rGcrs, vGcrs, epoch, options)
         vGcrs = broadcastVectors(vGcrs, epochCount, "vGcrs", "gcrsToBcrs");
     end
 
-    [rBcrs, vBcrs] = applyGcrsToBcrs(ingredient, rGcrs, vGcrs);
+    [rGeocentricBcrs, vGeocentricBcrs] = applyGcrsToBcrs(ingredient, rGcrs, vGcrs);
 end

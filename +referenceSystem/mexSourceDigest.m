@@ -1,9 +1,9 @@
 function digest = mexSourceDigest(toolboxRoot)
-%MEXSOURCEDIGEST Content digest of every C source the gateway is built from.
+%MEXSOURCEDIGEST Content checksum of every C source the gateway is built from.
 %
-%   digest = mexSourceDigest() returns a number that changes when any byte of
-%   any file under mex/ of this toolbox changes, and when a file is added or
-%   removed. It is what setupReferenceSystem uses to decide whether the
+%   digest = mexSourceDigest() returns a checksum (not a hash) that changes
+%   when any byte of any .c or .h file under mex/ of this toolbox changes, and
+%   when such a file is added or removed. It is what setupReferenceSystem uses to decide whether the
 %   compiled gateway is stale.
 %
 %   digest = mexSourceDigest(toolboxRoot) digests the mex/ folder of another
@@ -18,7 +18,7 @@ function digest = mexSourceDigest(toolboxRoot)
 %   the gateway built from the old one, and a timestamp check then reports the
 %   binary current.
 %
-%   A content digest has no such failure mode. It is immune to the time zone,
+%   A content checksum has no such failure mode. It is immune to the time zone,
 %   to clock skew between machines, to a git checkout that writes every file
 %   with the checkout time, and to an archive unpacked in any order.
 %
@@ -33,9 +33,10 @@ function digest = mexSourceDigest(toolboxRoot)
 % OUTPUT ARGUMENTS
 %   Name     Size   Type     Units  Description
 %   ----     ----   ----     -----  -----------
-%   digest   1x1    double   -      Non-negative integer below 2^31. Equal
-%                                   digests mean the sources are unchanged;
-%                                   different digests mean they are not.
+%   digest   1x1    double   -      Checksum, a non-negative integer below
+%                                   2^31. Equal checksums mean the sources
+%                                   are unchanged; different ones mean they
+%                                   are not.
 %
 % METHOD
 %   Every .c and .h under mex/, at the top level and in every subfolder, sorted
@@ -80,7 +81,7 @@ function digest = mexSourceDigest(toolboxRoot)
 % See also BUILDMEX, SETUPREFERENCESYSTEM, MEXINFO.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-27 18:30 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -107,6 +108,14 @@ function digest = mexSourceDigest(toolboxRoot)
     % span zero levels, and because dir order is not a contract.
     sourcePath = unique(string(fullfile({entry.folder}', {entry.name}')));
 
+    % The checksum's constants. positionModulus keeps each byte's weight
+    % below 2^16 (65521 is the largest prime below it, as in Adler-32);
+    % checksumModulus is 2^31 - 1, a prime, so every sum stays an exact
+    % integer in a double; foldFactor mixes the files in sorted order.
+    positionModulus = 65521;
+    checksumModulus = 2147483647;
+    foldFactor = 31;
+
     digest = 0;
     for k = 1:numel(sourcePath)
         % A FILE THAT CANNOT BE READ IS REFUSED, NEVER SKIPPED. Skipping it
@@ -130,13 +139,13 @@ function digest = mexSourceDigest(toolboxRoot)
         % weight is kept under 65521 and the byte under 256, so the largest
         % term is about 1.7e7 and a ten-megabyte file still sums well inside
         % the 2^53 a double represents exactly.
-        position = mod((1:numel(byte))', 65521);
-        fileDigest = mod(sum(double(byte) .* position), 2147483647);
+        position = mod((1:numel(byte))', positionModulus);
+        fileDigest = mod(sum(double(byte) .* position), checksumModulus);
 
         [~, name, extension] = fileparts(sourcePath(k));
-        nameDigest = mod(sum(double(char(name + extension))), 2147483647);
+        nameDigest = mod(sum(double(char(name + extension))), checksumModulus);
 
-        digest = mod(digest * 31 + fileDigest + numel(byte) + nameDigest, ...
-            2147483647);
+        digest = mod(digest * foldFactor + fileDigest + numel(byte) + nameDigest, ...
+            checksumModulus);
     end
 end

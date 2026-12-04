@@ -1,7 +1,7 @@
 classdef TestNavigation < matlab.unittest.TestCase
 %TESTNAVIGATION Layer L5 test suite — navigation frames and strapdown kinematics.
 %
-%   Covers P26: rotationNavigationToBody, angularVelocityToRotationRate,
+%   Covers P26: rotationNavigationToBody, rotationRateFromAngularVelocity,
 %   angularVelocityFromRotationRate, integrateAttitude and
 %   wanderAzimuthRotation.
 %
@@ -16,9 +16,9 @@ classdef TestNavigation < matlab.unittest.TestCase
 %   explicitly; it must never import the package (handover section C.5 rule 4).
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
-% Created: 2026-07-26 23:20 (CEST, UTC+02:00) - session S5, prompt P26
+% Created: 2026-07-26 23:20 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
     properties (Constant)
@@ -56,6 +56,9 @@ classdef TestNavigation < matlab.unittest.TestCase
             testCase.verifyEqual(info.toFrame, "body");
             testCase.verifyEqual(info.localFrame, "ENU");
             testCase.verifyEqual(info.angleOrder, ["roll", "pitch", "yaw"]);
+            testCase.verifyEqual(info.convention, ...
+                referenceSystem.attitudeConvention("geodetic"), ...
+                'info.convention must carry the convention that built R.');
         end
 
         function rotationNavigationToBody_contract_enuAndNedDifferOnceReferred(testCase)
@@ -89,18 +92,18 @@ classdef TestNavigation < matlab.unittest.TestCase
                 'The local frame must change the ECEF-referred attitude.');
         end
 
-        function angularVelocityToRotationRate_contract_rejectsARowLayout(testCase)
+        function rotationRateFromAngularVelocity_contract_rejectsARowLayout(testCase)
             R = eye(3);
             testCase.verifyError(@() ...
-                referenceSystem.angularVelocityToRotationRate(R, [1 2 3]), ...
-                'referenceSystem:angularVelocityToRotationRate:wrongVelocitySize');
+                referenceSystem.rotationRateFromAngularVelocity(R, [1 2 3]), ...
+                'referenceSystem:rotationRateFromAngularVelocity:wrongVelocitySize');
         end
 
-        function angularVelocityToRotationRate_contract_rejectsMismatch(testCase)
+        function rotationRateFromAngularVelocity_contract_rejectsMismatch(testCase)
             testCase.verifyError(@() ...
-                referenceSystem.angularVelocityToRotationRate( ...
+                referenceSystem.rotationRateFromAngularVelocity( ...
                 repmat(eye(3), 1, 1, 3), zeros(3, 2)), ...
-                'referenceSystem:angularVelocityToRotationRate:sizeMismatch');
+                'referenceSystem:rotationRateFromAngularVelocity:sizeMismatch');
         end
 
         function integrateAttitude_contract_refusesASingleSample(testCase)
@@ -126,7 +129,7 @@ classdef TestNavigation < matlab.unittest.TestCase
             % where the north-slaved ones cannot.
             origin = [90 0 0; 89.999 0 0];
             [R, rates, info] = referenceSystem.wanderAzimuthRotation( ...
-                origin, 30, 'Velocity', [100 0; 100 0], 'AngleUnit', "deg");
+                origin, 30, 'GroundVelocity', [100 0; 100 0], 'AngleUnit', "deg");
 
             testCase.verifyTrue(all(isfinite(R), 'all'), ...
                 'The rotation must stay finite at the pole.');
@@ -150,7 +153,7 @@ classdef TestNavigation < matlab.unittest.TestCase
             origin = [90 0 0; -90 0 0; 90 0 0; 89.999 0 0];
             velocity = [100 0; 100 0; 0 50; 100 0];
             [R, rates, info] = referenceSystem.wanderAzimuthRotation( ...
-                origin, 30, 'Velocity', velocity, 'AngleUnit', "deg");
+                origin, 30, 'GroundVelocity', velocity, 'AngleUnit', "deg");
             testCase.verifyTrue(all(isnan(rates.wanderAngleRate(1:2))));
             testCase.verifyEqual(rates.wanderAngleRate(3), 0);
             testCase.verifyTrue(isfinite(rates.wanderAngleRate(4)), ...
@@ -160,7 +163,7 @@ classdef TestNavigation < matlab.unittest.TestCase
             testCase.verifyTrue(all(isfinite(rates.total), 'all'));
 
             [~, nedRates] = referenceSystem.wanderAzimuthRotation( ...
-                [90 0 0], 30, 'Velocity', [0 100], 'AngleUnit', "deg", ...
+                [90 0 0], 30, 'GroundVelocity', [0 100], 'AngleUnit', "deg", ...
                 'Convention', "aerospace");
             testCase.verifyTrue(isnan(nedRates.wanderAngleRate));
         end
@@ -177,6 +180,22 @@ classdef TestNavigation < matlab.unittest.TestCase
             testCase.verifyError(@() referenceSystem.wanderAzimuthRotation( ...
                 [52; 13; 0], 0), ...
                 'referenceSystem:wanderAzimuthRotation:wrongOriginSize');
+        end
+
+        function wanderAzimuthRotation_contract_groundVelocityIsChecked(testCase)
+            % 8.0.0: the option is GroundVelocity (m/s, local level); Velocity
+            % elsewhere is a station velocity in m/year.
+            testCase.verifyError(@() referenceSystem.wanderAzimuthRotation( ...
+                [52 13 0], 0, 'GroundVelocity', [1 2 3 4]), ...
+                'referenceSystem:wanderAzimuthRotation:wrongGroundVelocitySize');
+        end
+
+        function wanderAzimuthRotation_contract_emptyBracketsMeanNoOrigins(testCase)
+            [R, rates, info] = referenceSystem.wanderAzimuthRotation([], 0);
+            testCase.verifySize(R, [3 3 0]);
+            testCase.verifySize(rates.earth, [3 0]);
+            testCase.verifySize(rates.wanderAngleRate, [1 0]);
+            testCase.verifySize(info.meridianRadius, [1 0]);
         end
 
     end
@@ -199,7 +218,7 @@ classdef TestNavigation < matlab.unittest.TestCase
             testCase.verifyEqual(R, expected, 'AbsTol', 1e-15);
         end
 
-        function angularVelocityToRotationRate_reference_matchesTheLiteral(testCase)
+        function rotationRateFromAngularVelocity_reference_matchesTheLiteral(testCase)
             % q = [1 1 1 1]/2 is the cyclic permutation matrix, so R and Rdot
             % are both exactly representable and the literal is checkable by
             % hand: Rdot = -skew(omega)*R.
@@ -209,7 +228,7 @@ classdef TestNavigation < matlab.unittest.TestCase
 
             expected = [0.02, 0, 0.03; 0.01, -0.03, 0; 0, -0.02, -0.01];
 
-            Rdot = referenceSystem.angularVelocityToRotationRate(R, omega);
+            Rdot = referenceSystem.rotationRateFromAngularVelocity(R, omega);
 
             testCase.verifyEqual(R, [0 1 0; 0 0 1; 1 0 0], 'AbsTol', 1e-15, ...
                 'The chosen quaternion is the cyclic permutation.');
@@ -238,7 +257,7 @@ classdef TestNavigation < matlab.unittest.TestCase
             % Every literal computed in Python from the ellipsoid parameters
             % and the curvature formulae, not from this function.
             [R, rates, info] = referenceSystem.wanderAzimuthRotation( ...
-                [52 13 100], 37, 'Velocity', [200 150], 'AngleUnit', "deg");
+                [52 13 100], 37, 'GroundVelocity', [200 150], 'AngleUnit', "deg");
 
             testCase.verifyEqual(info.primeVerticalRadius, ...
                 6391535.2682765769, 'RelTol', 1e-14);
@@ -309,7 +328,7 @@ classdef TestNavigation < matlab.unittest.TestCase
 
     methods (Test, TestTags = {'precision'})
 
-        function angularVelocityToRotationRate_precision_roundTrip(testCase)
+        function rotationRateFromAngularVelocity_precision_roundTrip(testCase)
             % omega -> Rdot -> omega, over random attitudes and rates, in both
             % resolutions. The recovery goes through a matrix product and a
             % skew extraction, so a few ulp of the rate magnitude is the bound.
@@ -322,7 +341,7 @@ classdef TestNavigation < matlab.unittest.TestCase
             omega = (rand(3, n) - 0.5)*0.2;
 
             for resolution = ["body", "navigation"]
-                Rdot = referenceSystem.angularVelocityToRotationRate(R, ...
+                Rdot = referenceSystem.rotationRateFromAngularVelocity(R, ...
                     omega, 'Resolution', resolution);
                 recovered = referenceSystem.angularVelocityFromRotationRate( ...
                     R, Rdot, 'Resolution', resolution);
@@ -335,7 +354,7 @@ classdef TestNavigation < matlab.unittest.TestCase
             end
         end
 
-        function angularVelocityToRotationRate_precision_skewInvariant(testCase)
+        function rotationRateFromAngularVelocity_precision_skewInvariant(testCase)
             % SEAM ITEM 6. The same invariant TestRotation asserts on
             % rotationItrsToGcrs: R is orthogonal at every instant, so
             % differentiating R'R = I gives Rdot'R + R'Rdot = 0 identically.
@@ -350,7 +369,7 @@ classdef TestNavigation < matlab.unittest.TestCase
             omega = (rand(3, n) - 0.5)*0.2;
 
             for resolution = ["body", "navigation"]
-                Rdot = referenceSystem.angularVelocityToRotationRate(R, ...
+                Rdot = referenceSystem.rotationRateFromAngularVelocity(R, ...
                     omega, 'Resolution', resolution);
                 residual = TestPerformance.rotationRateSkewResidual(R, Rdot);
                 % Same bound, same reason: the residual cancels terms of order
@@ -360,7 +379,7 @@ classdef TestNavigation < matlab.unittest.TestCase
             end
         end
 
-        function angularVelocityToRotationRate_precision_quaternionAgrees(testCase)
+        function rotationRateFromAngularVelocity_precision_quaternionAgrees(testCase)
             % The matrix rate and the quaternion rate must describe the same
             % motion. Differentiating R(q(t)) by the chain rule is awkward, so
             % the check is done the other way: advance q by qdot over a tiny
@@ -373,7 +392,7 @@ classdef TestNavigation < matlab.unittest.TestCase
             omega = [0.013; -0.021; 0.007];
             step = 1e-7;
 
-            [Rdot, qdot] = referenceSystem.angularVelocityToRotationRate(R, ...
+            [Rdot, qdot] = referenceSystem.rotationRateFromAngularVelocity(R, ...
                 omega);
             advancedR = R + step*Rdot;
             advancedQ = referenceSystem.rotationFromQuaternion(q + step*qdot);
@@ -544,7 +563,7 @@ classdef TestNavigation < matlab.unittest.TestCase
 
     methods (Test, TestTags = {'vectorization'})
 
-        function angularVelocityToRotationRate_vectorization_batchEqualsLoop(testCase)
+        function rotationRateFromAngularVelocity_vectorization_batchEqualsLoop(testCase)
             rngState = rng;
             restoreRng = onCleanup(@() rng(rngState));
             rng(1031);
@@ -552,9 +571,9 @@ classdef TestNavigation < matlab.unittest.TestCase
             R = referenceSystem.rotationFromQuaternion(randn(4, n));
             omega = (rand(3, n) - 0.5)*0.2;
 
-            batch = referenceSystem.angularVelocityToRotationRate(R, omega);
+            batch = referenceSystem.rotationRateFromAngularVelocity(R, omega);
             for k = 1:n
-                single = referenceSystem.angularVelocityToRotationRate( ...
+                single = referenceSystem.rotationRateFromAngularVelocity( ...
                     R(:, :, k), omega(:, k));
                 % Obligation O13: this goes through pagemtimes, so bit
                 % identity is a claim about BLAS blocking and not about the
@@ -581,10 +600,10 @@ classdef TestNavigation < matlab.unittest.TestCase
             velocity = (rand(n, 2) - 0.5)*300;
 
             [batchR, batchRates] = referenceSystem.wanderAzimuthRotation( ...
-                origin, angle, 'Velocity', velocity, 'AngleUnit', "deg");
+                origin, angle, 'GroundVelocity', velocity, 'AngleUnit', "deg");
             for k = 1:n
                 [oneR, oneRates] = referenceSystem.wanderAzimuthRotation( ...
-                    origin(k, :), angle(k), 'Velocity', velocity(k, :), ...
+                    origin(k, :), angle(k), 'GroundVelocity', velocity(k, :), ...
                     'AngleUnit', "deg");
                 testCase.verifyEqual(batchR(:, :, k), oneR, 'AbsTol', 1e-15, ...
                     sprintf('Rotation %d differs.', k));
@@ -733,7 +752,7 @@ classdef TestNavigation < matlab.unittest.TestCase
     methods (Test, TestTags = {'contract'})
 
         function angularVelocityFromRotationRate_contract_shapeAndRefusals(testCase)
-            % Decision D76 split this from angularVelocityToRotationRate rather
+            % Decision D76 split this from rotationRateFromAngularVelocity rather
             % than adding a direction flag (section C.7 rule 2), and the partner
             % had contract tests while this one had only a reference test.
             convention = referenceSystem.attitudeConvention();
@@ -808,12 +827,12 @@ classdef TestNavigation < matlab.unittest.TestCase
             [imu, info] = referenceSystem.readImu1b(testCase.imuFixture());
 
             testCase.verifyEqual(sort(fieldnames(imu)), sort({'epoch'; ...
-                'gyroId'; 'filteredAngle'; 'qualityFlag'; 'satellite'; ...
+                'gyroId'; 'filteredAngleDegrees'; 'qualityFlag'; 'satellite'; ...
                 'meta'}), 'readImu1b changed its documented field list.');
             testCase.verifyEqual(imu.satellite, "C");
             testCase.verifyEqual(imu.epoch.scale, "GPS");
             testCase.verifyEqual(numel(imu.gyroId), info.recordCount);
-            testCase.verifyEqual(numel(imu.filteredAngle), info.recordCount);
+            testCase.verifyEqual(numel(imu.filteredAngleDegrees), info.recordCount);
             testCase.verifyEqual(numel(imu.epoch.day), info.recordCount);
             testCase.verifyEqual(info.gyroPresent, [1 2 3], ...
                 'The shipped product carries three gyros and no fourth.');
@@ -870,7 +889,7 @@ classdef TestNavigation < matlab.unittest.TestCase
             imu = referenceSystem.readImu1b(testCase.imuFixture());
             keep = imu.gyroId ~= 2;
             imu.gyroId = imu.gyroId(keep);
-            imu.filteredAngle = imu.filteredAngle(keep);
+            imu.filteredAngleDegrees = imu.filteredAngleDegrees(keep);
             imu.qualityFlag = imu.qualityFlag(keep);
             imu.epoch.day = imu.epoch.day(keep);
             imu.epoch.sec = imu.epoch.sec(keep);
@@ -901,14 +920,14 @@ classdef TestNavigation < matlab.unittest.TestCase
         function graceFoImuIncrements_contract_refusesAGapInOneSourceGyro(testCase)
             % 7.0.x checked MaximumGap on the common grid only, which is gyro
             % 1's tags: 41 records (about 5 s) taken out of gyro 2 were bridged
-            % by pchip without notice while info.largestGap read 0.128 s.
+            % by pchip without notice while the grid spacing read 0.128 s.
             % Every source gyro is now held to MaximumGap over the grid span.
             imu = referenceSystem.readImu1b(testCase.imuFixture());
             index2 = find(imu.gyroId == 2);
             keep = true(numel(imu.gyroId), 1);
             keep(index2(400:440)) = false;
             imu.gyroId = imu.gyroId(keep);
-            imu.filteredAngle = imu.filteredAngle(keep);
+            imu.filteredAngleDegrees = imu.filteredAngleDegrees(keep);
             imu.qualityFlag = imu.qualityFlag(keep);
             imu.epoch.day = imu.epoch.day(keep);
             imu.epoch.sec = imu.epoch.sec(keep);
@@ -920,7 +939,7 @@ classdef TestNavigation < matlab.unittest.TestCase
         end
 
         function graceFoImuIncrements_contract_allIncrementsWrappedIsNamed(testCase)
-            % 7.0.0: a gyro whose every increment exceeds WrapThreshold has no
+            % 7.0.0: a gyro whose every increment exceeds WrapThresholdDegrees has no
             % unwrapped neighbour to continue from. That is not too few
             % samples - the synthetic reading holds 41 per gyro - so it has
             % its own identifier. Fails on the old code, which raised
@@ -928,7 +947,7 @@ classdef TestNavigation < matlab.unittest.TestCase
             imu = TestNavigation.syntheticReading([0.01; 0.02; 0.03], ...
                 false, false);
             testCase.verifyError(@() referenceSystem.graceFoImuIncrements(imu, ...
-                'WrapThreshold', 1e-9), ...
+                'WrapThresholdDegrees', 1e-9), ...
                 'referenceSystem:graceFoImuIncrements:allIncrementsWrapped');
         end
 
@@ -956,11 +975,11 @@ classdef TestNavigation < matlab.unittest.TestCase
             imu = referenceSystem.readImu1b(testCase.imuFixture());
 
             testCase.verifyEqual(imu.gyroId(1:3)', [1 2 3]);
-            testCase.verifyEqual(imu.filteredAngle(1), 5753.97053521817, ...
+            testCase.verifyEqual(imu.filteredAngleDegrees(1), 5753.97053521817, ...
                 'AbsTol', 0, 'The angle must be the file''s decimal verbatim.');
-            testCase.verifyEqual(imu.filteredAngle(2), 4099.2075498839, ...
+            testCase.verifyEqual(imu.filteredAngleDegrees(2), 4099.2075498839, ...
                 'AbsTol', 0);
-            testCase.verifyEqual(imu.filteredAngle(3), -40.9923373159008, ...
+            testCase.verifyEqual(imu.filteredAngleDegrees(3), -40.9923373159008, ...
                 'AbsTol', 0);
             testCase.verifyEqual(imu.qualityFlag(1), "00000000");
         end
@@ -1062,12 +1081,12 @@ classdef TestNavigation < matlab.unittest.TestCase
 
             testCase.verifyEqual(info.wrapCount, 1);
             testCase.verifyEqual(info.wrap.gyroId, 1);
-            testCase.verifyEqual(info.wrap.observedJump, -11514.149406113, ...
+            testCase.verifyEqual(info.wrap.observedJumpDegrees, -11514.149406113, ...
                 'AbsTol', 1e-6, 'The wrap in the fixture is not the one seen.');
-            testCase.verifyEqual(info.wrap.impliedSpan, 11514.1559, ...
+            testCase.verifyEqual(info.wrap.impliedSpanDegrees, 11514.1559, ...
                 'AbsTol', 1e-3, ...
                 'The implied counter span moved; 2*5758 = 11516 is not it.');
-            testCase.verifyNotEqual(round(info.wrap.impliedSpan), 11516);
+            testCase.verifyNotEqual(round(info.wrap.impliedSpanDegrees), 11516);
         end
 
     end
@@ -1169,10 +1188,25 @@ classdef TestNavigation < matlab.unittest.TestCase
             [~, ~, info] = referenceSystem.graceFoImuIncrements(imu);
 
             testCase.verifyEqual(sort(fieldnames(info.wrap)), ...
-                sort({'gyroId'; 'sampleIndex'; 'observedJump'; ...
-                'substitutedIncrement'; 'impliedSpan'}));
+                sort({'gyroId'; 'sampleIndex'; 'observedJumpDegrees'; ...
+                'substitutedIncrementDegrees'; 'impliedSpanDegrees'}));
             testCase.verifyNotEmpty(info.wrap);
             testCase.verifyGreaterThan(info.wrap.sampleIndex, 0);
+        end
+
+        function graceFoImuIncrements_diagnostics_reportsTheGridSpacing(testCase)
+            % The field is named for the GRID, because readImu1b's largestGap
+            % is the largest spacing of any raw gyro series, a different
+            % quantity under what used to be the same name.
+            imu = referenceSystem.readImu1b(testCase.imuFixture());
+            [~, epoch, info] = referenceSystem.graceFoImuIncrements(imu);
+
+            testCase.verifyFalse(isfield(info, 'largestGap'));
+            gridSecond = referenceSystem.secondsBetween( ...
+                referenceSystem.daySecondToEpoch( ...
+                [epoch.day(1), epoch.sec(1)], epoch.scale), epoch);
+            testCase.verifyEqual(info.largestGridSpacing, ...
+                max(diff(gridSecond)), 'AbsTol', 1e-9);
         end
 
         function graceFoImuIncrements_diagnostics_gyroFourIsReportedNeverUsed(testCase)
@@ -1637,7 +1671,7 @@ classdef TestNavigation < matlab.unittest.TestCase
             imu = struct( ...
                 'epoch', referenceSystem.j2000SecondsToEpoch(gpsSecond, "GPS"), ...
                 'gyroId', gyroId, ...
-                'filteredAngle', angle, ...
+                'filteredAngleDegrees', angle, ...
                 'qualityFlag', repmat("00000000", numel(gyroId), 1), ...
                 'satellite', "C", ...
                 'meta', struct('file', "synthetic", 'product', "IMU1B", ...

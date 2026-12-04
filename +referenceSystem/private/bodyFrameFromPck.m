@@ -9,7 +9,8 @@ function [rotation, rightAscension, declination, primeMeridian] = ...
 %   rotationIcrfToBodyFixed, selected by an Ephemeris struct. It asks
 %   cspice_pxform for the rotation and derives the three elements from it,
 %   which is the OPPOSITE direction of travel from the "iau" provider, where
-%   the elements are primary and the rotation is assembled from them. That asymmetry is the point: each provider produces
+%   the elements are primary and the rotation is assembled from them. That
+%   asymmetry is the point: each provider produces
 %   what its source actually holds, and the two are compared against each other
 %   by the kernel-backed tests.
 %
@@ -28,9 +29,9 @@ function [rotation, rightAscension, declination, primeMeridian] = ...
 %   Name             Size     Type     Units  Description
 %   ----             ----     ----     -----  -----------
 %   rotation         3x3xN    double   -      ICRF to body-fixed.
-%   rightAscension   1xN      double   rad    alpha0, derived from the rotation.
-%   declination      1xN      double   rad    delta0, derived.
-%   primeMeridian    1xN      double   rad    W, derived, in [0, 2*pi).
+%   rightAscension   Nx1      double   rad    alpha0, derived from the rotation.
+%   declination      Nx1      double   rad    delta0, derived.
+%   primeMeridian    Nx1      double   rad    W, derived, in [0, 2*pi).
 %
 % METHOD
 %   THE ELEMENTS ARE DERIVED FROM THE MATRIX, NOT READ FROM THE KERNEL. SPICE
@@ -76,7 +77,7 @@ function [rotation, rightAscension, declination, primeMeridian] = ...
 % See also BODYROTATIONELEMENTS, ROTATIONICRFTOBODYFIXED, READEPHEMERIS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-31 17:30 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -131,4 +132,10 @@ function [rotation, rightAscension, declination, primeMeridian] = ...
     end
     primeMeridian = mod(atan2(dot(cross(node, xBody), pole), ...
         dot(node, xBody)), 2*pi);
+
+    % Formed as rows above, where each column is one epoch; returned as
+    % columns, one row per epoch, like every per-epoch scalar in the package.
+    rightAscension = rightAscension(:);
+    declination = declination(:);
+    primeMeridian = primeMeridian(:);
 end

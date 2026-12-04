@@ -18,7 +18,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
 %   explicitly, as required by handover section C.5 rule 4.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-28 11:45 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -201,15 +201,15 @@ classdef TestEphemeris < matlab.unittest.TestCase
         function folder = kernelFolder(testCase)
             %KERNELFOLDER The SPICE folder of the data pool, or skip without one.
             %   D133: KERNELS LIVE IN <pool>/SPICE, AND THE FOLDER IS ASKED FOR,
-            %   NOT COMPOSED. referenceSystem.dataFolder spells the product
+            %   NOT COMPOSED. referenceSystem.dataPool spells the product
             %   folder; a helper appending its own name would be the copy D119
             %   deleted, back in the tests. A machine with no pool configured
             %   has no kernels, which is a filter and not a failure; any other
             %   refusal of the configuration is a real defect and propagates.
             try
-                [~, location] = referenceSystem.dataFolder();
+                [~, location] = referenceSystem.dataPool();
             catch failure
-                if failure.identifier ~= "referenceSystem:dataFolder:noDataPool"
+                if failure.identifier ~= "referenceSystem:dataPool:noDataPool"
                     rethrow(failure);
                 end
                 testCase.assumeFail(['No data pool is configured (DATAPOOL ', ...
@@ -268,11 +268,11 @@ classdef TestEphemeris < matlab.unittest.TestCase
                 'MICE is not on the path; the kernel-backed tier is skipped.');
             % ASKED FOR HERE, NOT THROUGH kernelFolder: the category audit
             % credits a function to a test through ONE helper only, and the
-            % reference tests reach dataFolder through this one (D133).
+            % reference tests reach dataPool through this one (D133).
             try
-                [~, location] = referenceSystem.dataFolder();
+                [~, location] = referenceSystem.dataPool();
             catch failure
-                if failure.identifier ~= "referenceSystem:dataFolder:noDataPool"
+                if failure.identifier ~= "referenceSystem:dataPool:noDataPool"
                     rethrow(failure);
                 end
                 testCase.assumeFail(['No data pool is configured (DATAPOOL ', ...
@@ -544,14 +544,14 @@ classdef TestEphemeris < matlab.unittest.TestCase
 
                 testCase.verifyError( ...
                     @() referenceSystem.gcrsToBcrs(station, [], testCase.sampleEpoch(1)), ...
-                    'referenceSystem:gcrsToBcrs:scaleRequired');
+                    'referenceSystem:gcrsToBcrs:coordinateScaleRequired');
                 testCase.verifyError( ...
                     @() referenceSystem.bcrsToGcrs(station, [], testCase.sampleEpoch(1)), ...
-                    'referenceSystem:bcrsToGcrs:scaleRequired');
+                    'referenceSystem:bcrsToGcrs:coordinateScaleRequired');
                 testCase.verifyError( ...
                     @() referenceSystem.gcrsToBcrs(station, [], testCase.sampleEpoch(1), ...
-                    Scale = "none"), ...
-                    'referenceSystem:gcrsToBcrs:unknownScale');
+                    CoordinateScale = "none"), ...
+                    'referenceSystem:gcrsToBcrs:unknownCoordinateScale');
             end
 
             function gcrsToBcrs_contract_shapeAndInfoFields(testCase)
@@ -560,13 +560,15 @@ classdef TestEphemeris < matlab.unittest.TestCase
 
                 [rBcrs, ~, info] = referenceSystem.gcrsToBcrs( ...
                     [4517590; 837897; 4442892], [], epoch, ...
-                    Scale = "tdbCompatible");
+                    CoordinateScale = "tdbCompatible");
 
                 testCase.verifySize(rBcrs, [3 5], ...
                     'One column per epoch, broadcast from a single column.');
                 testCase.verifyEqual(sort(string(fieldnames(info))), ...
                     sort(["scale"; "scaleTerm"; "externalPotential"; ...
                     "potentialBodies"; "reference"; "statedUncertainty"]));
+                testCase.verifySize(info.externalPotential, [5 1], ...
+                    'A per-epoch scalar is one row per epoch.');
                 testCase.verifyEqual(info.statedUncertainty, 1e-3, ...
                     'The Conventions state their own uncertainty as below 1 mm.');
                 % AbsTol 0 because scaleTerm is not computed: it is L_C read
@@ -581,7 +583,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
                 testCase.requireGateway();
                 testCase.verifyError( ...
                     @() referenceSystem.gcrsToBcrs(zeros(3, 2), [], ...
-                    testCase.sampleEpoch(5), Scale = "tcbCompatible"), ...
+                    testCase.sampleEpoch(5), CoordinateScale = "tcbCompatible"), ...
                     'referenceSystem:gcrsToBcrs:sizeMismatch');
             end
 
@@ -738,7 +740,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
                 manifest = referenceSystem.downloadData("SPICE", Catalogue = given, ...
                     DataPool = pool, Verbose = false, Downloader = @TestEphemeris.writeAbc);
                 testCase.verifyEqual(manifest.File, given.File);
-                testCase.verifyEqual(manifest.Status, "fetched");
+                testCase.verifyEqual(manifest.State, "fetched");
                 testCase.verifyEqual(width(manifest), 10);
                 testCase.verifyError(@() referenceSystem.downloadData("SPICE", ...
                     Catalogue = removevars(given, "Url"), Verbose = false), ...
@@ -767,10 +769,10 @@ classdef TestEphemeris < matlab.unittest.TestCase
                 given = TestEphemeris.abcCatalogue();
                 first = referenceSystem.downloadData("SPICE", Catalogue = given, ...
                     DataPool = pool, Verbose = false, Downloader = @TestEphemeris.writeAbc);
-                testCase.verifyEqual(first.Status, "fetched");
+                testCase.verifyEqual(first.State, "fetched");
                 again = referenceSystem.downloadData("SPICE", Catalogue = given, ...
                     DataPool = pool, Verbose = false, Downloader = refuse);
-                testCase.verifyEqual(again.Status, "present");
+                testCase.verifyEqual(again.State, "present");
 
                 fileId = fopen(again.Path, 'w');
                 fwrite(fileId, 'a person''s own file');
@@ -781,13 +783,13 @@ classdef TestEphemeris < matlab.unittest.TestCase
                 consumeWarning = onCleanup(@() lastwarn('', ''));
                 held = referenceSystem.downloadData("SPICE", Catalogue = given, ...
                     DataPool = pool, Verbose = false, Downloader = refuse);
-                testCase.verifyTrue(startsWith(held.Status, "FAILED"), held.Status);
+                testCase.verifyTrue(startsWith(held.State, "FAILED"), held.State);
                 testCase.verifyEqual(string(fileread(held.Path)), "a person's own file", ...
                     'A file already in the pool must not be overwritten.');
                 replaced = referenceSystem.downloadData("SPICE", Catalogue = given, ...
                     DataPool = pool, Verbose = false, Overwrite = true, ...
                     Downloader = @TestEphemeris.writeAbc);
-                testCase.verifyEqual(replaced.Status, "fetched");
+                testCase.verifyEqual(replaced.State, "fetched");
                 testCase.verifyEqual(string(fileread(replaced.Path)), "abc");
             end
 
@@ -805,15 +807,15 @@ classdef TestEphemeris < matlab.unittest.TestCase
                 given = TestEphemeris.abcCatalogue();
                 wrong = referenceSystem.downloadData("SPICE", Catalogue = given, ...
                     DataPool = pool, Verbose = false, Downloader = @TestEphemeris.writeUrl);
-                testCase.verifyTrue(contains(wrong.Status, "SHA-256"), wrong.Status);
+                testCase.verifyTrue(contains(wrong.State, "SHA-256"), wrong.State);
                 testCase.verifyFalse(isfile(wrong.Path), ...
                     'A transfer with the wrong digest must be discarded.');
                 testCase.verifyEmpty(dir(fullfile(pool, "SPICE", "*.partial")), ...
                     'No partial transfer may survive.');
                 nothing = referenceSystem.downloadData("SPICE", Catalogue = given, ...
                     DataPool = pool, Verbose = false, Downloader = @(varargin) []);
-                testCase.verifyTrue(contains(nothing.Status, "without writing"), ...
-                    nothing.Status);
+                testCase.verifyTrue(contains(nothing.State, "without writing"), ...
+                    nothing.State);
             end
 
             function downloadData_contract_partialFetchWarnsAndReturnsTheManifest(testCase)
@@ -851,8 +853,8 @@ classdef TestEphemeris < matlab.unittest.TestCase
                 testCase.verifyClass(manifest, 'table', ...
                     'The manifest must survive a failure, because it IS the artifact.');
                 testCase.assertEqual(height(manifest), 2);
-                testCase.verifyTrue(all(startsWith(manifest.Status, "FAILED")));
-                testCase.verifyTrue(all(contains(manifest.Status, "no route to")), ...
+                testCase.verifyTrue(all(startsWith(manifest.State, "FAILED")));
+                testCase.verifyTrue(all(contains(manifest.State, "no route to")), ...
                     'Each row must carry its own reason.');
                 [~, raisedId] = lastwarn;
                 testCase.verifyEqual(string(raisedId), string(warningId), ...
@@ -874,8 +876,8 @@ classdef TestEphemeris < matlab.unittest.TestCase
                 cleanupPool = onCleanup(@() TestEphemeris.removeFolder(pool));
                 manifest = referenceSystem.downloadData("EOP", DataPool = pool, ...
                     Verbose = false);
-                testCase.verifyEqual(manifest.Status, ["fetched"; "fetched"], ...
-                    join(manifest.Status, newline));
+                testCase.verifyEqual(manifest.State, ["fetched"; "fetched"], ...
+                    join(manifest.State, newline));
                 for k = 1:height(manifest)
                     eop = referenceSystem.readEop(manifest.Path(k));
                     testCase.verifyGreaterThan(numel(eop.mjd), 1000, manifest.File(k));
@@ -899,8 +901,8 @@ classdef TestEphemeris < matlab.unittest.TestCase
             manifest = referenceSystem.downloadData("SPICE", ...
                 Catalogue = TestEphemeris.abcCatalogue(), DataPool = pool, ...
                 Verbose = false, Downloader = @TestEphemeris.writeAbc);
-            testCase.verifyEqual(manifest.Status, "fetched");
-            testCase.verifyEqual(manifest.Digest, ...
+            testCase.verifyEqual(manifest.State, "fetched");
+            testCase.verifyEqual(manifest.Sha256OnDisk, ...
                 "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
             testCase.verifyEqual(manifest.BytesOnDisk, 3);
         end
@@ -986,7 +988,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
 
             single = referenceSystem.daySecondToEpoch([base 43200], "TDB");
             [~, analytic] = referenceSystem.gcrsToBcrs(place(0), move(0), ...
-                single, Scale = "tcbCompatible");
+                single, CoordinateScale = "tcbCompatible");
 
             step = [100, 50, 25];
             residual = zeros(size(step));
@@ -995,7 +997,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
                 epochs = referenceSystem.daySecondToEpoch( ...
                     [repmat(base, 2, 1), 43200 + [-h; h]], "TDB");
                 position = referenceSystem.gcrsToBcrs( ...
-                    [place(-h), place(h)], [], epochs, Scale = "tcbCompatible");
+                    [place(-h), place(h)], [], epochs, CoordinateScale = "tcbCompatible");
                 difference = (position(:, 2) - position(:, 1))/(2*h);
                 residual(k) = norm(difference - analytic);
             end
@@ -1075,7 +1077,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
             factor = zeros(1, 2);
             for k = 1:2
                 [gcrs, gcrsRate] = referenceSystem.bcrsToGcrs(place, ...
-                    repmat(rate, 1, 3), epochs, Scale = scale(k));
+                    repmat(rate, 1, 3), epochs, CoordinateScale = scale(k));
                 timeRate = 0.5 * sum(earthVelocity.^2, 1) + potential;
                 integral = (2 * h / 6) * (timeRate(1) + 4 * timeRate(2) + timeRate(3));
                 alongTrack = sum(earthVelocity .* place, 1);
@@ -1153,7 +1155,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
                 % implementations of one map, compared.
                 expected = forward(station);
                 actual = referenceSystem.bcrsToGcrs(station, [], epoch, ...
-                    Scale = "tdbCompatible");
+                    CoordinateScale = "tdbCompatible");
 
                 % AbsTol 1e-9 m is the roundoff of a 3-by-3 solve at the
                 % 6.4e6 m scale - 6.4e6 times eps is 1.4e-9 - and not a bound
@@ -1312,9 +1314,9 @@ classdef TestEphemeris < matlab.unittest.TestCase
                 station = [4517590; 837897; 4442892];
 
                 withScale = referenceSystem.gcrsToBcrs(station, [], epoch, ...
-                    Scale = "tdbCompatible");
+                    CoordinateScale = "tdbCompatible");
                 withoutScale = referenceSystem.gcrsToBcrs(station, [], epoch, ...
-                    Scale = "tcbCompatible");
+                    CoordinateScale = "tcbCompatible");
 
                 % The difference between the two settings is exactly L_C * r.
                 % RelTol 1e-6, AND THE FIRST VALUE HERE WAS 1e-12, WHICH THIS
@@ -1371,7 +1373,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
                 station = [4517590; 837897; 4442892];
 
                 rBcrs = referenceSystem.gcrsToBcrs(station, [], epoch, ...
-                    Scale = "tdbCompatible");
+                    CoordinateScale = "tdbCompatible");
                 totalShift = norm(rBcrs) - norm(station);
 
                 % Measured -0.1715 m; the band allows the annual variation in the
@@ -1426,9 +1428,9 @@ classdef TestEphemeris < matlab.unittest.TestCase
             velocity = [-61.1; 329.4; 0.0];          % Earth rotation at that point
 
             [rBcrs, vBcrs] = referenceSystem.gcrsToBcrs(station, velocity, ...
-                epoch, Scale = "tdbCompatible");
+                epoch, CoordinateScale = "tdbCompatible");
             [rBack, vBack] = referenceSystem.bcrsToGcrs(rBcrs, vBcrs, ...
-                epoch, Scale = "tdbCompatible");
+                epoch, CoordinateScale = "tdbCompatible");
 
             % AbsTol 1e-7 m and 1e-10 m/s: roundoff of two iterations at the
             % 6.4e6 m and 3.4e2 m/s scales, not a bound chosen to pass.
@@ -1521,8 +1523,9 @@ classdef TestEphemeris < matlab.unittest.TestCase
 
                 for scale = ["tcbCompatible", "tdbCompatible"]
                     forward = referenceSystem.gcrsToBcrs(station, [], epoch, ...
-                        Scale = scale);
-                    back = referenceSystem.bcrsToGcrs(forward, [], epoch, Scale = scale);
+                        CoordinateScale = scale);
+                    back = referenceSystem.bcrsToGcrs(forward, [], epoch, ...
+                        CoordinateScale = scale);
                     testCase.verifyEqual(back, repmat(station, 1, 4), ...
                         'AbsTol', 1e-7, ...
                         sprintf('Round trip failed for Scale "%s".', scale));
@@ -1548,7 +1551,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
                 factor = 3;
 
                 transform = @(r) referenceSystem.gcrsToBcrs(r, [], epoch, ...
-                    Scale = "tdbCompatible");
+                    CoordinateScale = "tdbCompatible");
                 departure = transform(factor*station) - factor*transform(station);
 
                 sunFromEarth = referenceSystem.geocentricBodyState("sun", epoch);
@@ -1624,7 +1627,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
 
             referenceSystem.barycentricBodyState("earth", epoch);
             referenceSystem.geocentricBodyState("sun", epoch);
-            referenceSystem.gcrsToBcrs(station, [], epoch, Scale = "tcbCompatible");
+            referenceSystem.gcrsToBcrs(station, [], epoch, CoordinateScale = "tcbCompatible");
 
             barycentricTime = zeros(5, 1);
             geocentricTime = zeros(5, 1);
@@ -1639,11 +1642,11 @@ classdef TestEphemeris < matlab.unittest.TestCase
                 geocentricTime(k) = toc(start);
                 start = tic;
                 barycentric = referenceSystem.gcrsToBcrs(station, [], epoch, ...
-                    Scale = "tcbCompatible");
+                    CoordinateScale = "tcbCompatible");
                 forwardTime(k) = toc(start);
                 start = tic;
                 referenceSystem.bcrsToGcrs(barycentric, [], epoch, ...
-                    Scale = "tcbCompatible");
+                    CoordinateScale = "tcbCompatible");
                 inverseTime(k) = toc(start);
             end
 

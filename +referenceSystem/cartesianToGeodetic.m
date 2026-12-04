@@ -85,8 +85,13 @@ function geodetic = cartesianToGeodetic(cartesian, options)
 %   referenceSystem:cartesianToGeodetic:wrongPointSize
 %   referenceSystem:cartesianToGeodetic:nearGeocentre
 %   referenceSystem:cartesianToGeodetic:invalidEllipsoid
-%       The Ellipsoid struct lacks a or e2, or the value is neither a name
-%       nor a struct.
+%       Raised by the shared ellipsoid check: the Ellipsoid struct lacks a
+%       field this function reads (a, e2), a shape field is not a finite
+%       real scalar in range (a, b > 0; f, e2, n in [0, 1); ep2 >= 0), or
+%       the value is neither a name nor a struct.
+%   MATLAB:validators:mustBeMember
+%       Raised on this function's behalf by ellipsoidParameters for an
+%       ellipsoid name it does not support.
 %
 % REFERENCES
 %   H. Vermeille (2002), Direct transformation from geocentric coordinates to
@@ -105,9 +110,9 @@ function geodetic = cartesianToGeodetic(cartesian, options)
 % See also GEODETICTOCARTESIAN, CARTESIANTOSPHERICAL, ELLIPSOIDPARAMETERS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
-% Created: 2026-07-26 04:35 (CEST, UTC+02:00) - session S4, prompt P12
+% Created: 2026-07-26 04:35 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
 %#codegen
@@ -119,17 +124,8 @@ function geodetic = cartesianToGeodetic(cartesian, options)
             ["rad", "deg"])} = "rad"
     end
 
-    if ~ismatrix(cartesian) || (size(cartesian, 2) ~= 3 && ~isempty(cartesian))
-        error('referenceSystem:cartesianToGeodetic:wrongPointSize', ...
-            ['cartesian must be Nx3, one point per row as [X Y Z]; it is %s. ', ...
-            'A 3x3 array is three points, not one transposed triple.'], ...
-            mat2str(size(cartesian)));
-    end
-    if isempty(cartesian)
-        % [] means no points, as 0x3 does; left 0x0 it failed further down
-        % with a MATLAB-internal error (R-018, fixed in 7.2.0).
-        cartesian = zeros(0, 3);
-    end
+    cartesian = checkPointArray(cartesian, 3, 'cartesian', ...
+        'one point per row as [X Y Z]', 'cartesianToGeodetic');
 
     ellipsoid = resolveEllipsoid(options.Ellipsoid, {'a', 'e2'}, ...
         "cartesianToGeodetic");

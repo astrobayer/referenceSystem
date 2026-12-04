@@ -3,7 +3,7 @@ function epoch = mjdToEpoch(mjd, scale)
 %
 %   epoch = mjdToEpoch(mjd, scale) interprets every element of mjd as one
 %   decimal MJD in the given time scale and returns the canonical epoch struct
-%   of handover section B.3.
+%   (see normalizeEpoch).
 %
 % INPUT ARGUMENTS
 %   Name    Size   Type            Units  Description
@@ -28,7 +28,7 @@ function epoch = mjdToEpoch(mjd, scale)
 %   and no Format argument: this function takes decimal MJD and nothing else.
 %   A numeric array cannot say what it is, so a function that guessed would
 %   read [60310 43200] either as two epochs or as one day-plus-seconds pair
-%   and be wrong some of the time (finding M-1). Here mjdToEpoch([60310 43200])
+%   and be wrong some of the time. Here mjdToEpoch([60310 43200])
 %   is always two epochs and daySecondToEpoch([60310 43200]) is always one.
 %   Do not add a wrapper that accepts either.
 %
@@ -51,7 +51,7 @@ function epoch = mjdToEpoch(mjd, scale)
 %
 % REFERENCES
 %   IERS Conventions (2010), IERS Technical Note 36, Ch. 1.
-%   Handover section B.3 and finding M-1.
+%   Handover section B.3 (the epoch type).
 %
 % EXAMPLE
 %   epoch = referenceSystem.mjdToEpoch([60310.5; 60311.5], "TT");
@@ -63,7 +63,7 @@ function epoch = mjdToEpoch(mjd, scale)
 % See also DAYSECONDTOEPOCH, DATETIMETOEPOCH, EPOCHTO, NORMALIZEEPOCH.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 19:20 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -73,11 +73,11 @@ function epoch = mjdToEpoch(mjd, scale)
         scale (1,1) string
     end
 
-    [day, second] = splitDecimalMjd(double(mjd(:)));
+    [day, sec] = splitDecimalMjd(double(mjd(:)));
 
     epoch = referenceSystem.normalizeEpoch(struct( ...
         'day', day, ...
-        'sec', second, ...
+        'sec', sec, ...
         'scale', scale, ...
         'source', "mjdToEpoch"));
 end

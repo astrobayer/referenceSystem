@@ -35,7 +35,9 @@ function provider = resolveEphemeris(ephemeris, builtIn, functionName)
 %   rather than read further in. A name is compared case-insensitively with
 %   builtIn. Anything else is refused, and the message says that the kernel
 %   path is chosen by passing the struct itself, because "mice" and "pck" were
-%   provider names before 7.0.0 and are the likeliest wrong values.
+%   provider names before 7.0.0 and are the likeliest wrong values. The
+%   callers report the struct path as info.source "kernels", the same word
+%   this function returns.
 %
 % ACCURACY
 %   Not applicable; no arithmetic is performed.
@@ -45,7 +47,7 @@ function provider = resolveEphemeris(ephemeris, builtIn, functionName)
 %   referenceSystem:<caller>:ephemerisRequired
 %
 % REFERENCES
-%   Handover section C.2 (identifiers name the public caller).
+%   None.
 %
 % EXAMPLE
 %   % Not called directly; see ephemerisBodies and bodyRotationElements.
@@ -56,7 +58,7 @@ function provider = resolveEphemeris(ephemeris, builtIn, functionName)
 % See also EPHEMERISBODIES, BODYROTATIONELEMENTS, READEPHEMERIS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-12-03 14:00 (CET, UTC+01:00)
 % -------------------------------------------------------------------------

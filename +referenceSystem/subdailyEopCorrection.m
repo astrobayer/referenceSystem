@@ -19,8 +19,8 @@ function correction = subdailyEopCorrection(epoch)
 %   correction       1x1    struct   -      Tagged correction. Fields below.
 %   .dxp, .dyp       Nx1    double   rad    Polar motion variation, added
 %                                           to eop.xp and eop.yp.
-%   .dut1            Nx1    double   s      UT1 variation, added to eop.dut1
-%                                           (UT1 - UTC).
+%   .dUt1            Nx1    double   s      UT1 variation, added to eop.dut1.
+%                                           An increment, not UT1 - UTC.
 %   .sense           1x1    string   -      "additive". See METHOD.
 %   .source          1x1    string   -      "subdailyEopCorrection".
 %   .model           1x1    string   -      The three models summed.
@@ -40,26 +40,26 @@ function correction = subdailyEopCorrection(epoch)
 %
 %   v1 buried these inside its C rotation core, where they could not be
 %   inspected, tested or plotted from MATLAB, and defaulted them off. They are
-%   first-class functions here and handover approximation #5 makes them default
-%   on for the workflow - 'ApplySubdailyCorrection', true in rotationItrsToGcrs,
+%   first-class functions here and default on for the workflow -
+%   'ApplySubdailyCorrection', true in rotationItrsToGcrs,
 %   earthOrientationInterpolant and rotationItrsToGcrsPartials - because
 %   omitting them is an error of up to 41 mm at the surface for GRACE-class
-%   work (see the amplitudes under METHOD).
+%   work (see the amplitudes under ACCURACY).
 %
-%   THE SENSE TAG, decision D30. This function returns sense "additive", which
+%   THE SENSE TAG. This function returns sense "additive", which
 %   is what interpolateEop accepts by default, because these terms genuinely
 %   are signal a daily series does not contain. Its counterpart
 %   zonalTideEopCorrection returns "regularization" and is refused by default.
 %   The tag travels with the numbers and is checked at the consumer, so that
 %   the two cannot be confused by a caller who reads neither help text.
 %
-%   THE TIME SCALE, decision D57 and handover finding m-8. The epoch must be
-%   UTC. The original Fortran routines take a Modified Julian Date and their
-%   headers do not state its scale to better than a minute; they are nominally
-%   UT1 or TT quantities. UTC is used because it is the scale the EOP series is
-%   tabulated against, because it is what the validated v1 pipeline fed them,
-%   and above all because using UT1 would make this function depend on the EOP
-%   series it exists to correct. The cost is quantified in ACCURACY.
+%   THE TIME SCALE. The epoch must be UTC. The original Fortran routines take a
+%   Modified Julian Date and their headers do not state its scale to better than
+%   a minute; they are nominally UT1 or TT quantities. UTC is used because it is
+%   the scale the EOP series is tabulated against, because it is what the
+%   validated v1 pipeline fed them, and above all because using UT1 would make
+%   this function depend on the EOP series it exists to correct. The cost is
+%   quantified in ACCURACY.
 %
 %   A non-UTC epoch is refused rather than converted. A silent conversion is how
 %   a tidal model ends up driven by the wrong time scale, and a caller holding a
@@ -69,12 +69,12 @@ function correction = subdailyEopCorrection(epoch)
 %   discarded, because ORTHO_EOP publishes no matching ocean-tide LOD term:
 %   a returned dlod would read as "the sub-daily LOD correction" and would in
 %   fact be a fraction of it. A partial quantity that looks complete is worse
-%   than an absent one (decision D55). Where the sub-daily LOD effect is needed,
-%   differentiate dut1.
+%   than an absent one. Where the sub-daily LOD effect is needed,
+%   differentiate dUt1.
 %
 % ACCURACY
 %   The three models reproduce the original IERS Fortran to round-off. Measured
-%   in session S2 by compiling the Fortran with gfortran and differencing over
+%   by compiling the Fortran with gfortran and differencing over
 %   2001 epochs spanning 1960 to 2100: the largest disagreement is 1.8e-14 in
 %   the routines' own units, which is 4e-16 relative. ORTHO_EOP is bit-identical.
 %
@@ -122,7 +122,8 @@ function correction = subdailyEopCorrection(epoch)
 % EXAMPLE
 %   file = fullfile(fileparts(which("setupReferenceSystem")), "data", "eopc04.1962-now");
 %   eop = referenceSystem.readEop(file);
-%   % This series begins in 1962, so interpolateEop warns preUtcRowsIgnored.
+%   % Expected: interpolateEop warns preUtcRowsIgnored with this bundled series.
+%   % Its rows before 1972 are not UTC as this toolbox models it and are skipped.
 %   utc = referenceSystem.daySecondToEpoch([57754*ones(24,1) (0:3600:82800)'], "UTC");
 %   correction = referenceSystem.subdailyEopCorrection(utc);
 %   e = referenceSystem.interpolateEop(eop, utc, 'Correction', correction);
@@ -133,7 +134,7 @@ function correction = subdailyEopCorrection(epoch)
 % See also INTERPOLATEEOP, ZONALTIDEEOPCORRECTION, READEOP.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-25 12:15 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -151,20 +152,12 @@ function correction = subdailyEopCorrection(epoch)
             'drove a tidal model.'], epoch.scale);
     end
 
-    try
-        [dxp, dyp, dut1] = mexGateway('subdaily', epoch.day, epoch.sec);
-    catch cause
-        if strcmp(cause.identifier, 'MATLAB:UndefinedFunction')
-            error('referenceSystem:subdailyEopCorrection:gatewayMissing', ...
-                ['The sub-daily models are evaluated in C through the MEX ', ...
-                'gateway, which is not built. Run referenceSystem.buildMex ', ...
-                'once.']);
-        end
-        rethrow(cause);
-    end
+    [dxp, dyp, dUt1] = callGateway( ...
+        @() mexGateway('subdaily', epoch.day, epoch.sec), ...
+        'subdailyEopCorrection', 'The sub-daily models are evaluated in C');
 
     correction = struct( ...
-        'dxp', dxp, 'dyp', dyp, 'dut1', dut1, ...
+        'dxp', dxp, 'dyp', dyp, 'dUt1', dUt1, ...
         'sense', "additive", ...
         'source', "subdailyEopCorrection", ...
         'model', "ORTHO_EOP + PMSDNUT2 + UTLIBR, IERS Conventions (2010)");

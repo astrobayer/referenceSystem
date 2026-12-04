@@ -19,7 +19,7 @@ classdef TestRotationAlgebra < matlab.unittest.TestCase
 %   explicitly; it must never import the package (handover section C.5 rule 4).
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 12:20 (CEST, UTC+02:00)
 % Populated: 2026-07-26 08:10 (CEST, UTC+02:00) by prompt P25
@@ -273,10 +273,10 @@ classdef TestRotationAlgebra < matlab.unittest.TestCase
                 referenceSystem.multiplyQuaternions(byName, byName, ...
                 'Convention', preset)), 'multiplyQuaternions');
             testCase.verifyTrue(isequal( ...
-                referenceSystem.angularVelocityToRotationRate(R, [1e-3; 2e-3; 3e-3], ...
+                referenceSystem.rotationRateFromAngularVelocity(R, [1e-3; 2e-3; 3e-3], ...
                 'Convention', "aerospace"), ...
-                referenceSystem.angularVelocityToRotationRate(R, [1e-3; 2e-3; 3e-3], ...
-                'Convention', preset)), 'angularVelocityToRotationRate');
+                referenceSystem.rotationRateFromAngularVelocity(R, [1e-3; 2e-3; 3e-3], ...
+                'Convention', preset)), 'rotationRateFromAngularVelocity');
         end
 
         function rotationX_contract_everyConstructorReturnsItsConventionLast(testCase)
@@ -682,6 +682,34 @@ classdef TestRotationAlgebra < matlab.unittest.TestCase
                 'referenceSystem:eulerSequenceFromRotation:gimbalLock');
             testCase.verifyEqual(info.lockCount, 1000);
             testCase.verifyTrue(all(info.gimbalLock));
+        end
+
+        function eulerSequenceFromRotation_diagnostics_lockWarningNamesTheAxis(testCase)
+            % THIS TEST ASSERTS A WARNING, SO IT CONSUMES IT. See
+            % WarningRecordingPlugin.
+            consumeWarning = onCleanup(@() lastwarn('', ''));
+            % The zeroed angle is named by its axis letter as well as by its
+            % position, because rollPitchYawFromRotation returns the rows in
+            % the reverse order and "first" alone would point at roll. For
+            % intrinsic ZYX the zero is the angle about Z (yaw, row 3 there)
+            % and the combination is carried by the angle about X (roll).
+            R = referenceSystem.rotationFromEulerSequence([0.3; pi/2; -0.05]);
+
+            state = warning('off', 'all');
+            cleanup = onCleanup(@() warning(state));
+            lastwarn('', '');
+            [rollPitchYaw, info] = referenceSystem.rollPitchYawFromRotation(R);
+            [message, identifier] = lastwarn();
+
+            testCase.verifyEqual(identifier, ...
+                'referenceSystem:eulerSequenceFromRotation:gimbalLock');
+            testCase.verifyEqual(info.lockCount, 1);
+            testCase.verifySubstring(message, ...
+                'first angle (about Z) is reported as zero');
+            testCase.verifySubstring(message, ...
+                'carried by the third angle (about X)');
+            testCase.verifyEqual(rollPitchYaw(3), 0, ...
+                'The angle about Z is yaw, row 3 of rollPitchYawFromRotation.');
         end
 
         function eulerSequenceFromRotation_diagnostics_lockedAnglesStillRebuildTheMatrix(testCase)

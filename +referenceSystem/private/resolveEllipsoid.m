@@ -29,22 +29,28 @@ function ellipsoid = resolveEllipsoid(specification, requiredField, functionName
 %                                      ellipsoidParameters returns for the name.
 %
 % METHOD
-%   A struct is returned unchanged after its fields are checked; a name is
-%   passed to ellipsoidParameters, which validates it against its own list.
-%   Anything else is refused. Only the fields the caller actually reads are
-%   required, so a minimal struct that worked before keeps working; the check
-%   rejects only input that would otherwise have failed further in.
+%   A struct is returned unchanged after two checks. First, the fields the
+%   caller reads must be present; only those are required, so a minimal
+%   struct such as struct('a', a, 'e2', e2) is accepted. Second, every shape
+%   field that is present (a, b, f, e2, ep2, n), read or not, must hold an
+%   ellipsoid value: a finite real scalar, a and b positive, f, e2 and n in
+%   [0, 1), ep2 non-negative. Without the second check e2 = 1.2 gave complex
+%   coordinates without a word. A name is passed to ellipsoidParameters,
+%   which validates it against its own list. Anything else is refused.
 %
 % ACCURACY
 %   Not applicable; no arithmetic is performed.
 %
 % ERRORS
 %   referenceSystem:<caller>:invalidEllipsoid
+%       Under the caller's name: a required field is missing, a shape field
+%       holds no ellipsoid value, or the value is neither a name nor a
+%       struct.
 %   MATLAB:validators:mustBeMember
 %       From ellipsoidParameters, for a name it does not support.
 %
 % REFERENCES
-%   Handover section C.2 (identifiers name the public caller).
+%   None.
 %
 % EXAMPLE
 %   % Not called directly; see geodeticToCartesian.
@@ -55,7 +61,7 @@ function ellipsoid = resolveEllipsoid(specification, requiredField, functionName
 % See also ELLIPSOIDPARAMETERS, GEODETICTOCARTESIAN, CARTESIANTOGEODETIC.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-12-03 10:00 (CET, UTC+01:00)
 % -------------------------------------------------------------------------
@@ -71,7 +77,7 @@ function ellipsoid = resolveEllipsoid(specification, requiredField, functionName
                     'carries a, b, f, e2, ep2 and n.'], requiredField{k});
             end
         end
-        % THE VALUES ARE CHECKED, NOT ONLY THE NAMES (R-016, fixed in 7.2.0):
+        % THE VALUES ARE CHECKED, NOT ONLY THE NAMES (since 7.2.0):
         % with e2 = 1.2 geodeticToCartesian returned complex coordinates
         % without a word. Every shape field present must be a finite real
         % scalar, a and b positive, and f, e2 and n in [0, 1).
@@ -90,8 +96,8 @@ end
 function localCheckValues(specification, functionName)
 %LOCALCHECKVALUES Refuse an ellipsoid struct whose numbers are no ellipsoid.
     field = {'a', 'b', 'f', 'e2', 'ep2', 'n'};
-    lower = [0, 0, 0, 0, 0, 0];
-    upper = [Inf, Inf, 1, 1, Inf, 1];
+    lowerBound = [0, 0, 0, 0, 0, 0];
+    upperBound = [Inf, Inf, 1, 1, Inf, 1];
     for k = 1:numel(field)
         if ~isfield(specification, field{k})
             continue
@@ -99,7 +105,7 @@ function localCheckValues(specification, functionName)
         value = specification.(field{k});
         positive = k <= 2;
         valid = isnumeric(value) && isscalar(value) && isreal(value) && ...
-            isfinite(value) && value >= lower(k) && value < upper(k) && ...
+            isfinite(value) && value >= lowerBound(k) && value < upperBound(k) && ...
             (~positive || value > 0);
         if ~valid
             if isnumeric(value) && isscalar(value)

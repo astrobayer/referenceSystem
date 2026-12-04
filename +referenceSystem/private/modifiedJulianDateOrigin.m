@@ -30,10 +30,22 @@ function origin = modifiedJulianDateOrigin()
 % ERRORS
 %   (none)
 %
+% REFERENCES
+%   IAU SOFA sofa.h, constant DJM0 (JD - MJD = 2400000.5).
+%   IERS Conventions (2010), IERS Technical Note 36, Ch. 1.
+%
+% EXAMPLE
+%   % Callable only from inside +referenceSystem:
+%   origin = modifiedJulianDateOrigin();
+%   assert(isequal(origin, datetime(1858, 11, 17)));
+%
+% KEYWORDS
+%   MJD, Modified Julian Date, origin, datetime, private
+%
 % See also IERSCONSTANTS, DATETIMETOEPOCH, EPOCHTO, LEAPSECONDTABLE.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-09-15 14:10 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------

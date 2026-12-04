@@ -41,6 +41,10 @@ function geodetic = applyMolodensky(geodetic, shift, options)
 %                                         (-180 to 180 degrees).
 %
 % METHOD
+%   The coordinates are geodetic coordinates of an earth-fixed datum, a
+%   terrestrial frame commonly called ECEF; the inertial frame commonly called
+%   ECI, the GCRS, is not involved.
+%
 %   The standard Molodensky formulas, with M the meridian and N the prime
 %   vertical radius of curvature on the SOURCE ellipsoid (N here is not the
 %   geoid undulation), and dX, dY, dZ the three components of .translation:
@@ -67,8 +71,8 @@ function geodetic = applyMolodensky(geodetic, shift, options)
 %   THE INVERSE IS BY NEGATION, which is the standard reverse-Molodensky
 %   convention: call again with the target coordinates, the negated
 %   translation, the negated da and df, and the TARGET ellipsoid as
-%   'SourceEllipsoid'. It carries the same linearisation error as the forward step,
-%   and there is no exact inverse of this model because the model itself is
+%   'SourceEllipsoid'. It carries the same linearisation error as the forward
+%   step, and there is no exact inverse of this model because the model itself is
 %   linearised - which is the argument for the Cartesian route, not for a
 %   cleverer inverse.
 %
@@ -100,8 +104,13 @@ function geodetic = applyMolodensky(geodetic, shift, options)
 %   referenceSystem:applyMolodensky:missingParameter
 %   referenceSystem:applyMolodensky:latitudeOutOfRange
 %   referenceSystem:applyMolodensky:invalidEllipsoid
-%       The SourceEllipsoid struct lacks a, f or e2, or the value is neither
-%       a name nor a struct.
+%       Raised by the shared ellipsoid check: the SourceEllipsoid struct lacks a
+%       field this function reads (a, f, e2), a shape field is not a finite
+%       real scalar in range (a, b > 0; f, e2, n in [0, 1); ep2 >= 0), or
+%       the value is neither a name nor a struct.
+%   MATLAB:validators:mustBeMember
+%       Raised on this function's behalf by ellipsoidParameters for an
+%       ellipsoid name it does not support.
 %
 % REFERENCES
 %   M. S. Molodensky, V. F. Eremeev, M. I. Yurkina (1962), Methods for Study of
@@ -120,14 +129,14 @@ function geodetic = applyMolodensky(geodetic, shift, options)
 %
 % KEYWORDS
 %   Molodensky, datum, geodetic shift, legacy, ED50, abridged, standard,
-%   approximation
+%   approximation, ECEF, ECI
 %
 % See also APPLYHELMERT7, GEODETICTOCARTESIAN, CARTESIANTOGEODETIC.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
-% Created: 2026-07-26 06:35 (CEST, UTC+02:00) - session S4, prompt P11
+% Created: 2026-07-26 06:35 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
 %#codegen
@@ -140,16 +149,8 @@ function geodetic = applyMolodensky(geodetic, shift, options)
             ["rad", "deg"])} = "rad"
     end
 
-    if ~ismatrix(geodetic) || (size(geodetic, 2) ~= 3 && ~isempty(geodetic))
-        error('referenceSystem:applyMolodensky:wrongPointSize', ...
-            'geodetic must be Nx3, one point per row as [lat lon h]; it is %s.', ...
-            mat2str(size(geodetic)));
-    end
-    if isempty(geodetic)
-        % [] means no points, as 0x3 does; left 0x0 it failed further down
-        % with a MATLAB-internal error (R-018, fixed in 7.2.0).
-        geodetic = zeros(0, 3);
-    end
+    geodetic = checkPointArray(geodetic, 3, 'geodetic', ...
+        'one point per row as [lat lon h]', 'applyMolodensky');
     requireShiftField(shift, "translation");
     requireShiftField(shift, "deltaSemiMajorAxis");
     requireShiftField(shift, "deltaFlattening");
@@ -164,12 +165,7 @@ function geodetic = applyMolodensky(geodetic, shift, options)
         latitude = deg2rad(latitude);
         longitude = deg2rad(longitude);
     end
-    if any(abs(latitude) > pi/2 + 1e-12)
-        bad = find(abs(latitude) > pi/2 + 1e-12, 1);
-        error('referenceSystem:applyMolodensky:latitudeOutOfRange', ...
-            'Latitude of point %d is %.6g rad, outside [-pi/2, pi/2].', ...
-            bad, latitude(bad));
-    end
+    checkLatitude(latitude, 'applyMolodensky', 'point');
 
     translation = reshape(double(shift.translation), 1, 3);
     translationX = translation(1);
@@ -187,30 +183,29 @@ function geodetic = applyMolodensky(geodetic, shift, options)
     sinLongitude = sin(longitude);
     cosLongitude = cos(longitude);
 
-    meridian = a*(1 - e2)./(1 - e2*sinLatitude.^2).^1.5;
-    primeVertical = a./sqrt(1 - e2*sinLatitude.^2);
+    % M and N of the formulas in METHOD.
+    meridianRadius = a*(1 - e2)./(1 - e2*sinLatitude.^2).^1.5;
+    primeVerticalRadius = a./sqrt(1 - e2*sinLatitude.^2);
 
     deltaLatitude = (-translationX*sinLatitude.*cosLongitude ...
         - translationY*sinLatitude.*sinLongitude + translationZ*cosLatitude ...
-        + primeVertical*e2.*sinLatitude.*cosLatitude*da/a ...
-        + sinLatitude.*cosLatitude.*(meridian/(1 - f) ...
-        + primeVertical*(1 - f))*df)./(meridian + height);
+        + primeVerticalRadius*e2.*sinLatitude.*cosLatitude*da/a ...
+        + sinLatitude.*cosLatitude.*(meridianRadius/(1 - f) ...
+        + primeVerticalRadius*(1 - f))*df)./(meridianRadius + height);
 
     deltaLongitude = (-translationX*sinLongitude + translationY*cosLongitude)./ ...
-        ((primeVertical + height).*cosLatitude);
+        ((primeVerticalRadius + height).*cosLatitude);
 
     deltaHeight = translationX*cosLatitude.*cosLongitude ...
         + translationY*cosLatitude.*sinLongitude + translationZ*sinLatitude ...
-        - (a./primeVertical)*da + primeVertical*(1 - f).*sinLatitude.^2*df;
+        - (a./primeVerticalRadius)*da + primeVerticalRadius*(1 - f).*sinLatitude.^2*df;
 
     latitude = latitude + deltaLatitude;
     longitude = longitude + deltaLongitude;
     height = height + deltaHeight;
 
-    % Wrap only what left (-pi, pi], so an in-range longitude keeps its bits.
-    outOfRange = longitude > pi | longitude <= -pi;
-    longitude(outOfRange) = longitude(outOfRange) - ...
-        2*pi*ceil((longitude(outOfRange) - pi)/(2*pi));
+    % Only what left (-pi, pi] is wrapped, so an in-range longitude keeps its bits.
+    longitude = wrapLongitude(longitude);
 
     if strcmp(options.AngleUnit, "deg")
         latitude = rad2deg(latitude);
@@ -222,7 +217,7 @@ end
 % -------------------------------------------------------------------------
 
 function requireShiftField(shift, name)
-%REQUIRESHIFTFIELD Refuse a shift that omits one of the five quantities.
+%REQUIRESHIFTFIELD Refuse a shift that omits one of its three fields.
 
     if ~isfield(shift, name)
         error('referenceSystem:applyMolodensky:missingParameter', ...

@@ -17,7 +17,7 @@ classdef TestRotation < matlab.unittest.TestCase
 %   explicitly; it must never import the package (handover section C.5 rule 4).
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 12:20 (CEST, UTC+02:00)
 % Populated: 2026-07-25 23:05 (CEST, UTC+02:00) by prompts P8 and P9
@@ -327,6 +327,53 @@ classdef TestRotation < matlab.unittest.TestCase
                 'No rate partials were asked for, so no step was used.');
         end
 
+        function rotationItrsToGcrsPartials_contract_forwardsInterpolation(testCase)
+            % InterpolationMethod reaches interpolateEop: "" and its default
+            % "lagrange" give the same bits, "linear" gives different ones,
+            % and an unknown name is refused by the arguments block.
+            testCase.assumeTrue(referenceSystem.mexInfo().built, ...
+                'The MEX gateway is not built.');
+            eop = testCase.cookbookEop();
+            epoch = testCase.cookbookUtc();
+
+            dXpDefault = referenceSystem.rotationItrsToGcrsPartials(epoch, ...
+                'Eop', eop);
+            dXpLagrange = referenceSystem.rotationItrsToGcrsPartials(epoch, ...
+                'Eop', eop, 'InterpolationMethod', "lagrange");
+            dXpLinear = referenceSystem.rotationItrsToGcrsPartials(epoch, ...
+                'Eop', eop, 'InterpolationMethod', "linear");
+
+            testCase.verifyEqual(dXpLagrange, dXpDefault);
+            testCase.verifyNotEqual(dXpLinear, dXpDefault, ...
+                'The option must reach interpolateEop.');
+            testCase.verifyError( ...
+                @() referenceSystem.rotationItrsToGcrsPartials(epoch, ...
+                'Eop', eop, 'InterpolationMethod', "cubic"), ...
+                'MATLAB:validators:mustBeMember');
+        end
+
+        function eopPartialsConstantAxis_contract_forwardsChainOptions(testCase)
+            % ApplySubdailyCorrection and CipModel are passed to
+            % rotationItrsToGcrs: the result must equal the one computed from
+            % a Rotation built with the same options.
+            testCase.assumeTrue(referenceSystem.mexInfo().built, ...
+                'The MEX gateway is not built.');
+            eop = testCase.cookbookEop();
+            epoch = testCase.cookbookUtc();
+            rotation = referenceSystem.rotationItrsToGcrs(epoch, 'Eop', eop, ...
+                'ApplySubdailyCorrection', false, 'CipModel', "IAU2000A");
+
+            [dXp, dYp, dUt1] = referenceSystem.eopPartialsConstantAxis(epoch, ...
+                'Eop', eop, 'ApplySubdailyCorrection', false, ...
+                'CipModel', "IAU2000A");
+            [dXpRef, dYpRef, dUt1Ref] = referenceSystem.eopPartialsConstantAxis( ...
+                epoch, 'Rotation', rotation);
+
+            testCase.verifyEqual(dXp, dXpRef);
+            testCase.verifyEqual(dYp, dYpRef);
+            testCase.verifyEqual(dUt1, dUt1Ref);
+        end
+
         function rotationItrsToGcrsPartials_contract_ratePartialsAreGatedByNargout(testCase)
             % Design principle 15: the three analytic partials are nearly free
             % and the three rate partials each cost two more evaluations, so
@@ -345,9 +392,9 @@ classdef TestRotation < matlab.unittest.TestCase
             testCase.verifyEqual(info.differenceStep, 200, ...
                 ['D112: the default half-offset is the D28 optimum ', ...
                 'rotationItrsToGcrs itself uses, not a third number.']);
-            testCase.verifySubstring(char(info.rateConstruction), ...
-                'difference of two analytic partials', ...
-                'D102 chose an order and info must record which.');
+            testCase.verifyEqual(info.rateConstruction, ...
+                "difference of two analytic partials", ...
+                'The order of differencing was chosen; info must record which.');
         end
 
 
@@ -392,18 +439,28 @@ classdef TestRotation < matlab.unittest.TestCase
             testCase.verifyError(@() referenceSystem.writeInterpolant( ...
                 struct('degree', 20), fullfile(folder, "x.eopi")), ...
                 'referenceSystem:writeInterpolant:badInterpolant');
+
+            % A meta without cipModel is refused before the file is opened,
+            % so no truncated file is left behind.
+            noModel = good;
+            noModel.meta = rmfield(noModel.meta, 'cipModel');
+            target = fullfile(folder, "noModel.eopi");
+            testCase.verifyError(@() referenceSystem.writeInterpolant( ...
+                noModel, target), ...
+                'referenceSystem:writeInterpolant:badInterpolant');
+            testCase.verifyFalse(isfile(target));
         end
 
-        function earthOrientationPartials_contract_refusesAMismatchedRotation(testCase)
+        function eopPartialsConstantAxis_contract_refusesAMismatchedRotation(testCase)
             % A rotation from a different arc gives partials that are each
             % well-formed and collectively meaningless, and nothing downstream
             % would notice. The size is the only handle available, so it is
             % checked rather than trusted.
             eop = testCase.cookbookEop();
             utc = referenceSystem.daySecondToEpoch([57754 0; 57754 3600], "UTC");
-            testCase.verifyError(@() referenceSystem.earthOrientationPartials( ...
+            testCase.verifyError(@() referenceSystem.eopPartialsConstantAxis( ...
                 utc, 'Eop', eop, 'Rotation', zeros(3, 3, 5)), ...
-                'referenceSystem:earthOrientationPartials:sizeMismatch');
+                'referenceSystem:eopPartialsConstantAxis:sizeMismatch');
         end
 
         function cipCoordinates_contract_refusesANonTtEpoch(testCase)
@@ -448,7 +505,7 @@ classdef TestRotation < matlab.unittest.TestCase
             eop = struct('dX', 1e-9, 'dY', 0, ...
                 'meta', struct('cipModel', "IAU2006/2000A"));
             testCase.verifyError(@() referenceSystem.cipCoordinates(tt, ...
-                'Eop', eop, 'DX', 2e-9), ...
+                'EopAtEpoch', eop, 'DX', 2e-9), ...
                 'referenceSystem:cipCoordinates:conflictingOffsets');
         end
 
@@ -536,6 +593,34 @@ classdef TestRotation < matlab.unittest.TestCase
             testCase.verifyError(@() referenceSystem.rotationItrsToGcrs(utc, ...
                 'Eop', eop, 'Interpolant', struct('dummy', 1)), ...
                 'referenceSystem:rotationItrsToGcrs:badInterpolant');
+        end
+
+        function rotationItrsToGcrs_contract_rejectsAnInterpolantNotAStruct(testCase)
+            % A non-struct Interpolant and one without taiMinusUtc are refused
+            % by name, not with a raw "Unrecognized field" from deep inside.
+            utc = referenceSystem.daySecondToEpoch([57754 0], "UTC");
+            testCase.verifyError(@() referenceSystem.rotationItrsToGcrs(utc, ...
+                'Interpolant', 42), ...
+                'referenceSystem:rotationItrsToGcrs:badInterpolant');
+            fake = struct('panelStartMjd', 57754, 'panelSpan', 1, 'degree', 1, ...
+                'quantity', "X", 'coefficient', zeros(2, 1), ...
+                'meta', struct('cipModel', "IAU2006/2000A", ...
+                'tidalCorrections', true));
+            testCase.verifyError(@() referenceSystem.rotationItrsToGcrs(utc, ...
+                'Interpolant', fake), ...
+                'referenceSystem:rotationItrsToGcrs:badInterpolant');
+        end
+
+        function rotationItrsToGcrs_contract_infoNamesTheSubdailySetting(testCase)
+            % info.applySubdailyCorrection carries the option's own name.
+            testCase.assumeTrue(referenceSystem.mexInfo().built, ...
+                'The MEX gateway is not built.');
+            eop = testCase.cookbookEop();
+            utc = referenceSystem.daySecondToEpoch([57754 3600], "UTC");
+            [~, ~, ~, info] = referenceSystem.rotationItrsToGcrs(utc, 'Eop', eop, ...
+                'ApplySubdailyCorrection', false, 'Derivatives', 0);
+            testCase.verifyFalse(info.applySubdailyCorrection);
+            testCase.verifyFalse(isfield(info, 'tidalCorrections'));
         end
 
         function rotationItrsToGcrs_contract_requiresAnEopSource(testCase)
@@ -1028,7 +1113,7 @@ classdef TestRotation < matlab.unittest.TestCase
                 'AbsTol', 0);
         end
 
-        function earthOrientationPartials_precision_generatorsAreSkew(testCase)
+        function eopPartialsConstantAxis_precision_generatorsAreSkew(testCase)
             % The generator of a rotation is skew-symmetric, so dR/dp * R' must
             % be. This is a property the arithmetic cannot satisfy by accident
             % and it needs no external truth - which is what makes it worth
@@ -1037,7 +1122,7 @@ classdef TestRotation < matlab.unittest.TestCase
             eop = testCase.cookbookEop();
             utc = referenceSystem.daySecondToEpoch([57754 12345], "UTC");
             rotation = referenceSystem.rotationItrsToGcrs(utc, 'Eop', eop);
-            [dXp, dYp, dUt1, info] = referenceSystem.earthOrientationPartials( ...
+            [dXp, dYp, dUt1, info] = referenceSystem.eopPartialsConstantAxis( ...
                 utc, 'Eop', eop, 'Rotation', rotation);
 
             testCase.verifyTrue(info.rotationSupplied);
@@ -1497,7 +1582,7 @@ classdef TestRotation < matlab.unittest.TestCase
 
     methods (Test, TestTags = {'reference'})
 
-        function earthOrientationPartials_reference_matchCentralDifferences(testCase)
+        function eopPartialsConstantAxis_reference_matchCentralDifferences(testCase)
             % PROMPT P20. The partials are compared against central differences
             % of rotationItrsToGcrs with the EOP SERIES PERTURBED - not against
             % a second analytic derivation, which would only assert that two
@@ -1508,7 +1593,7 @@ classdef TestRotation < matlab.unittest.TestCase
             utc = referenceSystem.daySecondToEpoch( ...
                 [57754 0; 57754 21600; 57754 43200], "UTC");
 
-            [dXp, dYp, dUt1] = referenceSystem.earthOrientationPartials(utc, ...
+            [dXp, dYp, dUt1] = referenceSystem.eopPartialsConstantAxis(utc, ...
                 'Eop', eop);
 
             step = [1e-9, 1e-9, 1e-4];       % rad, rad, s
@@ -1784,7 +1869,7 @@ classdef TestRotation < matlab.unittest.TestCase
             eopAt = referenceSystem.interpolateEop(eop, query, ...
                 'Correction', correction);
             [X, Y, s] = referenceSystem.cipCoordinates( ...
-                referenceSystem.convertTimeScale(query, "TT"), 'Eop', eopAt);
+                referenceSystem.convertTimeScale(query, "TT"), 'EopAtEpoch', eopAt);
             direct = [X, Y, s, eopAt.xp, eopAt.yp, eopAt.dut1];
             testCase.assertSize(direct, [numel(queryMjd), ...
                 numel(interpolant.quantity)], ...
@@ -1869,7 +1954,7 @@ classdef TestRotation < matlab.unittest.TestCase
             eopAt = referenceSystem.interpolateEop(eop, utc, ...
                 'Correction', referenceSystem.subdailyEopCorrection(utc));
             [X, ~, ~] = referenceSystem.cipCoordinates( ...
-                referenceSystem.convertTimeScale(utc, "TT"), 'Eop', eopAt);
+                referenceSystem.convertTimeScale(utc, "TT"), 'EopAtEpoch', eopAt);
             testCase.verifyEqual(node(1), X, 'AbsTol', 1e-14);
         end
 
@@ -1923,7 +2008,7 @@ classdef TestRotation < matlab.unittest.TestCase
 
             testCase.verifyError(@() referenceSystem.evaluateInterpolant( ...
                 interpolant, interpolant.panelStartMjd(1) + 1.5, 1), ...
-                'referenceSystem:mex:outOfPanel');
+                'referenceSystem:evaluateInterpolant:outOfPanel');
         end
 
         function rotationItrsToGcrs_contract_refusesAMismatchedInterpolant(testCase)
@@ -2286,8 +2371,8 @@ classdef TestRotation < matlab.unittest.TestCase
                 'that refuses a different construction.'], marginalWithRate));
         end
 
-        function earthOrientationPartials_speed_generatorsAreNegligible(testCase)
-            % OPEN ITEM B1, THE OTHER HALF. earthOrientationPartials is the
+        function eopPartialsConstantAxis_speed_generatorsAreNegligible(testCase)
+            % OPEN ITEM B1, THE OTHER HALF. eopPartialsConstantAxis is the
             % constant-axis generator layer the rotation partials sit on, and
             % it does no astronomy at all - three fixed skew products per
             % epoch. If it is not far cheaper than the rotation it decorates,
@@ -2313,7 +2398,7 @@ classdef TestRotation < matlab.unittest.TestCase
             % MEASUREMENT. Passing 'Rotation' is the call shape an estimator
             % uses - it already holds R - so this times the generator layer
             % alone and not a second evaluation of the chain.
-            referenceSystem.earthOrientationPartials(arc, 'Eop', eop, ...
+            referenceSystem.eopPartialsConstantAxis(arc, 'Eop', eop, ...
                 'Rotation', R);
             referenceSystem.rotationItrsToGcrs(arc, 'Eop', eop);
 
@@ -2321,7 +2406,7 @@ classdef TestRotation < matlab.unittest.TestCase
             rotationTime = zeros(20, 1);
             for k = 1:20
                 start = tic;
-                referenceSystem.earthOrientationPartials(arc, 'Eop', eop, ...
+                referenceSystem.eopPartialsConstantAxis(arc, 'Eop', eop, ...
                     'Rotation', R);
                 partialTime(k) = toc(start);
                 start = tic;
@@ -2340,7 +2425,7 @@ classdef TestRotation < matlab.unittest.TestCase
             % starts reporting SLOW while the ratio below still passes, that is
             % the timer and the machine, not the generator layer.
             testCase.log(1, TestPerformance.verifiedBenchmark(testCase, ...
-                "earthOrientationPartials (N=500)", 500, median(partialTime), ...
+                "eopPartialsConstantAxis (N=500)", 500, median(partialTime), ...
                 0.00033, min(partialTime)));
 
             % AND THE CLAIM IS THE RATIO, BECAUSE THE ABSOLUTE ROW CANNOT
@@ -2353,7 +2438,7 @@ classdef TestRotation < matlab.unittest.TestCase
             % call, which is the defect section B.9 found everywhere else.
             cheaper = min(rotationTime)/min(partialTime);
             testCase.verifyGreaterThan(cheaper, 3, sprintf( ...
-                ['earthOrientationPartials is only %.2fx cheaper than the ', ...
+                ['eopPartialsConstantAxis is only %.2fx cheaper than the ', ...
                 'rotation it decorates. Given a rotation it does three skew ', ...
                 'products per epoch and no astronomy; near one means the ', ...
                 'chain is being re-derived.'], cheaper));
@@ -2523,7 +2608,7 @@ classdef TestRotation < matlab.unittest.TestCase
             mjd = (centreDay - 2:centreDay + 2)';
             rowCount = numel(mjd);
             tide = @(epoch) referenceSystem.zonalTideEopCorrection( ...
-                referenceSystem.convertTimeScale(epoch, "TT")).dut1;
+                referenceSystem.convertTimeScale(epoch, "TT")).dUt1;
             noon = tide(referenceSystem.daySecondToEpoch([centreDay 43200], "UTC"));
             rowTide = tide(referenceSystem.daySecondToEpoch( ...
                 [mjd, zeros(rowCount, 1)], "UTC"));
@@ -2937,11 +3022,11 @@ classdef TestRotation < matlab.unittest.TestCase
 
     methods (Test, TestTags = {'reference'})
 
-        function earthOrientationPartials_reference_agreesWithTheAnalyticPartials(testCase)
+        function eopPartialsConstantAxis_reference_agreesWithTheAnalyticPartials(testCase)
             % The two public partial functions compute one Jacobian two ways:
-            % constant-axis generators in earthOrientationPartials, closed-form
+            % constant-axis generators in eopPartialsConstantAxis, closed-form
             % factor derivatives in rotationItrsToGcrsPartials. They must agree,
-            % signs included, to the bound earthOrientationPartials states. The
+            % signs included, to the bound eopPartialsConstantAxis states. The
             % polar motion matrix turns the constant axis by an angle of order
             % sqrt(xp^2 + yp^2), 1.3e-6 rad at this epoch, so 5e-6 relative is
             % the stated bound and a sign error (relative 2) cannot pass it.
@@ -2954,7 +3039,7 @@ classdef TestRotation < matlab.unittest.TestCase
                 [57754 0; 57754 21600; 57754 43200; 57754 64800], "UTC");
 
             [approxXp, approxYp, approxDut1] = ...
-                referenceSystem.earthOrientationPartials(utc, 'Eop', eop);
+                referenceSystem.eopPartialsConstantAxis(utc, 'Eop', eop);
             [exactXp, exactYp, exactDut1] = ...
                 referenceSystem.rotationItrsToGcrsPartials(utc, 'Eop', eop);
 

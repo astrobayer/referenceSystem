@@ -119,6 +119,12 @@ def check_handover_revision_is_declared():
                      listed.group(1), expected))
 SECTIONS = ['INPUT ARGUMENTS', 'OUTPUT ARGUMENTS', 'METHOD', 'ACCURACY',
             'ERRORS', 'REFERENCES', 'EXAMPLE', 'KEYWORDS']
+# Handover section C.3 (8.0.0): two sections are optional, and every section
+# that is present stands in this order. One list, read by the order check.
+OPTIONAL_SECTIONS = ['OPTIONAL NAME-VALUE ARGUMENTS', 'WARNINGS']
+SECTION_ORDER = ['INPUT ARGUMENTS', 'OPTIONAL NAME-VALUE ARGUMENTS',
+                 'OUTPUT ARGUMENTS', 'METHOD', 'ACCURACY', 'ERRORS', 'WARNINGS',
+                 'REFERENCES', 'EXAMPLE', 'KEYWORDS']
 
 failures = []
 warnings = []
@@ -895,7 +901,7 @@ def check_help_carries_no_revision_history(filename, text):
 
 
 def _help_sections(text):
-    """Help sections exactly as buildDocumentation cuts them (rev. 1.228)."""
+    """Help sections exactly as buildDocumentation cuts them."""
     # localHelpBlock: the contiguous comment block after the function line,
     # each line stripped on the right and its leading "%" and ONE space removed.
     block = []
@@ -1347,6 +1353,10 @@ def main():
         for section in SECTIONS:
             if ('% ' + section) not in text:
                 fail('provenance/section', '%s lacks %s' % (filename, section))
+        present = [h for h in _help_sections(text) if h in SECTION_ORDER]
+        if present != sorted(present, key=SECTION_ORDER.index):
+            fail('provenance/sectionOrder', '%s: %s' % (filename,
+                                                       ', '.join(present)))
         if 'Ecef' in name or 'Eci' in name:
             if 'ITRS' not in text or 'GCRS' not in text:
                 fail('provenance/frameNames', filename)

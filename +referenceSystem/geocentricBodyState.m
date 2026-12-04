@@ -23,6 +23,10 @@ function [position, velocity, info] = geocentricBodyState(body, epoch, options)
 %                                                 bundled models, or the
 %                                                 struct readEphemeris returns
 %                                                 for the furnished kernels.
+%                                                 "iau" is the name the
+%                                                 body-frame functions use
+%                                                 for their bundled table
+%                                                 and is refused here.
 %
 % OUTPUT ARGUMENTS
 %   Name                Size   Type     Units  Description
@@ -35,7 +39,7 @@ function [position, velocity, info] = geocentricBodyState(body, epoch, options)
 %                                              caveat below) and
 %                                              .positionError and
 %                                              .velocityError NaN for
-%                                              "mice".
+%                                              "kernels".
 %
 % METHOD
 %   Both states are evaluated at the same TDB instant and differenced. For the
@@ -92,7 +96,11 @@ function [position, velocity, info] = geocentricBodyState(body, epoch, options)
 %
 % WARNINGS
 %   referenceSystem:geocentricBodyState:outsideModelRange
+%       Once per call, whatever N is: at least one epoch lies outside the
+%       interval over which the model's stated accuracy holds.
 %   referenceSystem:geocentricBodyState:seriesNotConverged
+%       Once per call: the bundled planetary series failed to converge at
+%       one or more epochs. Treat those states as unusable, not degraded.
 %
 % REFERENCES
 %   IERS Conventions (2010), IERS Technical Note 36, Ch. 10, Eq. (10.12).
@@ -110,7 +118,7 @@ function [position, velocity, info] = geocentricBodyState(body, epoch, options)
 % See also BARYCENTRICBODYSTATE, EPHEMERISBODIES, READEPHEMERIS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-28 10:50 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------

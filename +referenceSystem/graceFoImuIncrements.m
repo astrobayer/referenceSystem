@@ -15,32 +15,40 @@ function [deltaTheta, epoch, info] = graceFoImuIncrements(imu, options)
 %   Name   Size   Type     Units  Description
 %   ----   ----   ----     -----  -----------
 %   imu    1x1    struct   -      Reading from readImu1b. Fields .epoch,
-%                                 .gyroId, .filteredAngle and .satellite are
-%                                 read; .qualityFlag and .meta are not.
+%                                 .gyroId, .filteredAngleDegrees and
+%                                 .satellite are read; .qualityFlag and .meta
+%                                 are not.
 %
 % OPTIONAL NAME-VALUE ARGUMENTS
-%   Name             Size   Type     Default   Description
-%   ----             ----   ----     -------   -----------
-%   Method           1x1    string   "pchip"   Interpolant onto the common
-%                                              grid: "pchip", "spline" or
-%                                              "linear". See ACCURACY: at the
-%                                              native 1.1 ms stagger the three
-%                                              are indistinguishable.
-%   Epoch            1x1    struct   []        Common grid to resolve onto.
-%                                              Default is the epochs of the
-%                                              lowest-numbered gyro of the
-%                                              triad, clipped to the span all
-%                                              three cover.
-%   WrapThreshold    1x1    double   180       Increment magnitude, degrees,
-%                                              above which a sample is a
-%                                              counter wrap and not motion.
-%   MaximumGap       1x1    double   1         Largest spacing, seconds, that
-%                                              may be interpolated across,
-%                                              in the grid and in each
-%                                              source gyro's tags.
-%   Alignment        1x1    struct   []        Override for
-%                                              graceFoImuAlignment. Its
-%                                              .satellite must match the data.
+%   Name                   Size   Type     Default   Description
+%   ----                   ----   ----     -------   -----------
+%   Method                 1x1    string   "pchip"   Interpolant onto the common
+%                                                    grid: "pchip", "spline" or
+%                                                    "linear". See ACCURACY: at
+%                                                    the native 1.1 ms stagger
+%                                                    the three are
+%                                                    indistinguishable.
+%   Epoch                  1x1    struct   []        Common grid to resolve
+%                                                    onto. Default is the epochs
+%                                                    of the lowest-numbered gyro
+%                                                    of the triad, clipped to
+%                                                    the span all three cover.
+%   WrapThresholdDegrees   1x1    double   180       Increment magnitude, in
+%                                                    DEGREES (the unit of
+%                                                    FiltAng), above which a
+%                                                    sample is a counter wrap
+%                                                    and not motion.
+%   MaximumGap             1x1    double   1         Largest spacing, seconds,
+%                                                    that may be interpolated
+%                                                    across, in the grid and in
+%                                                    each source gyro's tags.
+%   Alignment              1x1    struct   []        Override for
+%                                                    graceFoImuAlignment, with
+%                                                    its fields .satellite,
+%                                                    .gyroAxis (3x4),
+%                                                    .imuToSatelliteFrame (3x3)
+%                                                    and .source. Its .satellite
+%                                                    must match the data.
 %
 % OUTPUT ARGUMENTS
 %   Name                        Size     Type     Units  Description
@@ -60,13 +68,14 @@ function [deltaTheta, epoch, info] = graceFoImuIncrements(imu, options)
 %   .interpolationMethod        1x1      string   -      Method that ran.
 %   .largestInterpolationShift  1x1      double   s      Largest distance any gyro
 %                                                        sample was moved.
-%   .largestGap                 1x1      double   s      Largest grid spacing.
+%   .largestGridSpacing         1x1      double   s      Largest spacing of the
+%                                                        common grid.
 %   .wrapCount                  1x1      double   -      Counter wraps repaired.
 %   .wrap                       1xW      struct   -      One entry per wrap, with
 %                                                        fields gyroId, sampleIndex,
-%                                                        observedJump (deg),
-%                                                        substitutedIncrement (deg)
-%                                                        and impliedSpan (deg).
+%                                                        observedJumpDegrees,
+%                                                        substitutedIncrementDegrees
+%                                                        and impliedSpanDegrees.
 %   .gyroFourResidual           1x1      struct   -      .available, and when true
 %                                                        .rms and .largest, rad.
 %   .triadConditionNumber       1x1      double   -      Noise amplification of the
@@ -91,7 +100,7 @@ function [deltaTheta, epoch, info] = graceFoImuIncrements(imu, options)
 %   stagger by about 1.1 ms and 2.3 ms, which is a systematic inter-axis offset
 %   and not noise, so it does not average away.
 %
-%   (3) INTERPOLATE THE ANGLE, THEN DIFFERENCE — NOT DIFFERENCE, THEN
+%   (3) INTERPOLATE THE ANGLE, THEN DIFFERENCE - NOT DIFFERENCE, THEN
 %   INTERPOLATE THE RATE. The whole value of an integrated-angle input is that
 %   increments telescope: their sum over any span is the total angle turned,
 %   exactly. Interpolating a rate and multiplying by dt breaks that and
@@ -135,7 +144,7 @@ function [deltaTheta, epoch, info] = graceFoImuIncrements(imu, options)
 %   THE INTERPOLATION ONTO THE COMMON GRID IS NOT WHAT LIMITS THIS. Measured on
 %   the shipped GRACE C product by holding one sample out of each series and
 %   predicting it from its neighbours across a full 125 ms sample, the residual
-%   is 1.2e-05 to 1.7e-05 deg for "spline", "pchip" and "linear" alike — the
+%   is 1.2e-05 to 1.7e-05 deg for "spline", "pchip" and "linear" alike - the
 %   three agree because the residual is the gyro's own noise and not the
 %   truncation of any of them. The distance actually interpolated is the
 %   stagger, at most 2.3 ms, where linear truncation is of order 4e-09 deg.
@@ -159,8 +168,8 @@ function [deltaTheta, epoch, info] = graceFoImuIncrements(imu, options)
 %   THAN BURIED. FiltAng is passed through a selectable second-order low-pass
 %   filter before it is reported. A low-pass on the angle attenuates exactly
 %   the high-frequency content that coning compensation exists to capture, so
-%   the published error terms of multi-sample coning algorithms — which assume
-%   unfiltered increments — DO NOT TRANSFER to this input and are not quoted.
+%   the published error terms of multi-sample coning algorithms - which assume
+%   unfiltered increments - DO NOT TRANSFER to this input and are not quoted.
 %   The increments here remain a better input than a sampled rate, because they
 %   are integrals rather than point values, but the size of that gain on
 %   filtered data has not been measured by this toolbox and no figure is given.
@@ -176,8 +185,8 @@ function [deltaTheta, epoch, info] = graceFoImuIncrements(imu, options)
 %
 %   THE CHAIN IS CONFIRMED AGAINST PHYSICS THE TOOLBOX WAS NOT TOLD. The rate
 %   recovered from the shipped product is [+0.00010, +0.063457, +0.00018] deg/s
-%   — pitch about the Satellite Frame Y axis, which is the nadir-pointing
-%   attitude the handbook describes — and 0.063458 deg/s is a 94.55 min period,
+%   - pitch about the Satellite Frame Y axis, which is the nadir-pointing
+%   attitude the handbook describes - and 0.063458 deg/s is a 94.55 min period,
 %   a 6875.0 km semi-major axis and a 496.8 km altitude for a satellite
 %   launched to 491.5 km nineteen months earlier.
 %
@@ -190,13 +199,16 @@ function [deltaTheta, epoch, info] = graceFoImuIncrements(imu, options)
 %       A gyro has fewer than two samples, or the common grid fewer than two
 %       epochs.
 %   referenceSystem:graceFoImuIncrements:allIncrementsWrapped
-%       Every increment of a gyro exceeds WrapThreshold, so no unwrapped
-%       neighbour exists to continue from.
+%       Every increment of a gyro exceeds WrapThresholdDegrees, so no
+%       unwrapped neighbour exists to continue from.
 %   referenceSystem:graceFoImuIncrements:unsortedEpoch
 %   referenceSystem:graceFoImuIncrements:gapTooLarge
 %   referenceSystem:graceFoImuIncrements:epochOutOfRange
 %   referenceSystem:graceFoImuIncrements:alignmentMismatch
 %   referenceSystem:graceFoImuIncrements:wrongScale
+%   referenceSystem:graceFoImuAlignment:unknownSatellite
+%       Raised on this function's behalf when imu.satellite is neither "C"
+%       nor "D" and no Alignment is supplied.
 %
 % REFERENCES
 %   Wen, H. Y., et al. (2019), GRACE-FO Level-1 Data Product User Handbook,
@@ -220,9 +232,9 @@ function [deltaTheta, epoch, info] = graceFoImuIncrements(imu, options)
 %          INTEGRATEATTITUDE.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
-% Created: 2026-07-27 21:40 (CEST, UTC+02:00) - session S9, prompt P27
+% Created: 2026-07-27 21:40 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
     arguments
@@ -230,7 +242,7 @@ function [deltaTheta, epoch, info] = graceFoImuIncrements(imu, options)
         options.Method (1,1) string {mustBeMember(options.Method, ...
             ["pchip", "spline", "linear"])} = "pchip"
         options.Epoch = []
-        options.WrapThreshold (1,1) double {mustBeReal, mustBePositive} = 180
+        options.WrapThresholdDegrees (1,1) double {mustBeReal, mustBePositive} = 180
         options.MaximumGap (1,1) double {mustBeReal, mustBePositive} = 1
         options.Alignment = []
     end
@@ -260,7 +272,7 @@ function [deltaTheta, epoch, info] = graceFoImuIncrements(imu, options)
     end
 
     [continuousAngle, gyroTime, wrap] = localUnwrapAll( ...
-        imu, recordTime, [triad, 4], options.WrapThreshold);
+        imu, recordTime, [triad, 4], options.WrapThresholdDegrees);
 
     [gridTime, epoch] = localGrid(baseEpoch, gyroTime, triad, options);
     localCheckGrid(gridTime, gyroTime, triad, options.MaximumGap);
@@ -281,14 +293,18 @@ function [deltaTheta, epoch, info] = graceFoImuIncrements(imu, options)
     deltaImu = axisMatrix \ deltaGyro;
     deltaTheta = alignment.imuToSatelliteFrame * deltaImu;
 
-    info = localDiagnostics(imu, alignment, triad, present, wrap, ...
-        options, shift, gridTime, axisMatrix, deltaImu, ...
-        continuousAngle, gyroTime);
+    solution = struct('triad', triad, 'present', present, 'wrap', wrap, ...
+        'shift', shift, 'gridTime', gridTime, 'axisMatrix', axisMatrix, ...
+        'deltaImu', deltaImu);
+    solution.continuousAngle = continuousAngle;
+    solution.gyroTime = gyroTime;
+    info = localDiagnostics(imu, alignment, options, solution);
 end
 
 % -------------------------------------------------------------------------
 function localCheckReading(imu)
-    required = ["epoch", "gyroId", "filteredAngle", "satellite"];
+%LOCALCHECKREADING Refuse a reading without the fields used, or not in GPS.
+    required = ["epoch", "gyroId", "filteredAngleDegrees", "satellite"];
     absent = required(~isfield(imu, required));
     if ~isempty(absent)
         error('referenceSystem:graceFoImuIncrements:missingField', ...
@@ -306,6 +322,7 @@ end
 
 % -------------------------------------------------------------------------
 function alignment = localAlignment(imu, supplied)
+%LOCALALIGNMENT The tables for the satellite of the data, or the checked override.
     if isempty(supplied)
         alignment = referenceSystem.graceFoImuAlignment(imu.satellite);
         return
@@ -323,18 +340,19 @@ end
 
 % -------------------------------------------------------------------------
 function [continuousAngle, gyroTime, wrap] = localUnwrapAll(imu, ...
-        recordTime, wanted, threshold)
+        recordTime, wanted, thresholdDegrees)
+%LOCALUNWRAPALL Sort, check and unwrap the counter of every wanted gyro present.
     continuousAngle = cell(1, max(wanted));
     gyroTime = cell(1, max(wanted));
-    wrap = struct('gyroId', {}, 'sampleIndex', {}, 'observedJump', {}, ...
-        'substitutedIncrement', {}, 'impliedSpan', {});
+    wrap = struct('gyroId', {}, 'sampleIndex', {}, 'observedJumpDegrees', {}, ...
+        'substitutedIncrementDegrees', {}, 'impliedSpanDegrees', {});
     for gyroNumber = wanted
         selected = imu.gyroId == gyroNumber;
         if ~any(selected)
             continue
         end
         [t, order] = sort(recordTime(selected));
-        raw = imu.filteredAngle(selected);
+        raw = imu.filteredAngleDegrees(selected);
         raw = raw(order);
         if numel(t) < 2
             error('referenceSystem:graceFoImuIncrements:tooFewSamples', ...
@@ -348,14 +366,15 @@ function [continuousAngle, gyroTime, wrap] = localUnwrapAll(imu, ...
                  'would divide by zero or silently drop one.'], gyroNumber);
         end
         [continuousAngle{gyroNumber}, gyroWrap] = localUnwrap(t, raw, ...
-            threshold, gyroNumber);
+            thresholdDegrees, gyroNumber);
         wrap = [wrap, gyroWrap]; %#ok<AGROW>
         gyroTime{gyroNumber} = t;
     end
 end
 
 % -------------------------------------------------------------------------
-function [continuous, wrap] = localUnwrap(t, raw, threshold, gyroId)
+function [continuous, wrap] = localUnwrap(t, raw, thresholdDegrees, gyroId)
+%LOCALUNWRAP Continuous angle of one gyro, wrapped increments replaced.
     % A wrapped increment is not repaired by subtracting a counter span,
     % because the span is not published and the declared valid_range is not
     % the turning point. It is replaced by the local continuation, and the
@@ -363,15 +382,15 @@ function [continuous, wrap] = localUnwrap(t, raw, threshold, gyroId)
     % consistency rather than trusted.
     increment = diff(raw);
     spacing = diff(t);
-    wrapped = abs(increment) > threshold;
-    wrap = struct('gyroId', {}, 'sampleIndex', {}, 'observedJump', {}, ...
-        'substitutedIncrement', {}, 'impliedSpan', {});
+    wrapped = abs(increment) > thresholdDegrees;
+    wrap = struct('gyroId', {}, 'sampleIndex', {}, 'observedJumpDegrees', {}, ...
+        'substitutedIncrementDegrees', {}, 'impliedSpanDegrees', {});
     if any(wrapped)
         if all(wrapped)
             error('referenceSystem:graceFoImuIncrements:allIncrementsWrapped', ...
                 ['Every increment of gyro %d exceeds the wrap threshold of ' ...
                  '%g deg, so there is no unwrapped neighbour to continue ' ...
-                 'from.'], gyroId, threshold);
+                 'from.'], gyroId, thresholdDegrees);
         end
         midpoint = (t(1:end-1) + t(2:end))/2;
         rate = increment./spacing;
@@ -383,9 +402,9 @@ function [continuous, wrap] = localUnwrap(t, raw, threshold, gyroId)
             wrap(end+1) = struct( ...
                 'gyroId', gyroId, ...
                 'sampleIndex', index(k), ...
-                'observedJump', observed(k), ...
-                'substitutedIncrement', substituted(k), ...
-                'impliedSpan', abs(observed(k) - substituted(k))); %#ok<AGROW>
+                'observedJumpDegrees', observed(k), ...
+                'substitutedIncrementDegrees', substituted(k), ...
+                'impliedSpanDegrees', abs(observed(k) - substituted(k))); %#ok<AGROW>
         end
         increment(wrapped) = substituted;
     end
@@ -394,6 +413,7 @@ end
 
 % -------------------------------------------------------------------------
 function [gridTime, epoch] = localGrid(baseEpoch, gyroTime, triad, options)
+%LOCALGRID The common grid, in seconds after the first record and as epochs.
     if isempty(options.Epoch)
         first = max(cellfun(@(t) t(1), gyroTime(triad)));
         last = min(cellfun(@(t) t(end), gyroTime(triad)));
@@ -414,6 +434,7 @@ end
 
 % -------------------------------------------------------------------------
 function repeated = localRepeatEpoch(baseEpoch, count)
+%LOCALREPEATEPOCH The base epoch repeated count times, as an Nx1 epoch.
     % addSeconds advances an existing series and does not expand a scalar
     % epoch into N, so the base is repeated first and the offsets go in one
     % per entry.
@@ -424,6 +445,7 @@ end
 
 % -------------------------------------------------------------------------
 function localCheckGrid(gridTime, gyroTime, triad, maximumGap)
+%LOCALCHECKGRID Refuse a grid that is short, unsorted, gapped or out of range.
     if numel(gridTime) < 2
         error('referenceSystem:graceFoImuIncrements:tooFewSamples', ...
             ['The common grid holds %d epoch(s). At least two are needed to ' ...
@@ -456,7 +478,7 @@ function localCheckGrid(gridTime, gyroTime, triad, maximumGap)
     % EVERY SOURCE GYRO, NOT ONLY THE GRID. The default grid is the first
     % gyro's tags, so a dropout in gyro 2 or 3 left the grid spacing intact
     % and pchip bridged it silently: a 5.25 s gap in gyro 2 was interpolated
-    % while largestGap reported 0.128 s (fixed in 7.1.0). Checked over the
+    % while the grid spacing reported 0.128 s (fixed in 7.1.0). Checked over the
     % tags that bracket the grid span, which are the ones interpolated from.
     for k = 1:numel(triad)
         t = gyroTime{triad(k)};
@@ -476,6 +498,7 @@ end
 
 % -------------------------------------------------------------------------
 function shift = localLargestShift(sourceTime, gridTime)
+%LOCALLARGESTSHIFT Largest distance from a grid epoch to its nearest sample.
     % How far the nearest source sample is from each grid epoch, which is the
     % distance actually interpolated.
     nearest = interp1(sourceTime, sourceTime, gridTime, 'nearest', 'extrap');
@@ -483,9 +506,20 @@ function shift = localLargestShift(sourceTime, gridTime)
 end
 
 % -------------------------------------------------------------------------
-function info = localDiagnostics(imu, alignment, triad, present, wrap, ...
-        options, shift, gridTime, axisMatrix, deltaImu, ...
-        continuousAngle, gyroTime)
+function info = localDiagnostics(imu, alignment, options, solution)
+%LOCALDIAGNOSTICS The info output, including the gyro-4 residual.
+%   solution carries the intermediate results of the main function: triad,
+%   present, wrap, shift, gridTime, axisMatrix, deltaImu, continuousAngle
+%   and gyroTime, under those names.
+    triad = solution.triad;
+    present = solution.present;
+    wrap = solution.wrap;
+    shift = solution.shift;
+    gridTime = solution.gridTime;
+    axisMatrix = solution.axisMatrix;
+    deltaImu = solution.deltaImu;
+    continuousAngle = solution.continuousAngle;
+    gyroTime = solution.gyroTime;
     residual = struct('available', false, 'rms', NaN, 'largest', NaN);
     if ismember(4, present)
         measured = deg2rad(diff(interp1(gyroTime{4}, continuousAngle{4}, ...
@@ -503,7 +537,7 @@ function info = localDiagnostics(imu, alignment, triad, present, wrap, ...
         'alignmentSource', alignment.source, ...
         'interpolationMethod', options.Method, ...
         'largestInterpolationShift', shift, ...
-        'largestGap', max(diff(gridTime)), ...
+        'largestGridSpacing', max(diff(gridTime)), ...
         'wrapCount', numel(wrap), ...
         'wrap', wrap, ...
         'gyroFourResidual', residual, ...

@@ -83,8 +83,13 @@ function cartesian = geodeticToCartesian(geodetic, options)
 %   referenceSystem:geodeticToCartesian:wrongPointSize
 %   referenceSystem:geodeticToCartesian:latitudeOutOfRange
 %   referenceSystem:geodeticToCartesian:invalidEllipsoid
-%       The Ellipsoid struct lacks a or e2, or the value is neither a name
-%       nor a struct.
+%       Raised by the shared ellipsoid check: the Ellipsoid struct lacks a
+%       field this function reads (a, e2), a shape field is not a finite real
+%       scalar in range (a, b > 0; f, e2, n in [0, 1); ep2 >= 0), or the
+%       value is neither a name nor a struct.
+%   MATLAB:validators:mustBeMember
+%       Raised on this function's behalf by ellipsoidParameters for an
+%       ellipsoid name it does not support.
 %
 % REFERENCES
 %   IERS Conventions (2010), IERS Technical Note 36, Table 1.2.
@@ -103,9 +108,9 @@ function cartesian = geodeticToCartesian(geodetic, options)
 % See also CARTESIANTOGEODETIC, ELLIPSOIDPARAMETERS, CARTESIANTOENU.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
-% Created: 2026-07-26 04:20 (CEST, UTC+02:00) - session S4, prompt P12
+% Created: 2026-07-26 04:20 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
 %#codegen
@@ -117,17 +122,8 @@ function cartesian = geodeticToCartesian(geodetic, options)
             ["rad", "deg"])} = "rad"
     end
 
-    if ~ismatrix(geodetic) || (size(geodetic, 2) ~= 3 && ~isempty(geodetic))
-        error('referenceSystem:geodeticToCartesian:wrongPointSize', ...
-            ['geodetic must be Nx3, one point per row as [lat lon h]; it is ', ...
-            '%s. A 3x3 array is three points, not one transposed triple.'], ...
-            mat2str(size(geodetic)));
-    end
-    if isempty(geodetic)
-        % [] means no points, as 0x3 does; left 0x0 it failed further down
-        % with a MATLAB-internal error (R-018, fixed in 7.2.0).
-        geodetic = zeros(0, 3);
-    end
+    geodetic = checkPointArray(geodetic, 3, 'geodetic', ...
+        'one point per row as [lat lon h]', 'geodeticToCartesian');
 
     ellipsoid = resolveEllipsoid(options.Ellipsoid, {'a', 'e2'}, ...
         "geodeticToCartesian");
@@ -140,19 +136,14 @@ function cartesian = geodeticToCartesian(geodetic, options)
         longitude = deg2rad(longitude);
     end
 
-    if any(abs(latitude) > pi/2 + 1e-12)
-        bad = find(abs(latitude) > pi/2 + 1e-12, 1);
-        error('referenceSystem:geodeticToCartesian:latitudeOutOfRange', ...
-            ['Latitude of point %d is %.6g rad, outside [-pi/2, pi/2]. A ', ...
-            'Cartesian triple passed in as geodetic looks exactly like ', ...
-            'this.'], bad, latitude(bad));
-    end
+    checkLatitude(latitude, 'geodeticToCartesian', 'point', ...
+        ' A Cartesian triple passed in as geodetic looks exactly like this.');
 
     sinLatitude = sin(latitude);
     cosLatitude = cos(latitude);
-    primeVertical = ellipsoid.a./sqrt(1 - ellipsoid.e2*sinLatitude.^2);
+    primeVerticalRadius = ellipsoid.a./sqrt(1 - ellipsoid.e2*sinLatitude.^2);
 
-    cartesian = [(primeVertical + height).*cosLatitude.*cos(longitude), ...
-        (primeVertical + height).*cosLatitude.*sin(longitude), ...
-        (primeVertical*(1 - ellipsoid.e2) + height).*sinLatitude];
+    cartesian = [(primeVerticalRadius + height).*cosLatitude.*cos(longitude), ...
+        (primeVerticalRadius + height).*cosLatitude.*sin(longitude), ...
+        (primeVerticalRadius*(1 - ellipsoid.e2) + height).*sinLatitude];
 end

@@ -3,7 +3,7 @@ function epoch = daySecondToEpoch(daySecond, scale)
 %
 %   epoch = daySecondToEpoch(daySecond, scale) reads column 1 as the Modified
 %   Julian Date at 0h of the given time scale and column 2 as seconds since
-%   that 0h, and returns the canonical epoch struct of handover section B.3.
+%   that 0h, and returns the canonical epoch struct (see normalizeEpoch).
 %
 %   This is the lossless constructor and the one to use for precise work: it
 %   is the only inbound form that can express an epoch inside a positive leap
@@ -35,7 +35,7 @@ function epoch = daySecondToEpoch(daySecond, scale)
 %   The two columns are handed to normalizeEpoch unchanged, so the carry and
 %   the leap-second rules of that function apply. The input is required to be
 %   Nx2 exactly; a 1x2 row is therefore one epoch and never two, so the
-%   function never has to guess what a row means (finding M-1). mjdToEpoch is
+%   function never has to guess what a row means. mjdToEpoch is
 %   the function that reads [60310 43200] as two epochs.
 %
 % ACCURACY
@@ -56,7 +56,7 @@ function epoch = daySecondToEpoch(daySecond, scale)
 %
 % REFERENCES
 %   IERS Conventions (2010), IERS Technical Note 36, Ch. 1.
-%   Handover section B.3 and finding M-1.
+%   Handover section B.3 (the epoch type).
 %
 % EXAMPLE
 %   % The instant 2016-12-31T23:59:60.5 UTC, inside the leap second. Needs
@@ -69,7 +69,7 @@ function epoch = daySecondToEpoch(daySecond, scale)
 % See also MJDTOEPOCH, EPOCHTO, NORMALIZEEPOCH.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 19:20 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------

@@ -12,7 +12,7 @@ classdef TestDispatch < matlab.unittest.TestCase
 %   anyway, which is precisely the defect being tested for.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 12:20 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -209,8 +209,8 @@ classdef TestDispatch < matlab.unittest.TestCase
         end
 
         function buildMex_contract_theCompilerLogIsCapturedNotPrinted(testCase)
-            % LIBRARY CODE DOES NOT PRINT (section C.1), and mex prints its own
-            % progress and the compiler's. Every mex call in buildMex must go
+            % LIBRARY CODE DOES NOT PRINT (handover section B.1, principle 10),
+            % and mex prints its own progress and the compiler's. Every mex call in buildMex must go
             % through a handle evaluated by evalc, and the log of the gateway
             % build is returned in the report. Static, because a real build
             % takes a minute and a compiler.
@@ -284,7 +284,7 @@ classdef TestDispatch < matlab.unittest.TestCase
             testCase.verifyError(@() setupReferenceSystem( ...
                 TestDispatch.setupOptionsForTesting{:}, 'Build', "never", ...
                 'DataPool', occupied), ...
-                'referenceSystem:setupReferenceSystem:dataFolderIsAFile');
+                'referenceSystem:setupReferenceSystem:dataPoolIsAFile');
             testCase.verifyFalse(any(isRoot()), ...
                 'A setup that raised left its folder on the path.');
         end
@@ -528,7 +528,7 @@ classdef TestDispatch < matlab.unittest.TestCase
                 "pathSaved"; "removedFromPath"; "unlistedFiles"; ...
                 "dataPool"; "eopSources"; "kernels"; "toolkit"; "data"; ...
                 "mex"; ...
-                "leapSecondTable"; "documentation"; "build"; "ready"]));
+                "leapSecondsSummary"; "documentation"; "build"; "ready"]));
             testCase.verifyEmpty(status.unlistedFiles, ...
                 "Files left in the package by an older version: " + ...
                 TestDispatch.describeList(status.unlistedFiles));
@@ -542,7 +542,7 @@ classdef TestDispatch < matlab.unittest.TestCase
                 referenceSystem.toolboxVersion().version);
         end
 
-        function dataFolder_contract_refusesWithoutAPoolAndWritesNothing(testCase)
+        function dataPool_contract_refusesWithoutAPoolAndWritesNothing(testCase)
             % D133: WITHOUT A CONFIGURED POOL THERE IS NO ANSWER, AND THE
             % TOOLBOX FOLDER IS NOT ONE. Until 3.0 a query with no preference
             % answered data/ beside the package and created it there; the
@@ -554,27 +554,27 @@ classdef TestDispatch < matlab.unittest.TestCase
             committed = fullfile(testCase.toolboxRoot(), 'data');
             before = TestDispatch.folderListing(committed);
 
-            testCase.verifyError(@() referenceSystem.dataFolder(), ...
-                'referenceSystem:dataFolder:noDataPool', ...
+            testCase.verifyError(@() referenceSystem.dataPool(), ...
+                'referenceSystem:dataPool:noDataPool', ...
                 'A query without any pool configured must refuse.');
             try
-                referenceSystem.dataFolder();
+                referenceSystem.dataPool();
             catch failure
                 testCase.verifySubstring(string(failure.message), "DATAPOOL", ...
                     'The refusal must name the variable that configures the pool.');
                 testCase.verifySubstring(string(failure.message), ...
-                    "referenceSystem.dataFolder(path)", ...
+                    "referenceSystem.dataPool(path)", ...
                     'The refusal must name the call that stores a pool.');
             end
 
-            testCase.verifyEqual(referenceSystem.dataFolder("reset"), "", ...
+            testCase.verifyEqual(referenceSystem.dataPool("reset"), "", ...
                 ['"reset" with nothing left configured returns "" and does ', ...
                 'not raise: discarding a preference succeeded.']);
             testCase.verifyEqual(TestDispatch.folderListing(committed), before, ...
                 'The refusal wrote into the toolbox data/ folder.');
         end
 
-        function dataFolder_contract_resolvesInTheContractOrder(testCase)
+        function dataPool_contract_resolvesInTheContractOrder(testCase)
             % D134/D136: DataPool > DATAPOOL > astrobayer/dataPool, the order
             % of docs/DATA_POOL.md section 1, each rule consulted only while
             % the ones above it are silent. Built up from the bottom so every
@@ -590,7 +590,7 @@ classdef TestDispatch < matlab.unittest.TestCase
             setenv('DATAPOOL', '   ');
             setpref('astrobayer', 'dataPool', char(folder(3)));
             [root, location] = testCase.verifyWarningFree( ...
-                @() referenceSystem.dataFolder());
+                @() referenceSystem.dataPool());
             testCase.verifyEqual(location.source, "preference", ...
                 'A blank DATAPOOL must count as unset.');
             testCase.verifyEqual(root, location.root);
@@ -598,12 +598,12 @@ classdef TestDispatch < matlab.unittest.TestCase
 
             setenv('DATAPOOL', char(folder(2)));
             [~, location] = testCase.verifyWarningFree( ...
-                @() referenceSystem.dataFolder(), ...
+                @() referenceSystem.dataPool(), ...
                 'DATAPOOL outranking a preference is the rule, not a finding.');
             testCase.verifyEqual(location.source, "DATAPOOL");
             testCase.verifyTrue(endsWith(location.root, "datapool"), location.root);
 
-            [~, location] = referenceSystem.dataFolder(DataPool = folder(1));
+            [~, location] = referenceSystem.dataPool(DataPool = folder(1));
             testCase.verifyEqual(location.source, "argument");
             testCase.verifyTrue(endsWith(location.root, "argument"), location.root);
             testCase.verifyEqual(string(getpref('astrobayer', 'dataPool')), ...
@@ -616,7 +616,7 @@ classdef TestDispatch < matlab.unittest.TestCase
                 'A query must not create the product folders; the writer does.');
         end
 
-        function dataFolder_contract_setPersistsAndResetRestoresTheDefault(testCase)
+        function dataPool_contract_setPersistsAndResetRestoresTheDefault(testCase)
             % THE THREE SHAPES ARE ONE CONTRACT AND ARE TESTED AS ONE, because
             % a setter without a reset is a trap rather than a setting: the
             % shipped behaviour would be unreachable once a preference existed.
@@ -636,22 +636,22 @@ classdef TestDispatch < matlab.unittest.TestCase
             wanted = fullfile(tempname(), "rsPreferredData");
             cleanupFolder = onCleanup(@() TestDispatch.removeIfPresent(wanted));
 
-            stored = referenceSystem.dataFolder(wanted);
+            stored = referenceSystem.dataPool(wanted);
             resolved = what(char(wanted));
             testCase.assertNotEmpty(resolved, ...
-                "dataFolder did not create the folder it was given: " + wanted);
+                "dataPool did not create the folder it was given: " + wanted);
             testCase.verifyEqual(stored, string(resolved(1).path), ...
                 'A set must return the resolved folder it stored.');
             testCase.verifyEqual(string(getpref('astrobayer', 'dataPool')), ...
                 string(wanted), 'A set must write the shared astrobayer/dataPool.');
             testCase.verifyEqual(string(getpref('referenceSystem', 'dataFolder')), ...
                 retired, 'A set must leave the retired preference alone (D136).');
-            testCase.verifyEqual(referenceSystem.dataFolder(), stored, ...
+            testCase.verifyEqual(referenceSystem.dataPool(), stored, ...
                 'A set did not persist: the next query gave a different answer.');
 
             setenv('DATAPOOL', char(fallback));
 
-            afterReset = referenceSystem.dataFolder("reset");
+            afterReset = referenceSystem.dataPool("reset");
             testCase.verifyFalse(ispref('astrobayer', 'dataPool'), ...
                 '"reset" left the shared preference in place.');
             testCase.verifyNotEqual(afterReset, stored, ...
@@ -660,7 +660,7 @@ classdef TestDispatch < matlab.unittest.TestCase
                 "After a reset the next rule, DATAPOOL, must answer: " + afterReset);
         end
 
-        function dataFolder_contract_warnsOnceForAPreferenceInTheOldLayout(testCase)
+        function dataPool_contract_warnsOnceForAPreferenceInTheOldLayout(testCase)
             % A 2.x preference named a per-toolbox folder holding kernels and EOP
             % FLAT; since 3.0 that folder is read as the pool root and nothing
             % looks at its top level. Legal, so a warning and not an error, raised
@@ -676,21 +676,21 @@ classdef TestDispatch < matlab.unittest.TestCase
             for name = ["finals2000A.all", "naif0012.tls"]
                 fid = fopen(fullfile(old, name), 'w'); fclose(fid);
             end
-            testCase.verifyWarningFree(@() referenceSystem.dataFolder(DataPool = old), ...
+            testCase.verifyWarningFree(@() referenceSystem.dataPool(DataPool = old), ...
                 'An explicit DataPool is not a stored preference and is not diagnosed.');
-            testCase.verifyWarning(@() referenceSystem.dataFolder(old), ...
-                'referenceSystem:dataFolder:oldLayout');
+            testCase.verifyWarning(@() referenceSystem.dataPool(old), ...
+                'referenceSystem:dataPool:oldLayout');
             message = lastwarn();
             testCase.verifyTrue(contains(string(message), "finals2000A.all"), ...
                 "The warning must name what it found: " + string(message));
-            testCase.verifyWarningFree(@() referenceSystem.dataFolder(), ...
+            testCase.verifyWarningFree(@() referenceSystem.dataPool(), ...
                 'Once per session and folder: the second query must be quiet.');
-            [~, location] = referenceSystem.dataFolder();
+            [~, location] = referenceSystem.dataPool();
             testCase.verifyEqual(location.source, "preference", ...
                 'The diagnostic must not change what is resolved.');
         end
 
-        function dataFolder_contract_datapoolOutranksEveryPreference(testCase)
+        function dataPool_contract_datapoolOutranksEveryPreference(testCase)
             % Seen 2026-11-09 on the CI runner: a stored preference outranked
             % DATAPOOL, so referenceSystem read and wrote somewhere every other
             % toolbox did not. D134 puts DATAPOOL above both preferences, so
@@ -704,12 +704,12 @@ classdef TestDispatch < matlab.unittest.TestCase
             setpref('referenceSystem', 'dataFolder', char(base + filesep + "retired"));
             setenv('DATAPOOL', char(pool));
             [root, location] = testCase.verifyWarningFree( ...
-                @() referenceSystem.dataFolder());
+                @() referenceSystem.dataPool());
             testCase.verifyEqual(location.source, "DATAPOOL");
             testCase.verifyTrue(endsWith(root, "pool"), root);
         end
 
-        function dataFolder_contract_retiredSourcesAreIgnored(testCase)
+        function dataPool_contract_retiredSourcesAreIgnored(testCase)
             % D136: the one-release fallbacks of 3.1 and 4.0 are gone. With
             % only the retired preference referenceSystem/dataFolder and
             % READING_DATA_POOL set, no rule names a pool: the query refuses
@@ -720,21 +720,21 @@ classdef TestDispatch < matlab.unittest.TestCase
             setpref('referenceSystem', 'dataFolder', char(base + filesep + "retired"));
             setenv('READING_DATA_POOL', char(base + filesep + "reading"));
 
-            testCase.verifyError(@() referenceSystem.dataFolder(), ...
-                'referenceSystem:dataFolder:noDataPool');
-            testCase.verifyEqual(referenceSystem.dataFolder("reset"), "", ...
+            testCase.verifyError(@() referenceSystem.dataPool(), ...
+                'referenceSystem:dataPool:noDataPool');
+            testCase.verifyEqual(referenceSystem.dataPool("reset"), "", ...
                 'A reset must not fall through to a retired source.');
             testCase.verifyTrue(ispref('referenceSystem', 'dataFolder'), ...
-                'dataFolder must no longer touch the retired preference.');
+                'dataPool must no longer touch the retired preference.');
             testCase.verifyFalse(isfolder(base), ...
                 'A retired source must not be created as a pool.');
         end
 
-        function dataFolder_contract_isTheOneAuthorityDownloadDataResolves(testCase)
+        function dataPool_contract_isTheOneAuthorityDownloadDataResolves(testCase)
             % D119's WHOLE POINT, CARRIED TO D135. The two downloaders each
             % once composed data/ from their own mfilename, so the toolbox held
             % two answers to one question. Their successor must write where
-            % dataFolder says: each file lands in location.<Product>, proved
+            % dataPool says: each file lands in location.<Product>, proved
             % here BEHAVIOURALLY through an injected Downloader into a scratch
             % pool, which D135 makes possible without the network. The static
             % half refuses a folder name composed in the source.
@@ -744,15 +744,15 @@ classdef TestDispatch < matlab.unittest.TestCase
 
             manifest = referenceSystem.downloadData("EOP", DataPool = pool, ...
                 Verbose = false, Downloader = @TestDispatch.writeFake);
-            [~, location] = referenceSystem.dataFolder(DataPool = pool);
+            [~, location] = referenceSystem.dataPool(DataPool = pool);
             testCase.verifyEqual(manifest.Path, ...
                 string(fullfile(location.EOP, manifest.File)), ...
-                'downloadData wrote somewhere dataFolder did not name.');
+                'downloadData wrote somewhere dataPool did not name.');
             testCase.verifyTrue(all(isfile(manifest.Path)));
 
             source = string(fileread(which("referenceSystem.downloadData")));
-            testCase.verifyTrue(contains(source, "referenceSystem.dataFolder("), ...
-                'downloadData no longer resolves the pool through dataFolder.');
+            testCase.verifyTrue(contains(source, "referenceSystem.dataPool("), ...
+                'downloadData no longer resolves the pool through dataPool.');
             testCase.verifyEmpty(regexp(source, ...
                 'fullfile\([^)\n]*["''](SPICE|EOP|data)["'']', 'match'), ...
                 'downloadData composes a product folder of its own (D133).');
@@ -760,7 +760,7 @@ classdef TestDispatch < matlab.unittest.TestCase
                 'downloadData composes a path from its own location (D119).');
         end
 
-        function dataFolder_contract_refusesAPathThatIsAnExistingFile(testCase)
+        function dataPool_contract_refusesAPathThatIsAnExistingFile(testCase)
             % A PATH THAT IS ALREADY A FILE IS REFUSED RATHER THAN WORKED
             % AROUND. mkdir would otherwise fail later, inside a transfer, and
             % report a kernel when the defect is in the argument. ISOLATED,
@@ -773,14 +773,14 @@ classdef TestDispatch < matlab.unittest.TestCase
             fclose(fileId);
             cleanupFile = onCleanup(@() delete(occupied));
 
-            testCase.verifyError(@() referenceSystem.dataFolder(occupied), ...
-                'referenceSystem:dataFolder:pathIsAFile', ...
+            testCase.verifyError(@() referenceSystem.dataPool(occupied), ...
+                'referenceSystem:dataPool:pathIsAFile', ...
                 'A file was accepted as a data folder.');
         end
 
         function downloadData_contract_refusesWithoutAPoolBeforeAnyTransfer(testCase)
             % D133/D135: WITHOUT A POOL NOTHING IS WRITTEN ANYWHERE. The
-            % refusal is raised by dataFolder before the first transfer; the
+            % refusal is raised by dataPool before the first transfer; the
             % injected Downloader raises if it is reached, so a call that got
             % that far would fail with another identifier.
             isolation = TestDispatch.isolatedFromThePool();  %#ok<NASGU>
@@ -789,14 +789,14 @@ classdef TestDispatch < matlab.unittest.TestCase
 
             testCase.verifyError(@() referenceSystem.downloadData("EOP", ...
                 Verbose = false, Downloader = @TestDispatch.refuseDownload), ...
-                'referenceSystem:dataFolder:noDataPool');
+                'referenceSystem:dataPool:noDataPool');
             testCase.verifyEqual(TestDispatch.folderListing(committed), before, ...
                 'downloadData wrote into the toolbox data/ folder.');
         end
 
         function dataCatalogue_contract_needsNoPoolAndNamesEveryPoolFolder(testCase)
             % THE CATALOGUE IS READ WITHOUT A POOL: setup prints it on a
-            % machine that has none. Every product is a field of dataFolder's
+            % machine that has none. Every product is a field of dataPool's
             % location, so no folder name is spelled in the catalogue.
             isolation = TestDispatch.isolatedFromThePool();  %#ok<NASGU>
             catalogue = referenceSystem.dataCatalogue();
@@ -804,9 +804,9 @@ classdef TestDispatch < matlab.unittest.TestCase
             testCase.verifyEqual(string(catalogue.Properties.VariableNames), ...
                 ["Product", "Series", "File", "Url", "Set", "Span", "Default", ...
                 "Bytes", "Sha256", "Licence", "Purpose", "Note"]);
-            [~, location] = referenceSystem.dataFolder(DataPool = string(tempdir));
+            [~, location] = referenceSystem.dataPool(DataPool = string(tempdir));
             testCase.verifyTrue(all(isfield(location, cellstr(unique(catalogue.Product)))), ...
-                'A catalogue product is not a folder dataFolder spells.');
+                'A catalogue product is not a folder dataPool spells.');
             testCase.verifyEqual(numel(unique(catalogue.File)), height(catalogue), ...
                 'Two catalogue rows name the same file.');
             isKernel = catalogue.Product == "SPICE";
@@ -872,10 +872,10 @@ classdef TestDispatch < matlab.unittest.TestCase
                 'DataPool was accepted and then ignored in favour of data/.');
 
             % D133: DataPool IS THE POOL ROOT, and the products sit under
-            % it with the names dataFolder spells. D134: it is STORED, as the
+            % it with the names dataPool spells. D134: it is STORED, as the
             % shared astrobayer/dataPool every toolbox reads.
             testCase.verifyEqual(status.dataPool.source, "argument");
-            testCase.verifyEqual(referenceSystem.dataFolder(), status.dataPool.root, ...
+            testCase.verifyEqual(referenceSystem.dataPool(), status.dataPool.root, ...
                 'A named pool must be stored for the next call.');
             testCase.verifyTrue(ispref('astrobayer', 'dataPool'));
             testCase.verifyEqual(status.dataPool.SPICE, ...
@@ -897,14 +897,14 @@ classdef TestDispatch < matlab.unittest.TestCase
 
             wanted = fullfile(tempname(), "rsPreferredDefault");
             cleanupFolder = onCleanup(@() TestDispatch.removeIfPresent(wanted));
-            preferred = referenceSystem.dataFolder(wanted);
+            preferred = referenceSystem.dataPool(wanted);
             status = setupReferenceSystem(TestDispatch.setupOptionsForTesting{:});
             testCase.verifyEqual(status.dataPool.root, preferred, ...
                 ['An omitted DataPool must follow a stored preference, ', ...
                 'or setup reports a pool the user did not choose.']);
             testCase.verifyEqual(status.dataPool.source, "preference");
 
-            referenceSystem.dataFolder("reset");
+            referenceSystem.dataPool("reset");
             fromEnvironment = fullfile(tempname(), "rsEnvironmentDefault");
             cleanupEnvironment = onCleanup( ...
                 @() TestDispatch.removeIfPresent(fromEnvironment));
@@ -981,8 +981,8 @@ classdef TestDispatch < matlab.unittest.TestCase
                 'Build', "never", 'DataPool', pool);
 
             state = @(file) status.data.State(status.data.File == file);
-            testCase.verifyEqual(state("finals2000A.all"), "ok");
-            testCase.verifyEqual(state("gm_de440.tpc"), "ok");
+            testCase.verifyEqual(state("finals2000A.all"), "present");
+            testCase.verifyEqual(state("gm_de440.tpc"), "present");
             testCase.verifyEqual(state("pck00011.tpc"), "size differs");
             testCase.verifyEqual(state("de440s.bsp"), "missing");
             testCase.verifyTrue(contains(printed, "Data (pool " + status.dataPool.root), ...
@@ -992,7 +992,7 @@ classdef TestDispatch < matlab.unittest.TestCase
             testCase.verifyTrue(contains(printed, "[missing] SPICE  de440s.bsp"), printed);
             testCase.verifyTrue(contains(printed, ...
                 "to    " + status.dataPool.SPICE + filesep), printed);
-            missing = status.data.State ~= "ok";
+            missing = status.data.State ~= "present";
             testCase.verifyTrue(contains(printed, sprintf( ...
                 'fetch the %d missing file(s)', sum(missing))), printed);
             after = [TestDispatch.folderListing(fullfile(pool, "EOP")), ...
@@ -1045,7 +1045,7 @@ classdef TestDispatch < matlab.unittest.TestCase
             testCase.verifyEqual(string(failure.identifier), ...
                 "referenceSystem:setupReferenceSystem:optionRemoved");
             testCase.verifyTrue(contains(failure.message, "DataPool") && ...
-                contains(failure.message, "referenceSystem.dataFolder(") && ...
+                contains(failure.message, "referenceSystem.dataPool(") && ...
                 contains(failure.message, "DATAPOOL"), failure.message);
         end
 
@@ -1065,7 +1065,7 @@ classdef TestDispatch < matlab.unittest.TestCase
 
             testCase.verifyError(@() setupReferenceSystem( ...
                 TestDispatch.setupOptionsForTesting{:}, 'DataPool', wanted), ...
-                'referenceSystem:setupReferenceSystem:dataFolderIsAFile');
+                'referenceSystem:setupReferenceSystem:dataPoolIsAFile');
         end
 
         function setupReferenceSystem_contract_removesThePackageFolderFromPath(testCase)
@@ -1176,7 +1176,9 @@ classdef TestDispatch < matlab.unittest.TestCase
             % this call reliably exercises the case that broke run 2: a file
             % open inside the tree must be REPORTED and must still be open.
             testCase.verifyClass(status.filesOpenInTree, 'string');
-            for name = status.filesOpenInTree
+            testCase.verifySize(status.filesOpenInTree, ...
+                [numel(status.filesOpenInTree), 1], 'filesOpenInTree is Nx1.');
+            for name = reshape(status.filesOpenInTree, 1, [])
                 stillOpen = TestDispatch.openFileIds();
                 testCase.verifyNotEmpty(stillOpen, ...
                     'A reported file must not have been closed.');
@@ -1211,6 +1213,8 @@ classdef TestDispatch < matlab.unittest.TestCase
             onPath = any(strcmp(split(string(path()), pathsep), root));
             testCase.verifyFalse(onPath, ...
                 'The toolbox root must not remain on the path.');
+            testCase.verifySize(status.removedFromPath, ...
+                [numel(status.removedFromPath), 1], 'removedFromPath is Nx1.');
             testCase.verifyFalse(status.pathSaved, ...
                 'savepath must not be called unless Save was asked for.');
             % 7.0.0: the folder it was called from is reported, so a caller
@@ -2280,7 +2284,7 @@ classdef TestDispatch < matlab.unittest.TestCase
             %PREFERENCERESTORER Put the user's pool preferences back.
             %   A TEST THAT SETS A PREFERENCE AND DIES LEAVES THE MACHINE
             %   RECONFIGURED, and unlike a path change that survives a restart.
-            %   Every dataFolder test goes through this, so the suite cannot
+            %   Every dataPool test goes through this, so the suite cannot
             %   move where a person's data lives as a side effect of checking
             %   that it can be moved. BOTH preferences, the shared
             %   astrobayer/dataPool - which every other toolbox reads - and
@@ -2300,7 +2304,7 @@ classdef TestDispatch < matlab.unittest.TestCase
         end
 
         function [group, name] = poolPreferences()
-            %POOLPREFERENCES The shared preference dataFolder reads, and the
+            %POOLPREFERENCES The shared preference dataPool reads, and the
             %   retired one a test sets to prove it is ignored (D136).
             group = ["astrobayer", "referenceSystem"];
             name = ["dataPool", "dataFolder"];
@@ -3287,7 +3291,7 @@ classdef TestDispatch < matlab.unittest.TestCase
                 "against, and the value is an arbitrary label whose " + ...
                 "numerical precision means nothing - only its equality does, " + ...
                 "which is what the contract test asserts.");
-            exemption(end+1) = TestDispatch.exemption("dataFolder", ...
+            exemption(end+1) = TestDispatch.exemption("dataPool", ...
                 "precision", ...
                 "Resolves a path on THIS MACHINE. A path is not a computed " + ...
                 "quantity whose precision could be round-tripped - only its " + ...

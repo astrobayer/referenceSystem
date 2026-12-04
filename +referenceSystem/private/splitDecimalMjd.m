@@ -1,8 +1,8 @@
-function [day, second] = splitDecimalMjd(mjd)
+function [day, sec] = splitDecimalMjd(mjd)
 %SPLITDECIMALMJD Split a decimal MJD into integer day and seconds of day.
 %
-%   [day, second] = splitDecimalMjd(mjd) returns floor(mjd) and the remainder
-%   of mjd past 0h of that day, in seconds, so that day + second/86400
+%   [day, sec] = splitDecimalMjd(mjd) returns floor(mjd) and the remainder
+%   of mjd past 0h of that day, in seconds, so that day + sec/86400
 %   reproduces mjd to the resolution of the input.
 %
 %   PACKAGE-PRIVATE, AND THE ONE PLACE A DECIMAL MJD IS SPLIT. mjdToEpoch
@@ -20,10 +20,10 @@ function [day, second] = splitDecimalMjd(mjd)
 %   Name     Size   Type     Units  Description
 %   ----     ----   ----     -----  -----------
 %   day      Nx1    double   d      floor(mjd), the MJD at 0h of that day.
-%   second   Nx1    double   s      (mjd - day)*86400, seconds since that 0h.
+%   sec      Nx1    double   s      (mjd - day)*86400, seconds since that 0h.
 %
 % METHOD
-%   day = floor(mjd) and second = (mjd - day)*86400, with 86400 taken from
+%   day = floor(mjd) and sec = (mjd - day)*86400, with 86400 taken from
 %   iersConstants.secondsPerDay. The subtraction is exact, because day and mjd
 %   lie within one binade of each other, so the only rounding is that of the
 %   final multiplication.
@@ -40,8 +40,9 @@ function [day, second] = splitDecimalMjd(mjd)
 %   Handover section B.3 (the epoch struct).
 %
 % EXAMPLE
-%   [day, second] = splitDecimalMjd(51544.5);   % J2000.0
-%   assert(day == 51544 && second == 43200);
+%   % Callable only from inside +referenceSystem:
+%   [day, sec] = splitDecimalMjd(51544.5);   % J2000.0
+%   assert(day == 51544 && sec == 43200);
 %
 % KEYWORDS
 %   MJD, epoch, seconds of day, split precision
@@ -49,11 +50,11 @@ function [day, second] = splitDecimalMjd(mjd)
 % See also MJDTOEPOCH, J2000SECONDSTOEPOCH, EPOCHTO, IERSCONSTANTS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-12-03 12:00 (CET, UTC+01:00)
 % -------------------------------------------------------------------------
 
     day = floor(mjd);
-    second = (mjd - day)*referenceSystem.iersConstants().secondsPerDay;
+    sec = (mjd - day)*referenceSystem.iersConstants().secondsPerDay;
 end

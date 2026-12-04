@@ -34,9 +34,11 @@ function [q, convention] = normalizeQuaternion(q, options)
 %
 %   CONSISTENT SIGN. q and -q are the same rotation, so nothing downstream that
 %   only builds a matrix can tell them apart - but everything that treats the
-%   quaternion as a point in R4 can. A sign flip in the middle of a series puts
-%   a 180 degree discontinuity into any interpolation, any difference and any
-%   filter innovation, and it is invisible in the attitude itself. The rule
+%   quaternion as a point in R4 can. A sign flip in the middle of a series is a
+%   jump to the opposite point of the unit sphere: it sends an interpolation
+%   the long way round (up to 360 degrees of fictitious rotation, see
+%   interpolateQuaternions) and corrupts any difference and any filter
+%   innovation, while it is invisible in the attitude itself. The rule
 %   applied here is q0 >= 0, the same rule quaternionFromRotation applies; both
 %   call one package-private helper, tie-break included, so the two agree by
 %   construction.
@@ -66,7 +68,7 @@ function [q, convention] = normalizeQuaternion(q, options)
 %   M. D. Shuster (1993), A Survey of Attitude Representations, JAS 41(4).
 %
 % EXAMPLE
-%   qFromFile = [-0.7; 0.1; 0.1; 0.7];      % off unit norm, negative q0
+%   qFromFile = [-0.7; 0.1; 0.1; 0.75];     % off unit norm, negative q0
 %   q = referenceSystem.normalizeQuaternion(qFromFile);
 %
 % KEYWORDS
@@ -76,9 +78,9 @@ function [q, convention] = normalizeQuaternion(q, options)
 % See also QUATERNIONFROMROTATION, INVERTQUATERNION, MULTIPLYQUATERNIONS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
-% Created: 2026-07-26 03:10 (CEST, UTC+02:00) - session S4, prompt P25
+% Created: 2026-07-26 03:10 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
 %#codegen
@@ -96,9 +98,10 @@ function [q, convention] = normalizeQuaternion(q, options)
             mat2str(size(q)));
     end
 
-    % Below this norm the four components are rounding noise and their
-    % direction means nothing; it is far below any real attitude record.
-    zeroNorm = 1e-12;
+    % Below this norm the components are rounding noise and their direction
+    % means nothing; the threshold is shared by every function that refuses
+    % a zero-norm quaternion or axis.
+    zeroNorm = zeroNormThreshold();
     norms = sqrt(sum(q.^2, 1));
     if any(norms < zeroNorm)
         bad = find(norms < zeroNorm, 1);

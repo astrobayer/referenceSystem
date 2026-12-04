@@ -8,8 +8,8 @@ function [R, info] = rotationNavigationToBody(rollPitchYaw, options)
 %   sign.
 %
 %   [R, info] = rotationNavigationToBody(...) also returns which frames the
-%   rotation runs between and the local-level frame the angles were read
-%   against.
+%   rotation runs between, the local-level frame the angles were read
+%   against, and the convention used.
 %
 % INPUT ARGUMENTS
 %   Name           Size   Type     Units    Description
@@ -40,17 +40,19 @@ function [R, info] = rotationNavigationToBody(rollPitchYaw, options)
 %   .toFrame      1x1      string   -      "body".
 %   .localFrame   1x1      string   -      "ENU" or "NED", from the convention.
 %   .angleOrder   1x3      string   -      What each input row is.
+%   .convention   1x1      struct   -      The convention used, as returned by
+%                                          rotationFromRollPitchYaw.
 %
 % METHOD
 %   THE DELIVERABLE IS THE NAMING, NOT THE ARITHMETIC. Roll, pitch and yaw are
 %   the intrinsic ZYX Euler angles by definition, so this function delegates
 %   wholly to rotationFromRollPitchYaw and adds only the statement of which two
 %   frames the result runs between. That statement is what a navigation user
-%   needs and what a bare Euler-angle function cannot give: the navigation
-%   and body frames are frames whose realization the caller supplies (a body
-%   frame is defined by its platform, a navigation frame by its origin), so
-%   the toolbox validates the names and requires the defining parameters
-%   explicitly rather than defaulting them.
+%   needs and what a bare Euler-angle function cannot give. The caller
+%   supplies the realization of both frames (a body frame is defined by its
+%   platform, a navigation frame by its origin); this function states only
+%   between which frames R runs and which local-level axes the angles refer
+%   to.
 %
 %   WHY THE CONVENTION IS REQUIRED HERE AND OPTIONAL ELSEWHERE. Under ENU the
 %   third axis is Up and yaw increases from East towards North; under NED it is
@@ -70,7 +72,7 @@ function [R, info] = rotationNavigationToBody(rollPitchYaw, options)
 %
 % ACCURACY
 %   Exact to machine precision; the accuracy is that of rotationFromRollPitchYaw,
-%   whose orthogonality residual max|R'R - I| measures 4.4e-16. Verified against
+%   whose ACCURACY block gives the orthogonality residual. Verified against
 %   an independent Python implementation at roll 10, pitch 20, yaw 30 degrees,
 %   intrinsic ZYX in the frame sense, agreeing to 2.2e-16 elementwise with
 %   determinant 1 to one unit in the last place.
@@ -81,6 +83,11 @@ function [R, info] = rotationNavigationToBody(rollPitchYaw, options)
 %   referenceSystem:rotationNavigationToBody:conventionRequired
 %   referenceSystem:rotationNavigationToBody:localFrameRequired
 %   referenceSystem:rotationNavigationToBody:wrongAngleSize
+%   referenceSystem:rotationFromRollPitchYaw:conventionMismatch
+%       Raised on this function's behalf when the convention names a sequence
+%       other than ZYX intrinsic.
+%   referenceSystem:attitudeConvention:<reason>
+%       Any of attitudeConvention's identifiers, for an invalid 'Convention'.
 %
 % REFERENCES
 %   D. H. Titterton and J. L. Weston (2004), Strapdown Inertial Navigation
@@ -97,12 +104,12 @@ function [R, info] = rotationNavigationToBody(rollPitchYaw, options)
 %   frame, NED, ENU, inertial navigation
 %
 % See also ROTATIONFROMROLLPITCHYAW, ROTATIONITRSTONED, ROTATIONITRSTOENU,
-%   ANGULARVELOCITYTOROTATIONRATE.
+%   ROTATIONRATEFROMANGULARVELOCITY.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
-% Created: 2026-07-26 22:30 (CEST, UTC+02:00) - session S5, prompt P26
+% Created: 2026-07-26 22:30 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
     arguments
@@ -112,8 +119,8 @@ function [R, info] = rotationNavigationToBody(rollPitchYaw, options)
             ["rad", "deg"])} = "rad"
     end
 
-    % The sentinel is the empty name, which no preset is. Same pattern as
-    % D67's required 'HelmertConvention' and 'ParameterUnits' on applyHelmert7.
+    % The sentinel is the empty name, which no preset is. Same pattern as the
+    % required 'HelmertConvention' and 'ParameterUnits' of applyHelmert7.
     if (isstring(options.Convention) || ischar(options.Convention)) && ...
             all(strlength(string(options.Convention)) == 0)
         error('referenceSystem:rotationNavigationToBody:conventionRequired', ...
@@ -141,7 +148,7 @@ function [R, info] = rotationNavigationToBody(rollPitchYaw, options)
             mat2str(size(rollPitchYaw)));
     end
 
-    R = referenceSystem.rotationFromRollPitchYaw(rollPitchYaw, ...
+    [R, convention] = referenceSystem.rotationFromRollPitchYaw(rollPitchYaw, ...
         'AngleUnit', options.AngleUnit, 'Convention', convention);
 
     if nargout < 2
@@ -151,5 +158,6 @@ function [R, info] = rotationNavigationToBody(rollPitchYaw, options)
         'fromFrame', "navigation", ...
         'toFrame', "body", ...
         'localFrame', convention.localFrame, ...
-        'angleOrder', ["roll", "pitch", "yaw"]);
+        'angleOrder', ["roll", "pitch", "yaw"], ...
+        'convention', convention);
 end

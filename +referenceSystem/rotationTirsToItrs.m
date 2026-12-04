@@ -38,7 +38,7 @@ function W = rotationTirsToItrs(xp, yp, sPrime)
 %   equation 5.3 defines is the ITRS to TIRS rotation. This function returns
 %   the TIRS to ITRS rotation its name states, which is the transpose of
 %   TN36's W - the matrix iauPom00 returns. The two differ by
-%   4.7e-06 at the pole rates of 2007, which is 30 metres at the surface: large
+%   4.7e-06 at the pole coordinates of 2007, which is 30 metres at the surface: large
 %   enough to be obvious in a residual and small enough to survive every
 %   orthogonality and round-trip check, since a transpose is still a rotation.
 %   The code returns iauPom00.
@@ -58,7 +58,7 @@ function W = rotationTirsToItrs(xp, yp, sPrime)
 %   matrix directly must supply it or state deliberately that zero is good
 %   enough for the purpose.
 %
-%   NO DIRECTION OPTION (decision D23). W is orthogonal, so the ITRS to TIRS
+%   NO DIRECTION OPTION. W is orthogonal, so the ITRS to TIRS
 %   rotation is its transpose: use invertRotation, or applyRotation with
 %   'Inverse', true.
 %
@@ -74,7 +74,7 @@ function W = rotationTirsToItrs(xp, yp, sPrime)
 %   supplied 20 C04 fixture the pole moves at up to 1.23 arcseconds per year,
 %   that is 1.9e-13 rad/s, a ratio of 2.6e-9 to the Earth rotation rate and
 %   worth 1.3 micrometres per second of velocity at a 7000 km orbit radius.
-%   The handover design table quotes 7.1e-9 and 3.6 micrometres per second;
+%   An earlier design estimate gave 7.1e-9 and 3.6 micrometres per second;
 %   that is a conservative bound rather than a measurement, and the measured
 %   figure is smaller. rotationItrsToGcrs includes the term either way.
 %
@@ -90,6 +90,8 @@ function W = rotationTirsToItrs(xp, yp, sPrime)
 %   c = referenceSystem.iersConstants();
 %   xp = 0.0349282 * c.arcsecondsToRadians;
 %   yp = 0.4833163 * c.arcsecondsToRadians;
+%   % s' = 0 deliberately: it stays below 12 uas (0.4 mm at the equator)
+%   % until 2025, and rotationItrsToGcrs supplies it on the full chain.
 %   W = referenceSystem.rotationTirsToItrs(xp, yp, 0);
 %   assert(norm(W' * W - eye(3)) < 1e-15);
 %
@@ -99,7 +101,7 @@ function W = rotationTirsToItrs(xp, yp, sPrime)
 % See also ROTATIONGCRSTOCIRS, ROTATIONITRSTOGCRS, INTERPOLATEEOP, APPLYROTATION.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-25 22:15 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------

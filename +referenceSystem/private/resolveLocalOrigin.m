@@ -6,14 +6,17 @@ function [originCartesian, R] = resolveLocalOrigin(origin, nPoint, options, func
 %   PACKAGE-PRIVATE. cartesianToEnu and enuToCartesian take the origin once, in
 %   a named format, and derive both the Cartesian position and the orientation
 %   of the local frame from it. That handling is shared here so that the two
-%   directions of a round trip cannot interpret one origin differently.
+%   directions of a round trip cannot interpret one origin differently. Errors
+%   are raised under the public caller's name.
 %
 % INPUT ARGUMENTS
 %   Name           Size         Type     Units      Description
 %   ----           ----         ----     -----      -----------
-%   origin         1x3 or Nx3   double   see below  [lat lon h] when
+%   origin         1x3 or Nx3   double   see below  [lat lon h], angles in
+%                                                   options.AngleUnit and h in
+%                                                   metres, when
 %                                                   options.OriginFormat is
-%                                                   "geodetic", [X Y Z] in metres
+%                                                   "geodetic"; [X Y Z] in metres
 %                                                   when it is "cartesian".
 %   nPoint         1x1          double   -          Number of points the origin
 %                                                   must pair with.
@@ -46,9 +49,13 @@ function [originCartesian, R] = resolveLocalOrigin(origin, nPoint, options, func
 %   referenceSystem:<caller>:wrongOriginSize
 %   referenceSystem:<caller>:originCountMismatch
 %   referenceSystem:<caller>:invalidEllipsoid
+%       All three under the caller's name.
+%   referenceSystem:geodeticToCartesian:latitudeOutOfRange
+%   referenceSystem:cartesianToGeodetic:nearGeocentre
+%       From the conversion of a geodetic or a Cartesian origin.
 %
 % REFERENCES
-%   Handover section C.2 (identifiers name the public caller).
+%   None.
 %
 % EXAMPLE
 %   % Not called directly; see cartesianToEnu.
@@ -59,7 +66,7 @@ function [originCartesian, R] = resolveLocalOrigin(origin, nPoint, options, func
 % See also CARTESIANTOENU, ENUTOCARTESIAN, ROTATIONITRSTOENU.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-12-03 10:10 (CET, UTC+01:00)
 % -------------------------------------------------------------------------

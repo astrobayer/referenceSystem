@@ -309,5 +309,56 @@ unchanged except for the repaired defects listed in the handover, revision 1.266
     <td><code>info.gyroPresent</code>, <code>"deg"</code></td></tr>
 </table>
 
+<h2>9. Upgrading from 7.x to 8.0.0</h2>
+<p>8.0.0 is a MAJOR release from a readability review: names that misled were
+changed, and the old names were <b>deleted</b>, not aliased. No numerical
+result changes; per-epoch outputs that were rows are now columns, with the
+same values. New options: <code>rotationItrsToGcrsPartials</code>
+<code>'InterpolationMethod'</code>; empty brackets mean "no points" in the
+coordinate functions.</p>
+<table>
+<tr><th>7.x</th><th>8.0.0</th></tr>
+<tr><td><code>dataFolder</code></td>
+    <td><code>dataPool</code>; identifiers <code>dataFolder:*</code> &rarr; <code>dataPool:*</code>, setup <code>dataFolderIsAFile</code>/<code>dataFolderNotCreated</code> &rarr; <code>dataPoolIsAFile</code>/<code>dataPoolNotCreated</code>; the stored preference keeps its name</td></tr>
+<tr><td><code>earthOrientationPartials</code></td>
+    <td><code>eopPartialsConstantAxis</code>; it now forwards <code>ApplySubdailyCorrection</code> and <code>CipModel</code></td></tr>
+<tr><td><code>angularVelocityToRotationRate</code></td>
+    <td><code>rotationRateFromAngularVelocity</code></td></tr>
+<tr><td><code>subdailyEopCorrection</code>, <code>zonalTideEopCorrection</code> field <code>.dut1</code></td>
+    <td><code>.dUt1</code> (an increment, not UT1 - UTC)</td></tr>
+<tr><td><code>interpolateEop</code> <code>meta.method</code>, <code>meta.nExtrapolated</code></td>
+    <td><code>meta.interpolationMethod</code>, <code>meta.nOutsideTable</code></td></tr>
+<tr><td><code>readEop</code> on a file that exists but cannot be opened: <code>readEop:noData</code></td>
+    <td><code>readEop:unreadableFile</code></td></tr>
+<tr><td><code>cipCoordinates</code> <code>'Eop'</code></td>
+    <td><code>'EopAtEpoch'</code></td></tr>
+<tr><td><code>gcrsToBcrs</code>, <code>bcrsToGcrs</code> <code>'Scale'</code>; <code>scaleRequired</code>, <code>unknownScale</code></td>
+    <td><code>'CoordinateScale'</code>; <code>coordinateScaleRequired</code>, <code>unknownCoordinateScale</code></td></tr>
+<tr><td><code>rotationItrsToGcrs</code> <code>info.tidalCorrections</code></td>
+    <td><code>info.applySubdailyCorrection</code>; the interpolant file key is unchanged</td></tr>
+<tr><td><code>bodyRotationElements</code> <code>info.rotationRate</code></td>
+    <td><code>info.rotationRatePerDay</code></td></tr>
+<tr><td><code>info.source</code> <code>"mice"</code>, <code>"pck"</code></td>
+    <td><code>"kernels"</code></td></tr>
+<tr><td><code>rotationGcrsToOrbitFrame</code>, <code>orbitSunGeometry</code> <code>info.sineOfPlaneAngle</code></td>
+    <td><code>info.sineOfAngleBetweenRAndV</code></td></tr>
+<tr><td><code>per-epoch scalars 1xN (<code>bodyRotationElements</code>, <code>orbitSunGeometry</code>, <code>rotationGcrsToOrbitFrame</code> info, <code>externalPotential</code>)</code></td>
+    <td>Nx1, same values</td></tr>
+<tr><td><code>mex:outOfPanel</code> from <code>evaluateInterpolant</code></td>
+    <td><code>evaluateInterpolant:outOfPanel</code>; new <code>evaluateInterpolant:gatewayMissing</code></td></tr>
+<tr><td><code>wanderAzimuthRotation</code> <code>'Velocity'</code>; <code>wrongVelocitySize</code></td>
+    <td><code>'GroundVelocity'</code> (m/s, local level); <code>wrongGroundVelocitySize</code></td></tr>
+<tr><td><code>readImu1b</code> <code>imu.filteredAngle</code></td>
+    <td><code>imu.filteredAngleDegrees</code></td></tr>
+<tr><td><code>graceFoImuIncrements</code> <code>'WrapThreshold'</code>, <code>info.largestGap</code>, <code>info.wrap.observedJump</code>/<code>substitutedIncrement</code>/<code>impliedSpan</code></td>
+    <td><code>'WrapThresholdDegrees'</code>, <code>info.largestGridSpacing</code>, the same wrap fields with the suffix <code>Degrees</code></td></tr>
+<tr><td><code>downloadData</code> manifest columns <code>Status</code>, <code>Digest</code></td>
+    <td><code>State</code>, <code>Sha256OnDisk</code></td></tr>
+<tr><td><code>setupReferenceSystem</code> <code>status.leapSecondTable</code>; <code>status.data.State</code> <code>"ok"</code></td>
+    <td><code>status.leapSecondsSummary</code>; <code>"present"</code></td></tr>
+<tr><td><code>teardownReferenceSystem</code> <code>removedFromPath</code>, <code>filesOpenInTree</code> 1xN</code></td>
+    <td>Nx1</td></tr>
+</table>
+
 <p class="foot">referenceSystem v7.0.</p>
 </body></html>

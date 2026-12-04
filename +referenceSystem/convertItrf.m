@@ -21,15 +21,14 @@ function [cartesian, velocity] = convertItrf(cartesian, fromFrame, toFrame, ...
 %   decimalYear   1x1 or Nx1    double   year    DECIMAL YEAR at which the
 %                                                time-dependent parameters are
 %                                                evaluated, for example 2020.5.
-%                                                Not an epoch struct. The time
-%                                                scale does not matter: the
-%                                                69 s between UTC and TT move a
-%                                                point by under 0.1 um.
+%                                                Not an epoch struct; see
+%                                                METHOD for why.
 %
 % OPTIONAL NAME-VALUE ARGUMENTS
 %   Name       Size   Type     Default      Description
 %   ----       ----   ----     -------      -----------
-%   Velocity   Nx3    double   zeros(0,3)   Station velocities in m/year,
+%   Velocity   Nx3    double   zeros(0,3)   m/year, earth-fixed (fromFrame):
+%                                           station velocities, one per row,
 %                                           converted with the exact time
 %                                           derivative of the position model.
 %
@@ -44,6 +43,12 @@ function [cartesian, velocity] = convertItrf(cartesian, fromFrame, toFrame, ...
 %   Every realization here is a realization of the ITRS, the terrestrial frame
 %   commonly called ECEF; the inertial frame commonly called ECI, the GCRS, is
 %   not involved.
+%
+%   TIME IS A DECIMAL YEAR, NOT AN EPOCH STRUCT. The parameters are published
+%   per decimal year (reference epoch and rates per year; see itrfParameters)
+%   and the model is linear in it, so the evaluation time is taken in the
+%   same form. The time scale does not matter: the 69 s between UTC and TT
+%   move a point by under 0.1 um.
 %
 %   The published parameters go from ITRF2020 to each past realization, so
 %   ITRF2020 IS THE PIVOT: a conversion between two past frames runs
@@ -133,9 +138,9 @@ function [cartesian, velocity] = convertItrf(cartesian, fromFrame, toFrame, ...
 % See also ITRFPARAMETERS, APPLYHELMERT7, CARTESIANTOGEODETIC.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
-% Created: 2026-07-26 06:00 (CEST, UTC+02:00) - session S4, prompt P10
+% Created: 2026-07-26 06:00 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
     arguments
@@ -146,16 +151,8 @@ function [cartesian, velocity] = convertItrf(cartesian, fromFrame, toFrame, ...
         options.Velocity double {mustBeReal} = zeros(0, 3)
     end
 
-    if ~ismatrix(cartesian) || (size(cartesian, 2) ~= 3 && ~isempty(cartesian))
-        error('referenceSystem:convertItrf:wrongPointSize', ...
-            'cartesian must be Nx3, one point per row; it is %s.', ...
-            mat2str(size(cartesian)));
-    end
-    if isempty(cartesian)
-        % [] means no points, as 0x3 does; left 0x0 it failed further down
-        % with a MATLAB-internal error (R-018, fixed in 7.2.0).
-        cartesian = zeros(0, 3);
-    end
+    cartesian = checkPointArray(cartesian, 3, 'cartesian', ...
+        'one point per row as [X Y Z]', 'convertItrf');
     nPoint = size(cartesian, 1);
 
     velocity = options.Velocity;

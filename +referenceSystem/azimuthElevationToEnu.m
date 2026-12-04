@@ -65,9 +65,9 @@ function enu = azimuthElevationToEnu(azimuthElevationRange, options)
 % See also ENUTOAZIMUTHELEVATION, ENUTOCARTESIAN, CARTESIANTOENU.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
-% Created: 2026-07-26 05:22 (CEST, UTC+02:00) - session S4, prompt P12
+% Created: 2026-07-26 05:22 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
 %#codegen
@@ -78,18 +78,8 @@ function enu = azimuthElevationToEnu(azimuthElevationRange, options)
             ["rad", "deg"])} = "rad"
     end
 
-    if ~ismatrix(azimuthElevationRange) || (size(azimuthElevationRange, 2) ~= 3 ...
-            && ~isempty(azimuthElevationRange))
-        error('referenceSystem:azimuthElevationToEnu:wrongPointSize', ...
-            ['azimuthElevationRange must be Nx3, one point per row as ', ...
-            '[azimuth elevation range]; it is %s.'], ...
-            mat2str(size(azimuthElevationRange)));
-    end
-    if isempty(azimuthElevationRange)
-        % [] means no points, as 0x3 does; left 0x0 it failed further down
-        % with a MATLAB-internal error (R-018, fixed in 7.2.0).
-        azimuthElevationRange = zeros(0, 3);
-    end
+    azimuthElevationRange = checkPointArray(azimuthElevationRange, 3, 'azimuthElevationRange', ...
+        'one point per row as [azimuth elevation range]', 'azimuthElevationToEnu');
 
     azimuth = azimuthElevationRange(:, 1);
     elevation = azimuthElevationRange(:, 2);

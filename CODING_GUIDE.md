@@ -140,7 +140,7 @@ A deviation is a decision, recorded with its reason, not a silent local habit.
 | Guideline | Their rule | Here | Why |
 |---|---|---|---|
 | Line length | ≤ 120 characters | **≤ 100** | The narrower limit is what makes the two-line provenance footer necessary rather than optional, and it keeps side-by-side diffs readable on a laptop. Tighter than the base layer is always allowed. |
-| Persistent variables | Best Practice: *minimise* | **Used, five times, each justified in the file** | Every use caches a compile-time constant or a table that cannot change during a session. The guideline's concern is program logic that becomes hard to follow; a memoised constant is not that. Each site says in a comment why the value cannot change mid-run. |
+| Persistent variables | Best Practice: *minimise* | **Used, seven times, each justified in the file** | Five cache a constant or a table that cannot change during a session (`iersConstants`, `leapSecondTable`, `earthRotationAngleRate`, `convertCoordinates`, `runTestSuite`); two are session registries (`dataPool` warns once about the old layout, `readEphemeris` records the furnished kernels). The guideline's concern is program logic that becomes hard to follow; a memoised constant or a registry of what this session already did is not that. Each site says in a comment why its value may be held. |
 | Abbreviations | Best Practice: avoid; whole words | **Closed list, written down** | Agreed in spirit. The list makes it enforceable: anything not on it is spelled out. |
 | Argument validation | Best Practice, for user-facing interfaces | **Rule, for every public function** | Promoted from Best Practice to Rule here, because `contract` tests assert the documented identifier and there must be one to assert. |
 
@@ -320,9 +320,15 @@ between a correct licence and a correct-looking one.
 
 ## Part 7 — Diagnostics and state
 
-**No printing from library code.** Every diagnostic goes through one logging
-function with one verbosity control. Exactly one function in the project is
-permitted to print, and it is the installer's summary.
+**No printing from library code, with four named exceptions.** A diagnostic is a
+warning with an identifier or a field of a returned struct, never a line on the
+console. Four functions may print, and each says so in its help:
+`setupReferenceSystem` (the installer summary, `Verbose`, default true),
+`downloadData` (plan and progress, `Verbose`, default true, because a download of
+hundreds of megabytes that says nothing looks hung), `runTestSuite` (the test
+framework's own output, `Verbose`, default false) and the root-level CI gate
+`referenceSystemCiGate` (always, it is a CI log). The list is recorded in handover
+section B.1, principle 10; anything else that prints is a defect.
 
 **A warning fires once per call, not once per element.** Assert that with a
 counter over a large N.
@@ -395,9 +401,9 @@ function cacheDir = localDefaultCache()
 %   D119: this function used to compose data/ from its own mfilename, and so
 %   did its twin in the sibling downloader. Two definitions of one location
 %   cannot be moved together, and a caller who set one was surprised by the
-%   other. Both now ask referenceSystem.dataFolder.
+%   other. Both now ask referenceSystem.dataPool.
 
-    cacheDir = referenceSystem.dataFolder();
+    cacheDir = referenceSystem.dataPool();
 end
 ```
 

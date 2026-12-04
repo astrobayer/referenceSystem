@@ -2,8 +2,8 @@ function epoch = gpsWeekToEpoch(week, secondsOfWeek)
 %GPSWEEKTOEPOCH Epoch from a GPS week number and seconds of week.
 %
 %   epoch = gpsWeekToEpoch(week, secondsOfWeek) converts the GPS broadcast
-%   time representation to the canonical epoch struct of handover section
-%   B.3. The returned scale is "GPS" by construction.
+%   time representation to the canonical epoch struct (see normalizeEpoch).
+%   The returned scale is "GPS" by construction.
 %
 % INPUT ARGUMENTS
 %   Name            Size   Type     Units  Description
@@ -12,11 +12,14 @@ function epoch = gpsWeekToEpoch(week, secondsOfWeek)
 %                                          from week 0 beginning 1980-01-06.
 %                                          Must already be unrolled; see
 %                                          METHOD. Scalar is broadcast.
+%                                          A column vector; a row is
+%                                          refused.
 %   secondsOfWeek   Nx1    double   s      Seconds since 0h GPS of the Sunday
 %                                          that begins that week, normally in
 %                                          [0, 604800); a value outside is
 %                                          carried into the neighbouring week.
-%                                          Scalar is broadcast.
+%                                          Scalar is broadcast. A column
+%                                          vector; a row is refused.
 %
 % OUTPUT ARGUMENTS
 %   Name       Size   Type      Units  Description
@@ -44,7 +47,7 @@ function epoch = gpsWeekToEpoch(week, secondsOfWeek)
 %   The week number must already be unrolled. The broadcast navigation message
 %   transmits it in ten bits, so it rolls over every 1024 weeks - in 1999, 2019
 %   and next in 2038 - and only the receiver knows which cycle a file belongs
-%   to. Guessing the cycle here would be finding M-1 in a new costume: it would
+%   to. Guessing the cycle here would be a format guess in a new costume: it would
 %   be right most of the time and silently 19.6 years wrong otherwise.
 %
 % ACCURACY
@@ -69,7 +72,7 @@ function epoch = gpsWeekToEpoch(week, secondsOfWeek)
 % See also MJDTOEPOCH, EPOCHTO, CONVERTTIMESCALE.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 19:20 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------

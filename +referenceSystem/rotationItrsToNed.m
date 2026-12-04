@@ -12,7 +12,8 @@ function R = rotationItrsToNed(origin, options)
 %   ----     ----          ----     -----    -----------
 %   origin   Nx2 or Nx3    double   rad|deg  One origin per ROW: geodetic
 %                                            latitude, longitude and an optional
-%                                            ignored height.
+%                                            ignored height. [] means no
+%                                            origins (3x3x0).
 %
 % OPTIONAL NAME-VALUE ARGUMENTS
 %   Name        Size   Type     Default   Description
@@ -75,9 +76,9 @@ function R = rotationItrsToNed(origin, options)
 % See also ROTATIONITRSTOENU, ENUTONED, APPLYROTATION, ROTATIONY, ROTATIONZ.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
-% Created: 2026-07-26 04:55 (CEST, UTC+02:00) - session S4, prompt P12
+% Created: 2026-07-26 04:55 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
 %#codegen
@@ -88,11 +89,9 @@ function R = rotationItrsToNed(origin, options)
             ["rad", "deg"])} = "rad"
     end
 
-    if ~ismatrix(origin) || (size(origin, 2) ~= 2 && size(origin, 2) ~= 3)
-        error('referenceSystem:rotationItrsToNed:wrongOriginSize', ...
-            ['origin must be Nx2 or Nx3, one origin per row as [lat lon] or ', ...
-            '[lat lon h]; it is %s.'], mat2str(size(origin)));
-    end
+    origin = checkPointArray(origin, [2 3], 'origin', ...
+        'one origin per row as [lat lon] or [lat lon h]', 'rotationItrsToNed', ...
+        'wrongOriginSize');
 
     latitude = origin(:, 1).';
     longitude = origin(:, 2).';
@@ -100,12 +99,7 @@ function R = rotationItrsToNed(origin, options)
         latitude = deg2rad(latitude);
         longitude = deg2rad(longitude);
     end
-    if any(abs(latitude) > pi/2 + 1e-12)
-        bad = find(abs(latitude) > pi/2 + 1e-12, 1);
-        error('referenceSystem:rotationItrsToNed:latitudeOutOfRange', ...
-            'Latitude of origin %d is %.6g rad, outside [-pi/2, pi/2].', ...
-            bad, latitude(bad));
-    end
+    checkLatitude(latitude, 'rotationItrsToNed', 'origin');
 
     R = pagemtimes(referenceSystem.rotationY(-(latitude + pi/2)), ...
         referenceSystem.rotationZ(longitude));

@@ -56,7 +56,7 @@ function [r2, v2, a2] = applyRotation(R, second, third, fourth, fifth, sixth, op
 %   accelerometer noise floor and would nevertheless leave every orthogonality
 %   check in this toolbox perfectly happy.
 %
-%   ONE FUNCTION, NOT TWO (decision D23). The inverse relations are the same
+%   ONE FUNCTION, NOT TWO. The inverse relations are the same
 %   formulas with every matrix transposed,
 %
 %       r1 = R' r2,   v1 = R' v2 + Rdot' r2,   a1 = R' a2 + 2 Rdot' v2 + Rddot' r2
@@ -73,9 +73,9 @@ function [r2, v2, a2] = applyRotation(R, second, third, fourth, fifth, sixth, op
 %   cannot distinguish applyRotation(R, r, 'Inverse', true) from
 %   applyRotation(R, Rdot, r, v). The first release of this function used
 %   nargin and silently returned the forward rotation for both round-trip
-%   calls; the failure is recorded in the handover revision log because the
-%   symptom - a plausible wrong state rather than an error - is the class of
-%   defect this toolbox exists to refuse.
+%   calls; the failure is recorded here because the symptom - a plausible
+%   wrong state rather than an error - is the class of defect this toolbox
+%   exists to refuse.
 %
 %   VECTORISATION. The multiplication is a single pagemtimes over all N epochs.
 %   A 3x3 R with a 3xN r applies one rotation to every column, which is the
@@ -106,7 +106,8 @@ function [r2, v2, a2] = applyRotation(R, second, third, fourth, fifth, sixth, op
 % EXAMPLE
 %   file = fullfile(fileparts(which("setupReferenceSystem")), "data", "eopc04.1962-now");
 %   eop = referenceSystem.readEop(file);
-%   % This series begins in 1962, so interpolateEop warns preUtcRowsIgnored.
+%   % Expected warning interpolateEop:preUtcRowsIgnored: this bundled series
+%   % begins in 1962, and rows before 1972 are not UTC and are skipped.
 %   utc = referenceSystem.daySecondToEpoch([57754 43200], "UTC");
 %   rItrs = [6378137; 0; 0];           % m, a point on the equator
 %   vItrs = [0; 0; 0];                 % m/s, at rest on the Earth
@@ -122,7 +123,7 @@ function [r2, v2, a2] = applyRotation(R, second, third, fourth, fifth, sixth, op
 % See also ROTATIONITRSTOGCRS, INVERTROTATION, ROTATIONGCRSTOCIRS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-25 22:25 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -143,7 +144,7 @@ function [r2, v2, a2] = applyRotation(R, second, third, fourth, fifth, sixth, op
     % name-value arguments counts the name and the value too, so
     % applyRotation(R, r, 'Inverse', true) would read as four positional
     % arguments and dispatch to the wrong shape. Reading the defaults is true
-    % under either counting rule (handover obligations O9 and O10).
+    % under either counting rule.
     %
     % The declared class is mustBeNumeric and not double for the same reason.
     % A double declaration CONVERTS rather than validates, so a stray
@@ -151,6 +152,10 @@ function [r2, v2, a2] = applyRotation(R, second, third, fourth, fifth, sixth, op
     % characters and be indistinguishable from data. mustBeNumeric refuses it,
     % which either pushes MATLAB to the name-value reading or produces a loud
     % validation error naming the argument. Silence was the defect.
+    % The positional slots by call shape:
+    %   2 arguments: R, r
+    %   4 arguments: R, Rdot, r, v           (second..fourth)
+    %   6 arguments: R, Rdot, Rddot, r, v, a (second..sixth)
     supplied = [~isempty(third), ~isempty(fourth), ~isempty(fifth), ...
         ~isempty(sixth)];
 

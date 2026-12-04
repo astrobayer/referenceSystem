@@ -1,10 +1,10 @@
-function epoch = j2000SecondsToEpoch(secondsSinceJ2000, scale)
+function epoch = j2000SecondsToEpoch(secondsSince2000Noon, scale)
 %J2000SECONDSTOEPOCH Epoch from seconds since 2000-01-01 12:00 of a given scale.
 %
-%   epoch = j2000SecondsToEpoch(secondsSinceJ2000, scale) interprets its input
-%   as seconds since the clock reading 2000-01-01T12:00:00 IN THE GIVEN SCALE,
-%   which is MJD 51544.5 of that scale, and returns the canonical epoch struct
-%   of handover section B.3.
+%   epoch = j2000SecondsToEpoch(secondsSince2000Noon, scale) interprets its
+%   input as seconds since the clock reading 2000-01-01T12:00:00 IN THE GIVEN
+%   SCALE, which is MJD 51544.5 of that scale, and returns the canonical epoch
+%   struct (see normalizeEpoch).
 %
 %   That origin is the J2000.0 instant only for scale "TT". For any other scale
 %   it is a different instant: 12:00:00 TAI is 32.184 s after J2000.0 and
@@ -12,17 +12,18 @@ function epoch = j2000SecondsToEpoch(secondsSinceJ2000, scale)
 %   GRACE-FO Level-1B time tags, which count GPS seconds from 12:00:00 GPS.
 %
 % INPUT ARGUMENTS
-%   Name                Size   Type            Units  Description
-%   ----                ----   ----            -----  -----------
-%   secondsSinceJ2000   Nx1    double          s      Seconds since
-%                                                     2000-01-01T12:00:00 of
-%                                                     the given scale. Negative
-%                                                     values precede it. Any
-%                                                     shape, read in column
-%                                                     order.
-%   scale               1x1    string | char   -      Time scale, any case, one
-%                                                     of the names in timeScale
-%                                                     except UTC and GLONASS.
+%   Name                   Size   Type            Units  Description
+%   ----                   ----   ----            -----  -----------
+%   secondsSince2000Noon   Nx1    double          s      Seconds since
+%                                                        2000-01-01T12:00:00
+%                                                        of the given scale.
+%                                                        Negative values
+%                                                        precede it. Any shape,
+%                                                        read in column order.
+%   scale                  1x1    string | char   -      Time scale, any case,
+%                                                        one of the names in
+%                                                        timeScale except UTC
+%                                                        and GLONASS.
 %
 % OUTPUT ARGUMENTS
 %   Name       Size   Type      Units  Description
@@ -75,13 +76,13 @@ function epoch = j2000SecondsToEpoch(secondsSinceJ2000, scale)
 % See also MJDTOEPOCH, DAYSECONDTOEPOCH, EPOCHTO, J2000NANOSECONDSTOEPOCH.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 19:20 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
     arguments
-        secondsSinceJ2000 {mustBeNumeric, mustBeReal, mustBeFinite, mustBeNonempty}
+        secondsSince2000Noon {mustBeNumeric, mustBeReal, mustBeFinite, mustBeNonempty}
         scale (1,1) string
     end
 
@@ -94,12 +95,12 @@ function epoch = j2000SecondsToEpoch(secondsSinceJ2000, scale)
             'convertTimeScale.'], scaleInfo.name);
     end
 
-    [originDay, originSecond] = splitDecimalMjd( ...
+    [originDay, originSec] = splitDecimalMjd( ...
         referenceSystem.iersConstants().mjdJ2000);
 
     epoch = referenceSystem.normalizeEpoch(struct( ...
         'day', originDay, ...
-        'sec', originSecond + double(secondsSinceJ2000(:)), ...
+        'sec', originSec + double(secondsSince2000Noon(:)), ...
         'scale', scale, ...
         'source', "j2000SecondsToEpoch"));
 end

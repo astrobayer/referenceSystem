@@ -48,7 +48,7 @@ classdef TestPerformance < matlab.unittest.TestCase
 %   explicitly; it must never import the package (handover section C.5 rule 4).
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 12:20 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -230,7 +230,7 @@ classdef TestPerformance < matlab.unittest.TestCase
             %
             %   S5 seam item 6 asks for one invariant, one helper and two call
             %   sites: rotationItrsToGcrs in TestRotation and
-            %   angularVelocityToRotationRate in TestNavigation. Until this
+            %   rotationRateFromAngularVelocity in TestNavigation. Until this
             %   existed both carried their own copy of the expression, which is
             %   the duplicate-authority pattern this toolbox rejects elsewhere.
             %

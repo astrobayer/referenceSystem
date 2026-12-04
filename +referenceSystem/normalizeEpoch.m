@@ -2,13 +2,14 @@ function epochOut = normalizeEpoch(epochIn)
 %NORMALIZEEPOCH Validate an epoch struct and put it in canonical form.
 %
 %   epochOut = normalizeEpoch(epochIn) checks that epochIn is a well formed
-%   epoch as defined in handover section B.3, returns its fields as Nx1 double
+%   epoch as described below, returns its fields as Nx1 double
 %   columns, forces day to an integer day number and folds sec into the
 %   half-open interval [0, 86400) - or [0, 86401) on a UTC day that ends in a
 %   positive leap second.
 %
-%   Every L0 to L2 function calls this on entry, so an epoch that reaches any
-%   arithmetic has already been validated exactly once, in one place.
+%   Every public function that takes an epoch calls this on entry, so an
+%   epoch that reaches any arithmetic has already been validated, in one
+%   place.
 %
 % INPUT ARGUMENTS
 %   Name          Size   Type            Units  Description
@@ -24,7 +25,9 @@ function epochOut = normalizeEpoch(epochIn)
 %   .scale        1x1    string | char   -      Time scale, any case, one of
 %                                               the names in timeScale.
 %   .source       1x1    string | char   -      Provenance, free text.
-%                                               Optional on input.
+%                                               Optional on input; absent or
+%                                               not a text scalar, it is set
+%                                               to "unspecified".
 %
 % OUTPUT ARGUMENTS
 %   Name          Size   Type      Units  Description
@@ -43,20 +46,20 @@ function epochOut = normalizeEpoch(epochIn)
 %   about 0.6 us in double precision, which is coarser than a GRACE KBR sample.
 %   Normalisation therefore never round-trips through a decimal MJD.
 %
-%   THE CARRY IS DELEGATED, THE VALIDATION IS NOT. Since prompt P28b this
-%   function validates and then calls the package-private carryEpoch, which is
-%   the single implementation of the carry in the toolbox. convertTimeScale
-%   reaches the same function directly for epochs it has just built from one it
-%   already normalised, and that is the whole difference between the two paths.
-%   The description below is of what carryEpoch does and is kept here because
-%   this is the entry a caller uses.
+%   THE CARRY IS DELEGATED, THE VALIDATION IS NOT. This function validates and
+%   then calls the package-private carryEpoch, which is the single
+%   implementation of the carry in the toolbox. convertTimeScale reaches the
+%   same function directly for epochs it has just built from one it already
+%   normalised, and that is the whole difference between the two paths. The
+%   description below is of what carryEpoch does and is kept here because this
+%   is the entry a caller uses.
 %
 %   For a uniform scale the carry is exact and unconditional:
 %   carry = floor(sec/86400), sec = sec - 86400*carry, day = day + carry. A
 %   fractional part of day is folded into sec by the same relation before the
 %   carry, which is exact because a day of a uniform scale is 86400 s long.
 %
-%   UTC is different, and this is finding C-3. A UTC day that ends in a
+%   UTC is different. A UTC day that ends in a
 %   positive leap second is 86401 s long, so the plain carry would turn
 %   23:59:60.5 into 00:00:00.5 of the next day, a different instant one second
 %   later, silently. The UTC branch therefore asks leapSecondTable for the length
@@ -87,6 +90,8 @@ function epochOut = normalizeEpoch(epochIn)
 %   referenceSystem:normalizeEpoch:sizeMismatch
 %   referenceSystem:normalizeEpoch:nonIntegerDay
 %   referenceSystem:normalizeEpoch:secondsOutOfRange
+%       UTC only: sec outside [-86400, 172800), that is more than one day
+%       from its day number. Offset such an epoch in TAI instead.
 %   referenceSystem:timeScale:unknownScale
 %   referenceSystem:leapSecondTable:gatewayMissing
 %       Only for a UTC epoch whose sec lies outside [0, 86400), the one case
@@ -95,7 +100,7 @@ function epochOut = normalizeEpoch(epochIn)
 % REFERENCES
 %   IERS Conventions (2010), IERS Technical Note 36, Ch. 1.
 %   ITU-R TF.460-6, Standard-frequency and time-signal emissions (UTC).
-%   Handover section B.3 (the epoch type) and finding C-3.
+%   Handover section B.3 (the epoch type).
 %
 % EXAMPLE
 %   % Needs the MEX gateway (referenceSystem.buildMex) for the leap second.
@@ -109,7 +114,7 @@ function epochOut = normalizeEpoch(epochIn)
 % See also TIMESCALE, LEAPSECONDTABLE, DAYSECONDTOEPOCH, EPOCHTO, CONVERTTIMESCALE.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 19:20 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -139,8 +144,7 @@ function epochOut = normalizeEpoch(epochIn)
     % THE CARRY ITSELF IS NOT HERE. It is the package-private carryEpoch, which
     % convertTimeScale also reaches directly for epochs it has just built from
     % one it already normalised. This function is the VALIDATING entry to that
-    % single implementation; there is no second copy of the leap-second carry
-    % (prompt P28b, decision D88).
+    % single implementation; there is no second copy of the leap-second carry.
     [day, sec] = carryEpoch(day, sec, hasLeapSecondDays);
 
     epochOut = struct('day', day, 'sec', sec, 'scale', scaleInfo.name, ...

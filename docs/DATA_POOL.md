@@ -126,20 +126,20 @@ when its data are absent.
 ## 6. This toolbox's products
 
 `referenceSystem` is the foundation of the pool: it owns the two products every other
-toolbox's frames, epochs and ephemerides rest on. `referenceSystem.dataFolder` resolves
+toolbox's frames, epochs and ephemerides rest on. `referenceSystem.dataPool` resolves
 the pool in the order of section 1 and spells the two product folders; no other file in
 the toolbox composes a pool path.
 
-### 6.1 Pool resolution (`referenceSystem.dataFolder`, v5.0)
+### 6.1 Pool resolution (`referenceSystem.dataPool`, v5.0)
 
 | Rule | Source | `location.source` |
 |---|---|---|
-| 1 | `dataFolder(DataPool = path)`, or setup's `DataPool` (alias `DataFolder`) | `"argument"` |
+| 1 | `dataPool(DataPool = path)`, or setup's `DataPool` (alias `DataFolder`) | `"argument"` |
 | 2 | environment variable `DATAPOOL` | `"DATAPOOL"` |
-| 3 | shared preference `astrobayer/dataPool`, written by `dataFolder(path)` and by `setupReferenceSystem(DataPool = path)` | `"preference"` |
-| 4 | none: error `referenceSystem:dataFolder:noDataPool` | - |
+| 3 | shared preference `astrobayer/dataPool`, written by `dataPool(path)` and by `setupReferenceSystem(DataPool = path)` | `"preference"` |
+| 4 | none: error `referenceSystem:dataPool:noDataPool` | - |
 
-`dataFolder("reset")` removes the shared preference. The one-release fallbacks of 3.1 and
+`dataPool("reset")` removes the shared preference. The one-release fallbacks of 3.1 and
 4.0 - the retired preference `referenceSystem/dataFolder` and `READING_DATA_POOL`, with
 their warning `referenceSystem:dataFolder:legacySource` - are removed in 5.0 (D136): a
 leftover of either is ignored. Because `DATAPOOL` outranks the preference, the 3.0

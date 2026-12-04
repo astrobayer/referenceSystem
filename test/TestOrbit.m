@@ -11,9 +11,9 @@ classdef TestOrbit < matlab.unittest.TestCase
 %   explicitly; it must never import the package (handover section C.5 rule 4).
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
-% Created: 2026-07-26 23:05 (CEST, UTC+02:00) - session S5, prompt P14
+% Created: 2026-07-26 23:05 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
     properties (Constant)
@@ -34,7 +34,7 @@ classdef TestOrbit < matlab.unittest.TestCase
 
             testCase.verifySize(R, [3 3 n]);
             testCase.verifyEqual(info.frame, "RSW");
-            testCase.verifySize(info.sineOfPlaneAngle, [1 n]);
+            testCase.verifySize(info.sineOfAngleBetweenRAndV, [n 1]);
             testCase.verifyEqual(info.rowAxis, ...
                 ["radial", "alongTrack", "crossTrack"]);
         end
@@ -153,7 +153,7 @@ classdef TestOrbit < matlab.unittest.TestCase
 
             testCase.verifyEqual(R, expected, 'AbsTol', 1e-15, ...
                 'RSW rotation against the independent Python literal.');
-            testCase.verifyEqual(info.sineOfPlaneAngle, 0.75766328710608555, ...
+            testCase.verifyEqual(info.sineOfAngleBetweenRAndV, 0.75766328710608555, ...
                 'AbsTol', 1e-15);
         end
 
@@ -683,12 +683,12 @@ classdef TestOrbit < matlab.unittest.TestCase
             [beta, u, info] = referenceSystem.orbitSunGeometry(r, v, ...
                 TestOrbit.j2000Epoch(6));
 
-            testCase.verifySize(beta, [1 6]);
-            testCase.verifySize(u, [1 6]);
+            testCase.verifySize(beta, [6 1]);
+            testCase.verifySize(u, [6 1]);
             testCase.verifySize(info.sunDirection, [3 6]);
-            testCase.verifySize(info.uSun, [1 6]);
-            testCase.verifySize(info.sineOfPlaneAngle, [1 6]);
-            testCase.verifySize(info.sineOfNodeAngle, [1 6]);
+            testCase.verifySize(info.uSun, [6 1]);
+            testCase.verifySize(info.sineOfAngleBetweenRAndV, [6 1]);
+            testCase.verifySize(info.sineOfNodeAngle, [6 1]);
             testCase.verifyEqual(info.equator, "cip");
 
             testCase.verifyGreaterThanOrEqual(beta, -pi/2);
@@ -707,10 +707,10 @@ classdef TestOrbit < matlab.unittest.TestCase
             [beta, u] = referenceSystem.orbitSunGeometry(r, v, ...
                 TestOrbit.j2000Epoch(1));
 
-            testCase.verifySize(beta, [1 6]);
-            testCase.verifySize(u, [1 6]);
+            testCase.verifySize(beta, [6 1]);
+            testCase.verifySize(u, [6 1]);
             % The orbit normal is one vector, so one beta serves all six.
-            testCase.verifyEqual(beta, repmat(beta(1), 1, 6), 'AbsTol', 1e-15);
+            testCase.verifyEqual(beta, repmat(beta(1), 6, 1), 'AbsTol', 1e-15);
         end
 
         function orbitSunGeometry_contract_rejectsARowLayout(testCase)
@@ -787,8 +787,8 @@ classdef TestOrbit < matlab.unittest.TestCase
             % radius is 1.5e-16 rad; 1e-12 bounds that with three decades to
             % spare and bounds nothing else.
             [r, v] = TestOrbit.referenceStates();
-            expected = [0, 0.78539816339744817, 1.5707963267948966, ...
-                3.1415926535897931, 4.7123889803846897];
+            expected = [0; 0.78539816339744817; 1.5707963267948966; ...
+                3.1415926535897931; 4.7123889803846897];
 
             [~, u] = referenceSystem.orbitSunGeometry(r, v, ...
                 TestOrbit.j2000Epoch(5), 'Equator', "gcrs");
@@ -820,10 +820,10 @@ classdef TestOrbit < matlab.unittest.TestCase
             [beta, ~, info] = referenceSystem.orbitSunGeometry(r, v, ...
                 TestOrbit.j2000Epoch(5), 'Equator', "gcrs");
 
-            testCase.verifyEqual(beta, repmat(1.0444757698576079, 1, 5), ...
+            testCase.verifyEqual(beta, repmat(1.0444757698576079, 5, 1), ...
                 'AbsTol', 4e-4);
             testCase.verifyEqual(info.uSun, ...
-                repmat(4.0840924119785402, 1, 5), 'AbsTol', 4e-4);
+                repmat(4.0840924119785402, 5, 1), 'AbsTol', 4e-4);
 
             almanac = [0.18010164163354572; -0.90248138840147263; ...
                 -0.39126812069200367];
@@ -869,7 +869,7 @@ classdef TestOrbit < matlab.unittest.TestCase
             % Both routes are a handful of transcendental calls on unit-norm
             % quantities, so the difference is accumulated roundoff: 1e-12
             % bounds it and bounds no convention error.
-            testCase.verifyEqual(beta, classical, 'AbsTol', 1e-12);
+            testCase.verifyEqual(beta, classical.', 'AbsTol', 1e-12);
         end
 
         function orbitSunGeometry_precision_betaNearNinetyDegrees(testCase)
@@ -944,7 +944,7 @@ classdef TestOrbit < matlab.unittest.TestCase
             shift = abs(mod(uCip - uGcrs + pi, 2*pi) - pi);
             [poleX, poleY] = referenceSystem.cipCoordinates( ...
                 referenceSystem.convertTimeScale(epoch, "TT"));
-            poleOffset = hypot(poleX, poleY).';
+            poleOffset = hypot(poleX, poleY);
             bound = poleOffset./infoCip.sineOfNodeAngle;
 
             testCase.verifyLessThanOrEqual(shift, 1.02*bound, ...
@@ -974,7 +974,7 @@ classdef TestOrbit < matlab.unittest.TestCase
 
             testCase.verifyEqual(betaReversed, -beta, 'AbsTol', 1e-15);
             testCase.verifyEqual(mod(uReversed + u, 2*pi), ...
-                mod(repmat(pi, 1, 8), 2*pi), 'AbsTol', 1e-12);
+                mod(repmat(pi, 8, 1), 2*pi), 'AbsTol', 1e-12);
         end
 
         function orbitSunGeometry_precision_rotatingAboutThePole(testCase)

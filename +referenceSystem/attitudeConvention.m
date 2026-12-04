@@ -43,13 +43,6 @@ function convention = attitudeConvention(specification)
 %                                              "user struct" when absent.
 %
 % METHOD
-%   Navigation and geodesy disagree on every line of that table, and every
-%   wrong combination produces a matrix that is still orthogonal, still of unit
-%   determinant, and still round trips through its own inverse. There is no
-%   runtime symptom. The error appears only when the result meets somebody
-%   else's data, and that is why the convention is a struct carried with the
-%   data rather than ten name-value flags spread over the call sites.
-%
 %   The two presets:
 %
 %     field             geodetic (default)   aerospace
@@ -60,6 +53,14 @@ function convention = attitudeConvention(specification)
 %     quaternionOrder   scalarFirst          scalarLast
 %     product           hamilton             shuster
 %     localFrame        ENU                  NED
+%
+%   The presets differ in quaternion order, product and local frame, and other
+%   communities differ in the remaining fields too. Every wrong combination
+%   produces a matrix that is still orthogonal, still of unit determinant, and
+%   still round trips through its own inverse. There is no runtime symptom.
+%   The error appears only when the result meets somebody else's data, and
+%   that is why the convention is a struct carried with the data rather than
+%   seven name-value flags spread over the call sites.
 %
 %   The geodetic default agrees with SOFA's matrix conventions, with the
 %   GRACE-FO SCA1B quaternion convention and with the rest of this toolbox.
@@ -75,10 +76,11 @@ function convention = attitudeConvention(specification)
 %   Every rotation-algebra function that builds or converts a rotation object
 %   - the elementary rotations, the Euler-sequence, roll-pitch-yaw, axis-angle
 %   and quaternion builders and extractors - also returns the convention it
-%   used, as its LAST output (inside info for the Euler extractors), so that it
-%   can travel with the result. multiplyQuaternions, the function that takes
-%   two rotation objects, compares their conventions and errors on a mismatch
-%   rather than composing across it.
+%   used, as its LAST output (as info.convention for the Euler extractors and
+%   for rotationNavigationToBody), so that it can travel with the result.
+%   multiplyQuaternions, the function that takes two rotation objects,
+%   compares their conventions and errors on a mismatch rather than composing
+%   across it.
 %
 %   Validation is exhaustive in MATLAB. The scan for unknown fields uses
 %   fieldnames and is therefore guarded by coder.target, so it is eliminated
@@ -119,9 +121,9 @@ function convention = attitudeConvention(specification)
 % See also QUATERNIONFROMROTATION, ROTATIONFROMEULERSEQUENCE, MULTIPLYQUATERNIONS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
-% Created: 2026-07-26 02:05 (CEST, UTC+02:00) - session S4, prompt P25
+% Created: 2026-07-26 02:05 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
 %#codegen
@@ -191,8 +193,9 @@ function convention = validateConvention(candidate)
         "product", "localFrame", "source"];
 
     % fieldnames is a compile-time constant under codegen but the set
-    % difference is not, so the unknown-field scan is MATLAB only (D39
-    % pattern). Everything below it is a static field read.
+    % difference is not, so the unknown-field scan is MATLAB only (the same
+    % coder.target guard as elsewhere in the toolbox, D39). Everything below
+    % it is a static field read.
     if coder.target('MATLAB')
         presentField = string(fieldnames(candidate));
         unknown = setdiff(presentField, knownField);

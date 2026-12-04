@@ -45,7 +45,7 @@ function [omega, info, convention] = angularVelocityFromRotationRate(R, Rdot, op
 %   convention             1x1    struct   -        The convention used.
 %
 % METHOD
-%   Inverting the relation of angularVelocityToRotationRate. With Omega the
+%   Inverting the relation of rotationRateFromAngularVelocity. With Omega the
 %   skew-symmetric matrix of omega and the frame (passive) sense,
 %
 %       resolution   from            Omega recovered as
@@ -84,6 +84,8 @@ function [omega, info, convention] = angularVelocityFromRotationRate(R, Rdot, op
 %   referenceSystem:angularVelocityFromRotationRate:wrongRotationSize
 %   referenceSystem:angularVelocityFromRotationRate:wrongRateSize
 %   referenceSystem:angularVelocityFromRotationRate:sizeMismatch
+%   referenceSystem:attitudeConvention:<reason>
+%       Any of attitudeConvention's identifiers, for an invalid 'Convention'.
 %
 % REFERENCES
 %   D. H. Titterton and J. L. Weston (2004), Strapdown Inertial Navigation
@@ -95,7 +97,7 @@ function [omega, info, convention] = angularVelocityFromRotationRate(R, Rdot, op
 %   convention = referenceSystem.attitudeConvention("aerospace");
 %   R = referenceSystem.rotationNavigationToBody([0.01; 0.02; 0.03], ...
 %       'Convention', convention);
-%   Rdot = referenceSystem.angularVelocityToRotationRate(R, [0.1; 0; 0], ...
+%   Rdot = referenceSystem.rotationRateFromAngularVelocity(R, [0.1; 0; 0], ...
 %       'Convention', convention);
 %   omega = referenceSystem.angularVelocityFromRotationRate(R, Rdot, ...
 %       'Convention', convention);          % [0.1; 0; 0], body resolved
@@ -104,12 +106,12 @@ function [omega, info, convention] = angularVelocityFromRotationRate(R, Rdot, op
 %   strapdown, gyro, angular velocity, kinematics, attitude, rotation rate,
 %   skew symmetric, body frame, navigation frame, IMU
 %
-% See also ANGULARVELOCITYTOROTATIONRATE, INTEGRATEATTITUDE, INVERTROTATION.
+% See also ROTATIONRATEFROMANGULARVELOCITY, INTEGRATEATTITUDE, INVERTROTATION.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
-% Created: 2026-07-26 22:20 (CEST, UTC+02:00) - session S5, prompt P26
+% Created: 2026-07-26 22:20 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
     arguments

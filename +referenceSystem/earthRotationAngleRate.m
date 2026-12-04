@@ -33,16 +33,16 @@ function rate = earthRotationAngleRate()
 %   happen once per MATLAB session and never inside a hot loop. Clearing the
 %   function discards the cache.
 %
-%   THIS FUNCTION EXISTS BECAUSE THE OBVIOUS CONSTANT IS THE WRONG ONE
-%   (decision D63). iersConstants.earthRotationRate is 7.292115e-5 rad/s, the
+%   THIS FUNCTION EXISTS BECAUSE THE OBVIOUS CONSTANT IS THE WRONG ONE.
+%   iersConstants.earthRotationRate is 7.292115e-5 rad/s, the
 %   nominal mean angular velocity of the Earth from IERS Conventions Table 1.1.
 %   The rate of advance of ERA is 7.2921151467e-5 rad/s. The relative
 %   difference is 2.0e-8, which reaches 10.3 micrometres per second of
 %   co-rotation velocity at a 7000 km orbit radius, above the length-of-day
 %   term and two hundred times the polar-motion rate term of the same
 %   derivative. Without this function the two constants would be one call site
-%   apart and indistinguishable by inspection, which is finding M-2 in a new
-%   costume.
+%   apart and indistinguishable by inspection: the wrong one would be used
+%   somewhere sooner or later, and the result would look healthy.
 %
 %   Interval choice. 1000 s advances ERA by 0.073 rad, large enough that the
 %   difference of two angles of order unity keeps 14 significant digits, and
@@ -74,11 +74,13 @@ function rate = earthRotationAngleRate()
 % See also EARTHROTATIONANGLE, IERSCONSTANTS, ROTATIONITRSTOGCRS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-25 22:00 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
+    % The rate is a property of iauEra00 and never changes within a session,
+    % so it is measured once and kept; see the description.
     persistent cachedRate
 
     if ~isempty(cachedRate)

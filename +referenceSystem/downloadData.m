@@ -5,12 +5,12 @@ function manifest = downloadData(products, options)
 %   manifest = downloadData(products)
 %   manifest = downloadData(products, Name = Value)
 %
-%   THE ONE FUNCTION OF THE TOOLBOX THAT USES THE NETWORK (decision D135, the
-%   organisation's D11 of 2026-11-30). With no argument it downloads every
-%   default product of referenceSystem.dataCatalogue - the two IERS Earth
-%   orientation series and the full SPICE kernel set, about 840 MB on a first
-%   run - into the data pool, states the size before the first transfer, and
-%   skips every file already there. downloadData(["EOP", "SPICE"]) names the
+%   THE ONE FUNCTION OF THE TOOLBOX THAT USES THE NETWORK, as the
+%   organisation's data-pool convention requires. With no argument it
+%   downloads every default product of referenceSystem.dataCatalogue - the
+%   two IERS Earth orientation series and the full SPICE kernel set, about
+%   840 MB on a first run - into the data pool, states the size before the
+%   first transfer, and skips every file already there. downloadData(["EOP", "SPICE"]) names the
 %   products; downloadData("EOP") takes the two EOP series alone.
 %
 %   Nothing in the toolbox calls it: not setupReferenceSystem, not a test of
@@ -23,7 +23,8 @@ function manifest = downloadData(products, options)
 %   products   1xP    string   -      Products to download: "EOP", "SPICE"
 %                                     or both, in any order. Default both.
 %                                     The names are the pool folders and the
-%                                     fields of dataFolder's location.
+%                                     fields of referenceSystem.dataPool's
+%                                     location.
 %
 % OPTIONAL NAME-VALUE ARGUMENTS
 %   Name        Size  Type              Default   Description
@@ -35,7 +36,7 @@ function manifest = downloadData(products, options)
 %                                                 646 MB sb441-n16.bsp) or
 %                                                 "all" (adds also the
 %                                                 legacy de421.bsp, which no
-%                                                 other value reaches, D134).
+%                                                 other value reaches).
 %   Span        1x1   string            "both"    Planetary ephemeris issue:
 %                                                 "short" (de440s.bsp),
 %                                                 "full" (de440.bsp) or
@@ -46,9 +47,11 @@ function manifest = downloadData(products, options)
 %                                                 "EOP 20 C04" and
 %                                                 "finals2000A". Needs "EOP"
 %                                                 among the products.
-%   DataPool    1x1   string            ""        Pool root for this call, as
-%                                                 dataFolder's DataPool. ""
-%                                                 means the pool dataFolder
+%   DataPool    1x1   string            ""        Data pool root for this
+%                                                 call, as the DataPool option
+%                                                 of referenceSystem.dataPool.
+%                                                 "" means the data pool
+%                                                 referenceSystem.dataPool
 %                                                 resolves.
 %   Overwrite   1x1   logical           false     Download a file again even
 %                                                 when it is present.
@@ -71,9 +74,9 @@ function manifest = downloadData(products, options)
 %                                                 mirror, and for tests that
 %                                                 need a known digest. Held
 %                                                 to the same rules (no
-%                                                 leapseconds kernel, D89;
-%                                                 File is the Url's last
-%                                                 path element, D137).
+%                                                 leapseconds kernel; File
+%                                                 is the Url's last path
+%                                                 element).
 %
 % OUTPUT ARGUMENTS
 %   Name           Size   Type      Units  Description
@@ -82,27 +85,27 @@ function manifest = downloadData(products, options)
 %   .Product       Nx1    string    -      "EOP" or "SPICE".
 %   .Series        Nx1    string    -      EOP series; "" for a kernel.
 %   .File          Nx1    string    -      File name, as the server
-%                                          publishes it (D137).
+%                                          publishes it.
 %   .Url           Nx1    string    -      Source.
 %   .Path          Nx1    string    -      Where it is, or would be, in the
 %                                          pool.
 %   .Bytes         Nx1    double    B      Catalogue size (planning).
 %   .Sha256        Nx1    string    -      Catalogue digest; "" for EOP.
-%   .Status        Nx1    string    -      "present", "fetched" or
+%   .State         Nx1    string    -      "present", "fetched" or
 %                                          "FAILED | reason".
 %   .BytesOnDisk   Nx1    double    B      Measured size; NaN if absent.
-%   .Digest        Nx1    string    -      Measured SHA-256; "" if absent.
+%   .Sha256OnDisk  Nx1    string    -      Measured SHA-256; "" if absent.
 %
 % METHOD
-%   EVERY FILE IS WRITTEN UNDER ITS UPSTREAM NAME (D137): the last path
+%   EVERY FILE IS WRITTEN UNDER ITS UPSTREAM NAME: the last path
 %   element of its Url, exactly what a download by hand gives. Nothing is
 %   renamed, unpacked or moved after the transfer, and a Catalogue row whose
 %   File differs from that name is refused before any transfer.
 %
 %   THE POOL IS RESOLVED FIRST, AND WITHOUT ONE THE CALL REFUSES. Files go to
-%   <pool>/EOP and <pool>/SPICE, spelled by referenceSystem.dataFolder alone;
-%   without a pool dataFolder raises noDataPool before any transfer. There is
-%   no fallback inside the toolbox folder (D133).
+%   <pool>/EOP and <pool>/SPICE, spelled by referenceSystem.dataPool alone;
+%   without a data pool referenceSystem.dataPool raises noDataPool before any
+%   transfer. There is no fallback inside the toolbox folder.
 %
 %   A KERNEL IS SKIPPED WHEN IT IS PRESENT WITH THE RECORDED DIGEST. One that
 %   is present with ANOTHER digest is left untouched and reported as FAILED:
@@ -118,17 +121,18 @@ function manifest = downloadData(products, options)
 %   silently shortens the usable epoch range; a truncated kernel fails deep
 %   inside cspice_furnsh.
 %
-%   EVERY ENTRY IS ATTEMPTED AND EVERY FAILURE RECORDED, THEN ONE WARNING
-%   (D98). A function that throws returns nothing, so raising on the third of
+%   EVERY ENTRY IS ATTEMPTED AND EVERY FAILURE RECORDED, THEN ONE WARNING.
+%   A function that throws returns nothing, so raising on the third of
 %   ten files would destroy the record of the two that arrived. With the
 %   built-in transfer, a failed row also names the files the server's
 %   directory listing holds with the same extension, which turns a renamed
 %   file into a fix rather than a dead end.
 %
-%   THIS FUNCTION PRINTS ITS PLAN AND PROGRESS UNDER Verbose (D135). The
-%   toolbox's printing rule (section C.1): the installer summary of
-%   setupReferenceSystem, these plan and progress lines of downloadData
-%   under Verbose, the opt-in framework output of runTestSuite and the
+%   THIS FUNCTION PRINTS ITS PLAN AND PROGRESS UNDER Verbose, which defaults
+%   to true here, an exception to the rule that Verbose defaults to false.
+%   The toolbox's printing rule (handover section B.1, principle 10): the
+%   installer summary of setupReferenceSystem, these plan and progress lines
+%   of downloadData under Verbose, the opt-in framework output of runTestSuite and the
 %   root-level CI gate referenceSystemCiGate may print; nothing else does.
 %   The size has to be stated before anything moves, and a 646 MB transfer
 %   that shows nothing is indistinguishable from a hang. Verbose = false
@@ -136,8 +140,8 @@ function manifest = downloadData(products, options)
 %
 % ACCURACY
 %   Not applicable; the function transfers files and computes no quantity.
-%   BytesOnDisk and Digest are measured from the file on disk; Bytes is the
-%   catalogue's planning figure.
+%   BytesOnDisk and Sha256OnDisk are measured from the file on disk; Bytes
+%   is the catalogue's planning figure.
 %
 % ERRORS
 %   referenceSystem:downloadData:unknownSet
@@ -151,20 +155,21 @@ function manifest = downloadData(products, options)
 %   referenceSystem:downloadData:badCatalogue
 %       Catalogue lacks a variable of dataCatalogue's layout.
 %   referenceSystem:downloadData:leapSecondKernelInCatalogue
-%       Catalogue holds a .tls file. Decision D89: leapSecondTable is the one
-%       leap-second authority, and SPICE does not see its overrides.
+%       Catalogue holds a .tls file. leapSecondTable is the one leap-second
+%       authority, and SPICE does not see its overrides.
 %   referenceSystem:downloadData:renamedFile
-%       A catalogue row's File is not the last path element of its Url.
-%       Decision D137: every file keeps the name its server publishes.
+%       A catalogue row's File is not the last path element of its Url;
+%       every file keeps the name its server publishes.
 %   referenceSystem:downloadData:folderNotWritable
 %       A product folder below the pool could not be created. Raised before
 %       any transfer.
-%   referenceSystem:dataFolder:noDataPool
-%       No pool is configured and DataPool is "". Raised by dataFolder
-%       before any transfer; see there.
+%   referenceSystem:dataPool:noDataPool
+%       No data pool is configured and DataPool is "". Raised by
+%       referenceSystem.dataPool before any transfer; see there.
 %   referenceSystem:downloadData:nothingWritten
 %       Raised for one entry when the Downloader returned without writing
-%       the file, and caught: that row reads "FAILED | " and the message.
+%       the file, and caught: that row's State reads "FAILED | " and the
+%       message.
 %   referenceSystem:downloadData:digestMismatch
 %       Raised for one kernel whose transfer has another SHA-256 than the
 %       catalogue, and caught: the transfer is discarded and the row FAILS.
@@ -172,26 +177,26 @@ function manifest = downloadData(products, options)
 % WARNINGS
 %   referenceSystem:downloadData:incompleteFetch
 %       At least one row FAILED. A warning, not an error, because the
-%       manifest is the artifact (D98). Inspect Status and run again.
+%       manifest is the result and must survive a failed transfer. Inspect
+%       State and run again.
 %
 % REFERENCES
-%   docs/DATA_POOL.md sections 5 and 6; handover sections C.1, C.10 and
-%   H.7.1; decisions D89, D98, D99, D114, D133, D134, D135, D137.
+%   docs/DATA_POOL.md sections 5 and 6; handover sections B.1 and C.10.
 %
 % EXAMPLE
 %   catalogue = referenceSystem.dataCatalogue();     % what would come, offline
-%   manifest = referenceSystem.downloadData("EOP");  % the two EOP series, ~9 MB
-%   manifest = referenceSystem.downloadData("SPICE", Set = "orientation", ...
-%       Span = "short");                             % the kernels P23 needs
-%   eop = referenceSystem.readEop(manifest.Path(1));
+%   eopManifest = referenceSystem.downloadData("EOP");  % the two series, ~9 MB
+%   eop = referenceSystem.readEop(eopManifest.Path(1));
+%   kernelManifest = referenceSystem.downloadData("SPICE", ...
+%       Set = "orientation", Span = "short");   % kernels for body-fixed frames
 %
 % KEYWORDS
 %   download, data pool, EOP, C04, finals2000A, SPICE, kernel, NAIF, IERS
 %
-% See also DATACATALOGUE, DATAFOLDER, SETUPREFERENCESYSTEM, READEOP, READEPHEMERIS.
+% See also DATACATALOGUE, DATAPOOL, SETUPREFERENCESYSTEM, READEOP, READEPHEMERIS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-11-30 20:45 (CET, UTC+01:00)
 % -------------------------------------------------------------------------
@@ -225,7 +230,7 @@ function manifest = downloadData(products, options)
     rows = localSelectRows(products, options);
 
     % THE POOL, BEFORE ANYTHING ELSE TOUCHES THE DISK OR THE NETWORK.
-    [~, location] = referenceSystem.dataFolder(DataPool = options.DataPool);
+    [~, location] = referenceSystem.dataPool(DataPool = options.DataPool);
     count = height(rows);
     target = strings(count, 1);
     for k = 1:count
@@ -238,17 +243,17 @@ function manifest = downloadData(products, options)
     manifest = table(rows.Product, rows.Series, rows.File, rows.Url, target, ...
         rows.Bytes, rows.Sha256, strings(count, 1), nan(count, 1), ...
         strings(count, 1), 'VariableNames', ["Product", "Series", "File", ...
-        "Url", "Path", "Bytes", "Sha256", "Status", "BytesOnDisk", "Digest"]);
+        "Url", "Path", "Bytes", "Sha256", "State", "BytesOnDisk", "Sha256OnDisk"]);
 
     manifest = localMarkPresent(manifest, options);
-    pending = find(strlength(manifest.Status) == 0);
+    pending = find(strlength(manifest.State) == 0);
     if options.Verbose
         localAnnouncePlan(manifest, pending, count, location.root);
     end
 
     manifest = localFetchPending(manifest, pending, options, isBuiltInDownloader);
 
-    failed = startsWith(manifest.Status, "FAILED");
+    failed = startsWith(manifest.State, "FAILED");
     if options.Verbose
         localAnnounceOutcome(manifest, failed);
     end
@@ -256,14 +261,14 @@ function manifest = downloadData(products, options)
         warning('referenceSystem:downloadData:incompleteFetch', ...
             ['%d of %d file(s) could not be fetched; the other %d are fine. The ', ...
             'returned manifest carries a FAILED row for each. First failure: %s'], ...
-            sum(failed), count, sum(~failed), manifest.Status(find(failed, 1)));
+            sum(failed), count, sum(~failed), manifest.State(find(failed, 1)));
     end
 end
 
 % =========================== local functions ===========================
 
 function rows = localSelectRows(products, options)
-%LOCALSELECTROWS The catalogue rows this call selects, after the D89 and D137 checks.
+%LOCALSELECTROWS The catalogue rows this call selects, after the rule checks.
 %   Nothing here touches the disk or the network: the catalogue is held to
 %   its rules and filtered by products, Set, Span and Series.
 
@@ -274,8 +279,8 @@ function rows = localSelectRows(products, options)
     end
     if any(endsWith(lower(catalogue.File), ".tls"))
         error('referenceSystem:downloadData:leapSecondKernelInCatalogue', ...
-            ['A leapseconds kernel is in the catalogue. Decision D89 forbids ', ...
-            'it: leapSecondTable is the single leap-second authority and ', ...
+            ['A leapseconds kernel is in the catalogue, which is not ', ...
+            'allowed: leapSecondTable is the single leap-second authority and ', ...
             'SPICE does not see its overrides.']);
     end
     % D137: A FILE IS STORED UNDER THE NAME ITS SERVER PUBLISHES, never
@@ -300,10 +305,10 @@ function rows = localSelectRows(products, options)
 end
 
 function manifest = localMarkPresent(manifest, options)
-%LOCALMARKPRESENT Status of every file already in the pool, before any transfer.
+%LOCALMARKPRESENT State of every file already in the pool, before any transfer.
 %   A kernel is "present" with the recorded digest and FAILED with another;
 %   an EOP series is "present" while younger than MaxAge. Anything left with
-%   an empty Status is to be fetched.
+%   an empty State is to be fetched.
 
     for k = 1:height(manifest)
         if options.Overwrite || ~isfile(manifest.Path(k))
@@ -313,15 +318,15 @@ function manifest = localMarkPresent(manifest, options)
             age = datetime('now') - datetime(dir(manifest.Path(k)).datenum, ...
                 'ConvertFrom', 'datenum');
             if age <= options.MaxAge
-                manifest.Status(k) = "present";
+                manifest.State(k) = "present";
             end
         else
-            [manifest.BytesOnDisk(k), manifest.Digest(k)] = ...
-                localDescribe(manifest.Path(k));
-            if manifest.Digest(k) == manifest.Sha256(k)
-                manifest.Status(k) = "present";
+            [manifest.BytesOnDisk(k), manifest.Sha256OnDisk(k)] = ...
+                localSizeAndSha256(manifest.Path(k));
+            if manifest.Sha256OnDisk(k) == manifest.Sha256(k)
+                manifest.State(k) = "present";
             else
-                manifest.Status(k) = "FAILED | " + manifest.Path(k) + " is present " + ...
+                manifest.State(k) = "FAILED | " + manifest.Path(k) + " is present " + ...
                     "with another SHA-256 than the catalogue's; left as it is " + ...
                     "(Overwrite = true replaces it)";
             end
@@ -340,13 +345,13 @@ function manifest = localFetchPending(manifest, pending, options, isBuiltInDownl
         end
         try
             localFetch(manifest(k, :), options.Downloader, options.Timeout);
-            manifest.Status(k) = "fetched";
-            [manifest.BytesOnDisk(k), manifest.Digest(k)] = ...
-                localDescribe(manifest.Path(k));
+            manifest.State(k) = "fetched";
+            [manifest.BytesOnDisk(k), manifest.Sha256OnDisk(k)] = ...
+                localSizeAndSha256(manifest.Path(k));
         catch failure
-            manifest.Status(k) = "FAILED | " + string(failure.message);
+            manifest.State(k) = "FAILED | " + string(failure.message);
             if isBuiltInDownloader
-                manifest.Status(k) = manifest.Status(k) + ...
+                manifest.State(k) = manifest.State(k) + ...
                     localSuggestAlternatives(manifest.Url(k), options.Timeout);
             end
         end
@@ -359,7 +364,7 @@ function localAnnouncePlan(manifest, pending, count, poolRoot)
     fprintf(['referenceSystem.downloadData: %d of %d file(s) to fetch, ', ...
         '~%.0f MB, into %s; %d already present.\n'], numel(pending), count, ...
         sum(manifest.Bytes(pending), 'omitnan')/1e6, poolRoot, ...
-        sum(manifest.Status == "present"));
+        sum(manifest.State == "present"));
 end
 
 function localAnnounceTransfer(n, pendingCount, file, bytes)
@@ -372,14 +377,14 @@ function localAnnounceOutcome(manifest, failed)
 %LOCALANNOUNCEOUTCOME The closing count line (Verbose only).
 
     fprintf('referenceSystem.downloadData: %d fetched, %d present, %d failed.\n', ...
-        sum(manifest.Status == "fetched"), sum(manifest.Status == "present"), ...
+        sum(manifest.State == "fetched"), sum(manifest.State == "present"), ...
         sum(failed));
 end
 
 function selected = localSelectKernels(catalogue, setName, spanName)
 %LOCALSELECTKERNELS Kernel rows of a cumulative Set and an exclusive Span.
 %   "all" MEANS ALL (D99): every content group, the legacy de421.bsp
-%   included, which no other value of Set reaches (D134). "smallBodies" is
+%   included, which no other value of Set reaches. "smallBodies" is
 %   everything but that legacy kernel.
 
     switch setName
@@ -407,7 +412,7 @@ function selected = localSelectKernels(catalogue, setName, spanName)
             error('referenceSystem:downloadData:unknownSpan', ...
                 ['Span is "%s"; it must be "short" (de440s.bsp, 1849-2150), ', ...
                 '"full" (de440.bsp, 1550-2650) or "both". The two files are ', ...
-                'one integration over two spans (D114).'], spanName);
+                'one integration over two spans.'], spanName);
     end
     selected = ismember(catalogue.Set, wanted) & ismember(catalogue.Span, wantedSpan);
 end
@@ -499,8 +504,8 @@ function localDiscard(temporary)
     end
 end
 
-function [bytes, digest] = localDescribe(file)
-%LOCALDESCRIBE Size and SHA-256 of a file on disk, through the one hashing authority.
+function [bytes, digest] = localSizeAndSha256(file)
+%LOCALSIZEANDSHA256 Size and SHA-256 of a file on disk, through the one hashing authority.
 
     bytes = dir(file).bytes;
     digest = fileSha256(file);

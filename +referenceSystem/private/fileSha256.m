@@ -45,6 +45,7 @@ function digest = fileSha256(fileName)
 %   Handover revision log, where the defect and its repair are recorded.
 %
 % EXAMPLE
+%   % Package-private: runs only from a function inside +referenceSystem.
 %   name = tempname(); id = fopen(name, 'w'); fwrite(id, 'abc'); fclose(id);
 %   assert(fileSha256(name) == ...
 %       "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
@@ -56,7 +57,7 @@ function digest = fileSha256(fileName)
 % See also DOWNLOADDATA, READEPHEMERIS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-11-30 18:58 (CET, UTC+01:00)
 % -------------------------------------------------------------------------

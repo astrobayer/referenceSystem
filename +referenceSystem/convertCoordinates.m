@@ -1,9 +1,10 @@
 function [y, info] = convertCoordinates(x, fromFrame, toFrame, options)
-%CONVERTCOORDINATES Single point of access across the L3 and L4 transformations.
+%CONVERTCOORDINATES Convert coordinates between frames and representations by routing.
 %
 %   y = convertCoordinates(x, fromFrame, toFrame) routes the Nx3 coordinates
-%   through the shortest chain of L3 and L4 functions that carries them from
-%   one frame or representation to the other.
+%   through the shortest chain of the toolbox's coordinate and realization
+%   functions (geodeticToCartesian, cartesianToEnu, convertItrf and the rest)
+%   that carries them from one frame or representation to the other.
 %
 %   y = convertCoordinates(x, "ITRF2014", "ITRF2020", 'DecimalYear', 2020.0)
 %   changes the terrestrial realization; a decimal year is REQUIRED for such a
@@ -13,7 +14,7 @@ function [y, info] = convertCoordinates(x, fromFrame, toFrame, options)
 %   carrying the time semantics it declares, for documentation and for testing.
 %
 %   [y, info] = convertCoordinates(...) also returns the path that was chosen,
-%   never printing it: this is library code (section B.1 principle 10).
+%   never printing it: library code does not print.
 %
 %   FRAMES AND REPRESENTATIONS (upper-cased before matching):
 %     Geometry   ITRS (earth-fixed Cartesian, m), GEODETIC [lat lon h],
@@ -30,12 +31,11 @@ function [y, info] = convertCoordinates(x, fromFrame, toFrame, options)
 %   Name        Size   Type     Units      Description
 %   ----        ----   ----     -----      -----------
 %   x           Nx3    double   see below  Coordinates, one point per ROW, in
-%                                          whatever fromFrame means. Nx2 for the
-%                                          UTM and (with 'graph') no argument at
-%                                          all.
+%                                          whatever fromFrame means; Nx2 for
+%                                          UTM. Or the literal "graph" as the
+%                                          only argument, for the graph form.
 %   fromFrame   1x1    string   -          Source frame or representation
-%                                          (see FRAMES above), or the literal
-%                                          "graph" as the only argument.
+%                                          (see FRAMES above).
 %   toFrame     1x1    string   -          Target frame or representation.
 %
 % OPTIONAL NAME-VALUE ARGUMENTS
@@ -43,7 +43,8 @@ function [y, info] = convertCoordinates(x, fromFrame, toFrame, options)
 %   ----                 ----          ----            -------      -----------
 %   DecimalYear          1x1 or Nx1    double          []           Decimal
 %                                                                   year, NOT an
-%                                                                   epoch struct.
+%                                                                   epoch struct
+%                                                                   (see METHOD).
 %                                                                   Required by,
 %                                                                   and only by,
 %                                                                   a path with a
@@ -80,8 +81,10 @@ function [y, info] = convertCoordinates(x, fromFrame, toFrame, options)
 %                                                                   angular
 %                                                                   quantity in
 %                                                                   and out.
-%   Velocity             Nx3           double          zeros(0,3)   Velocities,
-%                                                                   m/year,
+%   Velocity             Nx3           double          zeros(0,3)   m/year,
+%                                                                   earth-fixed:
+%                                                                   station
+%                                                                   velocities,
 %                                                                   carried
 %                                                                   through a
 %                                                                   realization
@@ -102,15 +105,32 @@ function [y, info] = convertCoordinates(x, fromFrame, toFrame, options)
 %   ----             ----   ----     -----      -----------
 %   y                Nx3    double   see below  Coordinates in toFrame; Nx2 for
 %                                               a UTM target.
+%   y (graph form)   1x1    struct   -          The graph, for documentation
+%                                               and testing:
+%   .node            1xK    string   -          Canonical node names.
+%   .edge            1xE    struct   -          One record per directed edge:
+%                                               .from, .to (node names),
+%                                               .functionName (the function
+%                                               the leg calls), .timeKind,
+%                                               .requires (options the leg
+%                                               cannot run without) and .uses
+%                                               (every option it reads).
+%   .aliasName       1xA    string   -          Accepted aliases, e.g. "ECEF".
+%   .aliasTarget     1xA    string   -          Node each alias resolves to.
+%   .realization     1x14   string   -          The ITRF realization nodes.
 %   info             1x1    struct   -          What the router did. The
-%                                               'graph' form returns .path,
-%                                               .timeKind and .edgeFunction
+%                                               'graph' form returns .path
+%                                               ("graph"), .timeKind and
+%                                               .edgeFunction (both empty)
 %                                               only; every other call returns
 %                                               the seven fields below up to
 %                                               .velocity, and .edge only with
 %                                               'IncludeEdgeRecords'.
 %   .path            1xM    string   -          Canonical node names traversed.
-%   .timeKind        1xM-1  string   -          Per-edge time semantics.
+%   .timeKind        1xM-1  string   -          Per-edge time semantics: "none"
+%                                               for a geometry edge,
+%                                               "decimalYear" for a
+%                                               realization edge.
 %   .edgeFunction    1xM-1  string   -          The function each leg called.
 %   .zone            Nx1    double   -          UTM zone, when the target is UTM.
 %   .hemisphere      Nx1    double   -          +1 north, -1 south, likewise.
@@ -124,25 +144,30 @@ function [y, info] = convertCoordinates(x, fromFrame, toFrame, options)
 %   FRAME USUALLY CALLED ECI. Only the earth-fixed side is routed here; the
 %   ITRS <-> GCRS rotation is refused below.
 %
-%   THIS FUNCTION CONTAINS NO TRANSFORMATION MATHEMATICS. It holds an
-%   adjacency, finds a shortest path by breadth-first search, checks that the
-%   supplied arguments match what the WHOLE path needs, and only then calls the
-%   L3 and L4 functions in turn. A layering test checks the claim mechanically
-%   rather than by review (seam item 1), and the edge functions are called by
-%   explicit qualified name rather than through str2func precisely so that the
-%   layering scan can see the dependencies: both source scanners blank string
-%   literals, so a dynamically dispatched toolbox would look dependency-free to
-%   the one test that guards this rule.
+%   THIS FUNCTION CONTAINS NO TRANSFORMATION MATHEMATICS. It holds an adjacency,
+%   finds a shortest path by breadth-first search, checks that the supplied
+%   arguments match what the WHOLE path needs, and only then calls the
+%   coordinate and realization functions in turn. A layering test checks the
+%   claim mechanically rather than by review, and the edge functions are called
+%   by explicit qualified name rather than through str2func precisely so that
+%   the layering scan can see the dependencies: both source scanners blank
+%   string literals, so a dynamically dispatched toolbox would look
+%   dependency-free to the one test that guards this rule.
 %
-%   EVERY EDGE DECLARES ITS TIME SEMANTICS (decision D29). The graph mixes two
-%   kinds of edge: pure geometry, which has no notion of time at all, and the
-%   similarity transforms between terrestrial realizations, which are
-%   parameterised by a decimal year. A router that walked both without
-%   distinguishing them would eventually apply an epoch to a leg that has none,
-%   or omit it from a leg that needs one, and both legs would "succeed". The
-%   timeKind of every edge on the chosen path is therefore collected BEFORE any
-%   of them executes, and a mismatch is an error. Nothing is coerced, no
-%   missing epoch is defaulted, no supplied one is ignored.
+%   EVERY EDGE DECLARES ITS TIME SEMANTICS. The graph mixes two kinds of edge:
+%   pure geometry, which has no notion of time at all, and the similarity
+%   transforms between terrestrial realizations, which are parameterised by a
+%   decimal year. A router that walked both without distinguishing them would
+%   eventually apply an epoch to a leg that has none, or omit it from a leg that
+%   needs one, and both legs would "succeed". The timeKind of every edge on the
+%   chosen path is therefore collected BEFORE any of them executes, and a
+%   mismatch is an error. Nothing is coerced, no missing epoch is defaulted, no
+%   supplied one is ignored.
+%
+%   THE EPOCH OF A REALIZATION EDGE IS A DECIMAL YEAR, NOT AN EPOCH STRUCT,
+%   because the ITRF parameters are published per decimal year and are linear
+%   in it; the time scale does not matter at this level (see convertItrf and
+%   itrfParameters).
 %
 %   EVERY EDGE ALSO DECLARES THE OPTIONS IT READS (.uses), and the same rule
 %   extends to them: an Origin, Zone, Hemisphere, DecimalYear or Ellipsoid
@@ -150,36 +175,37 @@ function [y, info] = convertCoordinates(x, fromFrame, toFrame, options)
 %   runs. The ellipsoid is resolved once, here, under this function's name,
 %   and the resolved struct is what every leg receives.
 %
-%   THE GRAPH IS TWO DELIBERATELY DISCONNECTED COMPONENTS, and this is the
-%   least obvious decision in the file. The geometry nodes hang off the generic
+%   THE GRAPH IS TWO DELIBERATELY DISCONNECTED COMPONENTS, and this is the least
+%   obvious decision in the file. The geometry nodes hang off the generic
 %   earth-fixed Cartesian node ITRS; the realization nodes connect only to each
-%   other. They are not joined, because joining them creates the path
-%   ITRF2014 -> GEODETIC -> ITRF2020, which costs no epoch, raises no error and
-%   silently reinterprets a coordinate as belonging to a realization it does
-%   not - D29's failure mode arriving through the back door, past the very
-%   check written to stop it. Shortest-path search would usually prefer the
-%   direct realization edge, but "usually" is not a guarantee, and a guarantee
-%   is available for free by not building the bridge. Requesting a path across
-%   the two therefore raises :noPath, and the message names the two-call
-%   recipe, which is what the user wanted anyway:
+%   other. They are not joined, because joining them creates the path ITRF2014
+%   -> GEODETIC -> ITRF2020, which costs no epoch, raises no error and silently
+%   reinterprets a coordinate as belonging to a realization it does not - the
+%   failure mode of the time check above, arriving through the back door, past
+%   the very check written to stop it. Shortest-path search would usually prefer
+%   the direct realization edge, but "usually" is not a guarantee, and a
+%   guarantee is available for free by not building the bridge. Requesting a
+%   path across the two therefore raises :noPath, and the message names the
+%   two-call recipe, which is what the user wanted anyway:
 %
 %       x2 = convertCoordinates(x1, "ITRF2014", "ITRF2020", ...
 %           'DecimalYear', 2020.0);
 %       g  = convertCoordinates(x2, "ITRS", "GEODETIC");
 %
-%   ITRS <-> GCRS IS NOT AN EDGE (decision D29). It is the one transformation
-%   needing an epoch struct rather than a decimal year, an EOP table read from
-%   disk - an L1 file dependency inside an L6 dispatcher, the only place the
-%   call-downward rule is at risk - and it produces a rate the caller almost
-%   always needs and this interface cannot return. Asking for GCRS or ECI
-%   raises :useRotationFunction naming rotationItrsToGcrs and applyRotation.
+%   ITRS <-> GCRS IS NOT AN EDGE. It is the one transformation needing an
+%   epoch struct rather than a decimal year and an EOP table read from disk -
+%   a file dependency inside a pure dispatcher, which would break the rule
+%   that this function only calls functions below it - and it produces a rate
+%   the caller almost always needs and this interface cannot return. Asking
+%   for GCRS or ECI raises :useRotationFunction naming rotationItrsToGcrs and
+%   applyRotation.
 %
-%   RSW IS NOT AN EDGE EITHER. An orbit frame is defined by a satellite STATE rather than by a frame
-%   parameter, and its only edge would run from GCRS, which is excluded above -
-%   so as a node it would be permanently unreachable and every request for it
-%   would return :noPath, which says nothing useful. It raises
-%   :useRotationFunction naming rotationGcrsToOrbitFrame instead. A good error
-%   beats a dead node.
+%   RSW IS NOT AN EDGE EITHER. An orbit frame is defined by a satellite STATE
+%   rather than by a frame parameter, and its only edge would run from GCRS,
+%   which is excluded above - so as a node it would be permanently unreachable
+%   and every request for it would return :noPath, which says nothing useful. It
+%   raises :useRotationFunction naming rotationGcrsToOrbitFrame instead. A good
+%   error beats a dead node.
 %
 %   UTM IS LOSSY AND SAYS SO. The projection carries no height, so
 %   utmToGeodetic returns two columns and a path leaving UTM cannot continue to
@@ -212,8 +238,13 @@ function [y, info] = convertCoordinates(x, fromFrame, toFrame, options)
 %       DecimalYear, Origin, Zone, Hemisphere or Ellipsoid was supplied on a
 %       path none of whose legs reads it.
 %   referenceSystem:convertCoordinates:invalidEllipsoid
-%       The Ellipsoid struct lacks a, e2 or n, or the value is neither a name
-%       nor a struct.
+%       Raised by the shared ellipsoid check: the Ellipsoid struct lacks a
+%       field this function reads (a, e2, n), a shape field is not a finite
+%       real scalar in range (a, b > 0; f, e2, n in [0, 1); ep2 >= 0), or
+%       the value is neither a name nor a struct.
+%   MATLAB:validators:mustBeMember
+%       Raised on this function's behalf by ellipsoidParameters for an
+%       ellipsoid name it does not support.
 %   referenceSystem:convertCoordinates:timeKindMismatch
 %   referenceSystem:convertCoordinates:useRotationFunction
 %   referenceSystem:convertCoordinates:unroutableEdge
@@ -221,6 +252,10 @@ function [y, info] = convertCoordinates(x, fromFrame, toFrame, options)
 %       Velocity was supplied on a path with no realization edge. Only
 %       convertItrf carries a velocity; a geometry leg would hand it back
 %       untransformed in info.velocity, as if it had been converted.
+%   Any error of a leg function named in info.edgeFunction, under that
+%   function's own identifier (for example
+%   referenceSystem:utmToGeodetic:wrongPointSize), raised on this function's
+%   behalf; see the ERRORS block of that function.
 %
 % REFERENCES
 %   IERS Conventions (2010), IERS Technical Note 36, Ch. 4 for the terrestrial
@@ -241,9 +276,9 @@ function [y, info] = convertCoordinates(x, fromFrame, toFrame, options)
 % See also CARTESIANTOGEODETIC, CONVERTITRF, ROTATIONITRSTOGCRS, APPLYROTATION.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
-% Created: 2026-07-26 22:55 (CEST, UTC+02:00) - session S5, prompt P15
+% Created: 2026-07-26 22:55 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
     arguments
@@ -298,7 +333,7 @@ function [y, info] = convertCoordinates(x, fromFrame, toFrame, options)
         edgeFunction(k) = adjacency.edge(edgeIndex(k)).functionName;
     end
 
-    % THE WHOLE PATH IS VALIDATED BEFORE ANY LEG RUNS (seam item 2). Checking
+    % THE WHOLE PATH IS VALIDATED BEFORE ANY LEG RUNS. Checking
     % leg by leg as it executes would leave the caller with a partially
     % transformed array and an error naming a function they never called.
     requiresEpoch = any(strcmp(timeKind, "decimalYear"));
@@ -409,7 +444,8 @@ function adjacency = buildGraph()
     % Every realization connects directly to every other, because convertItrf
     % already routes through ITRF2020 internally: a chain of realization hops
     % would apply its rounding twice. Preallocated rather than grown, since
-    % fourteen realizations make 182 edges (section C.1).
+    % fourteen realizations make 182 edges (arrays are preallocated, never
+    % grown in a loop).
     geometryCount = numel(edge);
     edge = [edge, repmat(edge(1), 1, numel(realization)*(numel(realization)-1))];
     written = geometryCount;
@@ -501,7 +537,8 @@ function canonical = canonicalNode(name, adjacency)
     if any(isAlias)
         requested = adjacency.aliasTarget(isAlias);
     end
-    % NOT strcmpi: frame names are normative (C.7) and matched exactly.
+    % Both sides upper-cased: frame names match ignoring case (see FRAMES in
+    % the help).
     isNode = strcmp(requested, upper(adjacency.node)); %#ok<STCI>
     if ~any(isNode)
         error('referenceSystem:convertCoordinates:unknownFrame', ...
@@ -539,7 +576,7 @@ function [nodePath, edgeIndex] = shortestPath(adjacency, source, target)
     targetIndex = find(strcmp(node, target), 1);
     visited(sourceIndex) = true;
     % A breadth-first queue visits each node at most once, so numel(node) is
-    % an exact bound and the queue never grows (section C.1).
+    % an exact bound and the queue never grows.
     queue = zeros(1, numel(node));
     queue(1) = sourceIndex;
     head = 1;
@@ -674,11 +711,11 @@ end
 
 function [y, velocity, zone, hemisphere, latitudeBand] = applyEdge(edge, x, ...
         velocity, options, zone, hemisphere, latitudeBand)
-%APPLYEDGE Call the one L3 or L4 function this edge names.
+%APPLYEDGE Call the one coordinate or realization function this edge names.
 %   Explicit qualified calls, not str2func: both source scanners blank string
 %   literals, so dynamic dispatch would make this file look dependency-free to
 %   the layering test that is the whole point of the layering rule.
-%   Section C.5 rule 6 permits str2func with a qualified name; it is declined
+%   The toolbox rules permit str2func with a qualified name; it is declined
 %   here for the stronger property.
 
     switch edge.functionName

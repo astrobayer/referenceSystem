@@ -1,5 +1,5 @@
 % referenceSystem — Time systems, Earth orientation and coordinate transformations
-% Version 7.3.0  04-Dec-2026
+% Version 8.0.0  04-Dec-2026
 %
 %   Reference and time system transformations for satellite geodesy, built on
 %   the IERS Conventions (2010) and the IAU SOFA library. All functions live in
@@ -14,7 +14,7 @@
 %
 % L0 — Time and constants
 %   toolboxVersion       - Version, build date and provenance of the toolbox.
-%   dataFolder           - Get or set the root of the data pool for EOP files and kernels.
+%   dataPool           - Get or set the root of the data pool for EOP files and kernels.
 %   dataCatalogue        - The data products this toolbox reads: source, files, pool folder.
 %   iersConstants        - Named IERS, IAU and BIPM constants.
 %   ellipsoidParameters  - Defining and derived parameters of a reference ellipsoid.
@@ -42,7 +42,7 @@
 % L2 — Earth orientation transformation, ITRS <-> GCRS
 %   cipCoordinates       - CIP coordinates and CIO locator, IAU 2006/2000A.
 %   earthOrientationInterpolant - Chebyshev panels for the ITRS to GCRS chain.
-%   earthOrientationPartials - Approximate EOP partials of the ITRS-to-GCRS rotation, constant-axis.
+%   eopPartialsConstantAxis - Approximate EOP partials of the ITRS-to-GCRS rotation, constant-axis.
 %   rotationItrsToGcrsPartials - Exact analytic EOP partials of the ITRS-to-GCRS rotation and rate.
 %   evaluateInterpolant  - Evaluate one panel of an Earth orientation interpolant.
 %   writeInterpolant     - Write an Earth orientation interpolant to a file.
@@ -106,7 +106,7 @@
 %   orbitSunGeometry     - Solar beta angle and argument of latitude of a satellite.
 %   interpolateQuaternions - Interpolate an attitude series to a vector of epochs.
 %   rotationNavigationToBody - Navigation-frame to body-frame rotation from roll, pitch and yaw.
-%   angularVelocityToRotationRate - Rotation rate from a body-to-navigation angular velocity.
+%   rotationRateFromAngularVelocity - Rotation rate from a body-to-navigation angular velocity.
 %   angularVelocityFromRotationRate - Body-to-navigation angular velocity from a rotation rate.
 %   integrateAttitude    - Propagate attitude over a gyro rate series.
 %   integrateAttitudeIncrements - Propagate attitude over integrated angle increments.
@@ -128,10 +128,10 @@
 %   rotationIcrfToBodyFixed - Rotation from the ICRF to a body-fixed frame.
 %
 % L6 — Dispatch and infrastructure
-%   convertCoordinates   - Single point of access across the L3 and L4 transformations.
+%   convertCoordinates   - Convert coordinates between frames and representations by routing.
 %   mexInfo              - State of the MEX gateway and the leap-second authority.
 %   mexThreads           - Read or set the OpenMP thread count of the MEX gateway.
-%   mexSourceDigest      - Content digest of every C source the gateway uses.
+%   mexSourceDigest      - Content checksum of every C source the gateway uses.
 %   buildMex             - Compile the package-private MEX gateway.
 %   buildDocumentation   - Generate the function reference and the search database.
 %   runTestSuite         - Run the test suite and write one plain-text report.
@@ -143,7 +143,7 @@
 %   that govern every function in this package.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 20:30 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------

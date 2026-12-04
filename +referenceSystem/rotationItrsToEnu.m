@@ -16,6 +16,7 @@ function R = rotationItrsToEnu(origin, options)
 %                                            accepted and ignored, because the
 %                                            height does not affect the
 %                                            orientation of the local frame.
+%                                            [] means no origins (3x3x0).
 %
 % OPTIONAL NAME-VALUE ARGUMENTS
 %   Name        Size   Type     Default   Description
@@ -87,9 +88,9 @@ function R = rotationItrsToEnu(origin, options)
 %   ROTATIONZ.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
-% Created: 2026-07-26 04:50 (CEST, UTC+02:00) - session S4, prompt P12
+% Created: 2026-07-26 04:50 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
 %#codegen
@@ -100,11 +101,9 @@ function R = rotationItrsToEnu(origin, options)
             ["rad", "deg"])} = "rad"
     end
 
-    if ~ismatrix(origin) || (size(origin, 2) ~= 2 && size(origin, 2) ~= 3)
-        error('referenceSystem:rotationItrsToEnu:wrongOriginSize', ...
-            ['origin must be Nx2 or Nx3, one origin per row as [lat lon] or ', ...
-            '[lat lon h]; it is %s.'], mat2str(size(origin)));
-    end
+    origin = checkPointArray(origin, [2 3], 'origin', ...
+        'one origin per row as [lat lon] or [lat lon h]', 'rotationItrsToEnu', ...
+        'wrongOriginSize');
 
     latitude = origin(:, 1).';
     longitude = origin(:, 2).';
@@ -112,12 +111,7 @@ function R = rotationItrsToEnu(origin, options)
         latitude = deg2rad(latitude);
         longitude = deg2rad(longitude);
     end
-    if any(abs(latitude) > pi/2 + 1e-12)
-        bad = find(abs(latitude) > pi/2 + 1e-12, 1);
-        error('referenceSystem:rotationItrsToEnu:latitudeOutOfRange', ...
-            'Latitude of origin %d is %.6g rad, outside [-pi/2, pi/2].', ...
-            bad, latitude(bad));
-    end
+    checkLatitude(latitude, 'rotationItrsToEnu', 'origin');
 
     R = pagemtimes(referenceSystem.rotationX(pi/2 - latitude), ...
         referenceSystem.rotationZ(longitude + pi/2));

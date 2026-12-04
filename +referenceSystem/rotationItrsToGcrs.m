@@ -112,8 +112,12 @@ function [R, Rdot, Rddot, info] = rotationItrsToGcrs(epoch, options)
 %                                             dut1 channel. NaN as above.
 %   .cipModel          1x1  string   -        Precession-nutation model the
 %                                             offsets refer to, as used.
-%   .tidalCorrections  1x1  logical  -        Whether they were applied, the
-%                                             ApplySubdailyCorrection setting.
+%   .applySubdailyCorrection
+%                      1x1  logical  -        Whether the sub-daily terms were
+%                                             applied: the ApplySubdailyCorrection
+%                                             setting (the interpolant's meta and
+%                                             file key keep the older name
+%                                             tidalCorrections).
 %   .leapSecondSource  1x1  string   -        From leapSecondTable("state").
 %   .epochCount        1x1  double   -        N.
 %   .dubiousEpochCount 1x1  double   -        Epochs beyond the leap-second
@@ -183,8 +187,10 @@ function [R, Rdot, Rddot, info] = rotationItrsToGcrs(epoch, options)
 %   is suppressed for the internal conversions, and one aggregated dubiousYear
 %   warning is raised. The count is also in info.dubiousEpochCount.
 %
-%   SINGLE-EPOCH PATH. With N = 1 the outputs are 3x3, because MATLAB drops a
-%   trailing singleton dimension, and no vectorised setup is built.
+%   SINGLE EPOCH. With N = 1 the outputs are 3x3, because MATLAB drops a
+%   trailing singleton dimension. There is no separate single-epoch code path:
+%   every N takes the same route, and the C core runs arcs of up to 64 epochs
+%   serially and longer ones on several threads.
 %
 % ACCURACY
 %   THE DIFFERENCE STEP IS MEASURED. An h-refinement study over twelve epochs
@@ -234,7 +240,7 @@ function [R, Rdot, Rddot, info] = rotationItrsToGcrs(epoch, options)
 %
 %   Invariants, independent of h:
 %       max |R'R - I|                  1.1e-16
-%       max |Rdot' R + R' Rdot|        4.2e-19 rad/s
+%       max |Rdot' R + R' Rdot|        4.2e-19 1/s
 %
 %   Equinox-versus-CIO agreement: 4.4e-16 rad worst element over twelve epochs
 %   from 1990 to 2050.
@@ -257,12 +263,25 @@ function [R, Rdot, Rddot, info] = rotationItrsToGcrs(epoch, options)
 %   referenceSystem:interpolateEop:missingValue
 %   referenceSystem:interpolateEop:outOfRange
 %   referenceSystem:interpolateEop:beforeUtcEpoch
+%       Raised on this function's behalf by interpolateEop on the direct path.
+%   referenceSystem:readEop:fileNotFound
+%   referenceSystem:readEop:unknownFormat
+%   referenceSystem:readEop:unreadableFile
+%   referenceSystem:readEop:noData
+%   referenceSystem:readEop:notMonotonic
+%   referenceSystem:readEop:implausibleValue
+%   referenceSystem:readEop:unsupportedBulletin
+%       Raised on this function's behalf by readEop when EopFile is given.
 %
 % WARNINGS
 %   referenceSystem:rotationItrsToGcrs:dubiousYear   One per call, when epochs
 %       lie beyond the coverage of the leap-second table.
 %   referenceSystem:rotationItrsToGcrs:smallDifferenceStep   One per call, when
 %       Rddot is computed with a DifferenceStep below 5 s (since 7.1.0).
+%   referenceSystem:interpolateEop:preUtcRowsIgnored
+%   referenceSystem:interpolateEop:predictedEop
+%       Issued on this function's behalf by interpolateEop on the direct path;
+%       see interpolateEop.
 %
 % REFERENCES
 %   IERS Conventions (2010), IERS Technical Note 36, Ch. 5.
@@ -274,7 +293,8 @@ function [R, Rdot, Rddot, info] = rotationItrsToGcrs(epoch, options)
 % EXAMPLE
 %   file = fullfile(fileparts(which("setupReferenceSystem")), "data", "eopc04.1962-now");
 %   eop = referenceSystem.readEop(file);
-%   % This series begins in 1962, so interpolateEop warns preUtcRowsIgnored.
+%   % Expected warning interpolateEop:preUtcRowsIgnored: this bundled series
+%   % begins in 1962, and rows before 1972 are not UTC and are skipped.
 %   utc = referenceSystem.daySecondToEpoch([57754 43200], "UTC");
 %   rItrs = [6378137; 0; 0];           % m, a point on the equator
 %   vItrs = [0; 0; 0];                 % m/s, at rest on the Earth
@@ -290,7 +310,7 @@ function [R, Rdot, Rddot, info] = rotationItrsToGcrs(epoch, options)
 %   INTERPOLATEEOP, READEOP, EARTHORIENTATIONINTERPOLANT.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-25 22:50 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -674,7 +694,7 @@ function info = localInfo(options, useInterpolant, derivativeOrder, step, ...
         'interpolantResidualAngle', residualAngle, ...
         'interpolantResidualDut1', residualDut1, ...
         'cipModel', cipModelName, ...
-        'tidalCorrections', options.ApplySubdailyCorrection, ...
+        'applySubdailyCorrection', options.ApplySubdailyCorrection, ...
         'leapSecondSource', ...
             string(referenceSystem.leapSecondTable("state").source), ...
         'epochCount', epochCount, ...
@@ -690,8 +710,14 @@ function localCheckInterpolant(options)
 %   channels - so all of these are refused rather than reconciled.
 
     interpolant = options.Interpolant;
+    if ~isstruct(interpolant) || ~isscalar(interpolant)
+        error('referenceSystem:rotationItrsToGcrs:badInterpolant', ...
+            ['Interpolant must be the 1x1 struct earthOrientationInterpolant ', ...
+            'or readInterpolant returns; it is a %s of size %s.'], ...
+            class(interpolant), mat2str(size(interpolant)));
+    end
     required = ["panelStartMjd", "panelSpan", "degree", "quantity", ...
-        "coefficient", "meta"];
+        "coefficient", "taiMinusUtc", "meta"];
     missing = required(~isfield(interpolant, required));
     if isempty(missing)
         metaRequired = ["cipModel", "tidalCorrections"];

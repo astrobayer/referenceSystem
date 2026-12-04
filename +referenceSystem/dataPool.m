@@ -1,29 +1,29 @@
-function [folder, location] = dataFolder(newFolder, options)
-%DATAFOLDER Get or set the root of the data pool the toolbox downloads into.
+function [folder, location] = dataPool(newFolder, options)
+%DATAPOOL Get or set the root of the data pool the toolbox downloads into.
 %
-%   folder = dataFolder() returns the ROOT OF THE DATA POOL: the one folder,
+%   folder = dataPool() returns the ROOT OF THE DATA POOL: the one folder,
 %   shared by every astrobayer toolbox, under which downloaded data is kept by
 %   product. SPICE kernels live in <pool>/SPICE and Earth orientation series
 %   in <pool>/EOP. Nothing downloaded is ever kept in the toolbox folder, and
 %   there is no default inside it: without a configured pool this function
 %   REFUSES rather than invent one.
 %
-%   [folder, location] = dataFolder() also returns where each product of this
+%   [folder, location] = dataPool() also returns where each product of this
 %   toolbox lives under that root, and which rule chose the root.
 %
-%   folder = dataFolder(newFolder) stores newFolder as the pool root and
+%   folder = dataPool(newFolder) stores newFolder as the pool root and
 %   returns the root the rules below then resolve to: newFolder, unless the
 %   environment variable DATAPOOL is set, which outranks it. It is stored in
 %   the SHARED preference astrobayer/dataPool, which every astrobayer setup
 %   given DataPool writes and every toolbox reads, so it is made once for all
 %   of them and PERSISTS ACROSS SESSIONS; no startup.m is needed.
 %
-%   folder = dataFolder("reset") discards the stored choice - the shared
+%   folder = dataPool("reset") discards the stored choice - the shared
 %   astrobayer/dataPool, which other toolboxes read too - and returns the
 %   root the remaining rules resolve to now, or "" when none does. A reset is
 %   a successful act, so it does not raise when the pool is then unset.
 %
-%   folder = dataFolder(DataPool = path) uses path as the root FOR THIS CALL
+%   folder = dataPool(DataPool = path) uses path as the root FOR THIS CALL
 %   ONLY and stores nothing. It is the explicit first rule below, and what an
 %   installer that was told where the pool is passes on.
 %
@@ -32,7 +32,7 @@ function [folder, location] = dataFolder(newFolder, options)
 %   ----                     ----   ----     -----  -----------
 %   newFolder                1x1    string   -      Pool root to store, the
 %                                                   literal "reset" to discard
-%                                                   the stored choices, or
+%                                                   the stored choice, or
 %                                                   omitted to query.
 %                                                   Default "".
 %
@@ -71,23 +71,23 @@ function [folder, location] = dataFolder(newFolder, options)
 %     1. the DataPool argument of this call;
 %     2. getenv("DATAPOOL");
 %     3. the shared preference getpref('astrobayer', 'dataPool'), which
-%        dataFolder(path) and every setup given DataPool write;
-%     4. otherwise referenceSystem:dataFolder:noDataPool. NOTHING IS WRITTEN
+%        dataPool(path) and every setup given DataPool write;
+%     4. otherwise referenceSystem:dataPool:noDataPool. NOTHING IS WRITTEN
 %        INTO THE TOOLBOX FOLDER AS A FALLBACK, because a download that lands
 %        in a git checkout makes the checkout dirty and is a second copy of a
 %        product another toolbox already holds.
 %   An environment variable holding only blanks counts as unset.
 %
-%   THE ONE-RELEASE FALLBACKS ARE GONE (5.0, D136). 3.1 and 4.0 still read
+%   THE ONE-RELEASE FALLBACKS ARE GONE (since 5.0). 3.1 and 4.0 still read
 %   the retired preference referenceSystem/dataFolder and READING_DATA_POOL,
 %   each with a warning naming its replacement; from 5.0 neither is read,
 %   written or removed, so a leftover of either is inert and the pool comes
 %   only from the three rules above.
 %
-%   THE ENVIRONMENT VARIABLE NOW OUTRANKS EVERY PREFERENCE (D134). Until 3.1
+%   THE ENVIRONMENT VARIABLE OUTRANKS EVERY PREFERENCE (since 3.1). Before,
 %   the stored preference came second and DATAPOOL third, so a preference
-%   left by an older installation silently outranked the pool every other
-%   toolbox followed (seen 2026-11-09 on the CI runner, NonGravForces #141).
+%   left by an older installation silently outranked the data pool every
+%   other toolbox followed (seen 2026-11-09 on the CI runner).
 %   With DATAPOOL above the preferences that override cannot happen, and the
 %   warning that reported it, preferenceOverridesPool, is retired with it.
 %
@@ -120,26 +120,26 @@ function [folder, location] = dataFolder(newFolder, options)
 %   quantity.
 %
 % ERRORS
-%   referenceSystem:dataFolder:noDataPool
+%   referenceSystem:dataPool:noDataPool
 %       No rule named a pool root: no DataPool argument, DATAPOOL unset and
 %       no stored preference. Set DATAPOOL (Windows:
 %       setx DATAPOOL E:\DATAPOOL), call
-%       referenceSystem.dataFolder(newFolder) once, or pass DataPool to any
+%       referenceSystem.dataPool(newFolder) once, or pass DataPool to any
 %       one astrobayer setup. Nothing is written
 %       anywhere before this is raised.
-%   referenceSystem:dataFolder:pathIsAFile
+%   referenceSystem:dataPool:pathIsAFile
 %       The resolved root is an existing FILE, so no folder can be made there.
 %       Raised before anything is written, because mkdir would otherwise fail
 %       later inside a transfer and report a kernel when the defect is in the
 %       configuration.
-%   referenceSystem:dataFolder:notCreated
+%   referenceSystem:dataPool:notCreated
 %       The root does not exist and could not be created; the message carries
 %       the reason the file system gave.
 %
 % WARNINGS
 %   Once per session and folder, so a CI log shows it and a loop does not
 %   repeat it.
-%   referenceSystem:dataFolder:oldLayout
+%   referenceSystem:dataPool:oldLayout
 %       A stored preference names a folder holding kernels or EOP series FLAT,
 %       the per-toolbox layout before 3.0. Nothing reads files there, so the
 %       preference is almost certainly a 2.x leftover: point it at the pool or
@@ -147,30 +147,29 @@ function [folder, location] = dataFolder(newFolder, options)
 %
 % REFERENCES
 %   docs/DATA_POOL.md, the organisation's data-pool convention (sections 1-5
-%   identical in every astrobayer repository). Handover decisions D119, D133
-%   D134 and D136, section C.10.
+%   identical in every astrobayer repository). Handover section C.10.
 %
 % EXAMPLE
 %   % Where would downloaded data go? DataPool applies to this call only, so
 %   % this runs anywhere and stores nothing.
-%   [folder, location] = referenceSystem.dataFolder(DataPool = tempdir);
+%   [folder, location] = referenceSystem.dataPool(DataPool = tempdir);
 %   disp(location.SPICE)
 %
 %   % NOT RUN here, because each line has a lasting effect: the first stores
 %   % the SHARED preference astrobayer/dataPool for every astrobayer toolbox,
 %   % the second downloads about 830 MB of kernels, the third discards the
 %   % preference.
-%   %   referenceSystem.dataFolder("E:\DATAPOOL");
+%   %   referenceSystem.dataPool("E:\DATAPOOL");
 %   %   referenceSystem.downloadData("SPICE");    % to E:\DATAPOOL\SPICE
-%   %   referenceSystem.dataFolder("reset");
+%   %   referenceSystem.dataPool("reset");
 %
 % KEYWORDS
-%   data pool, DATAPOOL, data folder, preference, cache, installation, kernels
+%   data pool, DATAPOOL, pool root, preference, cache, installation, kernels
 %
 % See also DOWNLOADDATA, DATACATALOGUE, SETUPREFERENCESYSTEM
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-08-21 18:05 (CEST, UTC+02:00)
 % Revised: 2026-11-30 23:00 (CET, UTC+01:00)
@@ -215,18 +214,18 @@ function [folder, location] = dataFolder(newFolder, options)
             location = struct('root', "", 'source', "", 'SPICE', "", 'EOP', "");
             return
         end
-        error('referenceSystem:dataFolder:noDataPool', ...
+        error('referenceSystem:dataPool:noDataPool', ...
             ['No data pool is configured, and referenceSystem keeps no ', ...
             'downloaded data in the toolbox folder. Set the environment ', ...
             'variable DATAPOOL to the pool root (Windows: setx DATAPOOL ', ...
             'E:\\DATAPOOL), or store it once with ', ...
-            'referenceSystem.dataFolder(path), or pass DataPool = path to ', ...
+            'referenceSystem.dataPool(path), or pass DataPool = path to ', ...
             'any one astrobayer setup (it stores astrobayer/dataPool). ', ...
             'Kernels then go to <pool>/SPICE and EOP series to <pool>/EOP.']);
     end
 
     if isfile(folder)
-        error('referenceSystem:dataFolder:pathIsAFile', ...
+        error('referenceSystem:dataPool:pathIsAFile', ...
             ['The data pool "%s" (from %s) is an existing FILE, so no folder ', ...
             'can be made there. Name a directory, or a path that does not ', ...
             'exist yet.'], folder, source);
@@ -235,7 +234,7 @@ function [folder, location] = dataFolder(newFolder, options)
     if ~isfolder(folder)
         [made, message] = mkdir(char(folder));
         if ~made
-            error('referenceSystem:dataFolder:notCreated', ...
+            error('referenceSystem:dataPool:notCreated', ...
                 'The data pool "%s" (from %s) could not be created: %s', ...
                 folder, source, message);
         end
@@ -257,7 +256,7 @@ function [folder, location] = dataFolder(newFolder, options)
         'EOP', string(fullfile(folder, 'EOP')));
 
     if source == "preference"
-        localDiagnose(folder);
+        localWarnOldLayoutOnce(folder);
     end
 end
 
@@ -268,8 +267,8 @@ function localRemovePreference(group, name)
     end
 end
 
-function localDiagnose(folder)
-%LOCALDIAGNOSE What a stored preference can hide, said once.
+function localWarnOldLayoutOnce(folder)
+%LOCALWARNOLDLAYOUTONCE Warn, once per folder, of a pool in the old flat layout.
 %   A warning, not an error: a configuration that was legal yesterday must
 %   not stop a session today. Raised once per session for one folder, keyed
 %   on the path, so a test with its own scratch folder sees its warning
@@ -292,12 +291,12 @@ function localDiagnose(folder)
         if numel(flat) > 3
             shown(end + 1) = sprintf("and %d more", numel(flat) - 3);
         end
-        warning('referenceSystem:dataFolder:oldLayout', ...
-            ['The stored data folder "%s" holds %d kernel or EOP file(s) at ', ...
+        warning('referenceSystem:dataPool:oldLayout', ...
+            ['The stored data pool root "%s" holds %d kernel or EOP file(s) at ', ...
             'its top level (%s), the layout before referenceSystem 3.0. ', ...
             'Since 3.0 it is the POOL ROOT and nothing reads files there. ', ...
-            'Point the preference at the pool, referenceSystem.dataFolder(pool), ', ...
-            'or discard it, referenceSystem.dataFolder("reset"), and move the ', ...
+            'Point the preference at the pool, referenceSystem.dataPool(pool), ', ...
+            'or discard it, referenceSystem.dataPool("reset"), and move the ', ...
             'files into <pool>/SPICE and <pool>/EOP.'], ...
             folder, numel(flat), strjoin(shown, ", "));
     end

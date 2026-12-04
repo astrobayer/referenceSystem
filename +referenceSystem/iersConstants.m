@@ -4,7 +4,7 @@ function constants = iersConstants()
 %   constants = iersConstants() returns a scalar struct of the defining and
 %   nominal constants of the IERS Conventions (2010), the relevant IAU
 %   resolutions and the GNSS time-scale definitions. It is the single authority
-%   for every one of them (design principle 2): no other file in the toolbox may
+%   for every one of them: no other file in the toolbox may
 %   contain these values as literals.
 %
 % INPUT ARGUMENTS
@@ -56,11 +56,11 @@ function constants = iersConstants()
 %   Sign convention throughout: a field named aMinusB holds the numerical value
 %   of scale a minus scale b, so GPS = TAI + gpsMinusTai.
 %
-%   THE STRUCT IS BUILT ONCE PER SESSION AND CACHED (prompt P28). The values
+%   THE STRUCT IS BUILT ONCE PER SESSION AND CACHED. The values
 %   are compile-time constants of the source, so a persistent has nothing to go
 %   stale against, and MATLAB discards it when this file is edited or cleared -
 %   the same argument that already justifies the caches in earthRotationAngleRate
-%   and leapSecondTable. The reason is measured rather than assumed: the run-14
+%   and leapSecondTable. The reason is measured rather than assumed: a
 %   profile of one single-epoch rotationItrsToGcrs call recorded 24 calls to
 %   this function, because every helper that needs one constant fetches the
 %   whole struct independently. Assembling the struct 24 times per rotation
@@ -137,13 +137,16 @@ function constants = iersConstants()
 % See also TOOLBOXVERSION, ELLIPSOIDPARAMETERS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 11:05 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
 %#codegen
 
+    % Cached for the session: the values are constants of this source file,
+    % so the cache cannot go stale, and building the struct was a measured
+    % tenth of a rotation (see METHOD).
     persistent cachedConstants
 
     if ~isempty(cachedConstants)
@@ -183,6 +186,6 @@ function constants = iersConstants()
         'gmMoon', moonEarthMassRatio*gmEarth);
 
     % Stored LAST. A failure part way through then leaves nothing cached rather
-    % than serving a half-built struct on every later call (rev. 1.78).
+    % than serving a half-built struct on every later call.
     cachedConstants = constants;
 end
