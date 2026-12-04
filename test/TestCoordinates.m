@@ -1,8 +1,8 @@
 classdef TestCoordinates < matlab.unittest.TestCase
 %TESTCOORDINATES Layer L4 test suite — coordinate representations.
 %
-%   Populated by P12 (geodetic, Cartesian, local level, spherical) and P13
-%   (UTM and heights).
+%   Covers geodetic, Cartesian, local-level and spherical coordinates, UTM
+%   and heights.
 %
 %   The literals were produced by an independent Python implementation and,
 %   where an authority exists, by PROJ 9.5.1 through pyproj 3.7.2. The PROJ
@@ -12,13 +12,13 @@ classdef TestCoordinates < matlab.unittest.TestCase
 %   documented Krueger truncation, while a gap to both is a defect.
 %
 %   The class lives outside +referenceSystem and calls referenceSystem.*
-%   explicitly; it must never import the package (handover section C.5 rule 4).
+%   explicitly; it must never import the package.
 %
 % -------------------------------------------------------------------------
 % referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 12:20 (CEST, UTC+02:00)
-% Populated: 2026-07-26 08:40 (CEST, UTC+02:00) by prompts P12 and P13
+% Populated: 2026-07-26 08:40 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
     properties (Constant)
@@ -46,7 +46,7 @@ classdef TestCoordinates < matlab.unittest.TestCase
         % SydneyUtmProj was PROJ on GRS80 and agrees with the series to 1e-9 m,
         % so it is kept. The station is at 12.877940 E, so its STANDARD zone is 33,
         % whose central meridian is 15 E: floor((12.87794 + 180)/6) + 1 = 33,
-        % and the zone 32/33 boundary in Germany is at 12 E. The S4 run caught
+        % and the zone 32/33 boundary in Germany is at 12 E. An earlier run caught
         % this as a wrong expectation in this file - the code had it right -
         % and the zone 32 literals are kept below rather than deleted, because
         % forcing a survey into a neighbouring zone across a boundary is the
@@ -63,7 +63,7 @@ classdef TestCoordinates < matlab.unittest.TestCase
     methods (Test, TestTags = {'contract'})
 
         function coordinateFunctions_contract_emptyBracketsMeanNoPoints(testCase)
-            % R-018 (7.2.0): [] (0x0) is "no points", as 0x3 is. Until then
+            % 7.2.0: [] (0x0) is "no points", as 0x3 is. Until then
             % fourteen functions failed on it with a MATLAB-internal error
             % (badsubscript, innerdim, sizeDimensionsMustMatch) instead of
             % returning an empty result. Each must return 0 rows.
@@ -131,7 +131,7 @@ classdef TestCoordinates < matlab.unittest.TestCase
         end
 
         function ellipsoid_contract_refusesAStructThatIsNoEllipsoid(testCase)
-            % R-016 (7.2.0): a custom ellipsoid struct was checked for its
+            % 7.2.0: a custom ellipsoid struct was checked for its
             % field names only, and e2 = 1.2 gave complex coordinates without
             % a word. Values are now checked too.
             testCase.verifyError(@() referenceSystem.geodeticToCartesian( ...
@@ -151,7 +151,7 @@ classdef TestCoordinates < matlab.unittest.TestCase
         end
 
         function enuToAzimuthElevation_contract_azimuthStaysBelowTwoPi(testCase)
-            % R-014 (7.2.0): 1e-12 m west of due North gives atan2 = -1e-18,
+            % 7.2.0: 1e-12 m west of due North gives atan2 = -1e-18,
             % and mod(-1e-18, 2*pi) rounds to exactly 2*pi, outside the
             % documented [0, 2*pi). That direction is North: 0.
             aer = referenceSystem.enuToAzimuthElevation([-1e-12 1e6 0]);
@@ -165,7 +165,7 @@ classdef TestCoordinates < matlab.unittest.TestCase
         end
 
         function geoidUndulation_contract_aRadianQueryOnTheGridEdgeIsInside(testCase)
-            % R-015 (7.2.0): rad2deg(deg2rad(48)) is 48.000000000000007, and a
+            % 7.2.0: rad2deg(deg2rad(48)) is 48.000000000000007, and a
             % radian query on the edge of a regional grid was refused as
             % outsideGrid (2 of 3 edge points). Oracle: a planar field, which
             % bilinear interpolation reproduces exactly.
@@ -467,7 +467,7 @@ classdef TestCoordinates < matlab.unittest.TestCase
         end
 
         function geodeticToUtm_reference_thePoleIsTheScaledQuadrant(testCase)
-            % Outside -80 to 84 degrees the projection is still computed (S-003, 7.2.2). At a
+            % Outside -80 to 84 degrees the projection is still computed (7.2.2). At a
             % pole atanh(sin(lat)) is Inf and atan2/asinh take the limit, so every zone maps it
             % to the central meridian at k0 times the GRS80 meridian quadrant, 10001965.7293 m
             % (Moritz 1980). 1e-4 m bounds the n^3 Krueger truncation, measured at 7.0e-05 m.
@@ -530,7 +530,7 @@ classdef TestCoordinates < matlab.unittest.TestCase
                 worstHeight = max(worstHeight, max(abs(back(:, 3) - llh(:, 3))));
             end
 
-            % Measured on A8: 4.4e-16 rad (2.5e-14 deg) and 2.24e-8 m, the
+            % Measured: 4.4e-16 rad (2.5e-14 deg) and 2.24e-8 m, the
             % height at 4e7 m (about 0.5 ulp of the radius). 1e-13 deg adds
             % the degree conversion's own ulp (1.4e-14 deg at 90 deg); 5e-8 m
             % is about one ulp of 4.6e7 m. Until 7.1.0: 1e-12 deg and 1e-6 m,
@@ -583,7 +583,7 @@ classdef TestCoordinates < matlab.unittest.TestCase
         end
 
         function cartesianToEnu_precision_originFormatsAgree(testCase)
-            % The M-7 fix: position and orientation come from ONE argument, so
+            % Position and orientation come from ONE argument, so
             % the two ways of naming the same origin must agree exactly.
             target = referenceSystem.geodeticToCartesian( ...
                 TestCoordinates.TargetGeodetic, 'AngleUnit', "deg");
@@ -670,8 +670,7 @@ classdef TestCoordinates < matlab.unittest.TestCase
             % 6.2e-05 m from the forward meridian arc and 7.1e-04 m from the
             % inverse conformal-latitude series (re-measured against the n^6
             % series on GRS80 for 7.1.0; 1.7e-04 and 5.9e-04 m before). The original 1e-9 deg bound
-            % was a guess at machine precision and was wrong by four orders;
-            % see handover section A.3 #14, corrected in revision 1.53.
+            % was a guess at machine precision and was wrong by four orders.
             testCase.verifyLessThan(worst, 1.5e-3, sprintf( ...
                 'Worst UTM round trip: %.3e m of ground distance', worst));
         end
@@ -769,7 +768,7 @@ classdef TestCoordinates < matlab.unittest.TestCase
     methods (Test, TestTags = {'diagnostics'})
 
         function enuToAzimuthElevation_diagnostics_zeroRangeGivesNaNElevation(testCase)
-            % Section C.6 rule 5: undefined but valid, so NaN and not an error.
+            % Undefined but valid, so NaN and not an error.
             % The range, which carries the information, stays exactly zero.
             ael = referenceSystem.enuToAzimuthElevation([0 0 0]);
 
@@ -805,7 +804,7 @@ classdef TestCoordinates < matlab.unittest.TestCase
         function geodeticToCartesian_vectorization_arrayEqualsLoop(testCase)
             % AbsTol 0 IS SOUND HERE because the map is elementwise: no matrix product and no
             % reduction stands between a row and its result, so the batch and the single call
-            % execute identical arithmetic on identical numbers (obligation O13).
+            % execute identical arithmetic on identical numbers.
             rngState = rng;
             restoreRng = onCleanup(@() rng(rngState));
             rng(97);
@@ -824,7 +823,7 @@ classdef TestCoordinates < matlab.unittest.TestCase
 
         function cartesianToGeodetic_vectorization_arrayEqualsLoop(testCase)
             % AbsTol 0 is sound because the iteration is elementwise per row: no reduction
-            % crosses rows, so batch and single execute identical arithmetic (obligation O13).
+            % crosses rows, so batch and single execute identical arithmetic.
             rngState = rng;
             restoreRng = onCleanup(@() rng(rngState));
             rng(101);
@@ -841,7 +840,7 @@ classdef TestCoordinates < matlab.unittest.TestCase
 
         function cartesianToEnu_vectorization_perPointOriginsEqualTheLoop(testCase)
             % 1e-9 m RATHER THAN ZERO because this leg passes through a 3x3 by 3xN product,
-            % where BLAS may block the larger operand differently (obligation O13). 1e-9 m is
+            % where BLAS may block the larger operand differently. 1e-9 m is
             % about one ulp of the 6.4e6 m origin radius.
             rngState = rng;
             restoreRng = onCleanup(@() rng(rngState));
@@ -863,7 +862,7 @@ classdef TestCoordinates < matlab.unittest.TestCase
 
         function geodeticToUtm_vectorization_arrayEqualsLoop(testCase)
             % AbsTol 0 is sound because the Krueger series is evaluated elementwise per point,
-            % with no reduction across points (obligation O13).
+            % with no reduction across points.
             rngState = rng;
             restoreRng = onCleanup(@() rng(rngState));
             rng(107);
@@ -904,7 +903,7 @@ classdef TestCoordinates < matlab.unittest.TestCase
     methods (Test, TestTags = {'contract'})
 
         function sphericalToCartesian_contract_shapeAndRefusal(testCase)
-            % P17: sphericalToCartesian reached session S6 with no test that
+            % sphericalToCartesian once had no test that
             % called it directly - it was exercised only as the return leg of a
             % round trip named for its partner, and a wrong column order there
             % cancels out. Driven forwards on its own it cannot.
@@ -1008,7 +1007,7 @@ classdef TestCoordinates < matlab.unittest.TestCase
             % definition and the assertion is exact: the function permutes and
             % negates, so no arithmetic stands between input and output and
             % AbsTol 0 is a claim about the function rather than about BLAS
-            % blocking (obligation O13).
+            % blocking.
             ned = [10 20 30; -1 -2 -3];
 
             enu = referenceSystem.nedToEnu(ned);
@@ -1019,7 +1018,7 @@ classdef TestCoordinates < matlab.unittest.TestCase
 
         function enuToNed_reference_isThePublishedAxisChange(testCase)
             % The partner of the case above, and the reason both exist rather
-            % than one with a flag (decision D36).
+            % than one with a flag.
             enu = [20 10 -30; -2 -1 3];
 
             ned = referenceSystem.enuToNed(enu);
@@ -1172,16 +1171,16 @@ classdef TestCoordinates < matlab.unittest.TestCase
     methods (Test, TestTags = {'speed'})
 
         function cartesianToGeodetic_speed_oneMillionPoints(testCase)
-            % Section B.7 publishes a target for cartesianToGeodetic and the
-            % suite has never measured it - only its partner geodeticToCartesian
+            % The design published a target for cartesianToGeodetic and the
+            % suite had never measured it - only its partner geodeticToCartesian
             % was benchmarked. The two are not interchangeable: the forward map
             % is closed form and the inverse is iterative, so this is the one
             % that can degrade when a convergence criterion changes.
             %
-            % 0.15 s, RE-DERIVED AT REV. 1.250 FROM THE SLOWEST OF THREE
+            % 0.15 s, RE-DERIVED FROM THE SLOWEST OF THREE
             % MEASURED MEDIANS, 0.074467 s - see the class help of
             % TestPerformance for the runs and the rule. The 0.3 s it replaces
-            % came from section B.7 and was never a measurement of this
+            % came from the design and was never a measurement of this
             % function; it happens to sit at exactly 4x what the function
             % costs, which is a budget rather than a detector.
             targetSeconds = 0.15;

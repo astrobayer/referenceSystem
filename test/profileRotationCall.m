@@ -6,7 +6,8 @@ function [reportFile, reportLine] = profileRotationCall(options)
 %   reportFile = profileRotationCall('Output', file, 'Baseline', file)
 %
 %   Profiles one single-epoch referenceSystem.rotationItrsToGcrs call, times the
-%   functions prompt P28b is allowed to change and the functions it is not, and
+%   functions the hot-path optimisation may change and the functions it may
+%   not, and
 %   writes both as machine-readable rows into a plain text report. Given a
 %   previous report through 'Baseline' it re-reads those rows and prints the
 %   before/after ratio for every key that appears in both.
@@ -19,10 +20,9 @@ function [reportFile, reportLine] = profileRotationCall(options)
 %   published interface. It adds no test method and does not change the suite
 %   count.
 %
-%   WHY IT CARRIES ITS OWN BASELINE. Revision 1.84 (iii) records a performance
-%   regression that shipped because the benchmark reported an absolute number
-%   with nothing to compare it against, and revision 1.82 (i) records a
-%   measurement that could not be read because the host and the code changed in
+%   WHY IT CARRIES ITS OWN BASELINE. A performance regression once shipped
+%   because the benchmark reported an absolute number with nothing to compare
+%   it against, and another measurement could not be read because the host and the code changed in
 %   the same step. Both failures are structural, so the answer is structural:
 %   the report this function writes is exactly the file it later reads as a
 %   baseline, and the environment block is compared before any ratio is
@@ -66,25 +66,25 @@ function [reportFile, reportLine] = profileRotationCall(options)
 %   (1) PROFILE. referenceSystem.rotationItrsToGcrs is called ProfileRepeat
 %   times under the MATLAB profiler with the same epoch, the same EOP fixture
 %   and the same options as the TestRotation speed row, so the headline number
-%   is comparable to the benchmark the handover quotes. For each watched
+%   is comparable to the TestRotation benchmark. For each watched
 %   function the report carries CALLS PER ROTATION and PER CENT OF THE PROFILED
 %   CALL as well as absolute seconds. The first two do not depend on the host
-%   and the third does, which is the distinction revision 1.83 (i) relies on
-%   when a comparison has to survive a platform change.
+%   and the third does, which is the distinction that matters when a
+%   comparison has to survive a platform change.
 %
 %   A watched function that is not reached is printed as an explicit
 %   "not reached" row rather than omitted. Dropping out of the profile is the
-%   signal P28b is looking for, and a missing line cannot be distinguished from
+%   signal the optimisation is looking for, and a missing line cannot be distinguished from
 %   a renamed one.
 %
 %   (2) BENCHMARK. Every row is timed by the same local harness, with the
 %   function handle and its arguments passed in and never captured in a closure.
-%   Revision 1.82 (iii) records two rows that were compared after only one of
-%   them had paid for an anonymous wrapper, so uniform entry is a correctness
+%   Two rows were once compared after only one of them had paid for an
+%   anonymous wrapper, so uniform entry is a correctness
 %   property of this function and not a matter of taste.
 %
-%   Rows are labelled candidate or control. CANDIDATES are the functions P28b
-%   may change: normalizeEpoch, timeScale, iersConstants, leapSecondTable and
+%   Rows are labelled candidate or control. CANDIDATES are the functions the
+%   optimisation may change: normalizeEpoch, timeScale, iersConstants, leapSecondTable and
 %   convertTimeScale. CONTROLS are functions it may not: ellipsoidParameters and
 %   attitudeConvention have the same shape as timeScale - an arguments block, a
 %   string dispatch and a struct assembly - and are untouched, so they separate
@@ -96,7 +96,7 @@ function [reportFile, reportLine] = profileRotationCall(options)
 %   computer() or version() differ the whole table is marked UNSAFE and printed
 %   anyway, with the control rows first: a cross-host comparison is not
 %   worthless, but it may only be read through its control band, which is how
-%   revision 1.84 recovered a usable answer after the host was lost.
+%   a usable answer was once recovered after the host was lost.
 %
 %   WARM-UP IS NOT OPTIONAL. The first leapSecondTable call sweeps eighty
 %   thousand days through the MEX gateway to discover the SOFA table, and every
@@ -130,17 +130,16 @@ function [reportFile, reportLine] = profileRotationCall(options)
 %   referenceSystem:profileRotationCall:reportDoesNotRoundTrip
 %
 % REFERENCES
-%   Handover revisions 1.81, 1.82, 1.83, 1.84 and 1.113; obligation O21.
-%   Handover Part H, the P28b entry of the status board and section B.7.
+%   None.
 %
 % EXAMPLE
-%   before = profileRotationCall('Output', "profileBeforeP28b.txt");
-%   % ... apply P28b, then:
-%   after = profileRotationCall('Output', "profileAfterP28b.txt", ...
+%   before = profileRotationCall('Output', "profileBefore.txt");
+%   % ... apply the change, then:
+%   after = profileRotationCall('Output', "profileAfter.txt", ...
 %       'Baseline', before);
 %
 % KEYWORDS
-%   profile, benchmark, baseline, hot path, P28b, regression, call count
+%   profile, benchmark, baseline, hot path, regression, call count
 %
 % See also RUNTESTSUITE, TESTPERFORMANCE, MEXINFO, TOOLBOXVERSION.
 %
@@ -197,8 +196,8 @@ function [reportFile, reportLine] = profileRotationCall(options)
 
     reportFile = localAbsolutePath(options.Output);
     % The composed text is returned as well as written, so runTestSuite can
-    % splice this block into the single report a caller is asked to upload
-    % (rev. 1.198). The file is still written and still read back, because
+    % splice this block into the single report a caller is asked to upload.
+    % The file is still written and still read back, because
     % localVerifyRoundTrip is the check that the format survived.
     reportLine = localWriteReport(reportFile, environment, profileRow, ...
         benchRow, baseline);
@@ -281,12 +280,12 @@ function row = localBenchmarkRows(eop, singleEpoch, arcEpoch, options)
         @referenceSystem.convertTimeScale, {utcEpoch, "TT"}, ...
         options.BenchRepeat, options.TrialCount);
     % ALL THREE CONVERSIONS THE ROTATION PERFORMS, NOT ONLY THE CHEAPEST.
-    % Run 43's headline gain exceeded what three times the UTC->TT row predicts,
+    % One run's headline gain exceeded what three times the UTC->TT row predicts,
     % and the leading explanation is that UTC->TT is the cheapest of the three:
     % UT1 routes UTC -> TAI -> UTC -> UT1 and therefore carries more shifts. That
     % was a hypothesis with nothing to test it against, which is the situation
     % this instrument exists to prevent, so the other two are measured now.
-    % 'Dut1', 0 is EXPLICIT since rev. 1.184 (D113): an omitted value on a
+    % 'Dut1', 0 is EXPLICIT: an omitted value on a
     % UT1 conversion now warns once per call, and a warning inside a timed
     % repetition loop measures the warning machinery, not the conversion.
     % Zero keeps the measured work identical to every earlier run of this row.
@@ -302,7 +301,7 @@ function row = localBenchmarkRows(eop, singleEpoch, arcEpoch, options)
 
     % CONTROLS. ellipsoidParameters and attitudeConvention have the same shape
     % as timeScale - arguments block, string dispatch, struct assembly - and
-    % P28b may not touch them, so they say what that shape costs on this host.
+    % the optimisation may not touch them, so they say what that shape costs on this host.
     row = localAddRow(row, "ellipsoidParameters(WGS84)", "control", ...
         @referenceSystem.ellipsoidParameters, {"WGS84"}, options.BenchRepeat, ...
         options.TrialCount);
@@ -343,7 +342,7 @@ end
 function profileRow = localProfileBlock(epoch, eop, repeatCount)
 %LOCALPROFILEBLOCK Call counts, self time and share of the profiled call.
 %   Shares are taken against the TotalTime of the rotation entry itself, which
-%   is what "per cent of a profiled call" means in handover revision 1.84 (v).
+%   is what "per cent of a profiled call" means in this report.
 %   The profiler inflates all of these uniformly, so they may be compared with
 %   each other and with another profile, but never with the benchmark block.
 
@@ -409,7 +408,7 @@ function profileRow = localProfileBlock(epoch, eop, repeatCount)
 
     % A watched function that was never entered is reported as an explicit
     % zero-call row. Omitting it would make "dropped out of the profile" -
-    % which is the outcome P28b is trying to produce - indistinguishable from
+    % which is the outcome the optimisation is trying to produce - indistinguishable from
     % "renamed" or "misspelled in the watch list".
     for k = 1:numel(watchList)
         if any(arrayfun(@(n) localMatchesWatch(n, watchList(k)), profileRow.name))
@@ -436,7 +435,7 @@ function localStopProfiler()
 end
 
 function watchList = localWatchList()
-%LOCALWATCHLIST The functions whose call count and share P28b is judged on.
+%LOCALWATCHLIST The functions whose call count and share are watched.
 %   THESE ARE THE NAMES THE PROFILER ACTUALLY REPORTS, AND THE FIRST RUN PROVED
 %   THEY ARE NOT WHAT THIS LIST FIRST HELD. R2026a lists a namespace function by
 %   its BARE name - normalizeEpoch, not referenceSystem.normalizeEpoch - so a
@@ -444,11 +443,11 @@ function watchList = localWatchList()
 %   watched row printed as an unreached zero while the real rows sat unmarked in
 %   the top-cost listing, and the CALLS PER ROTATION comparison, which is the
 %   one number no host change can spoil, would have compared zero against zero
-%   and reported no change from any P28b whatsoever.
+%   and reported no change from any optimisation whatsoever.
 %
 %   The instrument did not lose the data, because the top-cost listing catches
 %   everything expensive and the machine-readable rows carry it - which is why
-%   the run 40 report is still a usable baseline. But an instrument that reports
+%   the first report is still a usable baseline. But an instrument that reports
 %   a clean nothing is the failure mode this project has recorded three times.
 %   localMatchesWatch therefore accepts BOTH spellings rather than the one this
 %   release happens to use.
@@ -460,8 +459,8 @@ function watchList = localWatchList()
 %   into MATLAB. They stay on the list because on the interpolated path they
 %   WILL appear, and a row that changes from "not reached" to a count is the
 %   signal. The gateway itself is listed under the name the profiler prints for
-%   it - the path-qualified +referenceSystem/private/mexGateway - which run 41
-%   established and which closes the question rev. 1.122 (vii) left open.
+%   it - the path-qualified +referenceSystem/private/mexGateway - which a
+%   later run established.
 %
 %   Local functions are watched by their full parent>local name and are NOT
 %   folded into their parent: convertTimeScale>localShift at 4 calls is the
@@ -507,7 +506,7 @@ function isWatched = localMatchesWatch(name, watchList)
 %   A local function never matches its parent: convertTimeScale>localShift and
 %   convertTimeScale are different rows and are meant to stay that way.
 %
-%   PATH SEPARATORS ARE NORMALISED, AND REV. 1.194 IS WHY. Three watch entries
+%   PATH SEPARATORS ARE NORMALISED, AND HERE IS WHY. Three watch entries
 %   are PATH-QUALIFIED - the gateway and the two carryEpoch rows - and the
 %   profiler prints a path in the separator of its host: forward slash on
 %   GLNXA64, BACKSLASH on PCWIN64. The comparison matched the two spellings as
@@ -538,7 +537,7 @@ end
 function reportedIndex = localReportedIndex(name, totalTime, watchList)
 %LOCALREPORTEDINDEX The 30 costliest entries, plus every watched entry.
 %   The top listing is what finds a cost nobody predicted - which is how
-%   revision 1.81 discovered that two thirds of the call was bookkeeping the
+%   an early profile discovered that two thirds of the call was bookkeeping the
 %   design document never mentioned.
     [~, order] = sort(totalTime, 'descend');
     topIndex = order(1:min(30, numel(order)));
@@ -670,11 +669,11 @@ function baseline = localReadBaseline(baselineFile)
     end
 
     % A BASELINE THAT PARSED TO NOTHING IS NOT A BASELINE, AND SAYING SO IS
-    % THE WHOLE OF THIS CHECK (rev. 1.196). Given a Linux report on Windows,
+    % THE WHOLE OF THIS CHECK. Given a Linux report on Windows,
     % this function returned empty collections and the report then printed
     % "(absent)" for the host, an EMPTY ratio table and an EMPTY call-count
     % table, under a heading announcing that ratios were unsafe: a page of
-    % confident-looking nothing. Run 41 produced the SAME SYMPTOM from a
+    % confident-looking nothing. An earlier run produced the SAME SYMPTOM from a
     % different cause and the comment above records that fix - but neither
     % time was a guard added, so the second cause found the same silence
     % waiting for it. The file exists and is readable, so the failure is in
@@ -748,7 +747,8 @@ function reportLine = localProfileText(profileRow, benchRow)
 %   function ENTRY, so a function called twenty times per rotation is inflated
 %   about twenty times as much as one called once, and the self-per-cent column
 %   is therefore biased toward the call-count-heavy functions - which are
-%   exactly the ones P28b is about. Run 40 measured the whole call at 4463 us
+%   exactly the ones the optimisation is about. One run measured the whole
+%   call at 4463 us
 %   profiled against 691 us on the bench, a factor of 6.5, across roughly two
 %   hundred function entries. A share read off this table is an upper bound on
 %   a call-count-heavy function's true share, not an estimate of it, and the
@@ -900,7 +900,7 @@ function reportLine = localBandNote(benchRow, baseline)
 %LOCALBANDNOTE The control band, split by regime, and the rows below the floor.
 %
 %   ONE BAND WAS NOT ENOUGH, AND THE FIRST CROSS-HOST COMPARISON SHOWED WHY
-%   (rev. 1.194). The controls came back spanning 1.31x to 3.64x - a range so
+%   The controls came back spanning 1.31x to 3.64x - a range so
 %   wide that no candidate could possibly move against it, which makes the
 %   rule "read the candidates through the controls" vacuous. The spread is not
 %   noise: the SCALAR controls sat at 1.31 to 1.70 while the VECTORISED one,
@@ -946,8 +946,8 @@ function reportLine = localBandNote(benchRow, baseline)
     reportLine(end+1, 1) = "  A candidate ratio inside its OWN band says nothing about the code.";
 
     % WHAT THE CHEAPEST ROWS MEASURE, WHICH IS NOT WHAT THEIR NAMES SAY.
-    % Rev. 1.194 called these rows UNREADABLE and that was wrong; rev. 1.195
-    % measured it. Two consecutive runs of this bench on one host, with the
+    % These rows were once called UNREADABLE and that was wrong; a later
+    % measurement showed it. Two consecutive runs of this bench on one host, with the
     % benchmarked code untouched, reproduce every 2000-repeat row to within
     % 4.8 per cent and most to within 2 - and the two cheapest rows, at 0.15
     % and 1.02 us, reproduce to 1.7 and 1.3 per cent. They are among the most
@@ -987,7 +987,8 @@ function reportLine = localCallCountComparison(profileRow, baseline)
 %LOCALCALLCOUNTCOMPARISON Calls per rotation, before and after.
 %   THIS IS THE ONE COMPARISON NO HOST CHANGE CAN SPOIL. A call count is an
 %   integer property of the code, so it answers "is this function reached less
-%   often" exactly, on any machine, and that is the question P28b was set.
+%   often" exactly, on any machine, and that is the question the optimisation
+%   was set.
     reportLine = "";
     reportLine(end+1, 1) = "  CALLS PER ROTATION, baseline -> now. Host-independent.";
     reportLine(end+1, 1) = "  " + pad("function", 52) + pad("was", 12) + ...
@@ -998,7 +999,7 @@ function reportLine = localCallCountComparison(profileRow, baseline)
         if ~profileRow.watched(k)
             continue
         end
-        % FOLDED ON BOTH SIDES (rev. 1.194). The baseline key and the current
+        % FOLDED ON BOTH SIDES. The baseline key and the current
         % name are path-shaped for the gateway and carryEpoch, and the two
         % hosts spell a path differently; matching them raw is what made a
         % Windows baseline report seventeen carryEpoch calls as newly added.
@@ -1012,7 +1013,7 @@ function reportLine = localCallCountComparison(profileRow, baseline)
         % A FUNCTION THAT HAS DISAPPEARED IS THE RESULT, NOT A GAP. NaN means
         % the profile never reached it, which after a change is exactly the
         % outcome the change was made for - leapSecondTable>localMjdOfDatetime
-        % going from four calls to none is what P28b's first half is FOR. It is
+        % going from four calls to none is what the optimisation is FOR. It is
         % counted as zero and labelled, rather than printed as NaN and read as
         % a measurement that failed.
         note = "";
@@ -1044,7 +1045,7 @@ function reportLine = localMachineBlock(environment, profileRow, benchRow)
 %   The report and the baseline are the SAME artefact. A separate baseline file
 %   is a second thing to keep in step, and this project has recorded three
 %   occasions on which a second copy of something eventually disagreed with the
-%   first (obligation O20).
+%   first.
     reportLine = "MACHINE-READABLE ROWS — this section is what 'Baseline' parses";
     reportLine(end+1, 1) = "";
 
@@ -1074,11 +1075,11 @@ function localVerifyRoundTrip(reportFile, profileRow, benchRow)
 %LOCALVERIFYROUNDTRIP Read the report back and check every row survived.
 %   The writer and the reader are two implementations of one format, and this
 %   project has recorded three occasions on which a second copy of something
-%   eventually disagreed with the first (obligation O20). The check is made here
+%   eventually disagreed with the first. The check is made here
 %   rather than in a unit test because a report that does not parse is useless
 %   at the moment it is written, not at the next suite run - and because the
 %   defect it guards against, a benchmark format the parser silently drops, is
-%   exactly what cost nine speed rows at run 20.
+%   exactly what once cost nine speed rows in one run.
     readBack = localReadBaseline(reportFile);
     offence = strings(0, 1);
 

@@ -3,7 +3,7 @@ classdef WarningRecordingPlugin < matlab.unittest.plugins.TestRunnerPlugin
 %
 %   A warning raised inside a test does not appear in a TestResult and does not
 %   appear in the report. It goes to the console, where it is seen only if
-%   somebody is watching the run and reads it. In session S4 exactly that
+%   somebody is watching the run and reads it. In an earlier session exactly that
 %   happened: a test raised a genuine gimbal-lock warning for four consecutive
 %   runs and the suite reported nothing, because the suite had no way to know.
 %   It was found by the user reading the console.
@@ -39,8 +39,8 @@ classdef WarningRecordingPlugin < matlab.unittest.plugins.TestRunnerPlugin
 %   single one was deliberate: four asserted through verifyWarning, two
 %   suppressed with warning('off', ...). Both forms set lastwarn. The claim was
 %   a MATLAB semantic asserted rather than measured, in the help of the very
-%   instrument built to measure things, one revision after obligation O16 was
-%   written down.
+%   instrument built to measure things, one revision after the rule to check
+%   such claims against the source was written down.
 %
 %   THE RULE THAT REPLACES IT: A TEST THAT ASSERTS A WARNING CONSUMES IT, by
 %   registering onCleanup(@() lastwarn('', '')). The report then lists the
@@ -51,7 +51,7 @@ classdef WarningRecordingPlugin < matlab.unittest.plugins.TestRunnerPlugin
 %   so it fires on pass, on failure and on a filtered assumption alike.
 %
 %   A section that lists six expected warnings is worse than no section: it
-%   trains the reader to skip it, which is the failure O17 exists to prevent.
+%   trains the reader to skip it, and a diagnostic nobody reads reaches nobody.
 %
 % -------------------------------------------------------------------------
 % referenceSystem v8.0

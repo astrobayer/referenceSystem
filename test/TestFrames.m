@@ -1,7 +1,7 @@
 classdef TestFrames < matlab.unittest.TestCase
 %TESTFRAMES Layer L3 test suite — terrestrial frame realizations.
 %
-%   Populated by P10 (ITRF realizations) and P11 (datum transformations).
+%   Covers ITRF realizations and classical datum transformations.
 %
 %   The reference literals come from an independent Python implementation of
 %   the published models and, where an authority exists, from PROJ 9.5.1
@@ -9,19 +9,19 @@ classdef TestFrames < matlab.unittest.TestCase
 %   source URL and compared against the v1 transcription row by row before any
 %   of this was written.
 %
-%   Risk R21 governs the L3 conventions: applying the position vector
+%   One risk governs the L3 conventions: applying the position vector
 %   parameters under the coordinate frame convention is a pure sign flip on
 %   three rotations that leaves a plausible coordinate, so both conventions
 %   carry their own reference literal here and the two are asserted to differ.
 %
 %   The class lives outside +referenceSystem and calls referenceSystem.*
-%   explicitly; it must never import the package (handover section C.5 rule 4).
+%   explicitly; it must never import the package.
 %
 % -------------------------------------------------------------------------
 % referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 12:20 (CEST, UTC+02:00)
-% Populated: 2026-07-26 09:10 (CEST, UTC+02:00) by prompts P10 and P11
+% Populated: 2026-07-26 09:10 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
     properties (Constant)
@@ -87,7 +87,7 @@ classdef TestFrames < matlab.unittest.TestCase
         end
 
         function convertItrf_contract_refusesATypoRatherThanPassingItThrough(testCase)
-            % Finding m-6: v1 returned upper(name) for anything it did not
+            % v1 returned upper(name) for anything it did not
             % recognise, so a typo became a frame name and failed elsewhere.
             testCase.verifyError(@() referenceSystem.convertItrf( ...
                 TestFrames.Station, "ITRF20014", "ITRF2020", 2020.0), ...
@@ -256,8 +256,8 @@ classdef TestFrames < matlab.unittest.TestCase
         function convertItrf_reference_igsAliasesResolve(testCase)
             % AbsTol 0 IS THE CLAIM: an alias must resolve to the same parameter row, so the
             % two calls execute identical arithmetic on identical numbers. Anything but zero
-            % would mean the alias reached a different row (obligation O13 is satisfied by
-            % there being no second computation at all).
+            % would mean the alias reached a different row. Bit identity is sound because
+            % there is no second computation at all.
             viaAlias = referenceSystem.convertItrf(TestFrames.Station, ...
                 "IGS14", "ITRF2020", 2010.0);
             viaName = referenceSystem.convertItrf(TestFrames.Station, ...
@@ -282,7 +282,7 @@ classdef TestFrames < matlab.unittest.TestCase
             testCase.verifyEqual(coordinateFrame, ...
                 TestFrames.HelmertCoordinateFrame, 'AbsTol', 1e-8);
 
-            % RISK R21 MADE CONCRETE: at these rotations the two conventions
+            % THE CONVENTION RISK MADE CONCRETE: at these rotations the two conventions
             % are about 3.6 m apart, and neither result looks wrong.
             separation = norm(positionVector - coordinateFrame);
             testCase.verifyGreaterThan(separation, 3.0, sprintf( ...
@@ -303,7 +303,7 @@ classdef TestFrames < matlab.unittest.TestCase
         end
 
         function applyHelmert7_reference_itrfUnitsReproduceThePublishedExample(testCase)
-            % L-020, 7.2.0. The "itrf" factors (mm, mas, ppb) were guarded
+            % 7.2.0. The "itrf" factors (mm, mas, ppb) were guarded
             % only by differing from "datum" by more than 1 m, so ppb read as
             % ppm or mas as uas went unnoticed. Oracle: the published test
             % set, restated in ITRF units (each value x 1000), must reproduce
@@ -361,7 +361,7 @@ classdef TestFrames < matlab.unittest.TestCase
         function convertItrf_precision_positionAndVelocityBothClose(testCase)
             % 1e-9 m is one ulp of a 6.4e6 m coordinate after an exact solve, and 1e-15 m/s is
             % one ulp of a 2e-2 m/s plate velocity. Negating the parameters instead of solving
-            % would show at 9.9e-04 m, six orders above this bound (decision D68).
+            % would show at 9.9e-04 m, six orders above this bound.
             [x, v] = referenceSystem.convertItrf(TestFrames.Station, ...
                 "ITRF2020", "ITRF2014", 2020.0, ...
                 'Velocity', TestFrames.StationVelocity);
@@ -375,8 +375,7 @@ classdef TestFrames < matlab.unittest.TestCase
 
         function convertItrf_precision_chainEqualsTwoExplicitLegs(testCase)
             % AbsTol 0 is sound because both routes perform the same two solves in the same
-            % order on the same numbers; this is an identity of execution, not of value
-            % (obligation O13).
+            % order on the same numbers; this is an identity of execution, not of value.
             chained = referenceSystem.convertItrf(TestFrames.Station, ...
                 "ITRF2014", "ITRF2000", 2010.0);
             pivot = referenceSystem.convertItrf(TestFrames.Station, ...
@@ -389,7 +388,7 @@ classdef TestFrames < matlab.unittest.TestCase
         end
 
         function applyHelmert7_precision_inverseIsExactNotNegated(testCase)
-            % FINDING M-10. Parameter negation is a linearisation of the
+            % Parameter negation is a linearisation of the
             % inverse; at these rotations it is wrong at the millimetre level
             % while the exact solve closes at 1e-10 m.
             p = TestFrames.helmertParameters();
@@ -549,7 +548,7 @@ classdef TestFrames < matlab.unittest.TestCase
                 % function. The bound is one ulp of a coordinate of order
                 % 4e6 m, that is 9.3e-10 m. Bit-identity IS asserted where
                 % the arithmetic is elementwise, as in geodeticToCartesian,
-                % because there it is a property of the code. The S4 run
+                % because there it is a property of the code. An earlier run
                 % failed here and PASSED the convertItrf pair below on the
                 % same unsound claim, which is worse than failing.
                 testCase.verifyEqual(batch(k, :), single, 'AbsTol', 1e-9);
@@ -561,7 +560,7 @@ classdef TestFrames < matlab.unittest.TestCase
     methods (Test, TestTags = {'speed'})
 
         function convertItrf_speed_oneMillionPoints(testCase)
-            % SEAM ITEM 5 and finding M-3: v1 looped over points with a 3x3
+            % v1 looped over points with a 3x3
             % backslash inside the loop. The parameters depend only on the
             % epoch, so a single-epoch array must cost two matrix products
             % regardless of N.
@@ -572,12 +571,12 @@ classdef TestFrames < matlab.unittest.TestCase
             x = TestFrames.Station + (rand(nPoint, 3) - 0.5)*1e6;
 
             % medianDuration(operation, repetitionCount): the count is
-            % REQUIRED and has no default, because section D.1 fixes the
+            % REQUIRED and has no default, because the test guidelines fix the
             % minimum at three and a default would let a caller take fewer
-            % without noticing. The S4 run found this call one short.
-            % BOTH ROWS IN THIS BLOCK FAILED AT ONE TIMES THEIR TARGET UNTIL
-            % REV. 1.250, WHICH IS NOT THE RULE THIS SUITE PUBLISHES. Section
-            % B.7, section D.1 and the class help of TestPerformance all say a
+            % without noticing. An earlier run found this call one short.
+            % BOTH ROWS IN THIS BLOCK USED TO FAIL AT ONE TIMES THEIR TARGET,
+            % WHICH IS NOT THE RULE THIS SUITE PUBLISHES. The project
+            % guidelines and the class help of TestPerformance all say a
             % benchmark warns at its target and fails at five times it, because
             % the target is a property of the machine and a fivefold miss is a
             % property of the code. These two logged the row and then asserted

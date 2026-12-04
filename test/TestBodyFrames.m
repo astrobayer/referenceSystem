@@ -1,8 +1,8 @@
 classdef TestBodyFrames < matlab.unittest.TestCase
 %TESTBODYFRAMES IAU WGCCRE rotational elements and body-fixed frames.
 %
-%   Covers bodyRotationElements and rotationIcrfToBodyFixed (prompt P23a,
-%   WGCCRE 2015 Table 1: the Sun and the eight planets).
+%   Covers bodyRotationElements and rotationIcrfToBodyFixed (WGCCRE 2015
+%   Table 1: the Sun and the eight planets).
 %
 %   THE REFERENCE TESTS EXIST BECAUSE THE RISK HERE IS A TRANSCRIPTION, NOT AN
 %   ALGORITHM. Table 1 is about ninety numbers copied out of a PDF, and a
@@ -11,12 +11,12 @@ classdef TestBodyFrames < matlab.unittest.TestCase
 %   reference test below therefore compares against a quantity THE TABLE DOES
 %   NOT CONTAIN: the orbital pole computed as r x v from barycentricBodyState,
 %   and the published sidereal rotation periods. Comparing the table with a
-%   second copy of the table would prove nothing, which is the argument
-%   decision D90 made for the PCK and section H.7.7 replaced with this.
+%   second copy of the table would prove nothing. That argument ruled out the
+%   PCK as the only oracle, and these two replaced it.
 %
 %   Written as a whole file rather than assembled by insertion. The last class
 %   built by string surgery ended with two functions at classdef level and
-%   fourteen unbalanced ends (rev. 1.139).
+%   fourteen unbalanced ends.
 %
 % -------------------------------------------------------------------------
 % referenceSystem v8.0
@@ -54,22 +54,22 @@ classdef TestBodyFrames < matlab.unittest.TestCase
             %REQUIREORIENTATIONKERNELS Assume MICE and the PCK, or skip.
             %   THE SUITE MUST NOT REQUIRE A DOWNLOAD, so these tests INC on a
             %   machine without the kernels rather than fail. This is the
-            %   optional kernel-backed tier section H.7.7 anticipated when it
-            %   exempted readEphemeris from reference coverage; that exemption
+            %   optional kernel-backed tier foreseen when readEphemeris was
+            %   exempted from reference coverage; that exemption
             %   is now expected to go stale, which is the intended outcome.
             testCase.assumeTrue(exist('cspice_pxform', 'file') == 2 || ...
                 exist('cspice_pxform', 'file') == 3, ...
                 'MICE is not on the path; the kernel-backed tier is skipped.');
-            % D119: THE FOLDER IS ASKED FOR, NOT COMPOSED. This helper built
+            % THE FOLDER IS ASKED FOR, NOT COMPOSED. This helper built
             % <toolboxRoot>/data from its own mfilename - a third copy of the
-            % location after the two D119 deleted in the downloaders - so a
+            % location after the two removed from the downloaders - so a
             % user who moved their data with referenceSystem.dataPool was
             % told the kernels were missing while they sat where they had put
-            % them. Run 94 reported exactly that, through D117. D133: the
-            % folder is now <pool>/SPICE.
+            % them. An earlier run reported exactly that. The folder is now
+            % <pool>/SPICE.
             % ASKED FOR HERE, NOT THROUGH kernelFolder: the category audit
             % credits a function to a test through ONE helper only, and the
-            % reference tests reach dataPool through this one (D133).
+            % reference tests reach dataPool through this one.
             try
                 [~, location] = referenceSystem.dataPool();
             catch failure
@@ -196,9 +196,9 @@ classdef TestBodyFrames < matlab.unittest.TestCase
         end
 
         function bodyRotationElements_contract_moonIsRefusedWithTheReportsReason(testCase)
-            % Section 10 item 3 removed the low-precision lunar series, so D14's
-            % non-defaulting lunar frame arrives from the AUTHORITY rather than
-            % from this toolbox's scope. The message must name the kernels.
+            % Section 10 item 3 removed the low-precision lunar series, so the
+            % rule that the lunar frame is never defaulted arrives from the
+            % AUTHORITY rather than from this toolbox's scope. The message must name the kernels.
             % verifyError DOES NOT RETURN THE MException - it returns a
             % missing - so the message cannot be inspected through it.
             % The try/catch idiom used elsewhere in this suite is the
@@ -473,14 +473,14 @@ classdef TestBodyFrames < matlab.unittest.TestCase
     methods (Test, TestTags = {'speed'})
 
         function bodyRotationElements_speed_elementsAndTheFrame(testCase)
-            % OPEN ITEM B1, THE L5f HALF. Both functions are pure polynomial
+            % THE L5f HALF OF THE MISSING BENCHMARKS. Both functions are pure polynomial
             % and trigonometric evaluation with no kernel and no MEX, so the
             % only thing that could make them slow is a per-epoch rebuild of
-            % the table - which is exactly the defect section B.9 measured in
+            % the table - which is exactly the defect once measured in
             % the rotation chain. Measured rather than assumed, for that
             % reason and no other.
             %
-            % TARGETS RE-DERIVED AT REV. 1.250 FROM THE SLOWEST OF THREE
+            % TARGETS RE-DERIVED FROM THE SLOWEST OF THREE
             % MEASURED MEDIANS - see the class help of TestPerformance for the
             % runs and the rule. Elements 0.001868 s, so 0.0038 s; the frame
             % 0.004264 s, so 0.0086 s. Both were 5x looser than that.
@@ -553,7 +553,7 @@ classdef TestBodyFrames < matlab.unittest.TestCase
     methods (Test, TestTags = {'reference', 'realdata'})
 
         function bodyRotationElements_reference_pckAgreesWithTheBundledTable(testCase)
-            % THE CHECK D90 ORIGINALLY ASKED FOR, NOW POSSIBLE. pck00011.tpc is
+            % THE CHECK ORIGINALLY ASKED FOR, NOW POSSIBLE. pck00011.tpc is
             % the machine-readable encoding of the same WGCCRE tables, produced
             % by NAIF from the report independently of this toolbox's
             % transcription. For the Table 1 bodies BOTH providers exist, so
@@ -584,7 +584,7 @@ classdef TestBodyFrames < matlab.unittest.TestCase
         end
 
         function rotationIcrfToBodyFixed_reference_pckReachesTablesTwoAndThree(testCase)
-            % D100: Tables 2 and 3 are READ, not transcribed. This asserts the
+            % Tables 2 and 3 are READ, not transcribed. This asserts the
             % route actually works for a satellite and for a minor planet -
             % bodies for which no independent orbital-pole oracle exists,
             % which is precisely why they are not transcribed.

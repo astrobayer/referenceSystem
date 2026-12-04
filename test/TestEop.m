@@ -1,9 +1,9 @@
 classdef TestEop < matlab.unittest.TestCase
 %TESTEOP Layer L1 test suite — Earth orientation parameters.
 %
-%   Covers P5 (readEop; downloadData and dataCatalogue for the EOP series),
-%   P6 (interpolateEop) and P7 (the two tidal corrections). The D30
-%   correction-sense contract spans all three, so both
+%   Covers readEop (with downloadData and dataCatalogue for the EOP series),
+%   interpolateEop and the two tidal corrections. The correction-sense
+%   contract spans all three, so both
 %   directions of it — acceptance of an additive correction and rejection of a
 %   regularization one — are asserted here.
 %
@@ -25,7 +25,7 @@ classdef TestEop < matlab.unittest.TestCase
 %   is not an integer.
 %
 %   The class lives outside +referenceSystem and calls referenceSystem.*
-%   explicitly; it must never import the package (handover section C.5 rule 4).
+%   explicitly; it must never import the package.
 %
 % -------------------------------------------------------------------------
 % referenceSystem v8.0
@@ -49,7 +49,7 @@ classdef TestEop < matlab.unittest.TestCase
     methods (Test, TestTags = {'contract'})
 
         function downloadData_contract_rejectsAnUnknownSeriesWithoutTheNetwork(testCase)
-            % OPEN ITEM B3, CARRIED TO D135. A series the catalogue does not
+            % A series the catalogue does not
             % hold is refused before the pool is resolved and before any
             % transfer, so offline and in microseconds; so is a Series given
             % without the product "EOP", and a product that is no pool folder.
@@ -139,7 +139,7 @@ classdef TestEop < matlab.unittest.TestCase
         end
 
         function readEop_contract_identifiesEveryFixtureFormat(testCase)
-            % Auto-detection is the part of P5 most likely to rot when a new
+            % Auto-detection is the part of readEop most likely to rot when a new
             % series appears, so the mapping is asserted explicitly rather than
             % through a round trip.
             expected = ["eop14c04.txt",             "EOP 14 C04"
@@ -155,7 +155,7 @@ classdef TestEop < matlab.unittest.TestCase
         end
 
         function readEop_contract_rejectsUnidentifiableFile(testCase)
-            % Handover P5: if the format cannot be identified, error. Never
+            % If the format cannot be identified, error. Never
             % default, because a wrong column map produces a plausible series.
             scratch = fullfile(tempdir, "referenceSystem_notAnEopFile.txt");
             cleanup = onCleanup(@() TestEop.deleteIfPresent(scratch));
@@ -166,7 +166,7 @@ classdef TestEop < matlab.unittest.TestCase
         end
 
         function readEop_contract_reportsThroughInfoNeverByPrinting(testCase)
-            % Finding M-6: v1 printed unconditionally on every call. Library
+            % v1 printed unconditionally on every call. Library
             % code must not print, so the diagnostics leave through info and
             % the absence of output is asserted rather than assumed.
             % The captured names must not collide with a MATLAB function.
@@ -207,7 +207,7 @@ classdef TestEop < matlab.unittest.TestCase
         end
 
         function readEop_contract_keepsWherePredictionsBegin(testCase)
-            % R-032, 7.2.0. finals2000A flags each Bulletin A channel I
+            % 7.2.0. finals2000A flags each Bulletin A channel I
             % (IERS value) or P (prediction), at characters 17, 58 and 96;
             % the flags were dropped, so a prediction read as an observation.
             % Oracle: a copy of the fixture with the last 10 pole and UT1
@@ -245,8 +245,8 @@ classdef TestEop < matlab.unittest.TestCase
         end
 
         function interpolateEop_contract_rejectsSeriesWithoutMeta(testCase)
-            % Seam contract S2 item 2: meta travels with the data, unbroken.
-            % A series that has lost it cannot reach S3, so it is refused here
+            % meta travels with the data, unbroken.
+            % A series that has lost it cannot reach the rotation, so it is refused here
             % rather than silently interpolated into something unusable.
             eop = referenceSystem.readEop(testCase.fixture('eop20c04.txt'));
             stripped = rmfield(eop, 'meta');
@@ -290,7 +290,7 @@ classdef TestEop < matlab.unittest.TestCase
             % outside the model. Before this rule the whole call failed inside
             % leapSecondTable, naming rows a 2020 query never touched.
             %
-            % THIS TEST ASSERTS A WARNING, SO IT CONSUMES IT (D72).
+            % THIS TEST ASSERTS A WARNING, SO IT CONSUMES IT.
             consumeWarning = onCleanup(@() lastwarn('', ''));
             eop = referenceSystem.readEop(testCase.fixture('eop20c04PreUtc.txt'));
             firstUtcDay = TestEop.firstUtcDay();
@@ -319,7 +319,7 @@ classdef TestEop < matlab.unittest.TestCase
             % is a property of the file. This one is outside the MODEL, so no
             % policy relaxes it - asserted for all three rather than for the
             % default alone, because a policy that quietly returned NaN or the
-            % 1972 edge value here would be the silent degradation D3 forbids.
+            % 1972 edge value here would be a forbidden silent degradation.
             eop = referenceSystem.readEop(testCase.fixture('eop20c04PreUtc.txt'));
             early = referenceSystem.daySecondToEpoch( ...
                 [TestEop.firstUtcDay() - 5, 0], "UTC");
@@ -380,7 +380,7 @@ classdef TestEop < matlab.unittest.TestCase
         end
 
         function interpolateEop_contract_refusesAMissingFrameValue(testCase)
-            % D129. finals2000A leaves dX, dY and the length of day blank in its
+            % finals2000A leaves dX, dY and the length of day blank in its
             % predictions, and a blank read as NaN used to reach the rotation
             % as an all-NaN matrix with no error. A frame quantity missing in
             % the stencil of an epoch inside the table is refused by name, for
@@ -425,7 +425,7 @@ classdef TestEop < matlab.unittest.TestCase
                 sort(["dxp"; "dyp"; "dUt1"; "sense"; "source"; "model"]));
             testCase.verifyEqual(sort(string(fieldnames(zonal))), ...
                 sort(["dUt1"; "dlod"; "domega"; "sense"; "source"; "model"]));
-            % Decision D55: no dlod on the sub-daily struct, because it would
+            % No dlod on the sub-daily struct, because it would
             % be the libration part only and would look like the whole.
             testCase.verifyFalse(isfield(subdaily, 'dlod'));
         end
@@ -499,7 +499,7 @@ classdef TestEop < matlab.unittest.TestCase
         end
 
         function readEop_reference_recordsWhatTheFileSaysAboutTheCipModel(testCase)
-            % Finding C-2. No IERS file examined states IAU2006/2000A; both
+            % No IERS file examined states IAU2006/2000A; both
             % 20 C04 products carry the identical line "IAU 2000", on the
             % CIO-based and on the equinox-based product of one solution, which
             % is why that line is recorded verbatim and is not read as a model
@@ -601,8 +601,8 @@ classdef TestEop < matlab.unittest.TestCase
         end
 
         function interpolateEop_precision_leapSecondBoundary(testCase)
-            % Seam contract S2 item 4, and the single most likely defect in
-            % this session. UT1 - UTC steps by one second at 2017-01-01.
+            % The single most likely defect in
+            % this layer. UT1 - UTC steps by one second at 2017-01-01.
             % Interpolating it directly smears a fraction of that second into
             % UT1; interpolating UT1 - TAI does not. The tolerance bounds the
             % curvature of UT1 - TAI over one day, which is the algorithmic
@@ -633,7 +633,7 @@ classdef TestEop < matlab.unittest.TestCase
         end
 
         function interpolateEop_precision_ut1MinusUtcHoldsItsDayThroughTheLeapSecond(testCase)
-            % THE STEP IN UT1 - UTC BELONGS AT 0h, AND UNTIL REV. 1.235 IT CAME A
+            % THE STEP IN UT1 - UTC BELONGS AT 0h, AND IT ONCE CAME A
             % SECOND EARLY. The leap-second count was read at day + sec/86400,
             % which lands 23:59:60.x on the next day, and so do the last 0.3 us
             % before it, where an MJD double rounds up. There dut1 came back a
@@ -724,7 +724,7 @@ classdef TestEop < matlab.unittest.TestCase
         end
 
         function interpolateEop_precision_sigmaIsPropagatedThroughTheWeights(testCase)
-            % S-002, 7.2.3: the row sigmas were interpolated like values, which is the limit
+            % 7.2.3: the row sigmas were interpolated like values, which is the limit
             % of fully correlated errors. They are now propagated, sqrt(sum(w_i^2 s_i^2)).
             % ORACLE 1: the weights are the function's own value path, read as impulse
             % responses (xp = e_i, rows within 15 days; the spline's weight 15 rows out is
@@ -794,7 +794,7 @@ classdef TestEop < matlab.unittest.TestCase
         end
 
         function interpolateEop_precision_restoredZonalTidesAreReproducedExactly(testCase)
-            % D126's claim, asserted where it can be exact: a series whose UT1
+            % The restore claim, asserted where it can be exact: a series whose UT1
             % and length of day ARE the RG_ZONT2 zonal tide, and nothing else,
             % must come back as the tide at every epoch between the rows,
             % because "restore" removes the whole signal before any stencil
@@ -842,7 +842,7 @@ classdef TestEop < matlab.unittest.TestCase
         end
 
         function readEop_precision_dPsiDEpsilonConversionRoundTrips(testCase)
-            % Risk R13c and seam contract S2 item 3. The equinox-based product
+            % The equinox-based product
             % and the CIO-based product describe the same pole, so converting
             % the first must reproduce the second.
             %
@@ -935,7 +935,7 @@ classdef TestEop < matlab.unittest.TestCase
         function interpolateEop_vectorization_arcEqualsLoop(testCase)
             % AbsTol 0 is sound because interpolation is elementwise in the query epoch: each
             % result is one multiply and one add on its own bracketing pair, with no reduction
-            % across queries (obligation O13).
+            % across queries.
             eop = referenceSystem.readEop(testCase.fixture('eop20c04.txt'));
             mjd = 57700 + (0:9)'/10;
             utc = referenceSystem.daySecondToEpoch( ...
@@ -957,7 +957,7 @@ classdef TestEop < matlab.unittest.TestCase
 
         function subdailyEopCorrection_vectorization_arcEqualsLoop(testCase)
             % AbsTol 0 is sound because the tidal series is summed per epoch in C, in the same
-            % order whatever the arc length, with no reduction across epochs (obligation O13).
+            % order whatever the arc length, with no reduction across epochs.
             testCase.assumeTrue(referenceSystem.mexInfo().built, ...
                 'The MEX gateway is not built.');
             second = (0:3600:82800)';
@@ -1021,7 +1021,7 @@ classdef TestEop < matlab.unittest.TestCase
         end
 
         function interpolateEop_diagnostics_predictedValuesWarnOnce(testCase)
-            % R-032, 7.2.0. An epoch past the last observed row warns
+            % 7.2.0. An epoch past the last observed row warns
             % predictedEop once per call and is counted in meta.nPredicted;
             % one on the observed side does neither. A hand-built struct
             % without lastObservedMjd is taken as observed throughout.
@@ -1049,7 +1049,7 @@ classdef TestEop < matlab.unittest.TestCase
         end
 
         function interpolateEop_diagnostics_acceptsAdditiveCorrection(testCase)
-            % Seam contract S2 item 1, acceptance direction. An additive
+            % Acceptance direction. An additive
             % correction is applied without ceremony and moves the values.
             testCase.assumeTrue(referenceSystem.mexInfo().built, ...
                 'The MEX gateway is not built.');
@@ -1073,8 +1073,8 @@ classdef TestEop < matlab.unittest.TestCase
         end
 
         function interpolateEop_diagnostics_refusesRegularizationByDefault(testCase)
-            % Seam contract S2 item 1, rejection direction, and the reason
-            % decision D30 exists. Getting this backwards costs up to 168 ms of
+            % Rejection direction, and the reason the correction-sense
+            % contract exists. Getting this backwards costs up to 168 ms of
             % UT1 and has no symptom.
             testCase.assumeTrue(referenceSystem.mexInfo().built, ...
                 'The MEX gateway is not built.');
@@ -1110,8 +1110,8 @@ classdef TestEop < matlab.unittest.TestCase
         end
 
         function readEop_diagnostics_metaSurvivesInterpolation(testCase)
-            % Seam contract S2 item 2. If meta is dropped anywhere in this
-            % pipeline, S3 cannot work, so the survival of every field is
+            % If meta is dropped anywhere in this
+            % pipeline, the rotation cannot work, so the survival of every field is
             % asserted rather than spot-checked.
             eop = referenceSystem.readEop(testCase.fixture('eop20c04.txt'));
             utc = referenceSystem.daySecondToEpoch([57700 0], "UTC");
@@ -1136,7 +1136,7 @@ classdef TestEop < matlab.unittest.TestCase
             % mismatch.
             %
             % The identifier is asserted rather than accepting any MException.
-            % Written as ?MException this test PASSED in the S2 run while
+            % Written as ?MException this test PASSED in an early run while
             % readEop was broken in a completely unrelated way: it threw, the
             % assertion was satisfied, and the green result meant nothing. A
             % test that cannot tell why it passed is not a test.
@@ -1250,7 +1250,7 @@ classdef TestEop < matlab.unittest.TestCase
     methods (Test, TestTags = {'contract'})
 
         function subdailyEopCorrection_contract_refusesANonUtcEpoch(testCase)
-            % Decision D57: the sub-daily models are driven with UTC and the
+            % The sub-daily models are driven with UTC and the
             % zonal model with TT, each refusing the other, because each
             % routine's own header says so. Supplying TT here would be wrong by
             % TT - UTC, about 69 s, which at a 12-hour tidal period is 0.6
@@ -1262,7 +1262,7 @@ classdef TestEop < matlab.unittest.TestCase
         end
 
         function downloadData_contract_eopSeriesAreFetchedOnceAndRefreshedWhenOld(testCase)
-            % D135: the EOP series go to <pool>/EOP through the injected
+            % The EOP series go to <pool>/EOP through the injected
             % Downloader, under the catalogue's names; a second call keeps a
             % copy younger than MaxAge (the Downloader would raise), and
             % MaxAge = 0 fetches again, because the IERS rewrites the series
@@ -1314,7 +1314,7 @@ classdef TestEop < matlab.unittest.TestCase
             % THE DIAGNOSTIC IS BUILT FROM A GUARDED LIST. join of an empty
             % string array returns <missing>, and verifyEmpty evaluates its
             % message eagerly - so the passing case ERRORED on its own
-            % diagnostic in the first S6 run.
+            % diagnostic in an early run.
             if isempty(unreadable)
                 offence = "none";
             else
@@ -1390,7 +1390,7 @@ classdef TestEop < matlab.unittest.TestCase
             % passes through a quantity of order 37 s whose eps is 7.1e-15.
             % The bound is a few ulp OF THE INTERMEDIATE, which is what
             % dominates - the first attempt bounded the ulp of the answer and
-            % was measuring a quantity the computation never held (O8).
+            % was measuring a quantity the computation never held.
             testCase.verifyEqual(atEpoch.dut1, -2.76550424999999989e-01, ...
                 'AbsTol', 1e-14, 'The interpolated UT1-UTC differs from the independent one.');
             testCase.verifyEqual(atEpoch.dX, 8.44787839333366386e-10, ...
