@@ -1,4 +1,4 @@
-# referenceSystem v7.3
+# referenceSystem v8.0
 
 Time systems, Earth orientation and coordinate transformations for satellite
 geodesy, in MATLAB with a C/MEX floor. Built on the **IERS Conventions (2010)**
@@ -269,5 +269,5 @@ the single test case in its own header.
 
 ---
 
-*referenceSystem v7.3*
+*referenceSystem v8.0*
 *Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)*

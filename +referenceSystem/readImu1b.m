@@ -118,9 +118,9 @@ function [imu, info] = readImu1b(fileName)
 %          READEOP.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
-% Created: 2026-07-27 21:20 (CEST, UTC+02:00) - session S9, prompt P27
+% Created: 2026-07-27 21:20 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
     arguments

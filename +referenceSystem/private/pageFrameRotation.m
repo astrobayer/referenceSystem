@@ -49,7 +49,7 @@ function rotation = pageFrameRotation(axis, angle)
 % See also ROTATIONX, ROTATIONY, ROTATIONZ.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-12-04 14:00 (CET, UTC+01:00)
 % -------------------------------------------------------------------------

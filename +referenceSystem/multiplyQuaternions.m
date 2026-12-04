@@ -117,9 +117,9 @@ function [q, convention] = multiplyQuaternions(first, second, options)
 % See also INVERTQUATERNION, NORMALIZEQUATERNION, ATTITUDECONVENTION.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
-% Created: 2026-07-26 03:25 (CEST, UTC+02:00) - session S4, prompt P25
+% Created: 2026-07-26 03:25 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
 % Not marked %#codegen: the convention handling below grows a cell array of

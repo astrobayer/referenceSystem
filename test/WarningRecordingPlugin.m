@@ -54,9 +54,9 @@ classdef WarningRecordingPlugin < matlab.unittest.plugins.TestRunnerPlugin
 %   trains the reader to skip it, which is the failure O17 exists to prevent.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
-% Created: 2026-07-26 18:10 (CEST, UTC+02:00) - session S4, warning visibility
+% Created: 2026-07-26 18:10 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
     properties (SetAccess = private)

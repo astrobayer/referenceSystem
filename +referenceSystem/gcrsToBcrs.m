@@ -166,7 +166,7 @@ function [rGeocentricBcrs, vGeocentricBcrs, info] = gcrsToBcrs(rGcrs, vGcrs, epo
 % See also BCRSTOGCRS, BARYCENTRICBODYSTATE, GEOCENTRICBODYSTATE, IERSCONSTANTS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-28 15:35 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------

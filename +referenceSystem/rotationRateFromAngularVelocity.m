@@ -124,9 +124,9 @@ function [Rdot, qdot, convention] = rotationRateFromAngularVelocity(R, omega, op
 % See also ANGULARVELOCITYFROMROTATIONRATE, INTEGRATEATTITUDE, ROTATIONNAVIGATIONTOBODY.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
-% Created: 2026-07-26 22:15 (CEST, UTC+02:00) - session S5, prompt P26
+% Created: 2026-07-26 22:15 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
     arguments

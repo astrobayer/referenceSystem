@@ -11,9 +11,9 @@ classdef TestOrbit < matlab.unittest.TestCase
 %   explicitly; it must never import the package (handover section C.5 rule 4).
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.3
+% referenceSystem v8.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
-% Created: 2026-07-26 23:05 (CEST, UTC+02:00) - session S5, prompt P14
+% Created: 2026-07-26 23:05 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
     properties (Constant)
