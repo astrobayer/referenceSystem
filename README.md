@@ -20,7 +20,9 @@ installer and no `.mltbx`.
 
 That is the whole procedure. `setupReferenceSystem` installs the **toolbox**
 (the organisation's convention, [`docs/DATA_POOL.md`](docs/DATA_POOL.md)
-section 5): it sets **and saves** the path, compiles the MEX gateway, builds the
+section 5): it sets **and saves** the path (`savepath` writes the whole current
+MATLAB path to the `pathdef.m` in use, not only this entry; pass `Save=false` in
+scripts, CI and shared installations), compiles the MEX gateway, builds the
 function reference and the help search database — **each step only when it is
 out of date or absent** — and **checks the data pool**: for every file of
 `referenceSystem.dataCatalogue` (both Earth orientation series, the NAIF kernels)
@@ -81,9 +83,9 @@ there.
 
 A build failure never stops setup: the path is the one thing it must get right,
 and a toolbox on the path with no gateway still gives a working namespace,
-readable help and an error that names the missing piece. The three build steps
-are also callable directly — `referenceSystem.buildMex`,
-`referenceSystem.buildDocumentation`, `referenceSystem.runTestSuite`.
+readable help and an error that names the missing piece. The two build steps,
+`referenceSystem.buildMex` and `referenceSystem.buildDocumentation`, and the test
+suite, `referenceSystem.runTestSuite`, are also callable directly.
 
 One further instrument ships beside the suite and is **not** part of the toolbox
 API: `test/profileRotationCall.m`. It profiles a single-epoch
@@ -119,7 +121,7 @@ for every function in the package.
 For a release archive, `git archive` gives the right contents for free:
 
 ```bash
-$ git archive --format=zip --prefix=referenceSystem/ -o referenceSystem_v7.0.0.zip HEAD
+$ git archive --format=zip --prefix=referenceSystem/ -o referenceSystem_v<version>.zip HEAD
 ```
 
 See `doc/referenceSystem_installation.html` for requirements, the Help browser
@@ -141,7 +143,8 @@ The committed C04 series begins in 1962, before UTC had leap seconds, so each
 interpolation warns `preUtcRowsIgnored` once; the rows before 1972 are not used.
 
 `R` is `3x3xN` pages. The inverse is the transpose: use `invertRotation`, or
-`applyRotation(..., 'Inverse', true)`. There is no direction option anywhere.
+`applyRotation(..., 'Inverse', true)`. Apart from that one option, no function
+takes a direction option: the direction is part of the name.
 
 ## Layers
 

@@ -558,7 +558,12 @@ what "inverse" means. → **One numerical core; two thin unit/convention adapter
    exactly one name for the product (D5).
    All public functions live in the single-level `+referenceSystem` namespace (§C.5).
 10. **No printing from library code.** Diagnostics go to an optional output argument or a
-    `'Verbose'` flag defaulting to `false`.
+    `'Verbose'` flag defaulting to `false`. **Four exceptions are named and nothing else may
+    print (8.0.0):** `setupReferenceSystem` (installer summary, `Verbose` default true),
+    `downloadData` (plan and progress, `Verbose` default true, because a silent download of
+    hundreds of megabytes looks hung), `runTestSuite` (framework output, `Verbose` default
+    false; the instruments it calls are captured, not printed) and `referenceSystemCiGate`
+    (always: it writes a CI log). Each says so in its help, citing this principle.
 11. **Every deviation from the best available method is named, quantified and defended in the
     help text** under a `% ACCURACY` heading. If it cannot be quantified, it is not acceptable.
 12. **No aliases.** One name per concept. Deprecated v1 names are *not* retained as wrappers.
@@ -687,6 +692,17 @@ Rationale: the split `(day, sec)` form preserves sub-µs resolution over multi-d
 The `scale` field removes the class of bugs where a TT epoch is handed to a UTC-expecting routine.
 The struct is a plain struct (not a class) so it is `parfor`-transparent, `codegen`-friendly and
 cheap to slice.
+
+**Two recorded exemptions, and only these two (8.0.0).** Time crosses the public interface as
+something other than an `epoch` struct in exactly two places, each for a stated reason and each
+saying so in its METHOD:
+(1) `convertItrf`, `convertCoordinates` (`DecimalYear`) and `itrfParameters` (`.epoch`) take the
+ITRF parameter epoch as a **decimal year**, because the IERS publishes the transformation
+parameters and their rates per decimal year and the quantity is scale-agnostic at the precision
+of those rates (a year to 1e-8 is 0.3 s, against parameter rates of mm/year);
+(2) `evaluateInterpolant` takes a **decimal UTC MJD**, because it mirrors the C API function
+that a hot loop calls per epoch, and its resolution (about 1e-11 d, 1 us) is below the
+interpolant's own fitting error. Any third case needs its own entry here.
 
 **Every** L0–L2 function must call `normalizeEpoch` on entry and error if the scale is not what
 it needs. The identifier is `referenceSystem:<functionName>:wrongScale` — **corrected rev. 1.36**,
@@ -1524,6 +1540,11 @@ function [rGcrs, vGcrs] = applyRotation(R, Rdot, rItrs, vItrs)
 %   rItrs   3xN       double   m      Position in the ITRS.
 %   vItrs   3xN       double   m/s    Velocity in the ITRS.
 %
+% OPTIONAL NAME-VALUE ARGUMENTS
+%   Name     Size   Type     Default  Description
+%   ----     ----   ----     -------  -----------
+%   Inverse  1x1    logical  false    Apply the transpose instead.
+%
 % OUTPUT ARGUMENTS
 %   Name    Size      Type     Units  Description
 %   ----    ----      ----     -----  -----------
@@ -1541,6 +1562,9 @@ function [rGcrs, vGcrs] = applyRotation(R, Rdot, rItrs, vItrs)
 % ERRORS
 %   referenceSystem:applyRotation:sizeMismatch
 %
+% WARNINGS
+%   referenceSystem:applyRotation:<reason>   (when the function warns)
+%
 % REFERENCES
 %   IERS Conventions (2010), IERS Technical Note 36, Ch. 5.
 %
@@ -1554,13 +1578,24 @@ function [rGcrs, vGcrs] = applyRotation(R, Rdot, rItrs, vItrs)
 % See also ROTATIONITRSTOGCRS, CIPCOORDINATES.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v2.3
+% referenceSystem v<major.minor>
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: <YYYY-MM-DD HH:MM> (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 ```
 
 The `ACCURACY` block is **not optional**. Every approximation is named and quantified there.
+
+**Two sections are optional, and their place is fixed (8.0.0).** `OPTIONAL NAME-VALUE
+ARGUMENTS` follows `INPUT ARGUMENTS` whenever the function takes options, and `WARNINGS`
+follows `ERRORS` whenever it raises a warning; a raised warning identifier must be listed
+there, as a raised error identifier must be listed under `ERRORS`. Every other section is
+mandatory. `auditPackage.py` carries the two lists (`SECTIONS`, `OPTIONAL_SECTIONS`) and
+checks the order; `buildDocumentation` renders exactly these headings. An identifier raised
+by a callee on this function's behalf is listed too, and says so. The footer may carry a
+third line, `Revised: <date>`, under `Created:` where a file was substantially rewritten.
+This template is the only one: `DOCUMENTATION_GUIDE.md` points here rather than holding a
+copy.
 
 **The footer is two lines, and neither is retyped per file (D103).** The first is the value of
 `toolboxVersion().versionTag`, the second the value of `toolboxVersion().helpTag`; the

@@ -50,64 +50,23 @@ written beside it.
 not bureaucracy — it is what lets a generator consume the help text and emit the
 reference page, which is what makes that page derivable rather than maintained.
 
-```matlab
-function [out1, out2] = name(in1, in2, options)
-%NAME  One-sentence purpose line, ending in a period.
-%
-%   SYNTAX
-%     OUT1 = NAME(IN1, IN2)
-%     [OUT1, OUT2] = NAME(..., Name, Value)
-%
-%   DESCRIPTION
-%     Motivated: why this exists and why it works this way, with the
-%     measured numbers backing any claim it makes. NOT a restatement of
-%     the syntax.
-%
-%   INPUTS
-%     in1   (1,:) double   Units. Description.
-%     in2   (1,1) struct   Description (see NAME2).
-%
-%   OUTPUTS
-%     out1  (M,N) double   Units. Description.
-%     out2  (1,1) struct   Fields: Alpha (1,1) double, ...; every field
-%                          named, typed, dimensioned, described.
-%
-%   OPTIONS
-%     Option1   (1,1) double   [default]   Description.
-%
-%   ACCURACY
-%     What this function's numerical claim is, what it was measured
-%     against, and the tolerance achieved. Name the oracle by its
-%     register id. Where a measurement could only be taken in the target
-%     language, say so and give the procedure for re-deriving it.
-%
-%   ERRORS
-%     Grouped by CAUSE, not listed flat:
-%     Input geometry:
-%       name:SizeMismatch      - when ...
-%       name:NonMonotonic      - when ...
-%     Domain:
-%       name:OutOfDomain       - when ...
-%
-%   EXAMPLE
-%     ...runnable lines, which the doc build extracts and lints...
-%
-%   LIMITATIONS
-%     Model assumptions, known quirks, what this function cannot do.
-%
-%   See also NAME2, NAME3.
-%
-%   ---------------------------------------------------------------------
-%   <toolbox> v<major.minor> | <dd-Mmm-yyyy HH:MM local> | <model name>
-%   Reviewed by a human before release. Updates append below this line.
-```
+**This project's template is handover section C.3, and only there.** It is
+not repeated here, because a second copy is a second authority (Part 4). In
+short, after the H1 line and the description: `INPUT ARGUMENTS`, the optional
+`OPTIONAL NAME-VALUE ARGUMENTS`, `OUTPUT ARGUMENTS`, `METHOD`, `ACCURACY`,
+`ERRORS`, the optional `WARNINGS`, `REFERENCES`, `EXAMPLE`, `KEYWORDS`,
+`See also`, and the two-line provenance footer. `auditPackage.py` (`SECTIONS`
+and `OPTIONAL_SECTIONS`) and `buildDocumentation` read exactly these headings.
+A project adopting this guide writes its own template once, in one place, and
+points at it the same way.
 
 **`ACCURACY` is not optional, and "not applicable" is a real answer.** A function
 that computes nothing numerical says so and why. What is forbidden is silence,
 because silence is indistinguishable from an approximation nobody measured.
 
-**Group error identifiers by cause.** A flat list is a lookup table; a grouped one
-tells the reader which of their assumptions is wrong.
+**Say who raises each identifier.** An identifier raised by a callee on this
+function's behalf is listed too, under "Raised on this function's behalf", so
+the list is the complete contract a caller can catch against.
 
 **The `ERRORS` block is a contract, enforced statically.** The documented
 identifier must equal the raised one, checked by the audit and not only by tests.
@@ -292,9 +251,10 @@ go stale in a way definitions do not.
 defects in these projects were not wrong statements but *complete-looking* ones —
 a check whose silence was read as evidence about something it never inspected.
 
-**No printing from library code.** Diagnostics go through one logging function
-with one verbosity control, so a caller can turn them off without editing the
-library — and so the report has one place to look.
+**No printing from library code.** A diagnostic is a warning with an identifier
+or a field of a returned struct, so a caller can turn it off or read it without
+editing the library. The few functions allowed to print are named in one list
+(here: handover section B.1, principle 10) and each says so in its help.
 
 ---
 
