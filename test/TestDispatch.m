@@ -1368,7 +1368,7 @@ classdef TestDispatch < matlab.unittest.TestCase
             % gateway would refuse, before the gateway is asked.
             state = referenceSystem.mexInfo();
             testCase.assumeTrue(state.built, 'Needs the MEX gateway.');
-            restore = onCleanup(@() referenceSystem.mexThreads(0)); %#ok<NASGU>
+            restore = onCleanup(@() referenceSystem.mexThreads(0));
 
             referenceSystem.mexThreads(0);
             defaultCount = referenceSystem.mexThreads();
@@ -1920,7 +1920,7 @@ classdef TestDispatch < matlab.unittest.TestCase
             state = referenceSystem.mexInfo();
             testCase.assumeTrue(state.built && state.openMp, ...
                 'Needs the MEX gateway built with OpenMP.');
-            restore = onCleanup(@() referenceSystem.mexThreads(0)); %#ok<NASGU>
+            restore = onCleanup(@() referenceSystem.mexThreads(0));
             referenceSystem.mexThreads(0);
             defaultCount = referenceSystem.mexThreads();
 
