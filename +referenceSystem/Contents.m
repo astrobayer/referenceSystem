@@ -131,7 +131,7 @@
 %   convertCoordinates   - Single point of access across the L3 and L4 transformations.
 %   mexInfo              - State of the MEX gateway and the leap-second authority.
 %   mexThreads           - Read or set the OpenMP thread count of the MEX gateway.
-%   mexSourceDigest      - Content digest of every C source the gateway uses.
+%   mexSourceDigest      - Content checksum of every C source the gateway uses.
 %   buildMex             - Compile the package-private MEX gateway.
 %   buildDocumentation   - Generate the function reference and the search database.
 %   runTestSuite         - Run the test suite and write one plain-text report.

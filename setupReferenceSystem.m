@@ -1,19 +1,20 @@
 function status = setupReferenceSystem(options)
-%SETUPREFERENCESYSTEM Put the referenceSystem toolbox on the MATLAB path.
+%SETUPREFERENCESYSTEM Install referenceSystem: set the path, build, check the data.
 %
 %   status = setupReferenceSystem() adds the folder containing this file to the
-%   MATLAB path, SAVES that path, removes any misconfigured or stale entry
-%   belonging to this toolbox, verifies that the package is reachable, CHECKS
-%   THE DATA POOL - for every file of referenceSystem.dataCatalogue it prints
-%   [ok] or [missing], and for a missing one where to get it and the folder it
-%   goes in - prints a summary, and returns what it did.
+%   MATLAB path, SAVES the whole MATLAB path (see Save), removes any
+%   misconfigured or stale entry belonging to this toolbox, verifies that the
+%   package is reachable, CHECKS THE DATA POOL - for every file of
+%   referenceSystem.dataCatalogue it prints [ok] or [missing], and for a
+%   missing one where to get it and the folder it goes in - prints a summary,
+%   and returns what it did.
 %
 %   It is also the INSTALLER: it compiles the MEX gateway and builds the
 %   documentation whenever either is missing or out of date, so a fresh zip or
 %   git clone takes one command and not three. Every step is idempotent, so
 %   calling setup from startup.m costs milliseconds once all is in place.
 %
-%   SETUP DOWNLOADS NOTHING (referenceSystem 4.0, D135; docs/DATA_POOL.md
+%   SETUP DOWNLOADS NOTHING (since referenceSystem 4.0; docs/DATA_POOL.md
 %   section 5). The data are the user's to fetch: the summary names
 %   referenceSystem.downloadData as the one command that fetches what is
 %   missing, with its size. Missing data never make setup fail, and without a
@@ -26,8 +27,8 @@ function status = setupReferenceSystem(options)
 %   status = setupReferenceSystem(Build="always") rebuilds everything.
 %   status = setupReferenceSystem(Build="never") only reports, building nothing.
 %
-%   The quiet, session-only call - what a test or a read-only installation
-%   wants - is therefore:
+%   The quiet, session-only call - what a script, a test, a CI job or a
+%   shared installation wants - is therefore:
 %
 %       status = setupReferenceSystem(Save=false, Verbose=false);
 %
@@ -38,7 +39,7 @@ function status = setupReferenceSystem(options)
 %   This file lives in the distribution folder and not in the package, because
 %   the package cannot be addressed before the path is set. It is therefore the
 %   one global, unqualified name the toolbox installs, and it carries the
-%   product name for exactly that reason (section C.10).
+%   product name for exactly that reason.
 %
 % INPUT ARGUMENTS
 %   (none) Everything is a name-value option.
@@ -46,14 +47,21 @@ function status = setupReferenceSystem(options)
 % OPTIONAL NAME-VALUE ARGUMENTS
 %   Name         Size   Type      Default   Description
 %   ----         ----   ----      -------   -----------
-%   Save         1x1    logical   true      Call savepath so the entry
-%                                           survives a restart.
+%   Save         1x1    logical   true      Call savepath, which writes the
+%                                           ENTIRE current MATLAB path - not
+%                                           only this entry: also anything
+%                                           else added this session, and the
+%                                           entries this call removed - to
+%                                           the pathdef.m in use, so it
+%                                           survives a restart. Use
+%                                           Save=false in scripts, CI and
+%                                           shared installations.
 %   Verbose      1x1    logical   true      Print a summary to the command
 %                                           window, with the data block of
 %                                           docs/DATA_POOL.md section 5.
 %                                           Setup DETECTS the NAIF MICE
 %                                           toolkit and reports it, but never
-%                                           installs it. See toolkitState.
+%                                           installs it. See status.toolkit.
 %   Build        1x1    string    "auto"    Whether to build the MEX gateway
 %                                           and the documentation: "auto"
 %                                           (build when the sources differ
@@ -62,9 +70,10 @@ function status = setupReferenceSystem(options)
 %   DataPool     1x1    string    ""        ROOT OF THE DATA POOL whose
 %                                           <DataPool>/EOP and
 %                                           <DataPool>/SPICE the data check
-%                                           reads. "" means the pool
-%                                           dataPool resolves (DATAPOOL,
-%                                           then the shared preference
+%                                           reads. "" means the data pool
+%                                           referenceSystem.dataPool
+%                                           resolves (DATAPOOL, then the
+%                                           shared preference
 %                                           astrobayer/dataPool); never the
 %                                           toolbox folder. A named folder is
 %                                           created when it does not exist,
@@ -74,11 +83,11 @@ function status = setupReferenceSystem(options)
 %                                           every astrobayer toolbox reads.
 %
 %   REMOVED OPTIONS. Fetch, KernelSet, KernelSpan, TestData, Downloader and
-%   TestDataSources were removed in 4.0 (D135): setup no longer downloads,
-%   and passing any of them raises optionRemoved, which names
+%   TestDataSources were removed in 4.0, when setup stopped downloading;
+%   passing any of them raises optionRemoved, which names
 %   referenceSystem.downloadData and its equivalent option. MovePool was
-%   removed in 5.0 (D136): the old folder <pool>/Ephemeris/spice is no longer
-%   read or reported, and optionRemoved says to move the kernels into
+%   removed in 5.0: the old folder <pool>/Ephemeris/spice is no longer read
+%   or reported, and optionRemoved says to move the kernels into
 %   <pool>/SPICE by hand. DataFolder, the older name of DataPool, was removed
 %   in 7.0: optionRemoved names DataPool, referenceSystem.dataPool(folder)
 %   and the DATAPOOL environment variable.
@@ -112,10 +121,11 @@ function status = setupReferenceSystem(options)
 %                                                 referenceSystem.dataPool:
 %                                                 .root, the ABSOLUTE pool root
 %                                                 (the DataPool option
-%                                                 resolved, or the pool
-%                                                 dataPool resolves),
-%                                                 .source, .SPICE and .EOP;
-%                                                 all "" without a pool.
+%                                                 resolved, or the data pool
+%                                                 referenceSystem.dataPool
+%                                                 resolves), .source, .SPICE
+%                                                 and .EOP; all "" without a
+%                                                 data pool.
 %   .eopSources           Nx1    string    -      EOP series in <pool>/EOP and
 %                                                 the tables committed to the
 %                                                 toolbox's data/, labelled.
@@ -124,16 +134,20 @@ function status = setupReferenceSystem(options)
 %                                                 of dataCatalogue: Product,
 %                                                 Series, File, Url, Bytes,
 %                                                 Folder, Path and State -
-%                                                 "ok", "missing" or "size
-%                                                 differs" (a size check, so
-%                                                 setup stays cheap; the
-%                                                 digest is downloadData's).
+%                                                 "present", "missing" or
+%                                                 "size differs" (a size
+%                                                 check, so setup stays cheap;
+%                                                 the SHA-256 check is
+%                                                 downloadData's). The summary
+%                                                 prints "present" as [ok].
 %                                                 Folder and Path start with
 %                                                 "<pool>" without a pool.
 %   .toolkit              1x1    string    -      Whether NAIF MICE is on the
 %                                                 path (never installed).
-%   .leapSecondTable      1x1    string    -      The leap-second source and
-%                                                 coverage actually in use.
+%   .leapSecondsSummary   1x1    string    -      One line naming the
+%                                                 leap-second source and
+%                                                 coverage in use, as
+%                                                 mexInfo().leapSecondsSummary.
 %   .ready                1x1    logical   -      Always true in a returned
 %                                                 struct: it states that this
 %                                                 folder is on the path and
@@ -146,53 +160,48 @@ function status = setupReferenceSystem(options)
 %                                                 and .data.State for those.
 %
 % METHOD
-%   SETUP WRITES NO FILE INTO THE DATA POOL (D133, D135, docs/DATA_POOL.md);
-%   it only creates a NAMED pool root that does not exist yet and stores it
-%   (see below). The pool root is resolved by
-%   referenceSystem.dataPool - DataPool here, else DATAPOOL, else the
-%   shared preference astrobayer/dataPool, else for one release the retired
-%   fallbacks - and the products sit under it as SPICE/ and EOP/, spelled by
-%   dataPool alone. For every default file of referenceSystem.dataCatalogue
-%   the summary prints [ok] or [missing], and for a missing file where it is
-%   published, its name and the folder it goes in; it ends with the
-%   downloadData call that fetches what is missing, and its size. Without a
-%   pool the toolbox is still installed, the same list is printed against
-%   <pool>, and its heading says how to set DATAPOOL; nothing is raised and
-%   nothing warns, because nothing was assumed. The two EOP tables
-%   committed to the repository's data/ folder are part of the toolbox, not
-%   downloads: they stay, nothing writes there, and the summary lists them
-%   beside the pool's.
+%   SETUP WRITES NO FILE INTO THE DATA POOL (docs/DATA_POOL.md); it only
+%   creates a NAMED pool root that does not exist yet and stores it (see
+%   below). The pool root is resolved by referenceSystem.dataPool - DataPool
+%   here, else DATAPOOL, else the shared preference astrobayer/dataPool, else
+%   no data pool - and the products sit under it as SPICE/ and EOP/, spelled
+%   by referenceSystem.dataPool alone. For every default file of
+%   referenceSystem.dataCatalogue the summary prints [ok] or [missing], and
+%   for a missing file where it is published, its name and the folder it goes
+%   in; it ends with the downloadData call that fetches what is missing, and
+%   its size. Without a data pool the toolbox is still installed, the same
+%   list is printed against <pool>, and its heading says how to set DATAPOOL;
+%   nothing is raised and nothing warns, because nothing was assumed. The two
+%   EOP tables committed to the repository's data/ folder are part of the
+%   toolbox, not downloads: they stay, nothing writes there, and the summary
+%   lists them beside the data pool's.
 %
-%   DataPool IS STORED (D134). A named pool is written to the shared
-%   preference astrobayer/dataPool, as every astrobayer setup does, so a later
-%   bare downloadData() - or another toolbox - finds the
-%   same pool. DATAPOOL still outranks it, by the convention's order.
+%   DataPool IS STORED. A named data pool is written to the shared preference
+%   astrobayer/dataPool, as every astrobayer setup does, so a later bare
+%   downloadData() - or another toolbox - finds the same data pool. DATAPOOL
+%   still outranks it, by the convention's order.
 %
 %   Three things are checked, in the order in which they break a session.
 %
-%   The MATLAB release comes first, and the floor is R2026a (D120). It is not
-%   the oldest release the sources might run on - it is the only one they have
-%   ever been RUN on. R2020b stood here from the first revision as an inference
-%   from two language features, string scalars in arguments blocks and
-%   pagemtimes, and no run on any release below the current one has ever
-%   existed. A support claim nobody has tested is worse than a narrower one
-%   that has been, because it is believed. The comparison stays numeric on the
-%   version string rather than verLessThan or isMATLABReleaseOlderThan, so it
-%   works on every release either of those two is missing from - including the
-%   ones now refused, which must still reach the error rather than fail to
-%   parse it.
+%   The MATLAB release comes first, and the floor is R2026a. It is not the
+%   oldest release the sources might run on - it is the only one they have
+%   ever been RUN on, and a support claim nobody has tested is worse than a
+%   narrower one that has been, because it is believed. The comparison stays
+%   numeric on the version string rather than verLessThan or
+%   isMATLABReleaseOlderThan, so it works on every release either of those
+%   two is missing from - including the ones now refused, which must still
+%   reach the error rather than fail to parse it.
 %
 %   Then the path is cleaned. Two states are wrong and both are removed with a
 %   warning: a +referenceSystem folder on the path, which makes every function
 %   visible qualified and unqualified at once and reintroduces every shadowing
-%   problem the namespace exists to prevent (section C.5 rule 1); and a second
-%   distribution folder of this toolbox, which would leave it undefined which
-%   copy answers a call.
+%   problem the namespace exists to prevent; and a second distribution folder
+%   of this toolbox, which would leave it undefined which copy answers a call.
 %
 %   Resolution is checked with which and never with exist: a package function is
 %   not visible to exist, because the package folder is deliberately not on the
-%   path (§C.5 rule 9). Path comparisons fold case on Windows and ignore a
-%   trailing separator, so one folder spelled two ways is not read as two
+%   path. Path comparisons fold case on Windows and ignore a trailing
+%   separator, so one folder spelled two ways is not read as two
 %   installations.
 %
 %   Only then is this folder added and the package asked to resolve. Setup fails
@@ -203,26 +212,25 @@ function status = setupReferenceSystem(options)
 %   Contents.m is the manifest of the package, so a .m file in the package that
 %   is not listed there is either undocumented or a leftover from an earlier
 %   version that was unpacked over this one. Both are reported. The layering test
-%   reads the same manifest for the same reason (D41); one authority, two readers.
+%   reads the same manifest for the same reason; one authority, two readers.
 %
-%   THE PRINTING RULE OF THE TOOLBOX (section C.1): the installer summary of
-%   this function, downloadData's plan and progress lines under Verbose,
-%   runTestSuite's opt-in framework output and the root-level CI gate
-%   referenceSystemCiGate may print; nothing else. Setup prints because it
-%   runs before there is a toolbox to return anything through (section
-%   C.10); the compiler log of the gateway build is captured by buildMex and
+%   PRINTING. The toolbox's printing rule (handover section B.1, principle
+%   10) allows the installer summary of this function, downloadData's plan
+%   and progress lines under Verbose, runTestSuite's opt-in framework output
+%   and the root-level CI gate referenceSystemCiGate to print; nothing else.
+%   Setup prints because it runs before there is a toolbox to return anything
+%   through; the compiler log of the gateway build is captured by buildMex and
 %   not printed.
 %
 %   THE DEFAULTS FOLLOW WHO CALLS THIS. The caller is almost always a person
 %   running the one documented command on a fresh clone, so the path is
-%   saved and the summary is printed. SINCE 4.0 NOTHING IS DOWNLOADED (the
-%   organisation's plan of 2026-11-29 and its D11 of 2026-11-30, here D135):
-%   Fetch, KernelSet, KernelSpan, TestData, Downloader and TestDataSources
-%   are refused with optionRemoved, whose message names the downloadData
-%   call that replaces them; MovePool, removed in 5.0 with the old folder
-%   it moved from (D136), is refused the same way. The test suite passes
-%   Save=false and Verbose=false, since a suite that saved the path would be
-%   changing the machine it is measuring.
+%   saved and the summary is printed. SINCE 4.0 NOTHING IS DOWNLOADED: Fetch,
+%   KernelSet, KernelSpan, TestData, Downloader and TestDataSources are
+%   refused with optionRemoved, whose message names the downloadData call
+%   that replaces them; MovePool, removed in 5.0 with the old folder it moved
+%   from, is refused the same way. The test suite passes Save=false and
+%   Verbose=false, since a suite that saved the path would be changing the
+%   machine it is measuring.
 %
 %   A FAILED SETUP TAKES BACK THE PATH ENTRY IT ADDED. Any error raised after
 %   this folder was added to the path removes it again (and, with Save,
@@ -238,7 +246,7 @@ function status = setupReferenceSystem(options)
 %       The +referenceSystem folder is not next to this file. The distribution
 %       folder has been split; unpack it again as one folder.
 %   referenceSystem:setupReferenceSystem:unsupportedRelease
-%       The MATLAB release is older than R2026a (D120).
+%       The MATLAB release is older than R2026a.
 %   referenceSystem:setupReferenceSystem:packageNotReachable
 %       The folder was added but referenceSystem.toolboxVersion still does not
 %       resolve, which means the package folder is unreadable or damaged. The
@@ -260,9 +268,17 @@ function status = setupReferenceSystem(options)
 % WARNINGS
 %   All suppressible by identifier.
 %   referenceSystem:setupReferenceSystem:packageFolderRemoved
+%       A +referenceSystem folder was on the path and has been removed; only
+%       the distribution folder belongs there.
 %   referenceSystem:setupReferenceSystem:otherInstallationRemoved
+%       Another distribution folder of referenceSystem was on the path and
+%       has been removed, so only this copy answers calls.
 %   referenceSystem:setupReferenceSystem:pathNotSaved
+%       Save was true but savepath failed (no write access to the pathdef.m
+%       in use); the path is set for this session only.
 %   referenceSystem:setupReferenceSystem:unlistedPackageFile
+%       A .m file in the package is not listed in Contents.m: undocumented,
+%       or left behind by an earlier version unpacked over this one.
 %   referenceSystem:setupReferenceSystem:mexBuildFailed
 %       The MEX build raised; the message carries buildMex's error.
 %   referenceSystem:setupReferenceSystem:mexNotBuilt
@@ -273,8 +289,8 @@ function status = setupReferenceSystem(options)
 %       "doc referenceSystem" cannot reach the help pages.
 %
 % REFERENCES
-%   Handover section B.8 (directory layout), C.5 (namespace rules),
-%   C.10 (installation and this entry point).
+%   Handover sections B.8 (directory layout), C.5 (namespace rules) and
+%   C.10 (installation and this entry point); docs/DATA_POOL.md.
 %
 % EXAMPLE
 %   status = setupReferenceSystem();                  % install, check, save
@@ -282,7 +298,7 @@ function status = setupReferenceSystem(options)
 %       DataPool="E:\DATAPOOL");
 %   status = setupReferenceSystem(Save=false, ...     % quiet, this session
 %       Verbose=false);
-%   status.data(status.data.State ~= "ok", ["Product", "File"])
+%   status.data(status.data.State ~= "present", ["Product", "File"])
 %   t = referenceSystem.iersConstants();
 %
 % KEYWORDS
@@ -334,7 +350,7 @@ function status = setupReferenceSystem(options)
     if releaseNumber < minimumRelease
         error('referenceSystem:setupReferenceSystem:unsupportedRelease', ...
             ['referenceSystem requires MATLAB R2026a or later; this is %s. ', ...
-            'R2026a is the only release the toolbox has been run on (D120).'], ...
+            'R2026a is the only release the toolbox has been run on.'], ...
             version('-release'));
     end
 
@@ -416,7 +432,7 @@ function report = installAndReport(toolboxRoot, packageFolder, pathAdded, ...
     % RESOLVED HERE, BEFORE ANY REPORT READS IT. The data check and the state
     % readers below take the folder as an argument, so this line is the single
     % place the location is decided and nothing downstream can pick another.
-    dataPool = resolveDataPool(options.DataPool);
+    poolLocation = resolveDataPool(options.DataPool);
 
     % SETUP IS THE INSTALLER. The toolbox ships as a zip or a git clone, so
     % nothing stands between the repository and the user: whatever has to
@@ -460,7 +476,7 @@ function report = installAndReport(toolboxRoot, packageFolder, pathAdded, ...
 
     % D135: THE DATA ARE CHECKED, NEVER FETCHED. After the path is set,
     % because the catalogue is a package function.
-    data = dataState(dataPool);
+    data = dataState(poolLocation);
 
     report = struct( ...
         'toolboxRoot', toolboxRoot, ...
@@ -470,13 +486,13 @@ function report = installAndReport(toolboxRoot, packageFolder, pathAdded, ...
         'pathSaved', pathSaved, ...
         'removedFromPath', removedFromPath, ...
         'unlistedFiles', unlistedFile, ...
-        'dataPool', dataPool, ...
-        'eopSources', eopSource(dataPool.EOP, fullfile(toolboxRoot, 'data')), ...
-        'kernels', kernelState(dataPool.SPICE), ...
+        'dataPool', poolLocation, ...
+        'eopSources', eopSource(poolLocation.EOP, fullfile(toolboxRoot, 'data')), ...
+        'kernels', kernelState(poolLocation.SPICE), ...
         'toolkit', toolkitState(), ...
         'data', data, ...
         'mex', mexState, ...
-        'leapSecondTable', mexState.leapSecondsSummary, ...
+        'leapSecondsSummary', mexState.leapSecondsSummary, ...
         'documentation', documentation, ...
         'build', build, ...
         'ready', true);
@@ -745,7 +761,7 @@ function state = documentationState(toolboxRoot)
     state.searchable = ~isempty(found) && any([found.isdir]);
 end
 
-function dataPool = resolveDataPool(dataPoolOption)
+function poolLocation = resolveDataPool(dataPoolOption)
 %RESOLVEDATAPOOL Decide which data pool this call reads, before any report.
 %
 %   AN OMISSION AND A CHOICE ARE DISTINGUISHABLE, WHICH IS THE D113 IDIOM.
@@ -775,12 +791,12 @@ function dataPool = resolveDataPool(dataPoolOption)
 
     if strlength(requested) == 0
         try
-            [~, dataPool] = referenceSystem.dataPool();
+            [~, poolLocation] = referenceSystem.dataPool();
         catch failure
             if failure.identifier ~= "referenceSystem:dataPool:noDataPool"
                 rethrow(failure);
             end
-            dataPool = struct('root', "", 'source', "", 'SPICE', "", 'EOP', "");
+            poolLocation = struct('root', "", 'source', "", 'SPICE', "", 'EOP', "");
         end
         return
     end
@@ -801,20 +817,21 @@ function dataPool = resolveDataPool(dataPoolOption)
         end
     end
 
-    % ABSOLUTE, AND THE PRODUCT FOLDERS FROM THEIR ONE AUTHORITY. dataPool
+    % ABSOLUTE, AND THE PRODUCT FOLDERS FROM THEIR ONE AUTHORITY. The function
     % makes the path absolute through what() and spells SPICE/ and EOP/; the
     % DataPool argument uses the folder for this call. The absolute path is
     % then stored as the shared preference (D134).
-    [poolRoot, dataPool] = referenceSystem.dataPool(DataPool = poolRoot);
+    [poolRoot, poolLocation] = referenceSystem.dataPool(DataPool = poolRoot);
     referenceSystem.dataPool(poolRoot);
 end
 
 function refuseRemovedOptions(options)
-%REFUSEREMOVEDOPTIONS Name the replacement of an option removed in 4.0 or 5.0.
-%   D135: setup downloads nothing. Each removed download option is answered
-%   with the downloadData call that does what it did, so a script written
-%   for 3.x fails with its fix in the message rather than with "invalid
-%   name". D136: MovePool went in 5.0 with the old folder it moved from.
+%REFUSEREMOVEDOPTIONS Name the replacement of an option removed in 4.0, 5.0 or 7.0.
+%   Setup downloads nothing since 4.0 (D135). Each removed download option is
+%   answered with the downloadData call that does what it did, so a script
+%   written for 3.x fails with its fix in the message rather than with
+%   "invalid name". MovePool went in 5.0 with the old folder it moved from
+%   (D136); DataFolder in 7.0, as the older name of DataPool.
 
     removed = ["Fetch", "KernelSet", "KernelSpan", "TestData", "Downloader", ...
         "TestDataSources", "MovePool", "DataFolder"];
@@ -834,8 +851,8 @@ function refuseRemovedOptions(options)
             "referenceSystem.dataPool() reports the pool in use"];
     release = ["4.0", "4.0", "4.0", "4.0", "4.0", "4.0", "5.0", "7.0"];
     reason = [repmat( ...
-        "setup no longer downloads (docs/DATA_POOL.md section 5, D135)", 1, 6), ...
-        "the old folder <pool>/Ephemeris/spice is no longer read (D136)", ...
+        "setup no longer downloads (docs/DATA_POOL.md section 5)", 1, 6), ...
+        "the old folder <pool>/Ephemeris/spice is no longer read", ...
         "it was the older name of DataPool, and one option has one name"];
     given = arrayfun(@(name) ~isempty(options.(name)), removed);
     if any(given)
@@ -846,7 +863,7 @@ function refuseRemovedOptions(options)
     end
 end
 
-function data = dataState(dataPool)
+function data = dataState(poolLocation)
 %DATASTATE Each default catalogue file: where it belongs and whether it is there.
 %   Presence and SIZE only. Hashing the 646 MB small-body kernel on every
 %   setup would make a startup.m call cost seconds; the digest check belongs
@@ -862,15 +879,15 @@ function data = dataState(dataPool)
     state = repmat("missing", count, 1);
     for k = 1:count
         product = catalogue.Product(k);
-        if strlength(dataPool.root) == 0
+        if strlength(poolLocation.root) == 0
             folder(k) = "<pool>" + filesep + product;
             target(k) = folder(k) + filesep + catalogue.File(k);
             continue
         end
-        folder(k) = dataPool.(product);
+        folder(k) = poolLocation.(product);
         target(k) = string(fullfile(folder(k), catalogue.File(k)));
         if isfile(target(k))
-            state(k) = "ok";
+            state(k) = "present";
             if product == "SPICE" && dir(target(k)).bytes ~= catalogue.Bytes(k)
                 state(k) = "size differs";
             end
@@ -902,7 +919,7 @@ function printData(status)
         if strlength(data.Series(k)) > 0
             label = data.Series(k) + "   " + data.File(k);
         end
-        if data.State(k) == "ok"
+        if data.State(k) == "present"
             fprintf('  [ok]      %-6s %s\n', data.Product(k), label);
             continue
         end
@@ -910,7 +927,7 @@ function printData(status)
         fprintf('            from  %s\n', data.Url(k));
         fprintf('            to    %s%s\n', data.Folder(k), filesep);
     end
-    missing = data.State ~= "ok";
+    missing = data.State ~= "present";
     if any(missing)
         products = unique(data.Product(missing), 'stable');
         fprintf(['  fetch the %d missing file(s), ~%.0f MB, with ', ...
@@ -951,7 +968,7 @@ end
 
 function found = kernelState(spiceFolder)
 %KERNELSTATE SPICE kernels present in <pool>/SPICE, with their size and age.
-%   The same C.10 obligation eopSource discharges for the Earth orientation
+%   The same installer obligation eopSource discharges for the Earth orientation
 %   series: a session running against a kernel it forgot it had should say so
 %   here, where it is cheap to notice.
 
@@ -976,7 +993,7 @@ end
 
 function found = eopSource(eopFolder, committedFolder)
 %EOPSOURCE Earth orientation series present, with their size and age.
-%   The section C.10 obligation attached to prompt P5: setup reports the EOP
+%   The installer's obligation (handover section C.10): setup reports the EOP
 %   sources actually in use, so that a session which is quietly running on a
 %   two-year-old cached series says so at the point where it is cheap to
 %   notice, rather than at the point where an arc falls off the end of the
@@ -1054,7 +1071,7 @@ function printSummary(status)
             status.unlistedFiles(k));
     end
     fprintf('  MEX     : %s\n', status.mex.summary);
-    fprintf('  leapsec : %s\n', status.leapSecondTable);
+    fprintf('  leapsec : %s\n', status.leapSecondsSummary);
     % "mex built (the gateway is not compiled on this machine)" read as a
     % contradiction in the first real install run: the parenthetical is the
     % reason the rebuild was TRIGGERED, rendered in the present tense as

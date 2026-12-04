@@ -15,13 +15,17 @@ function mexState = mexInfo()
 %   mexState                   1x1    struct    -      Fields listed below.
 %   .built                     1x1    logical   -      True if the gateway exists.
 %   .file                      1x1    string    -      Expected gateway path.
-%   .buildDate                 1x1    string    -      Build date, ISO 8601, or "".
+%   .buildDate                 1x1    string    -      Modification time of the
+%                                                      gateway file, local time,
+%                                                      yyyy-MM-dd HH:mm; "" if
+%                                                      not built.
 %   .sofaRelease               1x1    string    -      SOFA release, or "".
 %   .openMp                    1x1    logical   -      True if built with OpenMP.
 %   .threadCount               1x1    double    -      Active OpenMP threads, NaN
 %                                                      if unknown.
-%   .clampedToSingleThread     1x1    logical   -      True if D31 clamping is in
-%                                                      force inside a parfor worker.
+%   .clampedToSingleThread     1x1    logical   -      True inside a parfor
+%                                                      worker, where the gateway
+%                                                      is clamped to one thread.
 %   .compiler                  1x1    string    -      Name of the SELECTED C
 %                                                      compiler, "" if none can
 %                                                      be interrogated. A variable
@@ -35,8 +39,13 @@ function mexState = mexInfo()
 %   .leapSecondsValidThrough   1x1    string    -      Last date the table covers,
 %                                                      or "" if unknown.
 %   .leapSecondsSource         1x1    string    -      Authority of that table.
-%   .summary                   1x1    string    -      One line for the report header.
-%   .leapSecondsSummary        1x1    string    -      One line for the report header.
+%   .summary                   1x1    string    -      One line on the gateway:
+%                                                      file, build date, SOFA
+%                                                      release and OpenMP state.
+%   .leapSecondsSummary        1x1    string    -      One line on the leap-second
+%                                                      table: last leap second,
+%                                                      TAI-UTC, validity and
+%                                                      source.
 %
 % METHOD
 %   The gateway is a build product, so its absence is a normal state, not an
@@ -46,10 +55,11 @@ function mexState = mexInfo()
 %   C code has been compiled.
 %
 %   The fields that only the gateway itself can answer for - the SOFA release
-%   it was compiled against, the OpenMP thread count and whether the decision
-%   D31 clamp is in force - are filled by a mexGateway('info') query. A gateway
-%   that is present but does not load is reported as such rather than as
-%   absent, because the two have different repairs.
+%   it was compiled against, the OpenMP thread count and whether the
+%   one-thread clamp inside a parfor worker is in force - are filled by a
+%   mexGateway('info') query. A gateway that is present but does not load is
+%   reported as such rather than as absent, because the two have different
+%   repairs.
 %
 %   CALLING THIS LOADS THE GATEWAY. The mexGateway('info') query maps the
 %   binary into the MATLAB process, and on Windows the file then stays locked
@@ -67,16 +77,16 @@ function mexState = mexInfo()
 % ACCURACY
 %   Not applicable; the function reports build state and computes no numerical
 %   quantity. threadCount is NaN, and the two date fields are empty strings,
-%   whenever the value is genuinely unknown; this is the documented use of an
-%   undefined-but-valid value permitted by section C.6 rule 5.
+%   whenever the value is genuinely unknown, which is a documented "unknown",
+%   not an error.
 %
 % ERRORS
 %   (none) The function reports rather than raises: a missing gateway is a
 %   state, and every caller of this function needs the state, not an exception.
 %
 % REFERENCES
-%   Handover section C.4 (MEX rules), C.9 and decision D31 (thread clamping),
-%   section D.3 (the report header this function feeds).
+%   Handover sections C.4 (MEX rules), C.9 (threads and the parfor clamp) and
+%   D.3 (the report header this function feeds).
 %
 % EXAMPLE
 %   state = referenceSystem.mexInfo();

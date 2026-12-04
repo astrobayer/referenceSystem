@@ -32,7 +32,7 @@ function [folder, location] = dataPool(newFolder, options)
 %   ----                     ----   ----     -----  -----------
 %   newFolder                1x1    string   -      Pool root to store, the
 %                                                   literal "reset" to discard
-%                                                   the stored choices, or
+%                                                   the stored choice, or
 %                                                   omitted to query.
 %                                                   Default "".
 %
@@ -78,16 +78,16 @@ function [folder, location] = dataPool(newFolder, options)
 %        product another toolbox already holds.
 %   An environment variable holding only blanks counts as unset.
 %
-%   THE ONE-RELEASE FALLBACKS ARE GONE (5.0, D136). 3.1 and 4.0 still read
+%   THE ONE-RELEASE FALLBACKS ARE GONE (since 5.0). 3.1 and 4.0 still read
 %   the retired preference referenceSystem/dataFolder and READING_DATA_POOL,
 %   each with a warning naming its replacement; from 5.0 neither is read,
 %   written or removed, so a leftover of either is inert and the pool comes
 %   only from the three rules above.
 %
-%   THE ENVIRONMENT VARIABLE NOW OUTRANKS EVERY PREFERENCE (D134). Until 3.1
+%   THE ENVIRONMENT VARIABLE OUTRANKS EVERY PREFERENCE (since 3.1). Before,
 %   the stored preference came second and DATAPOOL third, so a preference
-%   left by an older installation silently outranked the pool every other
-%   toolbox followed (seen 2026-11-09 on the CI runner, NonGravForces #141).
+%   left by an older installation silently outranked the data pool every
+%   other toolbox followed (seen 2026-11-09 on the CI runner).
 %   With DATAPOOL above the preferences that override cannot happen, and the
 %   warning that reported it, preferenceOverridesPool, is retired with it.
 %
@@ -147,8 +147,7 @@ function [folder, location] = dataPool(newFolder, options)
 %
 % REFERENCES
 %   docs/DATA_POOL.md, the organisation's data-pool convention (sections 1-5
-%   identical in every astrobayer repository). Handover decisions D119, D133
-%   D134 and D136, section C.10.
+%   identical in every astrobayer repository). Handover section C.10.
 %
 % EXAMPLE
 %   % Where would downloaded data go? DataPool applies to this call only, so
@@ -165,7 +164,7 @@ function [folder, location] = dataPool(newFolder, options)
 %   %   referenceSystem.dataPool("reset");
 %
 % KEYWORDS
-%   data pool, DATAPOOL, data folder, preference, cache, installation, kernels
+%   data pool, DATAPOOL, pool root, preference, cache, installation, kernels
 %
 % See also DOWNLOADDATA, DATACATALOGUE, SETUPREFERENCESYSTEM
 %
@@ -257,7 +256,7 @@ function [folder, location] = dataPool(newFolder, options)
         'EOP', string(fullfile(folder, 'EOP')));
 
     if source == "preference"
-        localDiagnose(folder);
+        localWarnOldLayoutOnce(folder);
     end
 end
 
@@ -268,8 +267,8 @@ function localRemovePreference(group, name)
     end
 end
 
-function localDiagnose(folder)
-%LOCALDIAGNOSE What a stored preference can hide, said once.
+function localWarnOldLayoutOnce(folder)
+%LOCALWARNOLDLAYOUTONCE Warn, once per folder, of a pool in the old flat layout.
 %   A warning, not an error: a configuration that was legal yesterday must
 %   not stop a session today. Raised once per session for one folder, keyed
 %   on the path, so a test with its own scratch folder sees its warning
@@ -293,7 +292,7 @@ function localDiagnose(folder)
             shown(end + 1) = sprintf("and %d more", numel(flat) - 3);
         end
         warning('referenceSystem:dataPool:oldLayout', ...
-            ['The stored data folder "%s" holds %d kernel or EOP file(s) at ', ...
+            ['The stored data pool root "%s" holds %d kernel or EOP file(s) at ', ...
             'its top level (%s), the layout before referenceSystem 3.0. ', ...
             'Since 3.0 it is the POOL ROOT and nothing reads files there. ', ...
             'Point the preference at the pool, referenceSystem.dataPool(pool), ', ...

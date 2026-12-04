@@ -3,7 +3,7 @@ function report = buildDocumentation(options)
 %
 %   report = buildDocumentation() regenerates the function reference page from
 %   the help text of every package function, then rebuilds the Help browser
-%   search database, doing each only when its inputs are newer than its output.
+%   search database, doing each only when it is out of date (see METHOD).
 %
 %   report = buildDocumentation('Force', true) rebuilds both unconditionally.
 %   report = buildDocumentation('Steps', "reference") does only the first.
@@ -28,7 +28,8 @@ function report = buildDocumentation(options)
 %                                                       "" means <root>/doc/
 %                                                       referenceSystem_
 %                                                       functionReference.html.
-%   Steps         1xM    string    both                 "reference", "search".
+%   Steps         1xM    string    ["reference",        Steps to run, any of
+%                                   "search"]            "reference", "search".
 %   Force         1x1    logical   false                Rebuild even if current.
 %
 % OUTPUT ARGUMENTS
@@ -45,7 +46,7 @@ function report = buildDocumentation(options)
 %                                              when that step was skipped.
 %
 % METHOD
-%   DECISION D33: THE FUNCTION REFERENCE IS GENERATED AND NEVER HAND-WRITTEN.
+%   THE FUNCTION REFERENCE IS GENERATED AND NEVER HAND-WRITTEN.
 %   Maintaining prose for every function beside its help block saying the
 %   same thing is the two-sources-of-truth pattern this toolbox rejects
 %   everywhere else, and it is the copy that rots first, because the help text
@@ -65,7 +66,7 @@ function report = buildDocumentation(options)
 %   misrepresent its input.
 %
 %   The layer grouping is read from Contents.m, the same single authority the
-%   layering test reads (decision D41), so a function missing from the manifest
+%   layering test reads, so a function missing from the manifest
 %   is missing from the reference and fails a test rather than disappearing
 %   quietly.
 %
@@ -95,7 +96,7 @@ function report = buildDocumentation(options)
 %       only the Help browser search will not find them.
 %
 % REFERENCES
-%   Handover Part E and decision D33. MathWorks, "Display Custom
+%   Handover Part E. MathWorks, "Display Custom
 %   Documentation", for info.xml, helptoc.xml and builddocsearchdb.
 %
 % EXAMPLE
@@ -303,8 +304,8 @@ function [searchFolder, action] = localBuildSearch(docFolder, force)
     % readable. A failure here is degraded, not impossible, so it warns.
     %
     % ITS OUTPUT IS CAPTURED, BECAUSE LIBRARY CODE IN THIS TOOLBOX DOES NOT
-    % PRINT (section C.1). builddocsearchdb writes three lines to the command
-    % window - the index folder it removed, a bare "Process Duration: 0.0017"
+    % PRINT (handover section B.1, principle 10). builddocsearchdb writes three
+    % lines to the command window - the index folder it removed, a bare "Process Duration: 0.0017"
     % and a success notice - which arrive in the middle of a test run with
     % nothing to say who produced them. Recorded as a cosmetic defect at
     % rev. 1.135 and fixed here. evalc is the only way to silence a builtin
@@ -536,8 +537,8 @@ function html = localHeader()
         '</head><body>' newline ...
         '<h1>Function Reference</h1>' newline ...
         '<p class="generated">This page is <b>generated</b> from the help text of' newline ...
-        'each function by <code>referenceSystem.buildDocumentation</code>' newline ...
-        '(decision D33). Do not edit it: edit the help block and build again.</p>' newline];
+        'each function by <code>referenceSystem.buildDocumentation</code>.' newline ...
+        'Do not edit it: edit the help block and build again.</p>' newline];
 end
 
 function html = localFooter()

@@ -29,7 +29,7 @@ function [results, reportFile, summary] = runTestSuite(options)
 %                                                   removed after the selection
 %                                                   by Tags. The fast tier is
 %                                                   ExcludeTags=["speed",
-%                                                   "realdata"] (D135).
+%                                                   "realdata"].
 %   Output        1x1    string    "referenceSystem_testReport.txt"
 %                                                   Report file name or path.
 %                                                   A bare name is written to
@@ -87,7 +87,7 @@ function [results, reportFile, summary] = runTestSuite(options)
 %   The suite is built with TestSuite.fromFolder over the test folder, which
 %   lies outside the package: the test classes call referenceSystem.* exactly as
 %   a user does, so a function accidentally left out of the namespace fails the
-%   suite instead of resolving through an import (section C.5 rule 4).
+%   suite instead of resolving through an import.
 %
 %   Benchmark and convergence rows are not produced by this function. A test
 %   that measures something logs one pipe-separated record through
@@ -135,9 +135,11 @@ function [results, reportFile, summary] = runTestSuite(options)
 %   capabilityIsPresent) call referenceSystem.dataPool themselves.
 %
 %   THIS FUNCTION PRINTS ONLY WHEN ASKED (Verbose = true, the framework's own
-%   progress output). The toolbox's printing rule (section C.1): the installer
-%   summary of setupReferenceSystem, downloadData's plan and progress lines
-%   under Verbose, this opt-in framework output and the root-level CI gate
+%   progress output). The progress lines the hot-path profiler of the
+%   Instruments section writes are captured, not printed. The toolbox's
+%   printing rule (handover section B.1, principle 10): the installer summary
+%   of setupReferenceSystem, downloadData's plan and progress lines under
+%   Verbose, this opt-in framework output and the root-level CI gate
 %   referenceSystemCiGate may print; nothing else. The second output exists
 %   because the location of the report would otherwise be undiscoverable
 %   whenever the default is used.
@@ -146,7 +148,7 @@ function [results, reportFile, summary] = runTestSuite(options)
 %   Not applicable to the runner itself; it computes no physical quantity.
 %   Durations are wall-clock values reported by the test framework and inherit
 %   its resolution, typically a few microseconds, which is why the speed tests
-%   of section D.1 take a median over repetitions rather than a single timing.
+%   take a median over repetitions rather than a single timing.
 %
 % ERRORS
 %   referenceSystem:runTestSuite:testFolderMissing
@@ -437,8 +439,7 @@ function excluded = excludedClasses(testFolder, suite)
         % its parameter in brackets after the class - TestEop[fixture=x]/method.
         % Both are stripped, so a parameterised class is not reported missing
         % on the strength of its own parameters.
-        className = extractBefore(string({suite.Name}) + "/", "/");
-        inSuite = unique(extractBefore(className + "[", "["));
+        inSuite = unique(testClassName(string({suite.Name})));
     end
     excluded = setdiff(onDisk, inSuite);
     excluded = reshape(excluded, 1, []);
@@ -466,7 +467,7 @@ function described = describeSpiceFolder()
         if failure.identifier ~= "referenceSystem:dataPool:noDataPool"
             rethrow(failure);
         end
-        described = "no data pool configured (DATAPOOL unset)";
+        described = "no data pool configured";
     end
 end
 
@@ -503,8 +504,14 @@ function instrument = gatherInstruments(instrument)
         % second one beside it.
         temporaryReport = fullfile(tempdir, "rsHotPathProfile.txt");
         removeTemporary = onCleanup(@() deleteIfPresent(temporaryReport));
-        [~, instrument.profileText] = profileRotationCall( ...
-            Output = temporaryReport);
+        % ITS CONSOLE OUTPUT IS CAPTURED, as buildDocumentation does for
+        % builddocsearchdb: profileRotationCall prints its progress, and this
+        % function prints only under Verbose. evalc runs a literal written
+        % here, in this scope; the captured text is not needed.
+        runProfile = @() profileRotationCall(Output = temporaryReport); %#ok<NASGU>
+        profileText = strings(0, 1);
+        consoleText = evalc('[~, profileText] = runProfile();'); %#ok<NASGU>
+        instrument.profileText = profileText;
     catch profileFailure
         instrument.profileFailure = string(profileFailure.message);
     end
@@ -630,7 +637,7 @@ function catalogue = intendedFilterCatalogue()
         "compare this toolbox against JPL's own SPICE implementation, which " + ...
         "cannot be vendored: MICE is a separate JPL download, and the NAIF " + ...
         "kernels are the user's to place in <pool>/SPICE " + ...
-        "(referenceSystem.downloadData, D135). THIS ROW IS CONDITIONAL: on a " + ...
+        "(referenceSystem.downloadData). THIS ROW IS CONDITIONAL: on a " + ...
         "machine that HAS MICE and the kernels the same skip is reported as " + ...
         "unexpected, because there the premise could have been built and was not.";
 
@@ -642,12 +649,12 @@ function catalogue = intendedFilterCatalogue()
 
     reason = [ ...
         "Release-dependent, and expected to filter on every current MATLAB. " + ...
-            "The test must first CREATE the section C.5 rule 1 " + ...
-            "misconfiguration - a +referenceSystem namespace folder on the " + ...
+            "The test must first CREATE the misconfiguration " + ...
+            "it guards against - a +referenceSystem namespace folder on the " + ...
             "path - before it can check that setup undoes it. R2024b and " + ...
             "later refuse to put a namespace folder on the path at all, so " + ...
             "the defect cannot be built here and there is nothing to repair. " + ...
-            "D120 MOVED THE SUPPORTED FLOOR TO R2026a, so this test is now " + ...
+            "THE SUPPORTED FLOOR IS R2026a, so this test is now " + ...
             "unreachable on EVERY supported release rather than merely on " + ...
             "current ones - the row was already unconditional and stays so, " + ...
             "but its reason is no longer 'not here, yet' and is now 'not " + ...
@@ -716,7 +723,7 @@ function [isIntended, reason] = intendedFilter(testName)
     % A class-level parameterisation writes TestEop[fixture=x]/method and a
     % method-level one writes method(param=y); the allow-list names the test,
     % never the parameter, so both bracket forms are removed before matching.
-    bareName = regexprep(string(testName), '[\[\(][^\]\)]*[\]\)]', '');
+    bareName = bareTestName(testName);
     row = find(catalogue.Name == bareName, 1);
     if isempty(row)
         isIntended = false;
@@ -735,6 +742,20 @@ function [isIntended, reason] = intendedFilter(testName)
     else
         reason = "";
     end
+end
+
+function bareName = bareTestName(testName)
+%BARETESTNAME A test name with every parameterisation bracket removed.
+%   A class-level parameterisation writes TestEop[fixture=x]/method and a
+%   method-level one method(param=y); both bracket forms are removed.
+
+    bareName = regexprep(string(testName), '[\[\(][^\]\)]*[\]\)]', '');
+end
+
+function className = testClassName(testName)
+%TESTCLASSNAME The test class of each test name, parameters removed.
+
+    className = extractBefore(bareTestName(testName) + "/", "/");
 end
 
 function mask = intendedFilterMask(results)
@@ -1094,7 +1115,7 @@ function reportLine = convergenceBlock(results)
 %CONVERGENCEBLOCK Finite-difference step refinement, decision D28.
 
     record = loggedRecords(results, "CONVERGENCE", 5);
-    reportLine = tableBlock("CONVERGENCE (finite-difference steps, D28)", ...
+    reportLine = tableBlock("CONVERGENCE (finite-difference steps)", ...
         ["Quantity", "h [s]", "rel. error", "order", "Status"], record);
 end
 

@@ -51,9 +51,9 @@ function buildReport = buildMex(options)
 %   The output goes to +referenceSystem/private/. A private folder is not on
 %   the MATLAB path and is visible only to the functions of its parent, so the
 %   gateway cannot be called by a user or by a test, and everything a caller
-%   legitimately needs from it is re-exported by mexInfo (handover section C.4).
+%   legitimately needs from it is re-exported by mexInfo.
 %
-%   The misconfiguration of section C.5 rule 1 is rejected before anything is
+%   A +referenceSystem folder on the path is rejected before anything is
 %   compiled. With +referenceSystem itself on the path every function becomes
 %   visible both qualified and unqualified, which reintroduces every shadowing
 %   problem the namespace was adopted to remove; building on top of that would
@@ -66,9 +66,9 @@ function buildReport = buildMex(options)
 %   NOTHING IN THIS FUNCTION PRINTS. Every mex call runs inside evalc: the
 %   compiler log of the gateway build is returned in .compilerLog, and a
 %   failed build carries mex's own message, which holds the compiler errors,
-%   in buildFailed. The printing rule of the toolbox (section C.1): the
-%   installer summary of setupReferenceSystem, downloadData's plan and
-%   progress lines under Verbose, runTestSuite's opt-in framework output and
+%   in buildFailed. The printing rule of the toolbox (handover section B.1,
+%   principle 10): the installer summary of setupReferenceSystem,
+%   downloadData's plan and progress lines under Verbose, runTestSuite's opt-in framework output and
 %   the root-level CI gate referenceSystemCiGate may print; nothing else.
 %
 %   The result is verified by asking mexInfo, which queries the gateway itself,
@@ -106,7 +106,8 @@ function buildReport = buildMex(options)
 %       back to timestamps, so the next setup may rebuild or miss a change.
 %
 % REFERENCES
-%   Handover sections C.4 (MEX rules), C.5 rule 1, C.9 and C.10.
+%   Handover sections B.1 (printing), C.4 (MEX rules), C.5 (namespace rules),
+%   C.9 and C.10.
 %   IAU SOFA release 20231011, bundled unmodified in mex/sofa/.
 %
 % EXAMPLE
@@ -140,8 +141,9 @@ function buildReport = buildMex(options)
     pathEntry = split(string(path()), pathsep);
     if any(strcmpi(pathEntry, string(packageFolder)))
         error('referenceSystem:buildMex:packageFolderOnPath', ...
-            ['The +referenceSystem folder is on the MATLAB path, which is ', ...
-            'the section C.5 rule 1 misconfiguration. Remove it and add ', ...
+            ['The +referenceSystem folder is on the MATLAB path, which ', ...
+            'makes every function visible both qualified and unqualified. ', ...
+            'Remove it and add ', ...
             '"%s" instead, or run setupReferenceSystem, before building.'], ...
             toolboxRoot);
     end
@@ -207,7 +209,6 @@ function buildReport = buildMex(options)
 
     % The previously loaded binary must be released before the new one can be
     % queried; a private MEX function cannot be cleared by name from here.
-    % clear mex UNLOADS the gateway so the next build can overwrite it.
     clear mex %#ok<CLMEX>
     mexState = referenceSystem.mexInfo();
     if ~mexState.built || mexState.sofaRelease == ""
@@ -341,7 +342,7 @@ end
 function compilerLog = localCompile(mexArgument)
 %LOCALCOMPILE One mex call, its console output captured and returned, not printed.
 %   mex prints its own progress and the compiler's; evalc keeps it off the
-%   console (section C.1). On failure mex raises and its message carries the
+%   console (handover section B.1, principle 10). On failure mex raises and its message carries the
 %   compiler errors, so nothing a caller needs is lost with the capture.
 
     % Called through evalc below, which the analyser cannot read.

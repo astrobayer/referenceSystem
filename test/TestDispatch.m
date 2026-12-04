@@ -209,8 +209,8 @@ classdef TestDispatch < matlab.unittest.TestCase
         end
 
         function buildMex_contract_theCompilerLogIsCapturedNotPrinted(testCase)
-            % LIBRARY CODE DOES NOT PRINT (section C.1), and mex prints its own
-            % progress and the compiler's. Every mex call in buildMex must go
+            % LIBRARY CODE DOES NOT PRINT (handover section B.1, principle 10),
+            % and mex prints its own progress and the compiler's. Every mex call in buildMex must go
             % through a handle evaluated by evalc, and the log of the gateway
             % build is returned in the report. Static, because a real build
             % takes a minute and a compiler.
@@ -528,7 +528,7 @@ classdef TestDispatch < matlab.unittest.TestCase
                 "pathSaved"; "removedFromPath"; "unlistedFiles"; ...
                 "dataPool"; "eopSources"; "kernels"; "toolkit"; "data"; ...
                 "mex"; ...
-                "leapSecondTable"; "documentation"; "build"; "ready"]));
+                "leapSecondsSummary"; "documentation"; "build"; "ready"]));
             testCase.verifyEmpty(status.unlistedFiles, ...
                 "Files left in the package by an older version: " + ...
                 TestDispatch.describeList(status.unlistedFiles));
@@ -981,8 +981,8 @@ classdef TestDispatch < matlab.unittest.TestCase
                 'Build', "never", 'DataPool', pool);
 
             state = @(file) status.data.State(status.data.File == file);
-            testCase.verifyEqual(state("finals2000A.all"), "ok");
-            testCase.verifyEqual(state("gm_de440.tpc"), "ok");
+            testCase.verifyEqual(state("finals2000A.all"), "present");
+            testCase.verifyEqual(state("gm_de440.tpc"), "present");
             testCase.verifyEqual(state("pck00011.tpc"), "size differs");
             testCase.verifyEqual(state("de440s.bsp"), "missing");
             testCase.verifyTrue(contains(printed, "Data (pool " + status.dataPool.root), ...
@@ -992,7 +992,7 @@ classdef TestDispatch < matlab.unittest.TestCase
             testCase.verifyTrue(contains(printed, "[missing] SPICE  de440s.bsp"), printed);
             testCase.verifyTrue(contains(printed, ...
                 "to    " + status.dataPool.SPICE + filesep), printed);
-            missing = status.data.State ~= "ok";
+            missing = status.data.State ~= "present";
             testCase.verifyTrue(contains(printed, sprintf( ...
                 'fetch the %d missing file(s)', sum(missing))), printed);
             after = [TestDispatch.folderListing(fullfile(pool, "EOP")), ...
@@ -1176,7 +1176,9 @@ classdef TestDispatch < matlab.unittest.TestCase
             % this call reliably exercises the case that broke run 2: a file
             % open inside the tree must be REPORTED and must still be open.
             testCase.verifyClass(status.filesOpenInTree, 'string');
-            for name = status.filesOpenInTree
+            testCase.verifySize(status.filesOpenInTree, ...
+                [numel(status.filesOpenInTree), 1], 'filesOpenInTree is Nx1.');
+            for name = reshape(status.filesOpenInTree, 1, [])
                 stillOpen = TestDispatch.openFileIds();
                 testCase.verifyNotEmpty(stillOpen, ...
                     'A reported file must not have been closed.');
@@ -1211,6 +1213,8 @@ classdef TestDispatch < matlab.unittest.TestCase
             onPath = any(strcmp(split(string(path()), pathsep), root));
             testCase.verifyFalse(onPath, ...
                 'The toolbox root must not remain on the path.');
+            testCase.verifySize(status.removedFromPath, ...
+                [numel(status.removedFromPath), 1], 'removedFromPath is Nx1.');
             testCase.verifyFalse(status.pathSaved, ...
                 'savepath must not be called unless Save was asked for.');
             % 7.0.0: the folder it was called from is reported, so a caller
