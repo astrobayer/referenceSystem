@@ -1,9 +1,11 @@
-function [rGcrs, vGcrs, info] = bcrsToGcrs(rBcrs, vBcrs, epoch, options)
+function [rGcrs, vGcrs, info] = bcrsToGcrs(rGeocentricBcrs, vGeocentricBcrs, epoch, options)
 %BCRSTOGCRS Express a barycentric-coordinate vector in the GCRS.
 %
-%   rGcrs = bcrsToGcrs(rBcrs, [], epoch, Scale = "tdbCompatible")
-%   [rGcrs, vGcrs] = bcrsToGcrs(rBcrs, vBcrs, epoch, Scale = "tdbCompatible")
-%   [rGcrs, vGcrs, info] = bcrsToGcrs(rBcrs, vBcrs, epoch, Name, Value)
+%   rGcrs = bcrsToGcrs(rGeocentricBcrs, [], epoch, CoordinateScale = "tdbCompatible")
+%   [rGcrs, vGcrs] = bcrsToGcrs(rGeocentricBcrs, vGeocentricBcrs, epoch, ...
+%       CoordinateScale = "tdbCompatible")
+%   [rGcrs, vGcrs, info] = bcrsToGcrs(rGeocentricBcrs, vGeocentricBcrs, epoch, ...
+%       Name, Value)
 %
 %   The spatial part of IAU 2000 Resolution B1.3, in the direction it is
 %   written, and the inverse of gcrsToBcrs; on request the velocity, with the
@@ -14,18 +16,22 @@ function [rGcrs, vGcrs, info] = bcrsToGcrs(rBcrs, vBcrs, epoch, options)
 %   position first; see METHOD in gcrsToBcrs.
 %
 % INPUT ARGUMENTS
-%   Name    Size   Type      Units  Description
-%   ----    ----   ----      -----  -----------
-%   rBcrs   3xN    double    m      Geocentric vector in BCRS coordinates, one
-%                                   column per epoch, or one column for all.
-%   vBcrs   3xN    double    m/s    Its rate per second of BCRS coordinate
-%                                   time, or [] for position only.
-%   epoch   1x1    struct    -      Epoch struct, N entries, any scale but UT1.
+%   Name              Size   Type      Units  Description
+%   ----              ----   ----      -----  -----------
+%   rGeocentricBcrs   3xN    double    m      Geocentric vector in BCRS
+%                                             coordinates, one column per
+%                                             epoch, or one column for all.
+%   vGeocentricBcrs   3xN    double    m/s    Its rate per second of BCRS
+%                                             coordinate time, or [] for
+%                                             position only.
+%   epoch             1x1    struct    -      Epoch struct, N entries, any
+%                                             scale but UT1.
 %
 % OPTIONAL NAME-VALUE ARGUMENTS
 %   Name         Size   Type            Default    Description
 %   ----         ----   ----            -------    -----------
-%   Scale        1x1    string          required   "tdbCompatible" (GCRS in
+%   CoordinateScale
+%                1x1    string          required   "tdbCompatible" (GCRS in
 %                                                  TT-compatible and BCRS in
 %                                                  TDB-compatible units) or
 %                                                  "tcbCompatible" (GCRS in
@@ -46,10 +52,13 @@ function [rGcrs, vGcrs, info] = bcrsToGcrs(rBcrs, vBcrs, epoch, options)
 %   ----    ----   ----     -----  -----------
 %   rGcrs   3xN    double   m      The vector in GCRS coordinates.
 %   vGcrs   3xN    double   m/s    Its rate per second of GCRS coordinate
-%                                  time, or [] when vBcrs was [].
-%   info    1x1    struct   -      As gcrsToBcrs.
+%                                  time, or [] when vGeocentricBcrs was [].
+%   info    1x1    struct   -      As gcrsToBcrs; .externalPotential is
+%                                  Nx1.
 %
 % METHOD
+%   The GCRS is the geocentric celestial frame commonly called ECI.
+%
 %   The map is applied in closed form, X = r + (1/c^2)[ ... ] as gcrsToBcrs
 %   writes it, and the velocity is dX/dt divided by dT/dt, with dT/dt from the
 %   resolution's time part; see gcrsToBcrs for both equations.
@@ -69,8 +78,8 @@ function [rGcrs, vGcrs, info] = bcrsToGcrs(rBcrs, vBcrs, epoch, options)
 %   same oracle by 1.3e-4 m/s and 2.0e-5 m/s.
 %
 % ERRORS
-%   referenceSystem:bcrsToGcrs:scaleRequired
-%   referenceSystem:bcrsToGcrs:unknownScale
+%   referenceSystem:bcrsToGcrs:coordinateScaleRequired
+%   referenceSystem:bcrsToGcrs:unknownCoordinateScale
 %   referenceSystem:bcrsToGcrs:sizeMismatch
 %   referenceSystem:barycentricBodyState:wrongScale
 %       Raised for a UT1 epoch.
@@ -100,12 +109,14 @@ function [rGcrs, vGcrs, info] = bcrsToGcrs(rBcrs, vBcrs, epoch, options)
 % EXAMPLE
 %   t = referenceSystem.datetimeToEpoch(datetime(2023, 3, 1), "TT");
 %   station = [4517590; 837897; 4442892];
-%   b = referenceSystem.gcrsToBcrs(station, [], t, Scale = "tdbCompatible");
-%   back = referenceSystem.bcrsToGcrs(b, [], t, Scale = "tdbCompatible");
+%   b = referenceSystem.gcrsToBcrs(station, [], t, ...
+%       CoordinateScale = "tdbCompatible");
+%   back = referenceSystem.bcrsToGcrs(b, [], t, ...
+%       CoordinateScale = "tdbCompatible");
 %   fprintf('round trip %.3e m\n', norm(back - station));
 %
 % KEYWORDS
-%   BCRS, GCRS, barycentric, Lorentz, L_C, velocity, Resolution B1.3
+%   BCRS, GCRS, ECI, barycentric, Lorentz, L_C, velocity, Resolution B1.3
 %
 % See also GCRSTOBCRS, BARYCENTRICBODYSTATE, GEOCENTRICBODYSTATE, IERSCONSTANTS.
 %
@@ -116,24 +127,24 @@ function [rGcrs, vGcrs, info] = bcrsToGcrs(rBcrs, vBcrs, epoch, options)
 % -------------------------------------------------------------------------
 
     arguments
-        rBcrs (3,:) double {mustBeReal, mustBeFinite}
-        vBcrs (:,:) double {mustBeReal, mustBeFinite}
+        rGeocentricBcrs (3,:) double {mustBeReal, mustBeFinite}
+        vGeocentricBcrs (:,:) double {mustBeReal, mustBeFinite}
         epoch (1,1) struct
-        options.Scale (1,1) string = ""
+        options.CoordinateScale (1,1) string = ""
         options.Ephemeris = "sofa"
     end
 
-    % vBcrs IS REQUIRED AND ITS SIZE IS CHECKED HERE. It cannot have a
+    % vGeocentricBcrs IS REQUIRED AND ITS SIZE IS CHECKED HERE. It cannot have a
     % default, because MATLAB forbids a required argument (epoch) after an
     % optional one; it accepts [] for position only, which a (3,:) size
     % constraint in the arguments block would reject as 0-by-0.
-    if ~isempty(vBcrs) && size(vBcrs, 1) ~= 3
+    if ~isempty(vGeocentricBcrs) && size(vGeocentricBcrs, 1) ~= 3
         error('referenceSystem:bcrsToGcrs:sizeMismatch', ...
-            'vBcrs must have three rows or be empty; it has %d.', ...
-            size(vBcrs, 1));
+            'vGeocentricBcrs must have three rows or be empty; it has %d.', ...
+            size(vGeocentricBcrs, 1));
     end
 
-    ingredient = bcrsTransform(epoch, options, options.Scale, "bcrsToGcrs");
+    ingredient = bcrsTransform(epoch, options, options.CoordinateScale, "bcrsToGcrs");
 
     % INFO CARRIES ONLY THE DOCUMENTED FIELDS. bcrsTransform's struct also
     % holds earthVelocity, earthAcceleration and cSquared, which are
@@ -141,16 +152,18 @@ function [rGcrs, vGcrs, info] = bcrsToGcrs(rBcrs, vBcrs, epoch, options)
     info = struct( ...
         'scale', ingredient.scale, ...
         'scaleTerm', ingredient.scaleTerm, ...
-        'externalPotential', ingredient.externalPotential, ...
+        'externalPotential', ingredient.externalPotential(:), ...
         'potentialBodies', ingredient.potentialBodies, ...
         'reference', ingredient.reference, ...
         'statedUncertainty', ingredient.statedUncertainty);
 
     epochCount = size(ingredient.earthVelocity, 2);
-    rBcrs = broadcastVectors(rBcrs, epochCount, "rBcrs", "bcrsToGcrs");
-    if ~isempty(vBcrs)
-        vBcrs = broadcastVectors(vBcrs, epochCount, "vBcrs", "bcrsToGcrs");
+    rGeocentricBcrs = broadcastVectors(rGeocentricBcrs, epochCount, ...
+        "rGeocentricBcrs", "bcrsToGcrs");
+    if ~isempty(vGeocentricBcrs)
+        vGeocentricBcrs = broadcastVectors(vGeocentricBcrs, epochCount, ...
+            "vGeocentricBcrs", "bcrsToGcrs");
     end
 
-    [rGcrs, vGcrs] = applyBcrsToGcrs(ingredient, rBcrs, vBcrs);
+    [rGcrs, vGcrs] = applyBcrsToGcrs(ingredient, rGeocentricBcrs, vGeocentricBcrs);
 end

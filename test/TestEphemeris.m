@@ -544,14 +544,14 @@ classdef TestEphemeris < matlab.unittest.TestCase
 
                 testCase.verifyError( ...
                     @() referenceSystem.gcrsToBcrs(station, [], testCase.sampleEpoch(1)), ...
-                    'referenceSystem:gcrsToBcrs:scaleRequired');
+                    'referenceSystem:gcrsToBcrs:coordinateScaleRequired');
                 testCase.verifyError( ...
                     @() referenceSystem.bcrsToGcrs(station, [], testCase.sampleEpoch(1)), ...
-                    'referenceSystem:bcrsToGcrs:scaleRequired');
+                    'referenceSystem:bcrsToGcrs:coordinateScaleRequired');
                 testCase.verifyError( ...
                     @() referenceSystem.gcrsToBcrs(station, [], testCase.sampleEpoch(1), ...
-                    Scale = "none"), ...
-                    'referenceSystem:gcrsToBcrs:unknownScale');
+                    CoordinateScale = "none"), ...
+                    'referenceSystem:gcrsToBcrs:unknownCoordinateScale');
             end
 
             function gcrsToBcrs_contract_shapeAndInfoFields(testCase)
@@ -560,7 +560,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
 
                 [rBcrs, ~, info] = referenceSystem.gcrsToBcrs( ...
                     [4517590; 837897; 4442892], [], epoch, ...
-                    Scale = "tdbCompatible");
+                    CoordinateScale = "tdbCompatible");
 
                 testCase.verifySize(rBcrs, [3 5], ...
                     'One column per epoch, broadcast from a single column.');
@@ -581,7 +581,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
                 testCase.requireGateway();
                 testCase.verifyError( ...
                     @() referenceSystem.gcrsToBcrs(zeros(3, 2), [], ...
-                    testCase.sampleEpoch(5), Scale = "tcbCompatible"), ...
+                    testCase.sampleEpoch(5), CoordinateScale = "tcbCompatible"), ...
                     'referenceSystem:gcrsToBcrs:sizeMismatch');
             end
 
@@ -986,7 +986,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
 
             single = referenceSystem.daySecondToEpoch([base 43200], "TDB");
             [~, analytic] = referenceSystem.gcrsToBcrs(place(0), move(0), ...
-                single, Scale = "tcbCompatible");
+                single, CoordinateScale = "tcbCompatible");
 
             step = [100, 50, 25];
             residual = zeros(size(step));
@@ -995,7 +995,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
                 epochs = referenceSystem.daySecondToEpoch( ...
                     [repmat(base, 2, 1), 43200 + [-h; h]], "TDB");
                 position = referenceSystem.gcrsToBcrs( ...
-                    [place(-h), place(h)], [], epochs, Scale = "tcbCompatible");
+                    [place(-h), place(h)], [], epochs, CoordinateScale = "tcbCompatible");
                 difference = (position(:, 2) - position(:, 1))/(2*h);
                 residual(k) = norm(difference - analytic);
             end
@@ -1153,7 +1153,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
                 % implementations of one map, compared.
                 expected = forward(station);
                 actual = referenceSystem.bcrsToGcrs(station, [], epoch, ...
-                    Scale = "tdbCompatible");
+                    CoordinateScale = "tdbCompatible");
 
                 % AbsTol 1e-9 m is the roundoff of a 3-by-3 solve at the
                 % 6.4e6 m scale - 6.4e6 times eps is 1.4e-9 - and not a bound
@@ -1312,9 +1312,9 @@ classdef TestEphemeris < matlab.unittest.TestCase
                 station = [4517590; 837897; 4442892];
 
                 withScale = referenceSystem.gcrsToBcrs(station, [], epoch, ...
-                    Scale = "tdbCompatible");
+                    CoordinateScale = "tdbCompatible");
                 withoutScale = referenceSystem.gcrsToBcrs(station, [], epoch, ...
-                    Scale = "tcbCompatible");
+                    CoordinateScale = "tcbCompatible");
 
                 % The difference between the two settings is exactly L_C * r.
                 % RelTol 1e-6, AND THE FIRST VALUE HERE WAS 1e-12, WHICH THIS
@@ -1371,7 +1371,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
                 station = [4517590; 837897; 4442892];
 
                 rBcrs = referenceSystem.gcrsToBcrs(station, [], epoch, ...
-                    Scale = "tdbCompatible");
+                    CoordinateScale = "tdbCompatible");
                 totalShift = norm(rBcrs) - norm(station);
 
                 % Measured -0.1715 m; the band allows the annual variation in the
@@ -1426,9 +1426,9 @@ classdef TestEphemeris < matlab.unittest.TestCase
             velocity = [-61.1; 329.4; 0.0];          % Earth rotation at that point
 
             [rBcrs, vBcrs] = referenceSystem.gcrsToBcrs(station, velocity, ...
-                epoch, Scale = "tdbCompatible");
+                epoch, CoordinateScale = "tdbCompatible");
             [rBack, vBack] = referenceSystem.bcrsToGcrs(rBcrs, vBcrs, ...
-                epoch, Scale = "tdbCompatible");
+                epoch, CoordinateScale = "tdbCompatible");
 
             % AbsTol 1e-7 m and 1e-10 m/s: roundoff of two iterations at the
             % 6.4e6 m and 3.4e2 m/s scales, not a bound chosen to pass.
@@ -1548,7 +1548,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
                 factor = 3;
 
                 transform = @(r) referenceSystem.gcrsToBcrs(r, [], epoch, ...
-                    Scale = "tdbCompatible");
+                    CoordinateScale = "tdbCompatible");
                 departure = transform(factor*station) - factor*transform(station);
 
                 sunFromEarth = referenceSystem.geocentricBodyState("sun", epoch);
@@ -1624,7 +1624,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
 
             referenceSystem.barycentricBodyState("earth", epoch);
             referenceSystem.geocentricBodyState("sun", epoch);
-            referenceSystem.gcrsToBcrs(station, [], epoch, Scale = "tcbCompatible");
+            referenceSystem.gcrsToBcrs(station, [], epoch, CoordinateScale = "tcbCompatible");
 
             barycentricTime = zeros(5, 1);
             geocentricTime = zeros(5, 1);
@@ -1639,11 +1639,11 @@ classdef TestEphemeris < matlab.unittest.TestCase
                 geocentricTime(k) = toc(start);
                 start = tic;
                 barycentric = referenceSystem.gcrsToBcrs(station, [], epoch, ...
-                    Scale = "tcbCompatible");
+                    CoordinateScale = "tcbCompatible");
                 forwardTime(k) = toc(start);
                 start = tic;
                 referenceSystem.bcrsToGcrs(barycentric, [], epoch, ...
-                    Scale = "tcbCompatible");
+                    CoordinateScale = "tcbCompatible");
                 inverseTime(k) = toc(start);
             end
 

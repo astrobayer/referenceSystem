@@ -3,9 +3,11 @@ function [position, velocity] = applyBcrsToGcrs(ingredient, position, velocity)
 %
 %   [position, velocity] = applyBcrsToGcrs(ingredient, position, velocity)
 %
-%   PACKAGE-PRIVATE, AND A FILE RATHER THAN A LOCAL FUNCTION, because both
-%   gcrsToBcrs and bcrsToGcrs call it: a local function is visible only inside
-%   the file that holds it, and a private file is shared across the package.
+%   PACKAGE-PRIVATE, AND A FILE RATHER THAN A LOCAL FUNCTION, because two
+%   files call it: bcrsToGcrs applies it once, and the private applyGcrsToBcrs
+%   iterates it to invert it for gcrsToBcrs. A local function is visible only
+%   inside the file that holds it, and a private file is shared across the
+%   package.
 %
 % INPUT ARGUMENTS
 %   Name         Size   Type      Units  Description
@@ -13,13 +15,14 @@ function [position, velocity] = applyBcrsToGcrs(ingredient, position, velocity)
 %   ingredient   1x1    struct    -      From bcrsTransform: earthVelocity,
 %                                        earthAcceleration, externalPotential,
 %                                        cSquared, scaleTerm.
-%   position     3xN    double    m      Geocentric separation vector.
+%   position     3xN    double    m      Geocentric separation vector in
+%                                        BCRS coordinates.
 %   velocity     3xN    double    m/s    Its derivative, or [] for none.
 %
 % OUTPUT ARGUMENTS
 %   Name       Size   Type     Units  Description
 %   ----       ----   ----     -----  -----------
-%   position   3xN    double   m      The vector in the other frame.
+%   position   3xN    double   m      The vector in GCRS coordinates.
 %   velocity   3xN    double   m/s    Its derivative, or [] if none was given.
 %
 % METHOD
@@ -61,7 +64,8 @@ function [position, velocity] = applyBcrsToGcrs(ingredient, position, velocity)
     % back lengthens it. Checked against Eq. (11.19) numerically rather
     % than by eye: the wrong sign leaves a round-trip residual of 0.189 m,
     % which is exactly 2*L_C*|r|, and the right one leaves 5.5e-9 m.
-    w = ingredient.externalPotential + ingredient.scaleTerm*ingredient.cSquared;
+    potentialPlusScaleTerm = ingredient.externalPotential + ...
+        ingredient.scaleTerm*ingredient.cSquared;
     cSquared = ingredient.cSquared;
 
     vDotR = sum(earthVelocity.*position, 1);
@@ -82,6 +86,6 @@ function [position, velocity] = applyBcrsToGcrs(ingredient, position, velocity)
             earthAcceleration.*rDotRdot + velocity.*rateOfTime)/cSquared;
     end
 
-    position = position + (0.5*earthVelocity.*vDotR + w.*position + ...
+    position = position + (0.5*earthVelocity.*vDotR + potentialPlusScaleTerm.*position + ...
         position.*aDotR - 0.5*earthAcceleration.*sum(position.^2, 1))/cSquared;
 end

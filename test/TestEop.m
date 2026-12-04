@@ -1249,20 +1249,20 @@ classdef TestEop < matlab.unittest.TestCase
             first = referenceSystem.downloadData("EOP", DataPool = pool, ...
                 Downloader = write, Verbose = false);
             testCase.verifyEqual(first.Series, ["EOP 20 C04"; "finals2000A"]);
-            testCase.verifyEqual(first.Status, ["fetched"; "fetched"]);
+            testCase.verifyEqual(first.State, ["fetched"; "fetched"]);
             testCase.verifyEqual(first.Path, ...
                 string(fullfile(pool, "EOP", ["eopc04.1962-now"; "finals2000A.all"])));
             testCase.verifyEqual(strtrim(string(fileread(first.Path(2)))), first.Url(2));
-            testCase.verifyEqual(strlength(first.Digest), [64; 64]);
+            testCase.verifyEqual(strlength(first.Sha256OnDisk), [64; 64]);
 
             again = referenceSystem.downloadData("EOP", DataPool = pool, ...
                 Downloader = refuse, Verbose = false);
-            testCase.verifyEqual(again.Status, ["present"; "present"]);
+            testCase.verifyEqual(again.State, ["present"; "present"]);
 
             stale = referenceSystem.downloadData("EOP", DataPool = pool, ...
                 Series = "finals2000A", MaxAge = days(0), Downloader = write, ...
                 Verbose = false);
-            testCase.verifyEqual(stale.Status, "fetched");
+            testCase.verifyEqual(stale.State, "fetched");
 
             testCase.verifyError(@() referenceSystem.downloadData("EOP", ...
                 DataPool = pool, Downloader = 42), ...

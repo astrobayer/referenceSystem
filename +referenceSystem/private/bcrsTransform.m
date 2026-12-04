@@ -1,7 +1,7 @@
-function ingredient = bcrsTransform(epoch, options, scale, functionName)
+function ingredient = bcrsTransform(epoch, options, coordinateScale, functionName)
 %BCRSTRANSFORM Coefficients of the GCRS-to-BCRS spatial transformation.
 %
-%   ingredient = bcrsTransform(epoch, options, scale, name)
+%   ingredient = bcrsTransform(epoch, options, coordinateScale, functionName)
 %
 %   PACKAGE-PRIVATE, AND THE SINGLE PLACE THE CONVENTIONS' EQUATION IS ENCODED.
 %   bcrsToGcrs applies the resolution's map and gcrsToBcrs its inverse; both
@@ -11,12 +11,12 @@ function ingredient = bcrsTransform(epoch, options, scale, functionName)
 %   IAU 2000 RESOLUTION B1.3, SPATIAL PART, AS PRINTED IN SOFFEL ET AL. 2003
 %   APPENDIX A1 - which is a strictly larger formula than the one IERS gives:
 %
-%     X = r + (1/c^2)[ (1/2) v_E (v_E . r) + w_ext r
+%     X = r + (1/c^2)[ (1/2) v_E (v_E . r) + U r
 %                      + r (a_E . r) - (1/2) a_E r^2 ]
 %
 %   IERS Conventions Eq. (11.18) is the inverse of this with THE TWO
 %   ACCELERATION TERMS DROPPED, and Eq. (11.19) adds the TT-to-TDB scale L_C.
-%   Both are kept available through the Scale option; the acceleration terms
+%   Both are kept available through the CoordinateScale option; the acceleration terms
 %   are now always included, because they are in the resolution, they cost
 %   nothing, and they are 3 micrometres at GRACE altitude but 1 CENTIMETRE at
 %   the Moon - below the 1 mm IERS states for itself in the first case and
@@ -29,12 +29,12 @@ function ingredient = bcrsTransform(epoch, options, scale, functionName)
 %   to t and dividing by dT/dt from the time part of the same resolution:
 %
 %     dX/dt = rdot + (1/c^2)[ (1/2) a_E (v_E . r) + (1/2) v_E (a_E . r + v_E . rdot)
-%                             + w_ext rdot + rdot (a_E . r) + r (a_E . rdot)
+%                             + U rdot + rdot (a_E . r) + r (a_E . rdot)
 %                             - a_E (r . rdot) ]
-%     dT/dt = 1 - (1/c^2)[ v_E^2/2 + w_ext + a_E . r + v_E . rdot ]
+%     dT/dt = 1 - (1/c^2)[ v_E^2/2 + U + a_E . r + v_E . rdot ]
 %
-%   w_ext here is the potential alone: a velocity carries no L_C, because the
-%   length and time scalings of TT and TDB cancel in it. Terms in dw_ext/dt and
+%   U here is the potential alone: a velocity carries no L_C, because the
+%   length and time scalings of TT and TDB cancel in it. Terms in dU/dt and
 %   da_E/dt are dropped: 5.7e-28 m/s and 6.1e-13 m/s at GRACE altitude.
 %
 % INPUT ARGUMENTS
@@ -42,7 +42,10 @@ function ingredient = bcrsTransform(epoch, options, scale, functionName)
 %   ----           ----   ----      -----  -----------
 %   epoch          1x1    struct    -      Epoch struct, N entries.
 %   options        1x1    struct    -      Ephemeris, from the caller.
-%   scale          1x1    string    -      "tcbCompatible" or "tdbCompatible".
+%   coordinateScale
+%                  1x1    string    -      The caller's CoordinateScale:
+%                                          "tcbCompatible", "tdbCompatible",
+%                                          or "" when not given.
 %   functionName   1x1    string    -      Public caller, for the identifiers.
 %
 % OUTPUT ARGUMENTS
@@ -51,7 +54,7 @@ function ingredient = bcrsTransform(epoch, options, scale, functionName)
 %   ingredient          1x1    struct   -      Everything both directions need:
 %   .earthVelocity      3xN    double   m/s    Barycentric velocity of the Earth.
 %   .earthAcceleration  3xN    double   m/s^2  Its barycentric acceleration.
-%   .externalPotential  1xN    double   m^2/s^2 w_ext at the geocentre.
+%   .externalPotential  1xN    double   m^2/s^2 U at the geocentre.
 %   .cSquared           1x1    double   m^2/s^2 c squared.
 %   .scale, .scaleTerm, .potentialBodies, .reference, .statedUncertainty
 %
@@ -79,8 +82,8 @@ function ingredient = bcrsTransform(epoch, options, scale, functionName)
 %   Everything neglected here is below that; see METHOD for the numbers.
 %
 % ERRORS
-%   referenceSystem:<caller>:scaleRequired
-%   referenceSystem:<caller>:unknownScale
+%   referenceSystem:<caller>:coordinateScaleRequired
+%   referenceSystem:<caller>:unknownCoordinateScale
 %
 % REFERENCES
 %   IERS Conventions (2010), IERS Technical Note 36, Eqs. (11.18) and (11.19),
@@ -102,10 +105,11 @@ function ingredient = bcrsTransform(epoch, options, scale, functionName)
 
     constants = referenceSystem.iersConstants();
 
-    switch scale
+    switch coordinateScale
         case ""
-            error(sprintf('referenceSystem:%s:scaleRequired', functionName), ...
-                ['Scale has no default and must be given as "tcbCompatible" or ', ...
+            error(sprintf('referenceSystem:%s:coordinateScaleRequired', functionName), ...
+                ['CoordinateScale has no default and must be given as ', ...
+                '"tcbCompatible" or ', ...
                 '"tdbCompatible". The two differ by L_C, which is 9.5 cm at ', ...
                 'the Earth''s surface - ninety-five times the 1 mm ', ...
                 'uncertainty the Conventions state for the formula itself - ', ...
@@ -120,9 +124,9 @@ function ingredient = bcrsTransform(epoch, options, scale, functionName)
             % TCG/TCB-compatible coordinates: no L_C scaling.
             scaleTerm = 0;
         otherwise
-            error(sprintf('referenceSystem:%s:unknownScale', functionName), ...
-                ['Scale is "%s"; it must be "tcbCompatible" or ', ...
-                '"tdbCompatible".'], scale);
+            error(sprintf('referenceSystem:%s:unknownCoordinateScale', functionName), ...
+                ['CoordinateScale is "%s"; it must be "tcbCompatible" or ', ...
+                '"tdbCompatible".'], coordinateScale);
     end
 
     [~, earthVelocity] = referenceSystem.barycentricBodyState("earth", epoch, ...
@@ -150,10 +154,10 @@ function ingredient = bcrsTransform(epoch, options, scale, functionName)
         'earthAcceleration', earthAcceleration, ...
         'externalPotential', externalPotential, ...
         'cSquared', cSquared, ...
-        'scale', scale, ...
+        'scale', coordinateScale, ...
         'scaleTerm', scaleTerm, ...
         'potentialBodies', "sun and moon; the planets contribute at most " + ...
-            "12 micrometres through w_ext, an order inside the formula's " + ...
+            "12 micrometres through U, an order inside the formula's " + ...
             "own uncertainty", ...
         'reference', "IAU 2000 Resolution B1.3 (Soffel et al. 2003, " + ...
             "Appendix A1); IERS Conventions (2010) Eq. (11.18) and (11.19) " + ...
