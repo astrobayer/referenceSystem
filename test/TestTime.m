@@ -2154,6 +2154,8 @@ classdef TestTime < matlab.unittest.TestCase
             % back on the original integer for EVERY value - including the
             % ones one nanosecond short of a day boundary, where a truncating
             % implementation would lose a whole nanosecond.
+            rngState = rng;
+            restoreRng = onCleanup(@() rng(rngState));
             rng(26);
             span = 106750*int64(86400)*int64(1000000000);
             % 1.98 and not 2: double(span) rounds UP to the nearest

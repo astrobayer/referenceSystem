@@ -8479,7 +8479,7 @@ Created: 2026-07-26 21:10 (CEST, UTC+02:00) - session S5, prompt P14
                                   rotationGcrsToOrbitFrame and taken from it
       s = Sun/|Sun|               GEOCENTRIC Sun direction, from
                                   geocentricBodyState("sun", epoch)
-      beta = asin(h . s)          positive towards the orbit normal
+      beta = atan2(h . s, |h x s|)  positive towards the orbit normal
       n = (k x h)/|k x h|         ascending node direction, k the pole
       m = h x n                   in plane, a quarter revolution ahead of n
       u = atan2(rHat . m, rHat . n)   wrapped to [0, 2*pi)
@@ -8713,6 +8713,15 @@ Created: 2026-09-21 17:05 (CEST, UTC+02:00)
   differentiated for angular rate will show the SLERP corners as rate spikes
   at exactly the node spacing, and they are easy to mistake for a sensor
   artefact.
+
+  ORDER, AND THE TWO END INTERVALS. SLERP converges as O(h^2) and SQUAD as
+  O(h^3) between interior nodes; both are tested as orders. SQUAD's first and
+  last interval are only O(h^2), because s_1 = q_1 and s_M = q_M carry no
+  tangent: against q(t) = exp(phi(t)/2), phi = [0.3 sin 0.7t; 0.2 cos 0.5t +
+  0.1t; 0.25t] rad, the first interval errs by 8.85e-4 / 2.17e-4 / 5.39e-5
+  rad at h = 0.5 / 0.25 / 0.125 s, against 2.09e-4 / 2.53e-5 / 3.14e-6 rad
+  in the interior (N-024, documented in 7.2.2). Where the ends matter, pass
+  one node beyond each end of the arc that is wanted.
 
   SQUAD's control points are the classical uniform-spacing construction. With
   markedly non-uniform nodes the curve still passes through every node exactly
@@ -12357,6 +12366,6 @@ Created: 2026-11-30 20:45 (CET, UTC+01:00)
 -------------------------------------------------------------------------</pre>
 <p class="top"><a href="#contents">back to contents</a></p>
 </div>
-<p class="foot">referenceSystem v7.2.1 &mdash; generated from the
+<p class="foot">referenceSystem v7.2.2 &mdash; generated from the
 package help blocks. See the handover document for the design.</p>
 </body></html>

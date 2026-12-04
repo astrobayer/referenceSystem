@@ -254,6 +254,8 @@ classdef TestOrbit < matlab.unittest.TestCase
         end
 
         function rotationGcrsToOrbitFrame_precision_everyFrameIsOrthonormal(testCase)
+            rngState = rng;
+            restoreRng = onCleanup(@() rng(rngState));
             rng(541);
             n = 200;
             r = TestOrbit.Position + (rand(3, n) - 0.5)*2e6;
@@ -383,6 +385,7 @@ classdef TestOrbit < matlab.unittest.TestCase
             spacing = [0.5, 0.25, 0.125];
             errSlerp = zeros(size(spacing));
             errSquad = errSlerp;
+            errSquadEnd = errSlerp;
             nodeError = 0;
             for k = 1:numel(spacing)
                 tn = 0:spacing(k):8;
@@ -398,6 +401,14 @@ classdef TestOrbit < matlab.unittest.TestCase
                 qn = referenceSystem.interpolateQuaternions(Q, nodeEpoch, nodeEpoch, ...
                     'Method', "squad");
                 nodeError = max(nodeError, max(abs(qn - Q), [], 'all'));
+                tEnd = linspace(0, spacing(k), 41);
+                endEpoch = referenceSystem.daySecondToEpoch( ...
+                    [repmat(60000, numel(tEnd), 1), tEnd.'], "TAI");
+                qe = referenceSystem.interpolateQuaternions(Q, nodeEpoch, endEpoch, ...
+                    'Method', "squad");
+                for j = 1:numel(tEnd)
+                    errSquadEnd(k) = max(errSquadEnd(k), angleBetween(qe(:, j), qOf(tEnd(j))));
+                end
                 for j = 1:numel(tq)
                     truth = qOf(tq(j));
                     errSlerp(k) = max(errSlerp(k), angleBetween(qs(:, j), truth));
@@ -406,6 +417,10 @@ classdef TestOrbit < matlab.unittest.TestCase
             end
             testCase.verifyEqual(log2(errSlerp(1:2)./errSlerp(2:3)), [2 2], 'AbsTol', 0.1);
             testCase.verifyGreaterThan(log2(errSquad(1:2)./errSquad(2:3)), [2.8 2.8]);
+            % N-024, 7.2.2: the first interval is second order, as the help documents
+            % (8.85e-4/2.17e-4/5.39e-5 rad in the Python model).
+            testCase.verifyEqual(log2(errSquadEnd(1:2)./errSquadEnd(2:3)), [2 2], ...
+                'AbsTol', 0.2);
             testCase.verifyLessThan(nodeError, 1e-15);
         end
 
@@ -430,6 +445,8 @@ classdef TestOrbit < matlab.unittest.TestCase
     methods (Test, TestTags = {'vectorization'})
 
         function rotationGcrsToOrbitFrame_vectorization_batchEqualsTheLoop(testCase)
+            rngState = rng;
+            restoreRng = onCleanup(@() rng(rngState));
             rng(547);
             n = 40;
             r = TestOrbit.Position + (rand(3, n) - 0.5)*1e6;
@@ -853,6 +870,31 @@ classdef TestOrbit < matlab.unittest.TestCase
             % quantities, so the difference is accumulated roundoff: 1e-12
             % bounds it and bounds no convention error.
             testCase.verifyEqual(beta, classical, 'AbsTol', 1e-12);
+        end
+
+        function orbitSunGeometry_precision_betaNearNinetyDegrees(testCase)
+            % N-026, 7.2.2: beta = asin(h . s) lost relative accuracy near |beta| = 90 deg,
+            % about eps/delta rad at delta = 90 deg - |beta| (2e-8 rad measured at worst).
+            % ORACLE: the orbit normal is built at a known angle delta from the Sun
+            % direction, so beta = pi/2 - delta exactly. 1e-14 rad is a few ulp of the
+            % renormalised r x v; the asin form misses it by 4.9e-9 rad at delta = 1e-8.
+            epoch = TestOrbit.j2000Epoch(1);
+            [r0, v0] = TestOrbit.circularState(89, 30, 0);
+            [~, ~, info] = referenceSystem.orbitSunGeometry(r0, v0, epoch);
+            sun = info.sunDirection;
+            across = cross(sun, [0; 0; 1]);
+            across = across/norm(across);
+            delta = 10.^(-8:-4);
+            beta = zeros(size(delta));
+            for k = 1:numel(delta)
+                normal = cos(delta(k))*sun + sin(delta(k))*across;
+                radial = cross(normal, [0; 0; 1]);
+                radial = radial/norm(radial);
+                r = 7e6*radial;
+                v = 7.5e3*cross(normal, radial);
+                beta(k) = referenceSystem.orbitSunGeometry(r, v, epoch);
+            end
+            testCase.verifyEqual(beta, pi/2 - delta, 'AbsTol', 1e-14);
         end
 
         function orbitSunGeometry_precision_betaIgnoresTheEquator(testCase)

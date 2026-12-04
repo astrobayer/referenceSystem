@@ -431,6 +431,8 @@ classdef TestRotationAlgebra < matlab.unittest.TestCase
     methods (Test, TestTags = {'precision'})
 
         function eulerSequenceFromRotation_precision_roundTripAllTwelveSequences(testCase)
+            rngState = rng;
+            restoreRng = onCleanup(@() rng(rngState));
             rng(20260726);
             c = referenceSystem.attitudeConvention();
             worst = 0;
@@ -459,6 +461,8 @@ classdef TestRotationAlgebra < matlab.unittest.TestCase
             % The identity the implementation is built on, asserted rather than
             % assumed: intrinsic (i,j,k) with (a1,a2,a3) is extrinsic (k,j,i)
             % with (a3,a2,a1).
+            rngState = rng;
+            restoreRng = onCleanup(@() rng(rngState));
             rng(11);
             angles = (rand(3, 50) - 0.5)*2*pi;
             intrinsic = referenceSystem.attitudeConvention();
@@ -475,6 +479,8 @@ classdef TestRotationAlgebra < matlab.unittest.TestCase
         end
 
         function rotationFromEulerSequence_precision_isOrthogonal(testCase)
+            rngState = rng;
+            restoreRng = onCleanup(@() rng(rngState));
             rng(3);
             R = referenceSystem.rotationFromEulerSequence( ...
                 (rand(3, 200) - 0.5)*2*pi);
@@ -512,6 +518,8 @@ classdef TestRotationAlgebra < matlab.unittest.TestCase
         end
 
         function quaternionFromEulerSequence_precision_agreesWithTheMatrixRoute(testCase)
+            rngState = rng;
+            restoreRng = onCleanup(@() rng(rngState));
             rng(5);
             c = referenceSystem.attitudeConvention();
             worst = 0;
@@ -536,6 +544,8 @@ classdef TestRotationAlgebra < matlab.unittest.TestCase
         function multiplyQuaternions_precision_compositionOrderIsAsDocumented(testCase)
             % All four rows of the table in the METHOD block. Each is a valid
             % rotation, so only an explicit assertion distinguishes them.
+            rngState = rng;
+            restoreRng = onCleanup(@() rng(rngState));
             rng(9);
             a = referenceSystem.quaternionFromRotation( ...
                 referenceSystem.rotationFromEulerSequence(rand(3, 1)));
@@ -593,6 +603,8 @@ classdef TestRotationAlgebra < matlab.unittest.TestCase
             % 1e-14 is a few ulp of unity AMPLIFIED BY THE 1/(2 sin t) OF THE AXIS RECOVERY,
             % which grows without bound as t approaches 0 or pi. The sweep stops clear of both;
             % the identity rotation has its own test, because it is where this once raised.
+            rngState = rng;
+            restoreRng = onCleanup(@() rng(rngState));
             rng(13);
             axis = rand(3, 60) - 0.5;
             axis = axis./vecnorm(axis);
@@ -610,6 +622,8 @@ classdef TestRotationAlgebra < matlab.unittest.TestCase
             % 1e-13 rad allows for the conditioning of the asin near the ends of the pitch
             % range, where its derivative grows; away from there the residual is a few ulp of
             % an angle of order unity.
+            rngState = rng;
+            restoreRng = onCleanup(@() rng(rngState));
             rng(21);
             rpy = [(rand(1, 50) - 0.5)*2*pi; ...
                 (rand(1, 50) - 0.5)*(pi - 0.2); ...
@@ -624,6 +638,8 @@ classdef TestRotationAlgebra < matlab.unittest.TestCase
         function eulerSequenceFromQuaternion_precision_agreesWithTheMatrixRoute(testCase)
             % The two routes differ by one quaternion-to-matrix step, so 1e-13 bounds a few ulp
             % of unity carried through that step and then through an atan2 and an asin.
+            rngState = rng;
+            restoreRng = onCleanup(@() rng(rngState));
             rng(17);
             angles = [(rand(1, 40) - 0.5)*2*pi; ...
                 (rand(1, 40) - 0.5)*(pi - 0.4); ...
@@ -649,6 +665,8 @@ classdef TestRotationAlgebra < matlab.unittest.TestCase
             consumeWarning = onCleanup(@() lastwarn('', ''));
             % Section C.6 rule 2 and seam item 9: one warning for the call,
             % never one per epoch, however many pages are singular.
+            rngState = rng;
+            restoreRng = onCleanup(@() rng(rngState));
             rng(61);
             angles = [(rand(1, 1000) - 0.5)*2*pi; ...
                 repmat(pi/2, 1, 1000); (rand(1, 1000) - 0.5)*2*pi];
@@ -679,6 +697,8 @@ classdef TestRotationAlgebra < matlab.unittest.TestCase
             % Python cross-check, where the rebuild was wrong by 2.0.
             c = referenceSystem.attitudeConvention();
             worst = 0;
+            rngState = rng;
+            restoreRng = onCleanup(@() rng(rngState));
             rng(31);
 
             for sequenceName = TestRotationAlgebra.AllSequences
@@ -722,6 +742,8 @@ classdef TestRotationAlgebra < matlab.unittest.TestCase
             c = referenceSystem.attitudeConvention();
             worst = 0;
             flagged = true;
+            rngState = rng;
+            restoreRng = onCleanup(@() rng(rngState));
             rng(97);
             for sequenceName = TestRotationAlgebra.AllSequences
                 c.sequence = sequenceName;
@@ -790,6 +812,8 @@ classdef TestRotationAlgebra < matlab.unittest.TestCase
     methods (Test, TestTags = {'vectorization'})
 
         function rotationFromEulerSequence_vectorization_arrayEqualsLoop(testCase)
+            rngState = rng;
+            restoreRng = onCleanup(@() rng(rngState));
             rng(41);
             angles = (rand(3, 25) - 0.5)*2*pi;
             batch = referenceSystem.rotationFromEulerSequence(angles);
@@ -808,6 +832,8 @@ classdef TestRotationAlgebra < matlab.unittest.TestCase
         function quaternionFromRotation_vectorization_arrayEqualsLoop(testCase)
             % AbsTol 0 is sound because Shepperd's method is elementwise per page, with no
             % reduction across pages (obligation O13).
+            rngState = rng;
+            restoreRng = onCleanup(@() rng(rngState));
             rng(43);
             R = referenceSystem.rotationFromEulerSequence((rand(3, 25) - 0.5)*2*pi);
             batch = referenceSystem.quaternionFromRotation(R);
@@ -821,6 +847,8 @@ classdef TestRotationAlgebra < matlab.unittest.TestCase
         function multiplyQuaternions_vectorization_singleOperandExpands(testCase)
             % 1e-15 rather than zero: one ulp of a unit component. The expanded operand is
             % broadcast rather than indexed, so bit identity is not claimed (obligation O13).
+            rngState = rng;
+            restoreRng = onCleanup(@() rng(rngState));
             rng(47);
             q = referenceSystem.quaternionFromRotation( ...
                 referenceSystem.rotationFromEulerSequence((rand(3, 10) - 0.5)*2));
@@ -838,6 +866,8 @@ classdef TestRotationAlgebra < matlab.unittest.TestCase
         function rotationFromAxisAngle_vectorization_arrayEqualsLoop(testCase)
             % AbsTol 0 is sound because Rodrigues' formula is evaluated elementwise per page,
             % with no reduction across pages (obligation O13).
+            rngState = rng;
+            restoreRng = onCleanup(@() rng(rngState));
             rng(53);
             axis = rand(3, 20) - 0.5;
             angle = (rand(1, 20) - 0.5)*2*pi;
@@ -887,6 +917,8 @@ classdef TestRotationAlgebra < matlab.unittest.TestCase
                 exist('cspice_eul2m', 'file') == 2, ...
                 'MICE is not on the path, so the vendor comparison is skipped.');
 
+            rngState = rng;
+            restoreRng = onCleanup(@() rng(rngState));
             rng(20260726);
             n = 500;
             q = randn(4, n);

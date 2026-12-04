@@ -64,7 +64,7 @@ function [beta, u, info] = orbitSunGeometry(r, v, epoch, options)
 %                                   rotationGcrsToOrbitFrame and taken from it
 %       s = Sun/|Sun|               GEOCENTRIC Sun direction, from
 %                                   geocentricBodyState("sun", epoch)
-%       beta = asin(h . s)          positive towards the orbit normal
+%       beta = atan2(h . s, |h x s|)  positive towards the orbit normal
 %       n = (k x h)/|k x h|         ascending node direction, k the pole
 %       m = h x n                   in plane, a quarter revolution ahead of n
 %       u = atan2(rHat . m, rHat . n)   wrapped to [0, 2*pi)
@@ -253,10 +253,11 @@ function [beta, u, info] = orbitSunGeometry(r, v, epoch, options)
     nodeDirection = nodeVector./sineOfNodeAngle;
     alongNode = cross(orbitNormal, nodeDirection, 1);
 
-    % h and s are unit to a few ulp, so their product can leave [-1, 1] by
-    % rounding alone; asin would then return complex and propagate silently.
-    projection = min(1, max(-1, sum(orbitNormal.*sunDirection, 1)));
-    beta = asin(projection);
+    % atan2 of the sine and the cosine keeps full relative accuracy at every
+    % angle; asin of the dot product loses it near |beta| = 90 deg, where its
+    % derivative is unbounded (about 2e-8 rad there; N-026, fixed in 7.2.2).
+    beta = atan2(sum(orbitNormal.*sunDirection, 1), ...
+        sqrt(sum(cross(orbitNormal, sunDirection, 1).^2, 1)));
 
     radial = r./sqrt(sum(r.^2, 1));
     u = mod(atan2(sum(radial.*alongNode, 1), ...
