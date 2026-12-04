@@ -55,7 +55,7 @@ function ellipsoid = resolveEllipsoid(specification, requiredField, functionName
 % See also ELLIPSOIDPARAMETERS, GEODETICTOCARTESIAN, CARTESIANTOGEODETIC.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.2
+% referenceSystem v7.3
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-12-03 10:00 (CET, UTC+01:00)
 % -------------------------------------------------------------------------

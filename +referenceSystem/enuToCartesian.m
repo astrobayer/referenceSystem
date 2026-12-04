@@ -66,7 +66,7 @@ function cartesian = enuToCartesian(enu, origin, options)
 % See also CARTESIANTOENU, ROTATIONITRSTOENU, AZIMUTHELEVATIONTOENU.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.2
+% referenceSystem v7.3
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 05:10 (CEST, UTC+02:00) - session S4, prompt P12
 % -------------------------------------------------------------------------

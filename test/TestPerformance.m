@@ -48,7 +48,7 @@ classdef TestPerformance < matlab.unittest.TestCase
 %   explicitly; it must never import the package (handover section C.5 rule 4).
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.2
+% referenceSystem v7.3
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 12:20 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -175,8 +175,10 @@ classdef TestPerformance < matlab.unittest.TestCase
 
     methods (Test, TestTags = {'concurrency'})
         % Section C.9 and decision D31. Added by P2 and P3: the leapSecondTable
-        % override must be shown not to reach parfor workers, and an identical
-        % arc at one, two and N threads must satisfy isequal on the raw bits.
+        % override must be shown not to reach parfor workers. The identical
+        % arc at one, two and N threads, compared on the raw bits, is
+        % TestDispatch/mexThreads_precision_theThreadCountDoesNotChangeABit
+        % (S-001, 7.3.0): it needs mexThreads, and it is a precision claim.
     end
 
     methods (Static)

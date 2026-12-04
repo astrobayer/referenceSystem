@@ -186,7 +186,7 @@ function epochOut = convertTimeScale(epochIn, scaleOut, options)
 % See also TIMESCALE, LEAPSECONDTABLE, NORMALIZEEPOCH, EPOCHTO.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.2
+% referenceSystem v7.3
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 19:55 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------

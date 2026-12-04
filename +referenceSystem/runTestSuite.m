@@ -183,7 +183,7 @@ function [results, reportFile, summary] = runTestSuite(options)
 % See also MEXINFO, TOOLBOXVERSION.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.2
+% referenceSystem v7.3
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 12:20 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -604,13 +604,17 @@ function catalogue = intendedFilterCatalogue()
         "TestEphemeris/readEphemeris_contract_neverAcceptsAnUnverifiedGeneration"; ...
         "TestEphemeris/readEphemeris_diagnostics_reportsWhatTheCommentAreaNamed"; ...
         "TestEphemeris/barycentricBodyState_reference_miceMatchesTheHorizonsFixture"; ...
+        "TestEphemeris/readEphemeris_reference_digestIsTheSha256OfTheFile"; ...
         "TestRotationAlgebra/rotationAlgebra_reference_matchesSpice"];
 
     % Copied from the assumptions each test reaches: TestBodyFrames probes
     % cspice_pxform and pck00011.tpc; the TestEphemeris rows probe
     % cspice_spkezr and de440s.bsp, and the three that need two generations
     % find de421.bsp as the second (D134); TestRotationAlgebra probes
-    % cspice_q2m alone and reads no data, so it stays in the fast tier.
+    % cspice_q2m alone and reads no data, so it stays in the fast tier; the
+    % readEphemeris digest test probes cspice_spkezr alone and writes its own
+    % text kernel. It was missing until 7.3.0 and filtered as unexpected the
+    % first time A8 ran without MICE (run of d7f9876).
     pck = "pool:SPICE/pck00011.tpc";
     de440s = "pool:SPICE/de440s.bsp";
     twoGenerations = de440s + "|pool:SPICE/de421.bsp";
@@ -618,7 +622,8 @@ function catalogue = intendedFilterCatalogue()
         "cspice_pxform|" + pck; "cspice_pxform|" + pck; ...
         "cspice_spkezr|" + twoGenerations; "cspice_spkezr|" + twoGenerations; ...
         "cspice_spkezr|" + twoGenerations; "cspice_spkezr|" + de440s; ...
-        "cspice_spkezr|" + de440s; "cspice_spkezr|" + de440s; "cspice_q2m"];
+        "cspice_spkezr|" + de440s; "cspice_spkezr|" + de440s; "cspice_spkezr"; ...
+        "cspice_q2m"];
 
     miceReason = "Toolkit- or data-dependent, and expected to filter wherever " + ...
         "MICE or the named kernels of the data pool are absent. These tests " + ...

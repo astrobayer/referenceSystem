@@ -32,6 +32,8 @@
  *                       Long-period zonal tide effect on Earth rotation,
  *                       seconds, seconds per day and radians per second.
  *   info              = mexGateway('info')
+ *   previous          = mexGateway('threads', n)   n = 0 the OpenMP default;
+ *                       with no n the count in force (S-001, 7.3.0)
  *
  *   [R, Rdot, Rddot]  = mexGateway('dcm', ...)     see rsCommandDcm
  *   [R, Rdot, Rddot]  = mexGateway('dcmcip', ...)  see rsCommandDcmCip
@@ -56,7 +58,8 @@
  * OpenMP is clamped to a single thread, so that the correct behaviour is the
  * default and oversubscription requires a deliberate override. The check runs
  * once per MATLAB process, because a MEX file is loaded once per process and
- * a worker is its own process.
+ * a worker is its own process. The 'threads' command sets the count on
+ * request and keeps a clamped worker at one thread.
  *
  * -------------------------------------------------------------------------
  * referenceSystem v2.1
@@ -67,6 +70,7 @@
 #include "mex.h"
 #include "rsCore.h"
 #include "rsCheb.h"
+#include <math.h>
 #include <string.h>
 
 #define RS_MAX_COMMAND_LENGTH 32
@@ -1052,6 +1056,52 @@ static void rsCommandDcm(int nlhs, mxArray *plhs[], int nrhs,
     }
 }
 
+/* threads: read or set the upper bound on OpenMP threads (S-001, 7.3.0).
+ * mexGateway('threads') returns the count in force; mexGateway('threads', n)
+ * sets it and returns the count that was in force before. n = 0 returns to
+ * the OpenMP default. MATLAB calls the gateway from one thread and never
+ * while a compute call is running, which is what rsSetMaxThreads requires.
+ * Inside a parfor worker the D31 clamp holds: only n = 1 is accepted. */
+static void rsCommandThreads(int nlhs, mxArray *plhs[], int nrhs,
+                             const mxArray *prhs[])
+{
+    const double maxRequest = 4096.0;
+    double requested;
+    int previous = rsGetMaxThreads();
+
+    if (nrhs != 1 && nrhs != 2) {
+        mexErrMsgIdAndTxt("referenceSystem:mex:inputCount",
+            "Command 'threads' takes 0 or 1 input(s) after the command name; "
+            "%d given.", nrhs - 1);
+    }
+    if (nlhs > 1) {
+        mexErrMsgIdAndTxt("referenceSystem:mex:outputCount",
+            "Command 'threads' returns at most 1 output(s); %d requested.",
+            nlhs);
+    }
+    if (nrhs == 2) {
+        if (!mxIsDouble(prhs[1]) || mxIsComplex(prhs[1]) ||
+                mxGetNumberOfElements(prhs[1]) != 1) {
+            mexErrMsgIdAndTxt("referenceSystem:mex:badThreads",
+                "The thread count must be a real double scalar.");
+        }
+        requested = mxGetScalar(prhs[1]);
+        if (!(requested >= 0.0 && requested <= maxRequest) ||
+                requested != floor(requested)) {
+            mexErrMsgIdAndTxt("referenceSystem:mex:badThreads",
+                "The thread count must be an integer from 0 to %d.",
+                (int)maxRequest);
+        }
+        if (rsClampApplied && requested != 1.0) {
+            mexErrMsgIdAndTxt("referenceSystem:mex:clampedThreads",
+                "Inside a parfor worker the gateway runs one thread (D31); "
+                "%d was asked for.", (int)requested);
+        }
+        rsSetMaxThreads((int)requested);
+    }
+    plhs[0] = mxCreateDoubleScalar((double)previous);
+}
+
 static void rsCommandInfo(int nlhs, mxArray *plhs[], int nrhs,
                           const mxArray *prhs[])
 {
@@ -1134,6 +1184,8 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
         rsCommandBodyState(nlhs, plhs, nrhs, prhs);
     } else if (strcmp(command, "info") == 0) {
         rsCommandInfo(nlhs, plhs, nrhs, prhs);
+    } else if (strcmp(command, "threads") == 0) {
+        rsCommandThreads(nlhs, plhs, nrhs, prhs);
     } else if (strcmp(command, "cip") == 0) {
         rsCommandCip(nlhs, plhs, nrhs, prhs);
     } else if (strcmp(command, "c2ixys") == 0) {

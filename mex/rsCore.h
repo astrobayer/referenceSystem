@@ -26,9 +26,10 @@
  *     locking is needed around any function here, and adding a defensive
  *     mutex would serialise the OpenMP loop for nothing.
  *   - Every rs* compute function below is re-entrant.
- *   - rsSetMaxThreads is NOT re-entrant. Call it once, before any compute
- *     call, from a single thread. The MEX gateway does exactly that, once
- *     per MATLAB process.
+ *   - rsSetMaxThreads is NOT re-entrant. Call it from a single thread and
+ *     never while a compute call runs. The MEX gateway does exactly that:
+ *     once per MATLAB process for the D31 clamp, and on request through its
+ *     'threads' command (7.3.0), between calls MATLAB makes one at a time.
  *   - The per-epoch loops carry no reduction and no cross-epoch state, so
  *     results are bit-identical at any thread count (decision D31). Any
  *     future change that introduces a shared accumulator breaks that
