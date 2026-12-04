@@ -419,6 +419,23 @@ classdef TestCoordinates < matlab.unittest.TestCase
                 'Bands omit I and O; X spans 12 degrees; outside is empty.');
         end
 
+        function geodeticToUtm_reference_thePoleIsTheScaledQuadrant(testCase)
+            % Outside -80 to 84 degrees the projection is still computed (S-003, 7.2.1). At a
+            % pole atanh(sin(lat)) is Inf and atan2/asinh take the limit, so every zone maps it
+            % to the central meridian at k0 times the GRS80 meridian quadrant, 10001965.7293 m
+            % (Moritz 1980). 1e-4 m bounds the n^3 Krueger truncation, measured at 7.0e-05 m.
+            quadrant = 10001965.7293;
+            [en, ~, hemisphere, band] = referenceSystem.geodeticToUtm( ...
+                [90 0; 90 179; -90 3; -90 -177], 'AngleUnit', "deg");
+
+            testCase.verifyTrue(all(isfinite(en), 'all'));
+            testCase.verifyEqual(en(:, 1), 500000*ones(4, 1), 'AbsTol', 1e-9);
+            testCase.verifyEqual(en(:, 2), ...
+                [0.9996*quadrant*[1; 1]; 1e7 - 0.9996*quadrant*[1; 1]], 'AbsTol', 1e-4);
+            testCase.verifyEqual(hemisphere, [1; 1; -1; -1]);
+            testCase.verifyEqual(band, ["" ; ""; ""; ""]);
+        end
+
         function ellipsoidalToOrthometric_reference_isTheDefinition(testCase)
             % H = h - N is one subtraction of numbers of order 1e2 m, so 1e-12 m is a few ulp.
             % What the test is really about is the SIGN of N, which is 100 m of height.
@@ -486,6 +503,8 @@ classdef TestCoordinates < matlab.unittest.TestCase
         end
 
         function cartesianToEnu_precision_roundTripAtTenThousandKilometres(testCase)
+            rngState = rng;
+            restoreRng = onCleanup(@() rng(rngState));
             rng(71);
             enu = (rand(200, 3) - 0.5)*2e7;
             xyz = referenceSystem.enuToCartesian(enu, ...
@@ -518,6 +537,8 @@ classdef TestCoordinates < matlab.unittest.TestCase
             % A determinant is a sum of six triple products of sines and cosines of order
             % unity, so 1e-14 is a few ulp of that sum. PROPER is the claim: an improper
             % rotation is a reflection and would still be orthogonal.
+            rngState = rng;
+            restoreRng = onCleanup(@() rng(rngState));
             rng(73);
             origin = [(rand(1, 50) - 0.5)*180; (rand(1, 50) - 0.5)*360].';
             R = referenceSystem.rotationItrsToNed(origin, 'AngleUnit', "deg");
@@ -554,6 +575,8 @@ classdef TestCoordinates < matlab.unittest.TestCase
         end
 
         function enuToNed_precision_roundTripIsBitIdentical(testCase)
+            rngState = rng;
+            restoreRng = onCleanup(@() rng(rngState));
             rng(77);
             enu = (rand(50, 3) - 0.5)*1e5;
             back = referenceSystem.nedToEnu(referenceSystem.enuToNed(enu));
@@ -592,6 +615,8 @@ classdef TestCoordinates < matlab.unittest.TestCase
             % 1e-12 rad bounds an angle recovered through an atan2 after two trigonometric
             % products; the relative 1e-14 on the range bounds a square root of a sum of three
             % squares. Both are floating-point bounds and neither is a pointing accuracy.
+            rngState = rng;
+            restoreRng = onCleanup(@() rng(rngState));
             rng(83);
             ael = [rand(100, 1)*2*pi, (rand(100, 1) - 0.5)*pi*0.98, ...
                 rand(100, 1)*1e6];
@@ -606,6 +631,8 @@ classdef TestCoordinates < matlab.unittest.TestCase
         function orthometricToEllipsoidal_precision_isTheExactInverse(testCase)
             % The pair is one addition and one subtraction, so 1e-11 m is a few ulp of heights
             % of order 1e3 m. There is no model error here to bound.
+            rngState = rng;
+            restoreRng = onCleanup(@() rng(rngState));
             rng(89);
             h = (rand(100, 1) - 0.2)*3000;
             N = (rand(100, 1) - 0.5)*100;
@@ -714,6 +741,8 @@ classdef TestCoordinates < matlab.unittest.TestCase
             % AbsTol 0 IS SOUND HERE because the map is elementwise: no matrix product and no
             % reduction stands between a row and its result, so the batch and the single call
             % execute identical arithmetic on identical numbers (obligation O13).
+            rngState = rng;
+            restoreRng = onCleanup(@() rng(rngState));
             rng(97);
             llh = [(rand(30, 1) - 0.5)*180, (rand(30, 1) - 0.5)*360, ...
                 rand(30, 1)*1e4];
@@ -731,6 +760,8 @@ classdef TestCoordinates < matlab.unittest.TestCase
         function cartesianToGeodetic_vectorization_arrayEqualsLoop(testCase)
             % AbsTol 0 is sound because the iteration is elementwise per row: no reduction
             % crosses rows, so batch and single execute identical arithmetic (obligation O13).
+            rngState = rng;
+            restoreRng = onCleanup(@() rng(rngState));
             rng(101);
             llh = [(rand(30, 1) - 0.5)*180, (rand(30, 1) - 0.5)*360, ...
                 rand(30, 1)*1e4];
@@ -747,6 +778,8 @@ classdef TestCoordinates < matlab.unittest.TestCase
             % 1e-9 m RATHER THAN ZERO because this leg passes through a 3x3 by 3xN product,
             % where BLAS may block the larger operand differently (obligation O13). 1e-9 m is
             % about one ulp of the 6.4e6 m origin radius.
+            rngState = rng;
+            restoreRng = onCleanup(@() rng(rngState));
             rng(103);
             origin = [(rand(20, 1) - 0.5)*160, (rand(20, 1) - 0.5)*360, ...
                 rand(20, 1)*100];
@@ -766,6 +799,8 @@ classdef TestCoordinates < matlab.unittest.TestCase
         function geodeticToUtm_vectorization_arrayEqualsLoop(testCase)
             % AbsTol 0 is sound because the Krueger series is evaluated elementwise per point,
             % with no reduction across points (obligation O13).
+            rngState = rng;
+            restoreRng = onCleanup(@() rng(rngState));
             rng(107);
             llh = [(rand(25, 1) - 0.5)*160, (rand(25, 1) - 0.5)*360];
             [batch, zone] = referenceSystem.geodeticToUtm(llh, ...

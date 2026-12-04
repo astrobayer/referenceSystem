@@ -313,6 +313,8 @@ classdef TestNavigation < matlab.unittest.TestCase
             % omega -> Rdot -> omega, over random attitudes and rates, in both
             % resolutions. The recovery goes through a matrix product and a
             % skew extraction, so a few ulp of the rate magnitude is the bound.
+            rngState = rng;
+            restoreRng = onCleanup(@() rng(rngState));
             rng(1009);
             n = 200;
             q = randn(4, n);
@@ -340,6 +342,8 @@ classdef TestNavigation < matlab.unittest.TestCase
             % It is the cheapest available check that omega is resolved in the
             % frame the help text claims - a rate built in the wrong frame
             % breaks it immediately.
+            rngState = rng;
+            restoreRng = onCleanup(@() rng(rngState));
             rng(1013);
             n = 150;
             R = referenceSystem.rotationFromQuaternion(randn(4, n));
@@ -361,6 +365,8 @@ classdef TestNavigation < matlab.unittest.TestCase
             % motion. Differentiating R(q(t)) by the chain rule is awkward, so
             % the check is done the other way: advance q by qdot over a tiny
             % step, advance R by Rdot over the same step, and compare.
+            rngState = rng;
+            restoreRng = onCleanup(@() rng(rngState));
             rng(1019);
             q = referenceSystem.normalizeQuaternion(randn(4, 1));
             R = referenceSystem.rotationFromQuaternion(q);
@@ -498,6 +504,8 @@ classdef TestNavigation < matlab.unittest.TestCase
         end
 
         function wanderAzimuthRotation_precision_rotationIsOrthonormal(testCase)
+            rngState = rng;
+            restoreRng = onCleanup(@() rng(rngState));
             rng(1021);
             n = 60;
             origin = [(rand(n, 1) - 0.5)*178, (rand(n, 1) - 0.5)*360, ...
@@ -537,6 +545,8 @@ classdef TestNavigation < matlab.unittest.TestCase
     methods (Test, TestTags = {'vectorization'})
 
         function angularVelocityToRotationRate_vectorization_batchEqualsLoop(testCase)
+            rngState = rng;
+            restoreRng = onCleanup(@() rng(rngState));
             rng(1031);
             n = 30;
             R = referenceSystem.rotationFromQuaternion(randn(4, n));
@@ -561,6 +571,8 @@ classdef TestNavigation < matlab.unittest.TestCase
             % bit-identity claim. It is sound because the batch and the single call evaluate
             % the same elementwise expressions with no reduction across epochs; it would NOT be
             % sound across a pagemtimes, where BLAS may block differently (obligation O13).
+            rngState = rng;
+            restoreRng = onCleanup(@() rng(rngState));
             rng(1033);
             n = 25;
             origin = [(rand(n, 1) - 0.5)*170, (rand(n, 1) - 0.5)*360, ...

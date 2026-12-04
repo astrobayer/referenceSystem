@@ -495,6 +495,8 @@ classdef TestFrames < matlab.unittest.TestCase
     methods (Test, TestTags = {'vectorization'})
 
         function convertItrf_vectorization_arrayEqualsLoop(testCase)
+            rngState = rng;
+            restoreRng = onCleanup(@() rng(rngState));
             rng(211);
             x = TestFrames.Station + (rand(40, 3) - 0.5)*1e6;
             batch = referenceSystem.convertItrf(x, "ITRF2020", "ITRF93", 2005.0);
@@ -512,6 +514,8 @@ classdef TestFrames < matlab.unittest.TestCase
         function convertItrf_vectorization_perPointEpochsGroupCorrectly(testCase)
             % The grouping by unique epoch must give exactly what a per-point
             % call gives, including for epochs supplied out of order.
+            rngState = rng;
+            restoreRng = onCleanup(@() rng(rngState));
             rng(223);
             x = TestFrames.Station + (rand(30, 3) - 0.5)*1e5;
             epoch = 2000.0 + randi(4, 30, 1)*5.0;
@@ -527,6 +531,8 @@ classdef TestFrames < matlab.unittest.TestCase
         end
 
         function applyHelmert7_vectorization_arrayEqualsLoop(testCase)
+            rngState = rng;
+            restoreRng = onCleanup(@() rng(rngState));
             rng(227);
             x = TestFrames.HelmertPoint + (rand(30, 3) - 0.5)*1e5;
             p = TestFrames.helmertParameters();
@@ -560,6 +566,8 @@ classdef TestFrames < matlab.unittest.TestCase
             % epoch, so a single-epoch array must cost two matrix products
             % regardless of N.
             nPoint = 1e6;
+            rngState = rng;
+            restoreRng = onCleanup(@() rng(rngState));
             rng(229);
             x = TestFrames.Station + (rand(nPoint, 3) - 0.5)*1e6;
 
@@ -592,6 +600,8 @@ classdef TestFrames < matlab.unittest.TestCase
 
         function geodeticToCartesian_speed_oneMillionPoints(testCase)
             nPoint = 1e6;
+            rngState = rng;
+            restoreRng = onCleanup(@() rng(rngState));
             rng(233);
             llh = [(rand(nPoint, 1) - 0.5)*180, (rand(nPoint, 1) - 0.5)*360, ...
                 rand(nPoint, 1)*1e4];

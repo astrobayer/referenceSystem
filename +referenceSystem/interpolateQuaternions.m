@@ -132,6 +132,15 @@ function [q, info, convention] = interpolateQuaternions(nodeQuaternion, ...
 %   at exactly the node spacing, and they are easy to mistake for a sensor
 %   artefact.
 %
+%   ORDER, AND THE TWO END INTERVALS. SLERP converges as O(h^2) and SQUAD as
+%   O(h^3) between interior nodes; both are tested as orders. SQUAD's first and
+%   last interval are only O(h^2), because s_1 = q_1 and s_M = q_M carry no
+%   tangent: against q(t) = exp(phi(t)/2), phi = [0.3 sin 0.7t; 0.2 cos 0.5t +
+%   0.1t; 0.25t] rad, the first interval errs by 8.85e-4 / 2.17e-4 / 5.39e-5
+%   rad at h = 0.5 / 0.25 / 0.125 s, against 2.09e-4 / 2.53e-5 / 3.14e-6 rad
+%   in the interior (N-024, documented in 7.2.1). Where the ends matter, pass
+%   one node beyond each end of the arc that is wanted.
+%
 %   SQUAD's control points are the classical uniform-spacing construction. With
 %   markedly non-uniform nodes the curve still passes through every node exactly
 %   and stays C0, but the rate continuity degrades in proportion to the spacing
