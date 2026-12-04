@@ -34,9 +34,11 @@ function eopAtEpoch = interpolateEop(eop, epoch, options)
 %                                                    "interpolate" interpolates
 %                                                    the series as published.
 %   ExtrapolationPolicy  1x1   string    "error"     "error", "hold" or "nan".
-%   Sigma                1x1   logical   false       Also interpolate the formal
-%                                                    errors, for error
-%                                                    propagation.
+%   Sigma                1x1   logical   false       Also return the formal
+%                                                    errors, propagated
+%                                                    through the
+%                                                    interpolation; see
+%                                                    METHOD.
 %   Correction           1xK   struct    none        Tagged correction structs
 %                                                    from subdailyEopCorrection
 %                                                    or zonalTideEopCorrection,
@@ -71,6 +73,9 @@ function eopAtEpoch = interpolateEop(eop, epoch, options)
 %                                                none; see METHOD.
 %   .dX, .dY              Nx1    double   rad    CIP offsets.
 %   .sigma                1x1    struct   -      Present only with Sigma=true.
+%                                                Fields as the values, Nx1,
+%                                                same units: the propagated
+%                                                formal error; see METHOD.
 %   .meta                 1x1    struct   -      eop.meta, plus the fields below.
 %   .meta.method          1x1    string   -      Interpolation method used.
 %   .meta.zonalTides      1x1    string   -      The ZonalTides setting used.
@@ -152,6 +157,18 @@ function eopAtEpoch = interpolateEop(eop, epoch, options)
 %   with missingValue, naming the channel and the last row that publishes it.
 %   lod and the formal errors are returned as NaN where the series has none,
 %   because nothing in the toolbox computes with them.
+%
+%   THE FORMAL ERRORS ARE PROPAGATED, NOT INTERPOLATED (since 7.2.3). Every
+%   method is linear in the rows, value = sum(w_i y_i), and Sigma returns
+%   sqrt(sum(w_i^2 sigma_i^2)) with the same weights: the error of the
+%   interpolated value for independent row errors. Until 7.2.3 the row sigmas
+%   were interpolated like values, which is the opposite limit, fully
+%   correlated errors (sum(w_i) = 1). For equal row sigmas at mid-interval
+%   the two differ by sqrt(sum(w_i^2)): 0.707 for "linear", 0.800 for
+%   "lagrange" (weights -1/16, 9/16, 9/16, -1/16); at a row both return the
+%   row's sigma. A smoothed series such as C04 has errors correlated between
+%   neighbouring days, so its true error lies between the two. The zonal-tide
+%   model and the leap-second shift carry no error of their own.
 %
 %   THE CORRECTION SENSE CONTRACT. Two corrections exist and they are not
 %   interchangeable:
@@ -367,15 +384,24 @@ function eopAtEpoch = interpolateEop(eop, epoch, options)
         checkStencil, method, eop.meta.series);
 
     if options.Sigma
+        % Propagated through the interpolation weights, not interpolated
+        % (S-002, 7.2.3). The spline reads the rows its channel's value has.
+        channelValue = struct('xp', eop.xp, 'yp', eop.yp, 'dut1', ut1MinusTai, ...
+            'lod', lengthOfDay, 'dX', eop.dX, 'dY', eop.dY);
         eopAtEpoch.sigma = struct();
         for name = ["xp", "yp", "dut1", "lod", "dX", "dY"]
-            eopAtEpoch.sigma.(name) = interpolate(eop.sigma.(name));
+            eopAtEpoch.sigma.(name) = localPropagateSigma(tableMjd, ...
+                eop.sigma.(name), isfinite(channelValue.(name)), abscissaMjd, ...
+                stencil, method);
         end
     end
 
     if any(isOutside)
         for name = ["xp", "yp", "dut1", "lod", "dX", "dY"]
             eopAtEpoch.(name)(isOutside) = NaN;
+            if options.Sigma
+                eopAtEpoch.sigma.(name)(isOutside) = NaN;
+            end
         end
     end
 
@@ -563,6 +589,57 @@ function value = localInterpolate(tableMjd, tableValue, queryMjd, stencil, metho
         end
         value = value + weight .* y(:, a);
     end
+end
+
+function sigma = localPropagateSigma(tableMjd, rowSigma, finite, queryMjd, ...
+        stencil, method)
+%LOCALPROPAGATESIGMA Formal error of the interpolated value at the epochs.
+%   The interpolant is linear in the rows, value = sum(w_i y_i), so for
+%   independent row errors sigma = sqrt(sum(w_i^2 sigma_i^2)), with the
+%   weights localInterpolate applies. The spline's weights are global; they
+%   decay by 2 - sqrt(3) per row, so they are taken from the spline through
+%   the 22 rows around the epoch's interval, which differs from the global one
+%   by (2 - sqrt(3))^10 = 1.9e-6 of a weight.
+
+    q = queryMjd(:);
+    if method == "spline"
+        index = find(finite);
+        rowCount = numel(index);
+        if rowCount < 2
+            sigma = nan(size(q));
+            return
+        end
+        reach = 10;
+        width = min(rowCount, 2*reach + 2);
+        x = tableMjd(index);
+        interval = discretize(q, [-Inf; x(2:end-1); Inf]);
+        interval(isnan(interval)) = 1;
+        first = min(max(interval - reach, 1), rowCount - width + 1);
+        rows = zeros(numel(q), width);
+        weight = zeros(numel(q), width);
+        for start = unique(first)'
+            pick = first == start;
+            window = index(start:start + width - 1);
+            rows(pick, :) = repmat(window', sum(pick), 1);
+            weight(pick, :) = interp1(tableMjd(window), eye(width), q(pick), 'spline');
+        end
+    else
+        rows = stencil;
+        x = reshape(tableMjd(stencil), size(stencil));
+        if method == "linear"
+            fraction = (q - x(:, 1)) ./ (x(:, 2) - x(:, 1));
+            weight = [1 - fraction, fraction];
+        else
+            weight = ones(numel(q), 4);
+            for a = 1:4
+                for b = [1:a-1, a+1:4]
+                    weight(:, a) = weight(:, a) .* (q - x(:, b)) ./ (x(:, a) - x(:, b));
+                end
+            end
+        end
+    end
+    rowVariance = reshape(rowSigma(rows).^2, size(rows));
+    sigma = sqrt(sum(weight.^2 .* rowVariance, 2));
 end
 
 function tide = localZonalTide(utc)
