@@ -33,7 +33,8 @@ function [Rdot, qdot, convention] = rotationRateFromAngularVelocity(R, omega, op
 %                                                    the frame omega is
 %                                                    resolved in.
 %   Convention   1x1    string|struct   "geodetic"   .sense and .quaternionOrder
-%                                                    are read.
+%                                                    are read; .product is not,
+%                                                    see METHOD.
 %
 % OUTPUT ARGUMENTS
 %   Name         Size     Type     Units    Description
@@ -79,6 +80,15 @@ function [Rdot, qdot, convention] = rotationRateFromAngularVelocity(R, omega, op
 %   qdot = 0.5 * [0; omega] (x) q, the operands exchanged, which is the same
 %   left-versus-right distinction as the matrix form above.
 %
+%   THE CONVENTION FIXES THE ROW ORDER OF qdot AND NOTHING ELSE. The quaternion
+%   of a rotation is the same array of numbers under either product (see
+%   quaternionFromRotation), so its rate is too, and .product is not read.
+%   The formulae above are written with the Hamilton product; under the
+%   Shuster product of the "aerospace" preset the same rate is written
+%   qdot = 0.5 * [0; omega] (x) q for a body-resolved omega, the operands
+%   exchanged, and the numbers are identical. qdot is returned in the row
+%   order the convention names.
+%
 % ACCURACY
 %   Exact to machine precision: one cross-product matrix and one page product.
 %   Measured against an independent Python implementation on a closed-form
@@ -92,6 +102,8 @@ function [Rdot, qdot, convention] = rotationRateFromAngularVelocity(R, omega, op
 %   referenceSystem:rotationRateFromAngularVelocity:wrongRotationSize
 %   referenceSystem:rotationRateFromAngularVelocity:wrongVelocitySize
 %   referenceSystem:rotationRateFromAngularVelocity:sizeMismatch
+%   referenceSystem:attitudeConvention:<reason>
+%       Any of attitudeConvention's identifiers, for an invalid 'Convention'.
 %
 % REFERENCES
 %   D. H. Titterton and J. L. Weston (2004), Strapdown Inertial Navigation

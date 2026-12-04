@@ -84,6 +84,8 @@ function [omega, info, convention] = angularVelocityFromRotationRate(R, Rdot, op
 %   referenceSystem:angularVelocityFromRotationRate:wrongRotationSize
 %   referenceSystem:angularVelocityFromRotationRate:wrongRateSize
 %   referenceSystem:angularVelocityFromRotationRate:sizeMismatch
+%   referenceSystem:attitudeConvention:<reason>
+%       Any of attitudeConvention's identifiers, for an invalid 'Convention'.
 %
 % REFERENCES
 %   D. H. Titterton and J. L. Weston (2004), Strapdown Inertial Navigation

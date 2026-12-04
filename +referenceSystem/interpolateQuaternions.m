@@ -75,10 +75,11 @@ function [q, info, convention] = interpolateQuaternions(nodeQuaternion, ...
 %
 %   which is the constant-rate great-circle path. It is exact at u = 0 and
 %   u = 1: sin(w)/sin(w) is one and sin(0) is zero, so the nodes come back
-%   unchanged. Where the pair is closer than 1e-6 rad the quotient loses
-%   significance and normalised linear interpolation is used instead, which
-%   agrees with the great circle to O(w^2) and is therefore better there than
-%   the formula it replaces; the count is reported.
+%   unchanged. Where the half-angle w is below 1e-6 rad (a rotation of less
+%   than 2e-6 rad between the pair) the quotient loses significance, and
+%   normalised linear interpolation is used instead, which agrees with the
+%   great circle to O(w^2) and is therefore better there than the formula it
+%   replaces; the count is reported.
 %
 %   SQUAD. SLERP is only C0: the angular rate jumps at every node, which is
 %   invisible in the attitude and obvious the moment the series is
@@ -138,7 +139,7 @@ function [q, info, convention] = interpolateQuaternions(nodeQuaternion, ...
 %   tangent: against q(t) = exp(phi(t)/2), phi = [0.3 sin 0.7t; 0.2 cos 0.5t +
 %   0.1t; 0.25t] rad, the first interval errs by 8.85e-4 / 2.17e-4 / 5.39e-5
 %   rad at h = 0.5 / 0.25 / 0.125 s, against 2.09e-4 / 2.53e-5 / 3.14e-6 rad
-%   in the interior (N-024, documented in 7.2.2). Where the ends matter, pass
+%   in the interior (documented since 7.2.2). Where the ends matter, pass
 %   one node beyond each end of the arc that is wanted.
 %
 %   SQUAD's control points are the classical uniform-spacing construction. With
@@ -159,6 +160,10 @@ function [q, info, convention] = interpolateQuaternions(nodeQuaternion, ...
 %   referenceSystem:addSeconds:leapSecondCrossed
 %       Raised on this function's behalf for a leap-bearing scale whose span
 %       crosses a leap second.
+%   referenceSystem:normalizeEpoch:<reason>
+%       Any of normalizeEpoch's identifiers, for a malformed nodeEpoch.
+%   referenceSystem:attitudeConvention:<reason>
+%       Any of attitudeConvention's identifiers, for an invalid 'Convention'.
 %
 % REFERENCES
 %   K. Shoemake (1985), Animating Rotation with Quaternion Curves, SIGGRAPH
@@ -214,14 +219,14 @@ function [q, info, convention] = interpolateQuaternions(nodeQuaternion, ...
             'single attitude is not a series.'], nodeCount);
     end
 
-    firstNode = referenceSystem.normalizeEpoch(nodeEpoch);
-    if numel(firstNode.day) ~= nodeCount
+    normalizedNode = referenceSystem.normalizeEpoch(nodeEpoch);
+    if numel(normalizedNode.day) ~= nodeCount
         error('referenceSystem:interpolateQuaternions:sizeMismatch', ...
             ['nodeEpoch holds %d epochs and nodeQuaternion holds %d ', ...
-            'quaternions; they must agree.'], numel(firstNode.day), nodeCount);
+            'quaternions; they must agree.'], numel(normalizedNode.day), ...
+            nodeCount);
     end
-    firstNode.day = firstNode.day(1);
-    firstNode.sec = firstNode.sec(1);
+    firstNode = firstEntryOfEpoch(normalizedNode);
 
     nodeTime = referenceSystem.secondsBetween(firstNode, nodeEpoch);
     queryTime = referenceSystem.secondsBetween(firstNode, queryEpoch);

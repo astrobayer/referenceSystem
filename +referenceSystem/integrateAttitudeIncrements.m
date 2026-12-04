@@ -49,9 +49,11 @@ function [q, info, convention] = integrateAttitudeIncrements(initialQuaternion, 
 %   ----                       ----   ----      -----  -----------
 %   q                          4xN    double    -      Attitude at each epoch,
 %                                                      column one being the
-%                                                      initial attitude
-%                                                      renormalised. SIGN
-%                                                      CONTINUOUS.
+%                                                      initial attitude at unit
+%                                                      norm and with q0 >= 0
+%                                                      (negated if it came in
+%                                                      with q0 < 0). SIGN
+%                                                      CONTINUOUS from there.
 %   info                       1x1    struct    -      Diagnostics.
 %   .method                    1x1    string    -      "rotationVector".
 %   .stepCount                 1x1    double    -      N-1.
@@ -96,7 +98,7 @@ function [q, info, convention] = integrateAttitudeIncrements(initialQuaternion, 
 %   which is the classical previous-sample coning algorithm; the general form
 %   is carried because a real gyro grid is not uniform. GRACE-FO IMU1B jitters
 %   by +-3.9 ms about 0.125 s, and assuming 1/12 there is a 3 per cent error on
-%   a term that is itself small — but the general form costs two divisions and
+%   a term that is itself small - but the general form costs two divisions and
 %   removes the question.
 %
 %   THE FIRST INTERVAL CARRIES NO CORRECTION AND info SAYS SO. No increment
@@ -156,11 +158,18 @@ function [q, info, convention] = integrateAttitudeIncrements(initialQuaternion, 
 %   referenceSystem:integrateAttitudeIncrements:wrongQuaternionSize
 %   referenceSystem:integrateAttitudeIncrements:wrongIncrementSize
 %   referenceSystem:integrateAttitudeIncrements:tooFewEpochs
+%       deltaTheta has no column: no increment, so fewer than two epochs.
 %   referenceSystem:integrateAttitudeIncrements:sizeMismatch
 %   referenceSystem:integrateAttitudeIncrements:epochsNotIncreasing
 %   referenceSystem:addSeconds:leapSecondCrossed
 %       Raised on this function's behalf for a leap-bearing scale whose span
 %       crosses a leap second.
+%   referenceSystem:normalizeQuaternion:zeroQuaternion
+%       Raised on this function's behalf when initialQuaternion has zero norm.
+%   referenceSystem:normalizeEpoch:<reason>
+%       Any of normalizeEpoch's identifiers, for a malformed epoch.
+%   referenceSystem:attitudeConvention:<reason>
+%       Any of attitudeConvention's identifiers, for an invalid 'Convention'.
 %
 % REFERENCES
 %   Bortz, J. E. (1971), A new mathematical formulation for strapdown inertial
@@ -216,26 +225,27 @@ function [q, info, convention] = integrateAttitudeIncrements(initialQuaternion, 
             'Propagation needs at least one increment; none were supplied.');
     end
 
-    firstEpoch = referenceSystem.normalizeEpoch(epoch);
-    if numel(firstEpoch.day) ~= stepCount + 1
+    normalizedEpoch = referenceSystem.normalizeEpoch(epoch);
+    if numel(normalizedEpoch.day) ~= stepCount + 1
         error('referenceSystem:integrateAttitudeIncrements:sizeMismatch', ...
             ['epoch holds %d epochs and deltaTheta holds %d increments. An ', ...
             'increment spans an INTERVAL, so there must be exactly one more ', ...
-            'epoch than increment.'], numel(firstEpoch.day), stepCount);
+            'epoch than increment.'], numel(normalizedEpoch.day), stepCount);
     end
-    firstEpoch.day = firstEpoch.day(1);
-    firstEpoch.sec = firstEpoch.sec(1);
-    [startQuaternion, step] = prepareAttitudePropagation(initialQuaternion, ...
-        epoch, firstEpoch, convention, "integrateAttitudeIncrements");
+    firstEpoch = firstEntryOfEpoch(normalizedEpoch);
+    [startQuaternion, stepSeconds] = prepareAttitudePropagation( ...
+        initialQuaternion, epoch, firstEpoch, convention, ...
+        "integrateAttitudeIncrements");
 
     coningAngle = zeros(1, stepCount);
     rotationVector = deltaTheta;
     if options.ConingCorrection && stepCount > 1
         % The weight is Tc^2/(6*Tp*(Tp+Tc)), which is exactly 1/12 on a uniform
         % grid. The first interval has no predecessor and keeps a zero column.
-        previous = step(1:end-1);
-        current = step(2:end);
-        weight = current.^2./(6*previous.*(previous + current));
+        previousStepSeconds = stepSeconds(1:end-1);
+        currentStepSeconds = stepSeconds(2:end);
+        weight = currentStepSeconds.^2./(6*previousStepSeconds.* ...
+            (previousStepSeconds + currentStepSeconds));
         coningTerm = [zeros(3, 1), ...
             weight.*cross(deltaTheta(:, 1:end-1), deltaTheta(:, 2:end))];
         rotationVector = rotationVector + coningTerm;

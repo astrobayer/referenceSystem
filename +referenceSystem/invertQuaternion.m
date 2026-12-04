@@ -33,9 +33,9 @@ function [q, convention] = invertQuaternion(q, options)
 %
 %   THE CONJUGATE IS THE SAME UNDER BOTH PRODUCTS. Hamilton and Shuster differ
 %   in the sign of the cross-product term of the product, not in the conjugate,
-%   so this function needs no product branch - which is worth stating because it
-%   is the one place in this family where the two conventions agree and a reader
-%   expecting a branch will look for a missing one.
+%   so this function needs no product branch. Like the quaternion-matrix maps
+%   (rotationFromQuaternion, quaternionFromRotation), the conjugate does not
+%   depend on .product; only multiplyQuaternions does.
 %
 %   Negating the vector part flips the sign convention when the scalar part is
 %   zero, so normalizeQuaternion's tie-break is applied again on the way out and
@@ -57,8 +57,8 @@ function [q, convention] = invertQuaternion(q, options)
 %   M. D. Shuster (1993), A Survey of Attitude Representations, JAS 41(4).
 %
 % EXAMPLE
-%   qNavToBody = [cos(0.4); 0; 0; sin(0.4)];   % 0.8 rad about z
-%   qBodyToNav = referenceSystem.invertQuaternion(qNavToBody);
+%   qNavigationToBody = [cos(0.4); 0; 0; sin(0.4)];   % 0.8 rad about z
+%   qBodyToNavigation = referenceSystem.invertQuaternion(qNavigationToBody);
 %
 % KEYWORDS
 %   quaternion, inverse, conjugate, attitude, Hamilton, Shuster
@@ -86,9 +86,10 @@ function [q, convention] = invertQuaternion(q, options)
             mat2str(size(q)));
     end
 
-    % Below this norm the four components are rounding noise and their
-    % direction means nothing; it is far below any real attitude record.
-    zeroNorm = 1e-12;
+    % Below this norm the components are rounding noise and their direction
+    % means nothing; the threshold is shared by every function that refuses
+    % a zero-norm quaternion or axis.
+    zeroNorm = zeroNormThreshold();
     norms = sqrt(sum(q.^2, 1));
     if any(norms < zeroNorm)
         bad = find(norms < zeroNorm, 1);

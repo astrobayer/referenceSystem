@@ -10,8 +10,8 @@ function [q, stepAngle] = composeRotationVectors(startQuaternion, ...
 %   PACKAGE-PRIVATE. It is the single authority for the exponential map and for
 %   the composition loop, reached by integrateAttitude and by
 %   integrateAttitudeIncrements. Neither owns a copy. The two functions differ
-%   only in how they form their rotation vectors — one from a sampled rate, one
-%   from integrated increments — and that difference is the whole of what
+%   only in how they form their rotation vectors - one from a sampled rate, one
+%   from integrated increments - and that difference is the whole of what
 %   separates them; everything downstream of it is here.
 %
 % INPUT ARGUMENTS
@@ -44,10 +44,10 @@ function [q, stepAngle] = composeRotationVectors(startQuaternion, ...
 %   discontinuity into anything that differentiates the output.
 %
 %   THE HAMILTON PRODUCT IS LOCAL AND IS NOT multiplyQuaternions, deliberately.
-%   The L4b product normalises its result and imposes the canonical sign on
+%   multiplyQuaternions normalises its result and imposes the canonical sign on
 %   every call; inside a 10^4-step loop that is one square root and one sign
 %   test per step for a postcondition this loop must then undo. The ALGEBRA is
-%   identical and is asserted identical against the L4b authority by
+%   identical and is asserted identical against multiplyQuaternions by
 %   integrateAttitude_precision_localProductMatchesTheAuthority at 1e-15.
 %
 %   ONE NORM, NOT TWO. The step angle and the half-angle sine are both taken

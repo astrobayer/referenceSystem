@@ -67,8 +67,10 @@ function [q, convention] = multiplyQuaternions(first, second, options)
 %   of the formula above, which is the same rotation.
 %
 %   CONVENTION COMPARISON IS THE STRUCTURAL PROTECTION, not the flag. The
-%   fields compared are .quaternionOrder, .product, .sense and .localFrame, which
-%   are the four that change the answer. The .sequence and .rotationType
+%   fields compared are .quaternionOrder, .product, .sense and .localFrame.
+%   The first three enter the arithmetic; .localFrame does not, but it changes
+%   what the rotation means (ENU or NED axes), so two operands that disagree on
+%   it are not the same kind of object either. The .sequence and .rotationType
 %   fields are deliberately NOT compared: they do not enter a quaternion product
 %   at all, and two quaternions legitimately derived through different Euler
 %   sequences are the same kind of object.
@@ -81,6 +83,8 @@ function [q, convention] = multiplyQuaternions(first, second, options)
 %
 % ERRORS
 %   referenceSystem:multiplyQuaternions:wrongQuaternionSize
+%       An operand is not 4xN, or it is 4xN but complex or has non-finite
+%       entries.
 %   referenceSystem:multiplyQuaternions:sizeMismatch
 %   referenceSystem:multiplyQuaternions:conventionMismatch
 %   referenceSystem:multiplyQuaternions:malformedOperand
@@ -251,7 +255,9 @@ function convention = resolveConvention(options, conventionFirst, ...
 end
 
 function requireAgreement(reference, referenceName, candidate, candidateName)
-%REQUIREAGREEMENT Refuse to compose across a convention mismatch (D35).
+%REQUIREAGREEMENT Refuse to compose across a convention mismatch.
+%   .localFrame is compared with the three arithmetic fields because it
+%   changes what the rotation means, not because it changes the product.
 
     compared = ["quaternionOrder", "product", "sense", "localFrame"];
     for k = 1:numel(compared)

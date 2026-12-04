@@ -104,9 +104,10 @@ function [R, convention] = rotationFromQuaternion(q, options)
         q = q([4 1 2 3], :);
     end
 
-    % Below this norm the four components are rounding noise and their
-    % direction means nothing; it is far below any real attitude record.
-    zeroNorm = 1e-12;
+    % Below this norm the components are rounding noise and their direction
+    % means nothing; the threshold is shared by every function that refuses
+    % a zero-norm quaternion or axis.
+    zeroNorm = zeroNormThreshold();
     norms = sqrt(sum(q.^2, 1));
     if any(norms < zeroNorm)
         bad = find(norms < zeroNorm, 1);

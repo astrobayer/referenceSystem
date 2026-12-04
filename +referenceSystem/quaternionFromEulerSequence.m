@@ -50,9 +50,10 @@ function [q, convention] = quaternionFromEulerSequence(angles, options)
 %   separate code: the product function already knows them.
 %
 % ACCURACY
-%   Agrees with the matrix route quaternionFromRotation(rotationFromEuler...)
-%   to 5.0e-16 over 4000 random angle sets and all twelve sequences, which is
-%   asserted as a precision test rather than assumed. Half-angle arguments are
+%   Agrees with the matrix route
+%   quaternionFromRotation(rotationFromEulerSequence(...)) to 5.0e-16 over
+%   4000 random angle sets and all twelve sequences, which is asserted as a
+%   precision test rather than assumed. Half-angle arguments are
 %   exact, so there is no accuracy penalty near any singularity: gimbal lock is
 %   a property of extracting angles, not of building from them.
 %
@@ -135,13 +136,14 @@ end
 
 % -------------------------------------------------------------------------
 
-function q = elementaryQuaternion(axis, angle, convention)
+function q = elementaryQuaternion(axisLetter, rotationAngle, convention)
 %ELEMENTARYQUATERNION Quaternion of one rotation about one coordinate axis.
+%   axisLetter is 'X', 'Y' or 'Z'; rotationAngle is a 1xN row in radians.
 
-    nAngle = numel(angle);
+    nAngle = numel(rotationAngle);
     q = zeros(4, nAngle);
-    q(1, :) = cos(angle/2);
-    q(1 + double(axis) - double('W'), :) = sin(angle/2);
+    q(1, :) = cos(rotationAngle/2);
+    q(1 + double(axisLetter) - double('W'), :) = sin(rotationAngle/2);
 
     if strcmp(convention.quaternionOrder, "scalarLast")
         q = q([2 3 4 1], :);

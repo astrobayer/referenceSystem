@@ -21,8 +21,12 @@ function [imu, info] = readImu1b(fileName)
 %   imu                 1x1    struct   -      The product.
 %   .epoch              1x1    struct   -      Canonical epoch, N entries, GPS.
 %   .gyroId             Nx1    double   -      Gyro number, 1 to 4.
-%   .filteredAngle      Nx1    double   deg    The FiltAng field, VERBATIM.
-%                                              Accumulated, not an increment.
+%   .filteredAngleDegrees Nx1  double   deg    The FiltAng field, VERBATIM, in
+%                                              DEGREES as the product states
+%                                              it (the name says so because
+%                                              the toolbox default is
+%                                              radians). Accumulated, not an
+%                                              increment.
 %   .qualityFlag        Nx1    string   -      The eight-character qualflg.
 %   .satellite          1x1    string   -      "C" or "D", from column 4.
 %   .meta               1x1    struct   -      Provenance.
@@ -180,7 +184,7 @@ function [imu, info] = readImu1b(fileName)
     imu = struct( ...
         'epoch', referenceSystem.j2000NanosecondsToEpoch(nanosecond), ...
         'gyroId', columns{5}, ...
-        'filteredAngle', columns{6}, ...
+        'filteredAngleDegrees', columns{6}, ...
         'qualityFlag', string(columns{7}), ...
         'satellite', satellite, ...
         'meta', struct( ...
@@ -195,6 +199,7 @@ end
 
 % -------------------------------------------------------------------------
 function resolved = localResolveFile(fileName)
+%LOCALRESOLVEFILE Full path of the file to read, or fileNotFound.
     % Report the path that was actually looked for, not the one supplied, so a
     % relative name that missed says where it was resolved to.
     found = which(fileName);
@@ -211,6 +216,7 @@ end
 
 % -------------------------------------------------------------------------
 function [headerVariable, declaredCount] = localReadHeader(fid, resolved)
+%LOCALREADHEADER Variable names and num_records from the YAML header.
     % Read to the end-of-header marker, collecting num_records and the ordered
     % list of variable names. This is a two-field extraction and deliberately
     % not a YAML parser: only these two items are used, and both are
@@ -220,11 +226,11 @@ function [headerVariable, declaredCount] = localReadHeader(fid, resolved)
     inVariables = false;
     terminated = false;
     while true
-        line = fgetl(fid);
-        if ~ischar(line)
+        headerLine = fgetl(fid);
+        if ~ischar(headerLine)
             break
         end
-        trimmed = string(strtrim(line));
+        trimmed = string(strtrim(headerLine));
         if startsWith(trimmed, "# End of YAML header")
             terminated = true;
             break
@@ -248,6 +254,7 @@ end
 
 % -------------------------------------------------------------------------
 function localCheckLayout(headerVariable, expectedVariable, resolved)
+%LOCALCHECKLAYOUT Refuse a header whose columns are not the IMU1B layout.
     if isempty(headerVariable)
         error('referenceSystem:readImu1b:unexpectedLayout', ...
             ['The header of "%s" declares no variables block, so the column ' ...
@@ -267,6 +274,7 @@ end
 
 % -------------------------------------------------------------------------
 function info = localSummarize(imu, integerSecond, microsecond, recordCount)
+%LOCALSUMMARIZE The diagnostics struct: counts, spacings and flagged records.
     % Spacings are formed from times relative to the first record, with the
     % integer and microsecond parts differenced separately, so no full-size
     % tag is ever held in one double.

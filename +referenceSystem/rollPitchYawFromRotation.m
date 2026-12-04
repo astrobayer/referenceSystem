@@ -43,10 +43,12 @@ function [rollPitchYaw, info] = rollPitchYawFromRotation(R, options)
 %   that function for the extraction itself; nothing is recomputed here.
 %
 %   GIMBAL LOCK IS AT PITCH = PLUS OR MINUS 90 DEGREES, where the roll and yaw
-%   axes coincide and only their sum or difference is determined. The
-%   convention there is yaw = 0 with the whole of the determined combination
-%   carried by roll, and
-%   one warning is raised per call stating how many pages were affected. A
+%   axes coincide and only their sum or difference is determined. Where
+%   cos(pitch) is zero to rounding (at or below 4*eps), yaw is set to 0 and
+%   roll carries the whole of the determined combination; pages between that
+%   and LockTolerance are flagged and warned about but keep their extracted
+%   angles. One warning is raised per call stating how many pages were
+%   affected. A
 %   vehicle passing through the vertical therefore produces a warning and a
 %   discontinuity in roll and yaw, which is a property of the parameterisation
 %   and not of this code; integrate attitude as a quaternion or a matrix and
@@ -67,6 +69,10 @@ function [rollPitchYaw, info] = rollPitchYawFromRotation(R, options)
 %
 % WARNINGS
 %   referenceSystem:eulerSequenceFromRotation:gimbalLock
+%       Raised on this function's behalf. Its text counts the angles in the
+%       Z, Y, X sequence order, the reverse of the rows returned here: the
+%       "first angle (about Z)" it reports as zero is yaw, row 3, and the
+%       "third angle (about X)" that carries the combination is roll, row 1.
 %
 % REFERENCES
 %   P. D. Groves (2013), Principles of GNSS, Inertial and Multisensor

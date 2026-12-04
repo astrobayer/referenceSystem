@@ -56,6 +56,9 @@ classdef TestNavigation < matlab.unittest.TestCase
             testCase.verifyEqual(info.toFrame, "body");
             testCase.verifyEqual(info.localFrame, "ENU");
             testCase.verifyEqual(info.angleOrder, ["roll", "pitch", "yaw"]);
+            testCase.verifyEqual(info.convention, ...
+                referenceSystem.attitudeConvention("geodetic"), ...
+                'info.convention must carry the convention that built R.');
         end
 
         function rotationNavigationToBody_contract_enuAndNedDifferOnceReferred(testCase)
@@ -808,12 +811,12 @@ classdef TestNavigation < matlab.unittest.TestCase
             [imu, info] = referenceSystem.readImu1b(testCase.imuFixture());
 
             testCase.verifyEqual(sort(fieldnames(imu)), sort({'epoch'; ...
-                'gyroId'; 'filteredAngle'; 'qualityFlag'; 'satellite'; ...
+                'gyroId'; 'filteredAngleDegrees'; 'qualityFlag'; 'satellite'; ...
                 'meta'}), 'readImu1b changed its documented field list.');
             testCase.verifyEqual(imu.satellite, "C");
             testCase.verifyEqual(imu.epoch.scale, "GPS");
             testCase.verifyEqual(numel(imu.gyroId), info.recordCount);
-            testCase.verifyEqual(numel(imu.filteredAngle), info.recordCount);
+            testCase.verifyEqual(numel(imu.filteredAngleDegrees), info.recordCount);
             testCase.verifyEqual(numel(imu.epoch.day), info.recordCount);
             testCase.verifyEqual(info.gyroPresent, [1 2 3], ...
                 'The shipped product carries three gyros and no fourth.');
@@ -870,7 +873,7 @@ classdef TestNavigation < matlab.unittest.TestCase
             imu = referenceSystem.readImu1b(testCase.imuFixture());
             keep = imu.gyroId ~= 2;
             imu.gyroId = imu.gyroId(keep);
-            imu.filteredAngle = imu.filteredAngle(keep);
+            imu.filteredAngleDegrees = imu.filteredAngleDegrees(keep);
             imu.qualityFlag = imu.qualityFlag(keep);
             imu.epoch.day = imu.epoch.day(keep);
             imu.epoch.sec = imu.epoch.sec(keep);
@@ -901,14 +904,14 @@ classdef TestNavigation < matlab.unittest.TestCase
         function graceFoImuIncrements_contract_refusesAGapInOneSourceGyro(testCase)
             % 7.0.x checked MaximumGap on the common grid only, which is gyro
             % 1's tags: 41 records (about 5 s) taken out of gyro 2 were bridged
-            % by pchip without notice while info.largestGap read 0.128 s.
+            % by pchip without notice while the grid spacing read 0.128 s.
             % Every source gyro is now held to MaximumGap over the grid span.
             imu = referenceSystem.readImu1b(testCase.imuFixture());
             index2 = find(imu.gyroId == 2);
             keep = true(numel(imu.gyroId), 1);
             keep(index2(400:440)) = false;
             imu.gyroId = imu.gyroId(keep);
-            imu.filteredAngle = imu.filteredAngle(keep);
+            imu.filteredAngleDegrees = imu.filteredAngleDegrees(keep);
             imu.qualityFlag = imu.qualityFlag(keep);
             imu.epoch.day = imu.epoch.day(keep);
             imu.epoch.sec = imu.epoch.sec(keep);
@@ -920,7 +923,7 @@ classdef TestNavigation < matlab.unittest.TestCase
         end
 
         function graceFoImuIncrements_contract_allIncrementsWrappedIsNamed(testCase)
-            % 7.0.0: a gyro whose every increment exceeds WrapThreshold has no
+            % 7.0.0: a gyro whose every increment exceeds WrapThresholdDegrees has no
             % unwrapped neighbour to continue from. That is not too few
             % samples - the synthetic reading holds 41 per gyro - so it has
             % its own identifier. Fails on the old code, which raised
@@ -928,7 +931,7 @@ classdef TestNavigation < matlab.unittest.TestCase
             imu = TestNavigation.syntheticReading([0.01; 0.02; 0.03], ...
                 false, false);
             testCase.verifyError(@() referenceSystem.graceFoImuIncrements(imu, ...
-                'WrapThreshold', 1e-9), ...
+                'WrapThresholdDegrees', 1e-9), ...
                 'referenceSystem:graceFoImuIncrements:allIncrementsWrapped');
         end
 
@@ -956,11 +959,11 @@ classdef TestNavigation < matlab.unittest.TestCase
             imu = referenceSystem.readImu1b(testCase.imuFixture());
 
             testCase.verifyEqual(imu.gyroId(1:3)', [1 2 3]);
-            testCase.verifyEqual(imu.filteredAngle(1), 5753.97053521817, ...
+            testCase.verifyEqual(imu.filteredAngleDegrees(1), 5753.97053521817, ...
                 'AbsTol', 0, 'The angle must be the file''s decimal verbatim.');
-            testCase.verifyEqual(imu.filteredAngle(2), 4099.2075498839, ...
+            testCase.verifyEqual(imu.filteredAngleDegrees(2), 4099.2075498839, ...
                 'AbsTol', 0);
-            testCase.verifyEqual(imu.filteredAngle(3), -40.9923373159008, ...
+            testCase.verifyEqual(imu.filteredAngleDegrees(3), -40.9923373159008, ...
                 'AbsTol', 0);
             testCase.verifyEqual(imu.qualityFlag(1), "00000000");
         end
@@ -1062,12 +1065,12 @@ classdef TestNavigation < matlab.unittest.TestCase
 
             testCase.verifyEqual(info.wrapCount, 1);
             testCase.verifyEqual(info.wrap.gyroId, 1);
-            testCase.verifyEqual(info.wrap.observedJump, -11514.149406113, ...
+            testCase.verifyEqual(info.wrap.observedJumpDegrees, -11514.149406113, ...
                 'AbsTol', 1e-6, 'The wrap in the fixture is not the one seen.');
-            testCase.verifyEqual(info.wrap.impliedSpan, 11514.1559, ...
+            testCase.verifyEqual(info.wrap.impliedSpanDegrees, 11514.1559, ...
                 'AbsTol', 1e-3, ...
                 'The implied counter span moved; 2*5758 = 11516 is not it.');
-            testCase.verifyNotEqual(round(info.wrap.impliedSpan), 11516);
+            testCase.verifyNotEqual(round(info.wrap.impliedSpanDegrees), 11516);
         end
 
     end
@@ -1169,10 +1172,25 @@ classdef TestNavigation < matlab.unittest.TestCase
             [~, ~, info] = referenceSystem.graceFoImuIncrements(imu);
 
             testCase.verifyEqual(sort(fieldnames(info.wrap)), ...
-                sort({'gyroId'; 'sampleIndex'; 'observedJump'; ...
-                'substitutedIncrement'; 'impliedSpan'}));
+                sort({'gyroId'; 'sampleIndex'; 'observedJumpDegrees'; ...
+                'substitutedIncrementDegrees'; 'impliedSpanDegrees'}));
             testCase.verifyNotEmpty(info.wrap);
             testCase.verifyGreaterThan(info.wrap.sampleIndex, 0);
+        end
+
+        function graceFoImuIncrements_diagnostics_reportsTheGridSpacing(testCase)
+            % The field is named for the GRID, because readImu1b's largestGap
+            % is the largest spacing of any raw gyro series, a different
+            % quantity under what used to be the same name.
+            imu = referenceSystem.readImu1b(testCase.imuFixture());
+            [~, epoch, info] = referenceSystem.graceFoImuIncrements(imu);
+
+            testCase.verifyFalse(isfield(info, 'largestGap'));
+            gridSecond = referenceSystem.secondsBetween( ...
+                referenceSystem.daySecondToEpoch( ...
+                [epoch.day(1), epoch.sec(1)], epoch.scale), epoch);
+            testCase.verifyEqual(info.largestGridSpacing, ...
+                max(diff(gridSecond)), 'AbsTol', 1e-9);
         end
 
         function graceFoImuIncrements_diagnostics_gyroFourIsReportedNeverUsed(testCase)
@@ -1637,7 +1655,7 @@ classdef TestNavigation < matlab.unittest.TestCase
             imu = struct( ...
                 'epoch', referenceSystem.j2000SecondsToEpoch(gpsSecond, "GPS"), ...
                 'gyroId', gyroId, ...
-                'filteredAngle', angle, ...
+                'filteredAngleDegrees', angle, ...
                 'qualityFlag', repmat("00000000", numel(gyroId), 1), ...
                 'satellite', "C", ...
                 'meta', struct('file', "synthetic", 'product', "IMU1B", ...

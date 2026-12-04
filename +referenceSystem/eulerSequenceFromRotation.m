@@ -94,7 +94,10 @@ function [angles, info] = eulerSequenceFromRotation(R, options)
 %   the input either way, so a round trip through this function is still
 %   correct; what is lost is only the split, and the loss is reported rather
 %   than hidden. One warning is raised per call, never one per page, naming how
-%   many pages were affected and the first of them.
+%   many pages were affected and the first of them, and naming the zeroed and
+%   the carrying angle by position AND by axis letter (for intrinsic ZYX: the
+%   first angle, about Z, is zero), so that a caller who reorders the rows can
+%   still tell which one is meant.
 %
 %   Orthogonality is assumed. Every atan2 pair is scale-free, so a matrix that
 %   is nearly a rotation yields nearly the right angles and one that is not a
@@ -197,12 +200,16 @@ function [angles, info] = eulerSequenceFromRotation(R, options)
         firstLock = find(atLock, 1);
         % extractExtrinsic zeroes its third angle; the intrinsic order is that
         % order reversed, so there the FIRST reported angle is the zero one.
+        % Each is also named by its axis letter, because a caller that
+        % reorders the rows (rollPitchYawFromRotation) would otherwise read
+        % "first" as its own first row.
+        namedSequence = char(convention.sequence);
         if reversed
-            zeroAngle = "first";
-            carryingAngle = "third";
+            zeroAngle = ['first angle (about ', namedSequence(1), ')'];
+            carryingAngle = ['third angle (about ', namedSequence(3), ')'];
         else
-            zeroAngle = "third";
-            carryingAngle = "first";
+            zeroAngle = ['third angle (about ', namedSequence(3), ')'];
+            carryingAngle = ['first angle (about ', namedSequence(1), ')'];
         end
         warning('referenceSystem:eulerSequenceFromRotation:gimbalLock', ...
             ['%d of %d rotations are at gimbal lock for the %s %s sequence, ', ...
@@ -254,13 +261,13 @@ function [angles, atLock] = extractExtrinsic(R, sequence, lockTolerance)
     % (1.87e-7 at c = 9.9e-8 before 7.1.0). So the conventional assignment is
     % made only where c (or s) is within four ulp of zero, and a page between
     % that and LockTolerance is flagged but keeps its generic angles.
-    degenerateCosine = 4*eps;
+    degenerateThreshold = 4*eps;
 
     if ~proper
-        second = -paritySign*reshape(R(iAxis, kAxis, :), 1, nPage);
+        sinSecond = -paritySign*reshape(R(iAxis, kAxis, :), 1, nPage);
         cosSecond = hypot(reshape(R(jAxis, kAxis, :), 1, nPage), ...
             reshape(R(kAxis, kAxis, :), 1, nPage));
-        angles(2, :) = atan2(second, cosSecond);
+        angles(2, :) = atan2(sinSecond, cosSecond);
         atLock = cosSecond <= lockTolerance;
 
         angles(1, :) = atan2(paritySign*reshape(R(jAxis, kAxis, :), 1, nPage), ...
@@ -268,9 +275,9 @@ function [angles, atLock] = extractExtrinsic(R, sequence, lockTolerance)
         angles(3, :) = atan2(paritySign*reshape(R(iAxis, jAxis, :), 1, nPage), ...
             reshape(R(iAxis, iAxis, :), 1, nPage));
 
-        degenerate = cosSecond <= degenerateCosine;
+        degenerate = cosSecond <= degenerateThreshold;
         if any(degenerate)
-            branch = sign(second(degenerate));
+            branch = sign(sinSecond(degenerate));
             branch(branch == 0) = 1;
             angles(1, degenerate) = atan2( ...
                 branch.*reshape(R(jAxis, iAxis, degenerate), 1, []), ...
@@ -291,7 +298,7 @@ function [angles, atLock] = extractExtrinsic(R, sequence, lockTolerance)
     angles(3, :) = atan2(reshape(R(iAxis, jAxis, :), 1, nPage), ...
         -paritySign*reshape(R(iAxis, kAxis, :), 1, nPage));
 
-    degenerate = sinSecond <= degenerateCosine;
+    degenerate = sinSecond <= degenerateThreshold;
     if any(degenerate)
         branch = sign(cosSecond(degenerate));
         branch(branch == 0) = 1;

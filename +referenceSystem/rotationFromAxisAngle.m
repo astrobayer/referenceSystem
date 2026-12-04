@@ -127,9 +127,10 @@ function [R, convention] = rotationFromAxisAngle(rotationAxis, rotationAngle, op
             'counts must agree.'], nAxis, nAngle);
     end
 
-    % Below this norm the components are rounding noise and the direction
-    % means nothing.
-    zeroNorm = 1e-12;
+    % Below this norm the components are rounding noise and their direction
+    % means nothing; the threshold is shared by every function that refuses
+    % a zero-norm quaternion or axis.
+    zeroNorm = zeroNormThreshold();
     norms = sqrt(sum(rotationAxis.^2, 1));
     if any(norms < zeroNorm)
         bad = find(norms < zeroNorm, 1);

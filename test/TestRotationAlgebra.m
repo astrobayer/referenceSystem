@@ -684,6 +684,34 @@ classdef TestRotationAlgebra < matlab.unittest.TestCase
             testCase.verifyTrue(all(info.gimbalLock));
         end
 
+        function eulerSequenceFromRotation_diagnostics_lockWarningNamesTheAxis(testCase)
+            % THIS TEST ASSERTS A WARNING, SO IT CONSUMES IT. See
+            % WarningRecordingPlugin.
+            consumeWarning = onCleanup(@() lastwarn('', ''));
+            % The zeroed angle is named by its axis letter as well as by its
+            % position, because rollPitchYawFromRotation returns the rows in
+            % the reverse order and "first" alone would point at roll. For
+            % intrinsic ZYX the zero is the angle about Z (yaw, row 3 there)
+            % and the combination is carried by the angle about X (roll).
+            R = referenceSystem.rotationFromEulerSequence([0.3; pi/2; -0.05]);
+
+            state = warning('off', 'all');
+            cleanup = onCleanup(@() warning(state));
+            lastwarn('', '');
+            [rollPitchYaw, info] = referenceSystem.rollPitchYawFromRotation(R);
+            [message, identifier] = lastwarn();
+
+            testCase.verifyEqual(identifier, ...
+                'referenceSystem:eulerSequenceFromRotation:gimbalLock');
+            testCase.verifyEqual(info.lockCount, 1);
+            testCase.verifySubstring(message, ...
+                'first angle (about Z) is reported as zero');
+            testCase.verifySubstring(message, ...
+                'carried by the third angle (about X)');
+            testCase.verifyEqual(rollPitchYaw(3), 0, ...
+                'The angle about Z is yaw, row 3 of rollPitchYawFromRotation.');
+        end
+
         function eulerSequenceFromRotation_diagnostics_lockedAnglesStillRebuildTheMatrix(testCase)
             % THIS TEST ASSERTS A WARNING, SO IT CONSUMES IT. The report lists
             % warnings nobody claimed, and an asserted warning is claimed.
