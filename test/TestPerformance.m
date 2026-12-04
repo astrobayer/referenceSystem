@@ -230,7 +230,7 @@ classdef TestPerformance < matlab.unittest.TestCase
             %
             %   S5 seam item 6 asks for one invariant, one helper and two call
             %   sites: rotationItrsToGcrs in TestRotation and
-            %   angularVelocityToRotationRate in TestNavigation. Until this
+            %   rotationRateFromAngularVelocity in TestNavigation. Until this
             %   existed both carried their own copy of the expression, which is
             %   the duplicate-authority pattern this toolbox rejects elsewhere.
             %

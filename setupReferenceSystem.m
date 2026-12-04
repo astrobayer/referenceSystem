@@ -63,7 +63,7 @@ function status = setupReferenceSystem(options)
 %                                           <DataPool>/EOP and
 %                                           <DataPool>/SPICE the data check
 %                                           reads. "" means the pool
-%                                           dataFolder resolves (DATAPOOL,
+%                                           dataPool resolves (DATAPOOL,
 %                                           then the shared preference
 %                                           astrobayer/dataPool); never the
 %                                           toolbox folder. A named folder is
@@ -80,7 +80,7 @@ function status = setupReferenceSystem(options)
 %   removed in 5.0 (D136): the old folder <pool>/Ephemeris/spice is no longer
 %   read or reported, and optionRemoved says to move the kernels into
 %   <pool>/SPICE by hand. DataFolder, the older name of DataPool, was removed
-%   in 7.0: optionRemoved names DataPool, referenceSystem.dataFolder(folder)
+%   in 7.0: optionRemoved names DataPool, referenceSystem.dataPool(folder)
 %   and the DATAPOOL environment variable.
 %
 % OUTPUT ARGUMENTS
@@ -109,11 +109,11 @@ function status = setupReferenceSystem(options)
 %                                                 Contents.m, possibly empty.
 %   .mex                  1x1    struct    -      The mexInfo report, see there.
 %   .dataPool             1x1    struct    -      The location struct of
-%                                                 referenceSystem.dataFolder:
+%                                                 referenceSystem.dataPool:
 %                                                 .root, the ABSOLUTE pool root
 %                                                 (the DataPool option
 %                                                 resolved, or the pool
-%                                                 dataFolder resolves),
+%                                                 dataPool resolves),
 %                                                 .source, .SPICE and .EOP;
 %                                                 all "" without a pool.
 %   .eopSources           Nx1    string    -      EOP series in <pool>/EOP and
@@ -149,10 +149,10 @@ function status = setupReferenceSystem(options)
 %   SETUP WRITES NO FILE INTO THE DATA POOL (D133, D135, docs/DATA_POOL.md);
 %   it only creates a NAMED pool root that does not exist yet and stores it
 %   (see below). The pool root is resolved by
-%   referenceSystem.dataFolder - DataPool here, else DATAPOOL, else the
+%   referenceSystem.dataPool - DataPool here, else DATAPOOL, else the
 %   shared preference astrobayer/dataPool, else for one release the retired
 %   fallbacks - and the products sit under it as SPICE/ and EOP/, spelled by
-%   dataFolder alone. For every default file of referenceSystem.dataCatalogue
+%   dataPool alone. For every default file of referenceSystem.dataCatalogue
 %   the summary prints [ok] or [missing], and for a missing file where it is
 %   published, its name and the folder it goes in; it ends with the
 %   downloadData call that fetches what is missing, and its size. Without a
@@ -245,9 +245,9 @@ function status = setupReferenceSystem(options)
 %       message reports the file it expected and whether that file is on disk.
 %   referenceSystem:setupReferenceSystem:otherInstallationResolved
 %       The name resolves to a copy of the toolbox outside this folder.
-%   referenceSystem:setupReferenceSystem:dataFolderIsAFile
+%   referenceSystem:setupReferenceSystem:dataPoolIsAFile
 %       DataPool names an existing file.
-%   referenceSystem:setupReferenceSystem:dataFolderNotCreated
+%   referenceSystem:setupReferenceSystem:dataPoolNotCreated
 %       DataPool does not exist and could not be created.
 %   referenceSystem:setupReferenceSystem:optionRemoved
 %       A download option removed in 4.0 was passed (Fetch, KernelSet,
@@ -255,7 +255,7 @@ function status = setupReferenceSystem(options)
 %       removed in 5.0, or DataFolder, removed in 7.0. The message names the
 %       replacement: referenceSystem.downloadData and its equivalent, for
 %       MovePool a move by hand into <pool>/SPICE, for DataFolder DataPool,
-%       referenceSystem.dataFolder(folder) or the DATAPOOL variable.
+%       referenceSystem.dataPool(folder) or the DATAPOOL variable.
 %
 % WARNINGS
 %   All suppressible by identifier.
@@ -753,7 +753,7 @@ function dataPool = resolveDataPool(dataPoolOption)
 %   tell "the caller said nothing" from "the caller named a folder", and the
 %   two get different treatment: a NAMED folder is created when absent,
 %   because naming it is a deliberate act; an OMITTED one is whatever
-%   referenceSystem.dataFolder resolves, and no folder of setup's own.
+%   referenceSystem.dataPool resolves, and no folder of setup's own.
 %
 %   WITHOUT A POOL, SETUP STILL INSTALLS. An omitted pool that no rule
 %   resolves gives an empty location; dataState then lists every file as
@@ -762,7 +762,7 @@ function dataPool = resolveDataPool(dataPoolOption)
 %   documentation are done regardless. There is no toolbox-folder fallback.
 %
 %   D134: A NAMED POOL IS STORED. DataPool is written to the shared
-%   preference astrobayer/dataPool through referenceSystem.dataFolder(path),
+%   preference astrobayer/dataPool through referenceSystem.dataPool(path),
 %   as every astrobayer setup does, so it is set once for all of them. This
 %   call itself uses it as an argument.
 %
@@ -775,9 +775,9 @@ function dataPool = resolveDataPool(dataPoolOption)
 
     if strlength(requested) == 0
         try
-            [~, dataPool] = referenceSystem.dataFolder();
+            [~, dataPool] = referenceSystem.dataPool();
         catch failure
-            if failure.identifier ~= "referenceSystem:dataFolder:noDataPool"
+            if failure.identifier ~= "referenceSystem:dataPool:noDataPool"
                 rethrow(failure);
             end
             dataPool = struct('root', "", 'source', "", 'SPICE', "", 'EOP', "");
@@ -785,28 +785,28 @@ function dataPool = resolveDataPool(dataPoolOption)
         return
     end
 
-    dataFolder = string(strtrim(requested));
-    if isfile(dataFolder)
-        error('referenceSystem:setupReferenceSystem:dataFolderIsAFile', ...
+    poolRoot = string(strtrim(requested));
+    if isfile(poolRoot)
+        error('referenceSystem:setupReferenceSystem:dataPoolIsAFile', ...
             ['The pool folder "%s" is an existing FILE, so no data pool can be ', ...
             'made there. Name a directory, or a path that does not exist ', ...
-            'yet.'], dataFolder);
+            'yet.'], poolRoot);
     end
 
-    if ~isfolder(dataFolder)
-        [made, message] = mkdir(char(dataFolder));
+    if ~isfolder(poolRoot)
+        [made, message] = mkdir(char(poolRoot));
         if ~made
-            error('referenceSystem:setupReferenceSystem:dataFolderNotCreated', ...
-                'The pool folder "%s" could not be created: %s', dataFolder, message);
+            error('referenceSystem:setupReferenceSystem:dataPoolNotCreated', ...
+                'The pool folder "%s" could not be created: %s', poolRoot, message);
         end
     end
 
-    % ABSOLUTE, AND THE PRODUCT FOLDERS FROM THEIR ONE AUTHORITY. dataFolder
+    % ABSOLUTE, AND THE PRODUCT FOLDERS FROM THEIR ONE AUTHORITY. dataPool
     % makes the path absolute through what() and spells SPICE/ and EOP/; the
     % DataPool argument uses the folder for this call. The absolute path is
     % then stored as the shared preference (D134).
-    [dataFolder, dataPool] = referenceSystem.dataFolder(DataPool = dataFolder);
-    referenceSystem.dataFolder(dataFolder);
+    [poolRoot, dataPool] = referenceSystem.dataPool(DataPool = poolRoot);
+    referenceSystem.dataPool(poolRoot);
 end
 
 function refuseRemovedOptions(options)
@@ -829,9 +829,9 @@ function refuseRemovedOptions(options)
         "a move by hand of the kernels from <pool>/Ephemeris/spice into " + ...
             "<pool>/SPICE (docs/DATA_POOL.md section 3)"; ...
         "setupReferenceSystem(DataPool = folder), which names and stores " + ...
-            "the pool, or referenceSystem.dataFolder(folder) to store it " + ...
+            "the pool, or referenceSystem.dataPool(folder) to store it " + ...
             "alone, or the DATAPOOL environment variable; " + ...
-            "referenceSystem.dataFolder() reports the pool in use"];
+            "referenceSystem.dataPool() reports the pool in use"];
     release = ["4.0", "4.0", "4.0", "4.0", "4.0", "4.0", "5.0", "7.0"];
     reason = [repmat( ...
         "setup no longer downloads (docs/DATA_POOL.md section 5, D135)", 1, 6), ...

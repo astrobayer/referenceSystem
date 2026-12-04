@@ -97,7 +97,7 @@ function [R, info] = rotationNavigationToBody(rollPitchYaw, options)
 %   frame, NED, ENU, inertial navigation
 %
 % See also ROTATIONFROMROLLPITCHYAW, ROTATIONITRSTONED, ROTATIONITRSTOENU,
-%   ANGULARVELOCITYTOROTATIONRATE.
+%   ROTATIONRATEFROMANGULARVELOCITY.
 %
 % -------------------------------------------------------------------------
 % referenceSystem v7.3

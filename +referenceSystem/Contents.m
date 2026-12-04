@@ -14,7 +14,7 @@
 %
 % L0 — Time and constants
 %   toolboxVersion       - Version, build date and provenance of the toolbox.
-%   dataFolder           - Get or set the root of the data pool for EOP files and kernels.
+%   dataPool           - Get or set the root of the data pool for EOP files and kernels.
 %   dataCatalogue        - The data products this toolbox reads: source, files, pool folder.
 %   iersConstants        - Named IERS, IAU and BIPM constants.
 %   ellipsoidParameters  - Defining and derived parameters of a reference ellipsoid.
@@ -42,7 +42,7 @@
 % L2 — Earth orientation transformation, ITRS <-> GCRS
 %   cipCoordinates       - CIP coordinates and CIO locator, IAU 2006/2000A.
 %   earthOrientationInterpolant - Chebyshev panels for the ITRS to GCRS chain.
-%   earthOrientationPartials - Approximate EOP partials of the ITRS-to-GCRS rotation, constant-axis.
+%   eopPartialsConstantAxis - Approximate EOP partials of the ITRS-to-GCRS rotation, constant-axis.
 %   rotationItrsToGcrsPartials - Exact analytic EOP partials of the ITRS-to-GCRS rotation and rate.
 %   evaluateInterpolant  - Evaluate one panel of an Earth orientation interpolant.
 %   writeInterpolant     - Write an Earth orientation interpolant to a file.
@@ -106,7 +106,7 @@
 %   orbitSunGeometry     - Solar beta angle and argument of latitude of a satellite.
 %   interpolateQuaternions - Interpolate an attitude series to a vector of epochs.
 %   rotationNavigationToBody - Navigation-frame to body-frame rotation from roll, pitch and yaw.
-%   angularVelocityToRotationRate - Rotation rate from a body-to-navigation angular velocity.
+%   rotationRateFromAngularVelocity - Rotation rate from a body-to-navigation angular velocity.
 %   angularVelocityFromRotationRate - Body-to-navigation angular velocity from a rotation rate.
 %   integrateAttitude    - Propagate attitude over a gyro rate series.
 %   integrateAttitudeIncrements - Propagate attitude over integrated angle increments.

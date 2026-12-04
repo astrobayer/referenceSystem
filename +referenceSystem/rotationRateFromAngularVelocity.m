@@ -1,21 +1,21 @@
-function [Rdot, qdot, convention] = angularVelocityToRotationRate(R, omega, options)
-%ANGULARVELOCITYTOROTATIONRATE Rotation rate from a body-relative-to-navigation angular velocity.
+function [Rdot, qdot, convention] = rotationRateFromAngularVelocity(R, omega, options)
+%ROTATIONRATEFROMANGULARVELOCITY Rotation rate from a body-relative-to-navigation angular velocity.
 %
-%   Rdot = angularVelocityToRotationRate(R, omega) returns the time derivative
+%   Rdot = rotationRateFromAngularVelocity(R, omega) returns the time derivative
 %   of the 3x3xN rotation R for the angular velocity of the BODY frame relative
 %   to the NAVIGATION frame, RESOLVED IN THE BODY FRAME. Which frame omega is
 %   resolved in is the single most common error in strapdown code, so it is
 %   named here and not left to the reader.
 %
-%   Rdot = angularVelocityToRotationRate(R, omega, 'Resolution', "navigation")
+%   Rdot = rotationRateFromAngularVelocity(R, omega, 'Resolution', "navigation")
 %   takes omega resolved in the navigation frame instead, the frame R maps
 %   FROM.
 %
-%   [Rdot, qdot] = angularVelocityToRotationRate(R, omega) also returns the
+%   [Rdot, qdot] = rotationRateFromAngularVelocity(R, omega) also returns the
 %   quaternion rate of the same motion. It costs one quaternion extraction and
 %   one product, so it is computed only when it is asked for.
 %
-%   [Rdot, qdot, convention] = angularVelocityToRotationRate(...) also returns
+%   [Rdot, qdot, convention] = rotationRateFromAngularVelocity(...) also returns
 %   the convention used.
 %
 % INPUT ARGUMENTS
@@ -89,9 +89,9 @@ function [Rdot, qdot, convention] = angularVelocityToRotationRate(R, omega, opti
 %   reproduces omega to 1.4e-17 rad/s.
 %
 % ERRORS
-%   referenceSystem:angularVelocityToRotationRate:wrongRotationSize
-%   referenceSystem:angularVelocityToRotationRate:wrongVelocitySize
-%   referenceSystem:angularVelocityToRotationRate:sizeMismatch
+%   referenceSystem:rotationRateFromAngularVelocity:wrongRotationSize
+%   referenceSystem:rotationRateFromAngularVelocity:wrongVelocitySize
+%   referenceSystem:rotationRateFromAngularVelocity:sizeMismatch
 %
 % REFERENCES
 %   D. H. Titterton and J. L. Weston (2004), Strapdown Inertial Navigation
@@ -102,7 +102,7 @@ function [Rdot, qdot, convention] = angularVelocityToRotationRate(R, omega, opti
 % EXAMPLE
 %   R = referenceSystem.rotationNavigationToBody([0.01; 0.02; 0.03], ...
 %       'Convention', referenceSystem.attitudeConvention("aerospace"));
-%   Rdot = referenceSystem.angularVelocityToRotationRate(R, [0.1; 0; 0], ...
+%   Rdot = referenceSystem.rotationRateFromAngularVelocity(R, [0.1; 0; 0], ...
 %       'Convention', referenceSystem.attitudeConvention("aerospace"));
 %
 % KEYWORDS
@@ -128,11 +128,11 @@ function [Rdot, qdot, convention] = angularVelocityToRotationRate(R, omega, opti
     convention = referenceSystem.attitudeConvention(options.Convention);
 
     if ndims(R) > 3 || size(R, 1) ~= 3 || size(R, 2) ~= 3
-        error('referenceSystem:angularVelocityToRotationRate:wrongRotationSize', ...
+        error('referenceSystem:rotationRateFromAngularVelocity:wrongRotationSize', ...
             'R must be 3x3xN, one rotation per page; it is %s.', mat2str(size(R)));
     end
     if size(omega, 1) ~= 3 || ~ismatrix(omega)
-        error('referenceSystem:angularVelocityToRotationRate:wrongVelocitySize', ...
+        error('referenceSystem:rotationRateFromAngularVelocity:wrongVelocitySize', ...
             ['omega must be 3xN, one angular velocity per column; it is %s. ', ...
             'A 3x3 array is three angular velocities, never one transposed ', ...
             'triple.'], mat2str(size(omega)));
@@ -141,7 +141,7 @@ function [Rdot, qdot, convention] = angularVelocityToRotationRate(R, omega, opti
     nRotation = size(R, 3);
     nVelocity = size(omega, 2);
     if nRotation ~= nVelocity && nRotation ~= 1 && nVelocity ~= 1
-        error('referenceSystem:angularVelocityToRotationRate:sizeMismatch', ...
+        error('referenceSystem:rotationRateFromAngularVelocity:sizeMismatch', ...
             ['%d rotations and %d angular velocities: one of them must be ', ...
             'single or the counts must agree.'], nRotation, nVelocity);
     end

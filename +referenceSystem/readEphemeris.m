@@ -142,12 +142,12 @@ function ephemeris = readEphemeris(kernelFile, options)
 %   NAIF generic kernels, https://naif.jpl.nasa.gov/pub/naif/generic_kernels/
 %   JPL SSD small-body SPKs, https://ssd.jpl.nasa.gov/ftp/eph/small_bodies/asteroids_de441/
 %   Folkner, W.M. et al., 2014, IPN Progress Report 42-196 (DE430/DE431).
-%   downloadData("SPICE") fetches the kernel set into dataFolder().
+%   downloadData("SPICE") fetches the kernel set into dataPool().
 %
 % EXAMPLE
 %   % Needs MICE on the path and the kernels from downloadData("SPICE").
 %   t = referenceSystem.datetimeToEpoch(datetime(2023, 3, 1), "TT");
-%   [~, pool] = referenceSystem.dataFolder();     % kernels: <pool>/SPICE
+%   [~, pool] = referenceSystem.dataPool();     % kernels: <pool>/SPICE
 %   eph = referenceSystem.readEphemeris(fullfile(pool.SPICE, "de440s.bsp"));
 %   r = referenceSystem.geocentricBodyState("moon", t, Ephemeris = eph);
 %
@@ -180,7 +180,7 @@ function ephemeris = readEphemeris(kernelFile, options)
         error('referenceSystem:readEphemeris:fileNotFound', ...
             ['%d of %d kernels were not found; the first is "%s". Kernels ', ...
             'are not bundled: referenceSystem.downloadData("SPICE") fetches ', ...
-            'them into the SPICE folder of referenceSystem.dataFolder(). ', ...
+            'them into the SPICE folder of referenceSystem.dataPool(). ', ...
             'Note that sb441-n16.bsp is a JPL SSD file and is NOT on the ', ...
             'NAIF generic tree.'], ...
             sum(missing), numel(kernelFile), kernelFile(find(missing, 1)));

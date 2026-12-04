@@ -1,7 +1,7 @@
 classdef TestNavigation < matlab.unittest.TestCase
 %TESTNAVIGATION Layer L5 test suite — navigation frames and strapdown kinematics.
 %
-%   Covers P26: rotationNavigationToBody, angularVelocityToRotationRate,
+%   Covers P26: rotationNavigationToBody, rotationRateFromAngularVelocity,
 %   angularVelocityFromRotationRate, integrateAttitude and
 %   wanderAzimuthRotation.
 %
@@ -89,18 +89,18 @@ classdef TestNavigation < matlab.unittest.TestCase
                 'The local frame must change the ECEF-referred attitude.');
         end
 
-        function angularVelocityToRotationRate_contract_rejectsARowLayout(testCase)
+        function rotationRateFromAngularVelocity_contract_rejectsARowLayout(testCase)
             R = eye(3);
             testCase.verifyError(@() ...
-                referenceSystem.angularVelocityToRotationRate(R, [1 2 3]), ...
-                'referenceSystem:angularVelocityToRotationRate:wrongVelocitySize');
+                referenceSystem.rotationRateFromAngularVelocity(R, [1 2 3]), ...
+                'referenceSystem:rotationRateFromAngularVelocity:wrongVelocitySize');
         end
 
-        function angularVelocityToRotationRate_contract_rejectsMismatch(testCase)
+        function rotationRateFromAngularVelocity_contract_rejectsMismatch(testCase)
             testCase.verifyError(@() ...
-                referenceSystem.angularVelocityToRotationRate( ...
+                referenceSystem.rotationRateFromAngularVelocity( ...
                 repmat(eye(3), 1, 1, 3), zeros(3, 2)), ...
-                'referenceSystem:angularVelocityToRotationRate:sizeMismatch');
+                'referenceSystem:rotationRateFromAngularVelocity:sizeMismatch');
         end
 
         function integrateAttitude_contract_refusesASingleSample(testCase)
@@ -199,7 +199,7 @@ classdef TestNavigation < matlab.unittest.TestCase
             testCase.verifyEqual(R, expected, 'AbsTol', 1e-15);
         end
 
-        function angularVelocityToRotationRate_reference_matchesTheLiteral(testCase)
+        function rotationRateFromAngularVelocity_reference_matchesTheLiteral(testCase)
             % q = [1 1 1 1]/2 is the cyclic permutation matrix, so R and Rdot
             % are both exactly representable and the literal is checkable by
             % hand: Rdot = -skew(omega)*R.
@@ -209,7 +209,7 @@ classdef TestNavigation < matlab.unittest.TestCase
 
             expected = [0.02, 0, 0.03; 0.01, -0.03, 0; 0, -0.02, -0.01];
 
-            Rdot = referenceSystem.angularVelocityToRotationRate(R, omega);
+            Rdot = referenceSystem.rotationRateFromAngularVelocity(R, omega);
 
             testCase.verifyEqual(R, [0 1 0; 0 0 1; 1 0 0], 'AbsTol', 1e-15, ...
                 'The chosen quaternion is the cyclic permutation.');
@@ -309,7 +309,7 @@ classdef TestNavigation < matlab.unittest.TestCase
 
     methods (Test, TestTags = {'precision'})
 
-        function angularVelocityToRotationRate_precision_roundTrip(testCase)
+        function rotationRateFromAngularVelocity_precision_roundTrip(testCase)
             % omega -> Rdot -> omega, over random attitudes and rates, in both
             % resolutions. The recovery goes through a matrix product and a
             % skew extraction, so a few ulp of the rate magnitude is the bound.
@@ -322,7 +322,7 @@ classdef TestNavigation < matlab.unittest.TestCase
             omega = (rand(3, n) - 0.5)*0.2;
 
             for resolution = ["body", "navigation"]
-                Rdot = referenceSystem.angularVelocityToRotationRate(R, ...
+                Rdot = referenceSystem.rotationRateFromAngularVelocity(R, ...
                     omega, 'Resolution', resolution);
                 recovered = referenceSystem.angularVelocityFromRotationRate( ...
                     R, Rdot, 'Resolution', resolution);
@@ -335,7 +335,7 @@ classdef TestNavigation < matlab.unittest.TestCase
             end
         end
 
-        function angularVelocityToRotationRate_precision_skewInvariant(testCase)
+        function rotationRateFromAngularVelocity_precision_skewInvariant(testCase)
             % SEAM ITEM 6. The same invariant TestRotation asserts on
             % rotationItrsToGcrs: R is orthogonal at every instant, so
             % differentiating R'R = I gives Rdot'R + R'Rdot = 0 identically.
@@ -350,7 +350,7 @@ classdef TestNavigation < matlab.unittest.TestCase
             omega = (rand(3, n) - 0.5)*0.2;
 
             for resolution = ["body", "navigation"]
-                Rdot = referenceSystem.angularVelocityToRotationRate(R, ...
+                Rdot = referenceSystem.rotationRateFromAngularVelocity(R, ...
                     omega, 'Resolution', resolution);
                 residual = TestPerformance.rotationRateSkewResidual(R, Rdot);
                 % Same bound, same reason: the residual cancels terms of order
@@ -360,7 +360,7 @@ classdef TestNavigation < matlab.unittest.TestCase
             end
         end
 
-        function angularVelocityToRotationRate_precision_quaternionAgrees(testCase)
+        function rotationRateFromAngularVelocity_precision_quaternionAgrees(testCase)
             % The matrix rate and the quaternion rate must describe the same
             % motion. Differentiating R(q(t)) by the chain rule is awkward, so
             % the check is done the other way: advance q by qdot over a tiny
@@ -373,7 +373,7 @@ classdef TestNavigation < matlab.unittest.TestCase
             omega = [0.013; -0.021; 0.007];
             step = 1e-7;
 
-            [Rdot, qdot] = referenceSystem.angularVelocityToRotationRate(R, ...
+            [Rdot, qdot] = referenceSystem.rotationRateFromAngularVelocity(R, ...
                 omega);
             advancedR = R + step*Rdot;
             advancedQ = referenceSystem.rotationFromQuaternion(q + step*qdot);
@@ -544,7 +544,7 @@ classdef TestNavigation < matlab.unittest.TestCase
 
     methods (Test, TestTags = {'vectorization'})
 
-        function angularVelocityToRotationRate_vectorization_batchEqualsLoop(testCase)
+        function rotationRateFromAngularVelocity_vectorization_batchEqualsLoop(testCase)
             rngState = rng;
             restoreRng = onCleanup(@() rng(rngState));
             rng(1031);
@@ -552,9 +552,9 @@ classdef TestNavigation < matlab.unittest.TestCase
             R = referenceSystem.rotationFromQuaternion(randn(4, n));
             omega = (rand(3, n) - 0.5)*0.2;
 
-            batch = referenceSystem.angularVelocityToRotationRate(R, omega);
+            batch = referenceSystem.rotationRateFromAngularVelocity(R, omega);
             for k = 1:n
-                single = referenceSystem.angularVelocityToRotationRate( ...
+                single = referenceSystem.rotationRateFromAngularVelocity( ...
                     R(:, :, k), omega(:, k));
                 % Obligation O13: this goes through pagemtimes, so bit
                 % identity is a claim about BLAS blocking and not about the
@@ -733,7 +733,7 @@ classdef TestNavigation < matlab.unittest.TestCase
     methods (Test, TestTags = {'contract'})
 
         function angularVelocityFromRotationRate_contract_shapeAndRefusals(testCase)
-            % Decision D76 split this from angularVelocityToRotationRate rather
+            % Decision D76 split this from rotationRateFromAngularVelocity rather
             % than adding a direction flag (section C.7 rule 2), and the partner
             % had contract tests while this one had only a reference test.
             convention = referenceSystem.attitudeConvention();

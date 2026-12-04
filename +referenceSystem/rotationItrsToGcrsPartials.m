@@ -12,7 +12,7 @@ function [dRdXp, dRdYp, dRdDut1, info, dRdotdXp, dRdotdYp, ...
 %
 %   WHICH PARTIAL FUNCTION TO USE. This function is the exact one: analytic,
 %   exact to roundoff, with the rate partials dRdot/dp and the CipModel and
-%   ApplySubdailyCorrection options of rotationItrsToGcrs. earthOrientationPartials
+%   ApplySubdailyCorrection options of rotationItrsToGcrs. eopPartialsConstantAxis
 %   is the cheap approximate one: constant-axis generators with a relative
 %   error below 5e-6, but it accepts a rotation already computed ('Rotation')
 %   or an 'Interpolant'. Use this function unless R is already at hand or the
@@ -187,7 +187,7 @@ function [dRdXp, dRdYp, dRdDut1, info, dRdotdXp, dRdotdYp, ...
 %   partial derivative, EOP, polar motion, UT1, estimation, POD, Jacobian,
 %   ITRS, GCRS, ECEF, ECI
 %
-% See also ROTATIONITRSTOGCRS, EARTHORIENTATIONPARTIALS, INTERPOLATEEOP,
+% See also ROTATIONITRSTOGCRS, EOPPARTIALSCONSTANTAXIS, INTERPOLATEEOP,
 %   IERSCONSTANTS.
 %
 % -------------------------------------------------------------------------

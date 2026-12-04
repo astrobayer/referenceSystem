@@ -37,20 +37,20 @@ yours to place, by hand or with the one function that downloads:
 
 **Data go to the data pool, never into the toolbox.** The pool is
 the one folder all astrobayer toolboxes share, laid out by product: kernels in
-`<pool>/SPICE`, Earth orientation series in `<pool>/EOP`. `referenceSystem.dataFolder`
+`<pool>/SPICE`, Earth orientation series in `<pool>/EOP`. `referenceSystem.dataPool`
 is the one authority for the pool root and resolves it in this order:
 
 1. an explicit argument - `setupReferenceSystem(DataPool=...)`,
-   `referenceSystem.dataFolder(DataPool=...)` or `downloadData(DataPool=...)`;
+   `referenceSystem.dataPool(DataPool=...)` or `downloadData(DataPool=...)`;
 2. the environment variable `DATAPOOL` (Windows: `setx DATAPOOL E:\DATAPOOL`);
 3. the shared preference `astrobayer/dataPool`, which
-   `referenceSystem.dataFolder("E:\DATAPOOL")` and any astrobayer setup given
+   `referenceSystem.dataPool("E:\DATAPOOL")` and any astrobayer setup given
    `DataPool` write, and which persists across sessions;
-4. otherwise a refusal, `referenceSystem:dataFolder:noDataPool`. There is no
+4. otherwise a refusal, `referenceSystem:dataPool:noDataPool`. There is no
    default inside the toolbox folder.
 
 **Without a pool, setup still installs the toolbox** and prints how to set
-`DATAPOOL`; missing data never make it fail. `referenceSystem.dataFolder("reset")` discards the preference. The
+`DATAPOOL`; missing data never make it fail. `referenceSystem.dataPool("reset")` discards the preference. The
 two EOP tables committed to `data/` are part of the repository and stay there;
 nothing downloads into `data/`. Since 5.0 the retired preference
 `referenceSystem/dataFolder`, `READING_DATA_POOL` and the old folder

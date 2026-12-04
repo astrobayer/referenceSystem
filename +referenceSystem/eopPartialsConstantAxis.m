@@ -1,10 +1,10 @@
-function [dRdXp, dRdYp, dRdDut1, info] = earthOrientationPartials(epoch, options)
-%EARTHORIENTATIONPARTIALS Approximate EOP partials of the ITRS-to-GCRS rotation, constant-axis.
+function [dRdXp, dRdYp, dRdDut1, info] = eopPartialsConstantAxis(epoch, options)
+%EOPPARTIALSCONSTANTAXIS Approximate EOP partials of the ITRS-to-GCRS rotation, constant-axis.
 %
-%   [dRdXp, dRdYp, dRdDut1] = earthOrientationPartials(epoch, 'Eop', eop)
-%   [dRdXp, dRdYp, dRdDut1] = earthOrientationPartials(epoch, 'Interpolant', ip)
-%   [dRdXp, dRdYp, dRdDut1] = earthOrientationPartials(epoch, 'Rotation', R)
-%   [..., info] = earthOrientationPartials(...)
+%   [dRdXp, dRdYp, dRdDut1] = eopPartialsConstantAxis(epoch, 'Eop', eop)
+%   [dRdXp, dRdYp, dRdDut1] = eopPartialsConstantAxis(epoch, 'Interpolant', ip)
+%   [dRdXp, dRdYp, dRdDut1] = eopPartialsConstantAxis(epoch, 'Rotation', R)
+%   [..., info] = eopPartialsConstantAxis(...)
 %
 %   Returns the partial derivatives of the terrestrial-to-celestial rotation
 %   R with respect to the two pole coordinates xp, yp and to dut1 = UT1 - UTC,
@@ -112,7 +112,7 @@ function [dRdXp, dRdYp, dRdDut1, info] = earthOrientationPartials(epoch, options
 %   interpolant.meta, and of the caller's R with 'Rotation'.
 %
 % ERRORS
-%   referenceSystem:earthOrientationPartials:sizeMismatch
+%   referenceSystem:eopPartialsConstantAxis:sizeMismatch
 %
 % REFERENCES
 %   IERS Conventions (2010), IERS Technical Note 36, chapter 5.
@@ -123,7 +123,7 @@ function [dRdXp, dRdYp, dRdDut1, info] = earthOrientationPartials(epoch, options
 %   eop = referenceSystem.readEop(file);
 %   % This series begins in 1962, so interpolateEop warns preUtcRowsIgnored.
 %   utc = referenceSystem.daySecondToEpoch([57754 0], "UTC");
-%   [dRdXp, dRdYp, dRdDut1] = referenceSystem.earthOrientationPartials(utc, ...
+%   [dRdXp, dRdYp, dRdDut1] = referenceSystem.eopPartialsConstantAxis(utc, ...
 %       'Eop', eop);
 %
 % KEYWORDS
@@ -169,7 +169,7 @@ function [dRdXp, dRdYp, dRdDut1, info] = earthOrientationPartials(epoch, options
         % right question to ask.
         if size(options.Rotation, 1) ~= 3 || size(options.Rotation, 2) ~= 3 ...
                 || size(options.Rotation, 3) ~= epochCount
-            error('referenceSystem:earthOrientationPartials:sizeMismatch', ...
+            error('referenceSystem:eopPartialsConstantAxis:sizeMismatch', ...
                 ['The supplied rotation is %s and the epoch has %d entries, ', ...
                 'so it must be 3-by-3-by-%d.'], ...
                 mat2str([size(options.Rotation, 1), size(options.Rotation, 2), ...

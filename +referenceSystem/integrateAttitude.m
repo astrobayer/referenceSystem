@@ -187,7 +187,7 @@ function [q, info, convention] = integrateAttitude(initialQuaternion, omega, ...
 %   strapdown, attitude, gyro, coning, rotation vector, quaternion, IMU,
 %   inertial navigation, propagation
 %
-% See also ANGULARVELOCITYTOROTATIONRATE, INTERPOLATEQUATERNIONS, ROTATIONNAVIGATIONTOBODY.
+% See also ROTATIONRATEFROMANGULARVELOCITY, INTERPOLATEQUATERNIONS, ROTATIONNAVIGATIONTOBODY.
 %
 % -------------------------------------------------------------------------
 % referenceSystem v7.3
@@ -312,7 +312,7 @@ end
 
 function qdot = quaternionDerivative(q, omega)
 %QUATERNIONDERIVATIVE The rate 0.5 q (x) [0; omega], body-resolved omega.
-%   The same tangent-vector object as in angularVelocityToRotationRate, and
+%   The same tangent-vector object as in rotationRateFromAngularVelocity, and
 %   local for the same reason: it is not a rotation product.
 
     qdot = 0.5*[-q(2:4).'*omega; q(1)*omega + cross(q(2:4), omega)];

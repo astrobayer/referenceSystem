@@ -23,7 +23,7 @@ function manifest = downloadData(products, options)
 %   products   1xP    string   -      Products to download: "EOP", "SPICE"
 %                                     or both, in any order. Default both.
 %                                     The names are the pool folders and the
-%                                     fields of dataFolder's location.
+%                                     fields of dataPool's location.
 %
 % OPTIONAL NAME-VALUE ARGUMENTS
 %   Name        Size  Type              Default   Description
@@ -47,8 +47,8 @@ function manifest = downloadData(products, options)
 %                                                 "finals2000A". Needs "EOP"
 %                                                 among the products.
 %   DataPool    1x1   string            ""        Pool root for this call, as
-%                                                 dataFolder's DataPool. ""
-%                                                 means the pool dataFolder
+%                                                 dataPool's DataPool. ""
+%                                                 means the pool dataPool
 %                                                 resolves.
 %   Overwrite   1x1   logical           false     Download a file again even
 %                                                 when it is present.
@@ -100,8 +100,8 @@ function manifest = downloadData(products, options)
 %   File differs from that name is refused before any transfer.
 %
 %   THE POOL IS RESOLVED FIRST, AND WITHOUT ONE THE CALL REFUSES. Files go to
-%   <pool>/EOP and <pool>/SPICE, spelled by referenceSystem.dataFolder alone;
-%   without a pool dataFolder raises noDataPool before any transfer. There is
+%   <pool>/EOP and <pool>/SPICE, spelled by referenceSystem.dataPool alone;
+%   without a pool dataPool raises noDataPool before any transfer. There is
 %   no fallback inside the toolbox folder (D133).
 %
 %   A KERNEL IS SKIPPED WHEN IT IS PRESENT WITH THE RECORDED DIGEST. One that
@@ -159,8 +159,8 @@ function manifest = downloadData(products, options)
 %   referenceSystem:downloadData:folderNotWritable
 %       A product folder below the pool could not be created. Raised before
 %       any transfer.
-%   referenceSystem:dataFolder:noDataPool
-%       No pool is configured and DataPool is "". Raised by dataFolder
+%   referenceSystem:dataPool:noDataPool
+%       No pool is configured and DataPool is "". Raised by dataPool
 %       before any transfer; see there.
 %   referenceSystem:downloadData:nothingWritten
 %       Raised for one entry when the Downloader returned without writing
@@ -188,7 +188,7 @@ function manifest = downloadData(products, options)
 % KEYWORDS
 %   download, data pool, EOP, C04, finals2000A, SPICE, kernel, NAIF, IERS
 %
-% See also DATACATALOGUE, DATAFOLDER, SETUPREFERENCESYSTEM, READEOP, READEPHEMERIS.
+% See also DATACATALOGUE, DATAPOOL, SETUPREFERENCESYSTEM, READEOP, READEPHEMERIS.
 %
 % -------------------------------------------------------------------------
 % referenceSystem v7.3
@@ -225,7 +225,7 @@ function manifest = downloadData(products, options)
     rows = localSelectRows(products, options);
 
     % THE POOL, BEFORE ANYTHING ELSE TOUCHES THE DISK OR THE NETWORK.
-    [~, location] = referenceSystem.dataFolder(DataPool = options.DataPool);
+    [~, location] = referenceSystem.dataPool(DataPool = options.DataPool);
     count = height(rows);
     target = strings(count, 1);
     for k = 1:count

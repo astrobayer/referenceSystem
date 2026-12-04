@@ -45,7 +45,7 @@ function [omega, info, convention] = angularVelocityFromRotationRate(R, Rdot, op
 %   convention             1x1    struct   -        The convention used.
 %
 % METHOD
-%   Inverting the relation of angularVelocityToRotationRate. With Omega the
+%   Inverting the relation of rotationRateFromAngularVelocity. With Omega the
 %   skew-symmetric matrix of omega and the frame (passive) sense,
 %
 %       resolution   from            Omega recovered as
@@ -95,7 +95,7 @@ function [omega, info, convention] = angularVelocityFromRotationRate(R, Rdot, op
 %   convention = referenceSystem.attitudeConvention("aerospace");
 %   R = referenceSystem.rotationNavigationToBody([0.01; 0.02; 0.03], ...
 %       'Convention', convention);
-%   Rdot = referenceSystem.angularVelocityToRotationRate(R, [0.1; 0; 0], ...
+%   Rdot = referenceSystem.rotationRateFromAngularVelocity(R, [0.1; 0; 0], ...
 %       'Convention', convention);
 %   omega = referenceSystem.angularVelocityFromRotationRate(R, Rdot, ...
 %       'Convention', convention);          % [0.1; 0; 0], body resolved
@@ -104,7 +104,7 @@ function [omega, info, convention] = angularVelocityFromRotationRate(R, Rdot, op
 %   strapdown, gyro, angular velocity, kinematics, attitude, rotation rate,
 %   skew symmetric, body frame, navigation frame, IMU
 %
-% See also ANGULARVELOCITYTOROTATIONRATE, INTEGRATEATTITUDE, INVERTROTATION.
+% See also ROTATIONRATEFROMANGULARVELOCITY, INTEGRATEATTITUDE, INVERTROTATION.
 %
 % -------------------------------------------------------------------------
 % referenceSystem v7.3

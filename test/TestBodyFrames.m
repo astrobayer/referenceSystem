@@ -63,17 +63,17 @@ classdef TestBodyFrames < matlab.unittest.TestCase
             % D119: THE FOLDER IS ASKED FOR, NOT COMPOSED. This helper built
             % <toolboxRoot>/data from its own mfilename - a third copy of the
             % location after the two D119 deleted in the downloaders - so a
-            % user who moved their data with referenceSystem.dataFolder was
+            % user who moved their data with referenceSystem.dataPool was
             % told the kernels were missing while they sat where they had put
             % them. Run 94 reported exactly that, through D117. D133: the
             % folder is now <pool>/SPICE.
             % ASKED FOR HERE, NOT THROUGH kernelFolder: the category audit
             % credits a function to a test through ONE helper only, and the
-            % reference tests reach dataFolder through this one (D133).
+            % reference tests reach dataPool through this one (D133).
             try
-                [~, location] = referenceSystem.dataFolder();
+                [~, location] = referenceSystem.dataPool();
             catch failure
-                if failure.identifier ~= "referenceSystem:dataFolder:noDataPool"
+                if failure.identifier ~= "referenceSystem:dataPool:noDataPool"
                     rethrow(failure);
                 end
                 testCase.assumeFail(['No data pool is configured (DATAPOOL ', ...

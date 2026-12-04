@@ -201,15 +201,15 @@ classdef TestEphemeris < matlab.unittest.TestCase
         function folder = kernelFolder(testCase)
             %KERNELFOLDER The SPICE folder of the data pool, or skip without one.
             %   D133: KERNELS LIVE IN <pool>/SPICE, AND THE FOLDER IS ASKED FOR,
-            %   NOT COMPOSED. referenceSystem.dataFolder spells the product
+            %   NOT COMPOSED. referenceSystem.dataPool spells the product
             %   folder; a helper appending its own name would be the copy D119
             %   deleted, back in the tests. A machine with no pool configured
             %   has no kernels, which is a filter and not a failure; any other
             %   refusal of the configuration is a real defect and propagates.
             try
-                [~, location] = referenceSystem.dataFolder();
+                [~, location] = referenceSystem.dataPool();
             catch failure
-                if failure.identifier ~= "referenceSystem:dataFolder:noDataPool"
+                if failure.identifier ~= "referenceSystem:dataPool:noDataPool"
                     rethrow(failure);
                 end
                 testCase.assumeFail(['No data pool is configured (DATAPOOL ', ...
@@ -268,11 +268,11 @@ classdef TestEphemeris < matlab.unittest.TestCase
                 'MICE is not on the path; the kernel-backed tier is skipped.');
             % ASKED FOR HERE, NOT THROUGH kernelFolder: the category audit
             % credits a function to a test through ONE helper only, and the
-            % reference tests reach dataFolder through this one (D133).
+            % reference tests reach dataPool through this one (D133).
             try
-                [~, location] = referenceSystem.dataFolder();
+                [~, location] = referenceSystem.dataPool();
             catch failure
-                if failure.identifier ~= "referenceSystem:dataFolder:noDataPool"
+                if failure.identifier ~= "referenceSystem:dataPool:noDataPool"
                     rethrow(failure);
                 end
                 testCase.assumeFail(['No data pool is configured (DATAPOOL ', ...

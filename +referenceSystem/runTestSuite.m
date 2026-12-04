@@ -131,8 +131,8 @@ function [results, reportFile, summary] = runTestSuite(options)
 %   Every call to a sibling package function is qualified: a namespace folder
 %   is not on the path, so an unqualified sibling name does not resolve
 %   anywhere in a package file. The report-formatting functions receive what
-%   they need as arguments; the environment checks (describeDataFolder,
-%   capabilityIsPresent) call referenceSystem.dataFolder themselves.
+%   they need as arguments; the environment checks (describeSpiceFolder,
+%   capabilityIsPresent) call referenceSystem.dataPool themselves.
 %
 %   THIS FUNCTION PRINTS ONLY WHEN ASKED (Verbose = true, the framework's own
 %   progress output). The toolbox's printing rule (section C.1): the installer
@@ -309,7 +309,7 @@ function [results, reportFile, summary] = runTestSuite(options)
         'versionInfo', referenceSystem.toolboxVersion(), ...
         'mexState', referenceSystem.mexInfo(), ...
         'requestedTags', options.Tags, ...
-        'dataFolder', describeDataFolder(), ...
+        'dataPool', describeSpiceFolder(), ...
         'excludedClass', excludedClass);
 
     % THE INSTRUMENTS RUN AFTER THE SUITE AND CANNOT SPOIL IT (rev. 1.198).
@@ -444,8 +444,8 @@ function excluded = excludedClasses(testFolder, suite)
     excluded = reshape(excluded, 1, []);
 end
 
-function described = describeDataFolder()
-%DESCRIBEDATAFOLDER Which data pool this run read its kernels from, and
+function described = describeSpiceFolder()
+%DESCRIBESPICEFOLDER Which data pool this run read its kernels from, and
 %   which rule chose it.
 %
 %   D119 LET THE SUITE FOLLOW A USER PREFERENCE, SO THE REPORT MUST SAY WHICH
@@ -460,10 +460,10 @@ function described = describeDataFolder()
 %   and its kernel-backed tests say so as filters.
 
     try
-        [~, location] = referenceSystem.dataFolder();
+        [~, location] = referenceSystem.dataPool();
         described = location.SPICE + "   (pool from " + location.source + ")";
     catch failure
-        if failure.identifier ~= "referenceSystem:dataFolder:noDataPool"
+        if failure.identifier ~= "referenceSystem:dataPool:noDataPool"
             rethrow(failure);
         end
         described = "no data pool configured (DATAPOOL unset)";
@@ -678,11 +678,11 @@ function present = capabilityIsPresent(symbol)
 
     % A POOL FILE IS ASKED FOR EVERY TIME AND NEVER CACHED: the pool is the
     % user's and a test may point DATAPOOL elsewhere between two runs. Its
-    % folder comes from dataFolder, the one authority; no pool means absent.
+    % folder comes from dataPool, the one authority; no pool means absent.
     if startsWith(symbol, "pool:")
         part = split(extractAfter(symbol, "pool:"), "/");
         try
-            [~, location] = referenceSystem.dataFolder();
+            [~, location] = referenceSystem.dataPool();
             present = isfile(fullfile(location.(part(1)), part(2)));
         catch
             present = false;
@@ -882,7 +882,7 @@ function reportLine = headerBlock(environment)
         pad("MEX", 10) + ": " + mexState.summary; ...
         pad("Compiler", 10) + ": " + compilerLine(mexState); ...
         pad("Leap sec", 10) + ": " + mexState.leapSecondsSummary; ...
-        pad("Data", 10) + ": " + environment.dataFolder; ...
+        pad("Data", 10) + ": " + environment.dataPool; ...
         heavyRule()];
 end
 

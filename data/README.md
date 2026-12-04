@@ -7,7 +7,7 @@ astrobayer repository) followed by this toolbox's products (section 6).
 
 **Nothing is downloaded into this folder.** Every file the toolbox fetches goes
 to the shared data pool, by product: SPICE kernels to `<pool>/SPICE`, Earth
-orientation series to `<pool>/EOP` (decisions D133 and D134). `referenceSystem.dataFolder`
+orientation series to `<pool>/EOP` (decisions D133 and D134). `referenceSystem.dataPool`
 resolves the pool root - an explicit argument, `DATAPOOL`, the shared preference
 `astrobayer/dataPool` - and refuses when none is set; it never falls back to here.
 

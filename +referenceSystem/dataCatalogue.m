@@ -22,7 +22,7 @@ function catalogue = dataCatalogue()
 %   ----               ----   ----      -----  -----------
 %   catalogue          Nx12   table     -      One row per file.
 %   .Product           Nx1    string    -      Pool folder, and the field of
-%                                              referenceSystem.dataFolder's
+%                                              referenceSystem.dataPool's
 %                                              location: "EOP" or "SPICE".
 %   .Series            Nx1    string    -      EOP series name as readEop
 %                                              knows it; "" for a kernel.
@@ -111,7 +111,7 @@ function catalogue = dataCatalogue()
 % KEYWORDS
 %   catalogue, data pool, EOP, SPICE, kernel, NAIF, IERS, provenance, SHA-256
 %
-% See also DOWNLOADDATA, DATAFOLDER, SETUPREFERENCESYSTEM, READEOP, READEPHEMERIS.
+% See also DOWNLOADDATA, DATAPOOL, SETUPREFERENCESYSTEM, READEOP, READEPHEMERIS.
 %
 % -------------------------------------------------------------------------
 % referenceSystem v7.3
