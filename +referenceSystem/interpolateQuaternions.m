@@ -185,7 +185,7 @@ function [q, info, convention] = interpolateQuaternions(nodeQuaternion, ...
 % See also NORMALIZEQUATERNION, MULTIPLYQUATERNIONS, INVERTQUATERNION, SECONDSBETWEEN.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.2
+% referenceSystem v7.3
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 21:35 (CEST, UTC+02:00) - session S5, prompt P14
 % -------------------------------------------------------------------------

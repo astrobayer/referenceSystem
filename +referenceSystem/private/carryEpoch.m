@@ -101,7 +101,7 @@ function [day, sec] = carryEpoch(day, sec, hasLeapSecondDays)
 % See also NORMALIZEEPOCH, CONVERTTIMESCALE, LEAPSECONDTABLE.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.2
+% referenceSystem v7.3
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-28 11:20 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------

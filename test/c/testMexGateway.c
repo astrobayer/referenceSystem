@@ -301,6 +301,53 @@ int main(void)
     expectError("referenceSystem:mex:inputCount", "info takes no arguments",
                 1, plhs, 2, prhs);
 
+    /* --- threads (S-001, 7.3.0) -------------------------------------- */
+    {
+        double initial;
+        double pair[2] = {1.0, 2.0};
+        prhs[0] = mxCreateString("threads");
+        expectSuccess("threads query", 1, plhs, 1, prhs);
+        initial = mxGetScalar(plhs[0]);
+        report(initial == (double)rsGetMaxThreads(),
+               "threads query reports the count in force", "");
+
+        prhs[1] = rsStubScalar(2.0);
+        expectSuccess("threads set to 2", 1, plhs, 2, prhs);
+        report(mxGetScalar(plhs[0]) == initial, "threads set returns the previous count", "");
+#ifdef _OPENMP
+        report(rsGetMaxThreads() == 2, "threads set takes effect", "");
+#endif
+        prhs[1] = rsStubScalar(0.0);
+        expectSuccess("threads reset to the default", 1, plhs, 2, prhs);
+        report(rsGetMaxThreads() == (int)initial, "threads 0 restores the default", "");
+
+        prhs[1] = rsStubScalar(-1.0);
+        expectError("referenceSystem:mex:badThreads", "threads refuses a negative count",
+                    1, plhs, 2, prhs);
+        prhs[1] = rsStubScalar(1.5);
+        expectError("referenceSystem:mex:badThreads", "threads refuses a fraction",
+                    1, plhs, 2, prhs);
+        prhs[1] = rsStubScalar(NAN);
+        expectError("referenceSystem:mex:badThreads", "threads refuses NaN",
+                    1, plhs, 2, prhs);
+        prhs[1] = rsStubVector(pair, 2);
+        expectError("referenceSystem:mex:badThreads", "threads refuses a vector",
+                    1, plhs, 2, prhs);
+        prhs[1] = rsStubScalar(1.0);
+        prhs[2] = rsStubScalar(1.0);
+        expectError("referenceSystem:mex:inputCount", "threads takes at most one input",
+                    1, plhs, 3, prhs);
+
+        rsClampApplied = 1;
+        prhs[1] = rsStubScalar(4.0);
+        expectError("referenceSystem:mex:clampedThreads",
+                    "a clamped worker refuses more than one thread", 1, plhs, 2, prhs);
+        prhs[1] = rsStubScalar(1.0);
+        expectSuccess("a clamped worker accepts one thread", 1, plhs, 2, prhs);
+        rsClampApplied = 0;
+        rsSetMaxThreads(0);
+    }
+
     /* ---- Chebyshev panel commands (prompt P19) ---------------------- */
     {
         /* The point of routing the fit through the gateway is that the MATLAB

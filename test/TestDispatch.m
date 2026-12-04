@@ -12,7 +12,7 @@ classdef TestDispatch < matlab.unittest.TestCase
 %   anyway, which is precisely the defect being tested for.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.2
+% referenceSystem v7.3
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 12:20 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -1361,6 +1361,37 @@ classdef TestDispatch < matlab.unittest.TestCase
             testCase.verifyTrue(endsWith(mexState.file, string(mexext())));
         end
 
+        function mexThreads_contract_setsReportsAndRestoresTheCount(testCase)
+            % S-001, 7.3.0. A set returns the count in force before it, so the
+            % caller can restore it; mexInfo reads the same number; 0 returns
+            % to the OpenMP default. The arguments block refuses what the
+            % gateway would refuse, before the gateway is asked.
+            state = referenceSystem.mexInfo();
+            testCase.assumeTrue(state.built, 'Needs the MEX gateway.');
+            restore = onCleanup(@() referenceSystem.mexThreads(0)); %#ok<NASGU>
+
+            referenceSystem.mexThreads(0);
+            defaultCount = referenceSystem.mexThreads();
+            testCase.verifyEqual(defaultCount, referenceSystem.mexInfo().threadCount);
+
+            testCase.verifyEqual(referenceSystem.mexThreads(1), defaultCount);
+            testCase.verifyEqual(referenceSystem.mexThreads(), 1);
+            testCase.verifyEqual(referenceSystem.mexInfo().threadCount, 1);
+            testCase.verifyEqual(referenceSystem.mexThreads(0), 1);
+            testCase.verifyEqual(referenceSystem.mexThreads(), defaultCount);
+
+            testCase.verifyError(@() referenceSystem.mexThreads(-1), ...
+                'MATLAB:validators:mustBeNonnegative');
+            testCase.verifyError(@() referenceSystem.mexThreads(1.5), ...
+                'MATLAB:validators:mustBeInteger');
+            testCase.verifyError(@() referenceSystem.mexThreads(NaN), ...
+                'MATLAB:validators:mustBeInteger');
+            testCase.verifyError(@() referenceSystem.mexThreads(4097), ...
+                'MATLAB:validators:mustBeLessThanOrEqual');
+            testCase.verifyEqual(referenceSystem.mexThreads(), defaultCount, ...
+                'A refused request must leave the count as it was.');
+        end
+
     end
 
     methods (Test, TestTags = {'layering'})
@@ -1873,6 +1904,67 @@ classdef TestDispatch < matlab.unittest.TestCase
                 'ITRF93 carries rotations; a null result means no transform ran.');
         end
 
+        function mexThreads_precision_theThreadCountDoesNotChangeABit(testCase)
+            % S-001 of the numerics review, 7.3.0; section C.9 and D31. Every
+            % OpenMP loop in rsCore.c is schedule(static) over independent
+            % epochs with no reduction, so the thread count must not change one
+            % bit. ORACLE: the same 1000-epoch arc (above the gateway's
+            % parallel threshold of 64) at one thread. Compared as raw bits
+            % (typecast to uint64), which isequal is not: it equates -0 and +0.
+            % The arc reaches every gateway command whose C loop is parallel and
+            % which MATLAB calls without a kernel: cip, dtdb, era00, sp00, fa,
+            % subdaily, zonaltide, gst, pnm06a, pom00 and c2ixys, with
+            % rotationItrsToGcrs and its partials on top. Not reached: bodystate
+            % (needs a kernel), dcm (C API only) and dat, which leapSecondTable
+            % calls on whole days, under the threshold.
+            state = referenceSystem.mexInfo();
+            testCase.assumeTrue(state.built && state.openMp, ...
+                'Needs the MEX gateway built with OpenMP.');
+            restore = onCleanup(@() referenceSystem.mexThreads(0)); %#ok<NASGU>
+            referenceSystem.mexThreads(0);
+            defaultCount = referenceSystem.mexThreads();
+
+            eop = referenceSystem.readEop(fullfile(testCase.toolboxRoot(), ...
+                'test', 'fixtures', 'eop20c04.txt'));
+            n = 1000;
+            second = (0:n-1)'*61.3;
+            day = 57700*ones(n, 1);
+            utc = referenceSystem.daySecondToEpoch([day, second], "UTC");
+            tt = referenceSystem.convertTimeScale(utc, "TT");
+            ut1 = referenceSystem.daySecondToEpoch([day, second], "UT1");
+
+            counts = unique([1, 2, defaultCount]);
+            bits = cell(size(counts));
+            for k = 1:numel(counts)
+                referenceSystem.mexThreads(counts(k));
+                [R, Rdot, Rddot] = referenceSystem.rotationItrsToGcrs(utc, 'Eop', eop);
+                [X, Y, s] = referenceSystem.cipCoordinates(tt);
+                [dRdXp, dRdYp, dRdDut1] = referenceSystem.rotationItrsToGcrsPartials( ...
+                    utc, 'Eop', eop);
+                arc = {R, Rdot, Rddot, X, Y, s, dRdXp, dRdYp, dRdDut1, ...
+                    referenceSystem.rotationGcrsToCirs(X, Y, s), ...
+                    referenceSystem.rotationTirsToItrs(1e-6*sin(second/1e4), ...
+                    1e-6*cos(second/1e4), -1e-11*second/86400), ...
+                    referenceSystem.leapSecondTable("deltaAt", utc), ...
+                    referenceSystem.convertTimeScale(tt, "TDB"), ...
+                    referenceSystem.earthRotationAngle(ut1), ...
+                    referenceSystem.fundamentalArguments(tt), ...
+                    referenceSystem.subdailyEopCorrection(utc), ...
+                    referenceSystem.zonalTideEopCorrection(tt), ...
+                    referenceSystem.greenwichSiderealTime(ut1, tt, 'Type', "apparent"), ...
+                    referenceSystem.rotationGcrsToTrueOfDate(tt)};
+                bits{k} = typecast(TestDispatch.numbersOf(arc), 'uint64');
+            end
+
+            testCase.verifyGreaterThan(numel(bits{1}), 50*n, ...
+                'The arc must carry every output, not an empty vector.');
+            for k = 2:numel(counts)
+                testCase.verifyEqual(bits{k}, bits{1}, sprintf( ...
+                    '%d threads differ from one thread in %d of %d numbers.', ...
+                    counts(k), sum(bits{k} ~= bits{1}), numel(bits{1})));
+            end
+        end
+
     end
 
     methods (Test, TestTags = {'layering'})
@@ -1970,6 +2062,30 @@ classdef TestDispatch < matlab.unittest.TestCase
     end
 
     methods (Static, Access = private)
+
+        function value = numbersOf(item)
+            %NUMBERSOF Every double in a nest of cells and structs, one column.
+            %   Field and cell order is fixed by construction, so two calls on
+            %   outputs of the same shape align element by element. Text and
+            %   logical fields carry no arithmetic and are left out.
+            if iscell(item)
+                parts = cellfun(@TestDispatch.numbersOf, item(:), ...
+                    'UniformOutput', false);
+                value = vertcat(zeros(0, 1), parts{:});
+            elseif isstruct(item)
+                parts = cell(0, 1);
+                for name = string(fieldnames(item))'
+                    for e = 1:numel(item)
+                        parts{end+1, 1} = TestDispatch.numbersOf(item(e).(name)); %#ok<AGROW>
+                    end
+                end
+                value = vertcat(zeros(0, 1), parts{:});
+            elseif isa(item, 'double')
+                value = item(:);
+            else
+                value = zeros(0, 1);
+            end
+        end
 
         function sample = sampleFor(node)
             %SAMPLEFOR One valid row of data in the representation of a node.
@@ -3181,6 +3297,11 @@ classdef TestDispatch < matlab.unittest.TestCase
                 "function to find their kernels, so it earns reference " + ...
                 "coverage through them, and the staleness companion refused " + ...
                 "the wider claim at run 95.");
+            exemption(end+1) = TestDispatch.exemption("mexThreads", ...
+                "reference", ...
+                "Sets a resource limit of this process. There is no published " + ...
+                "quantity to check it against; what has to hold is that it " + ...
+                "changes no result, which the precision test asserts bit for bit.");
             exemption(end+1) = TestDispatch.exemption("toolboxVersion", ...
                 ["reference", "precision"], ...
                 "Reports the toolbox's own version and provenance.");

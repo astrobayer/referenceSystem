@@ -69,7 +69,7 @@ function epoch = gpsWeekToEpoch(week, secondsOfWeek)
 % See also MJDTOEPOCH, EPOCHTO, CONVERTTIMESCALE.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.2
+% referenceSystem v7.3
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 19:20 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
