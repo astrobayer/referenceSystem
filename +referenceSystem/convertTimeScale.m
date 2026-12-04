@@ -186,7 +186,7 @@ function epochOut = convertTimeScale(epochIn, scaleOut, options)
 % See also TIMESCALE, LEAPSECONDTABLE, NORMALIZEEPOCH, EPOCHTO.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.1
+% referenceSystem v7.2
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 19:55 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -502,4 +502,13 @@ function utc = localTaiToUtc(tai)
     % needed and the validation would only re-derive what is known.
     [day, sec] = carryEpoch(candidateDay, secondsOfDay, true);
     utc = struct('day', day, 'sec', sec, 'scale', "UTC", 'source', tai.source);
+
+    % A UTC epoch beyond the table's coverage gets the dubiousYear warning
+    % UTC -> TAI raises, from the same function, so the two directions say the
+    % same (R-017, fixed in 7.2.0; until then TAI, TT or GPS -> UTC past
+    % 2028 said nothing). Only when some day is past it: the lookup is the
+    % warning, and an ordinary arc never reaches it.
+    if any(day > referenceSystem.leapSecondTable("validThroughDay"))
+        referenceSystem.leapSecondTable("deltaAt", utc);
+    end
 end

@@ -172,7 +172,11 @@ function [R, Rdot, Rddot, info] = rotationItrsToGcrs(epoch, options)
 %   indexed by UTC MJD, which the second 23:59:60 does not have, so on the
 %   interpolated path a sample inside a leap second - the epoch or either
 %   difference shoulder - is refused with insideLeapSecond; the direct path
-%   takes it as any other epoch.
+%   takes it as any other epoch. The sub-daily models take the UTC MJD as
+%   their argument, which steps back a second at a leap second, so a
+%   shoulder on the far side reads its tides on the centre day's label,
+%   shifted by the step (since 7.2.0; until then Rdot carried the tide's
+%   one-second step over 2h, 6.9e-16 1/s at 2017-01-01).
 %
 %   ONE WARNING PER CALL, NAMING THIS FUNCTION. Epochs beyond the coverage of
 %   the leap-second table are counted once, the inner leapSecondTable warning
@@ -286,7 +290,7 @@ function [R, Rdot, Rddot, info] = rotationItrsToGcrs(epoch, options)
 %   INTERPOLATEEOP, READEOP, EARTHORIENTATIONINTERPOLANT.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.1
+% referenceSystem v7.2
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-25 22:50 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -431,8 +435,24 @@ function [sampled, cipModelName] = localSampleSeries(eop, sampleUtc, ...
         interpolation = {'InterpolationMethod', options.InterpolationMethod};
     end
     if options.ApplySubdailyCorrection
+        % THE TIDES OF A SHOULDER ACROSS A LEAP SECOND ARE READ ON THE CENTRE
+        % DAY'S LABEL (7.2.0). The sub-daily models take the UTC MJD as their
+        % argument (rsSubdailyEopCorrection), which steps back by one second
+        % at a leap second, so the tide steps by one second's motion there:
+        % 0.057 uas in xp and 1.0 ns in UT1 at 2017-01-01. A shoulder read on
+        % its own label put that step into Rdot (6.9e-16 1/s, five times the
+        % 1 nm/s budget); on the centre's label, shifted by the step in
+        % TAI - UTC as interpolateEop StencilEpoch shifts the abscissa, it
+        % continues the centre's tide, as the Interpolant path's panel does.
+        leapStep = referenceSystem.leapSecondTable("deltaAt", sampleUtc) - ...
+            referenceSystem.leapSecondTable("deltaAt", centreUtc);
+        tideUtc = sampleUtc;
+        if any(leapStep ~= 0)
+            tideUtc = referenceSystem.daySecondToEpoch( ...
+                [sampleUtc.day, sampleUtc.sec + leapStep], "UTC");
+        end
         interpolation = [interpolation, {'Correction', ...
-            referenceSystem.subdailyEopCorrection(sampleUtc)}];
+            referenceSystem.subdailyEopCorrection(tideUtc)}];
     end
     sampled = referenceSystem.interpolateEop(eop, sampleUtc, interpolation{:});
     cipModelName = localResolveCipModelName(options.CipModel, sampled);

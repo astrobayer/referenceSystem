@@ -88,7 +88,7 @@ function span = j2000NanosecondSpan()
 % See also J2000NANOSECONDSTOEPOCH, EPOCHTO, IERSCONSTANTS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.1
+% referenceSystem v7.2
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-09-21 16:10 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------

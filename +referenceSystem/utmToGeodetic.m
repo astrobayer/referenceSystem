@@ -102,7 +102,7 @@ function geodetic = utmToGeodetic(eastingNorthing, zone, hemisphere, options)
 % See also GEODETICTOUTM, CARTESIANTOGEODETIC, ELLIPSOIDPARAMETERS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.1
+% referenceSystem v7.2
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 07:15 (CEST, UTC+02:00) - session S4, prompt P13
 % -------------------------------------------------------------------------
@@ -123,6 +123,11 @@ function geodetic = utmToGeodetic(eastingNorthing, zone, hemisphere, options)
         error('referenceSystem:utmToGeodetic:wrongPointSize', ...
             'eastingNorthing must be Nx2, one point per row; it is %s.', ...
             mat2str(size(eastingNorthing)));
+    end
+    if isempty(eastingNorthing)
+        % [] means no points, as 0x2 does; left 0x0 it failed further down
+        % with a MATLAB-internal error (R-018, fixed in 7.2.0).
+        eastingNorthing = zeros(0, 2);
     end
     nPoint = size(eastingNorthing, 1);
 

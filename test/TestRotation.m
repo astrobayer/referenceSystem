@@ -17,7 +17,7 @@ classdef TestRotation < matlab.unittest.TestCase
 %   explicitly; it must never import the package (handover section C.5 rule 4).
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.1
+% referenceSystem v7.2
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 12:20 (CEST, UTC+02:00)
 % Populated: 2026-07-25 23:05 (CEST, UTC+02:00) by prompts P8 and P9
@@ -794,6 +794,33 @@ classdef TestRotation < matlab.unittest.TestCase
             testCase.verifyLessThan(spread, 1e-10*ones(3, 1));
         end
 
+        function rotationItrsToGcrs_precision_rddotIsTheSecondDerivativeOfR(testCase)
+            % L-019, 7.2.0. Until now nothing checked Rddot numerically:
+            % dropping Qddot or Wddot in rsCore.c passed every test. Oracle:
+            % the 7-point (6th-order) central second difference of R itself,
+            % d = 300 s, centred at 12h UTC so no sample comes within 42300 s
+            % of a table row. Truncation omega^8 d^6/560 ~ 1e-21 1/s^2,
+            % rounding of R (1.6e-14) x 1088/(180 d^2) ~ 1e-18 1/s^2. Budget
+            % the help's 1e-10 m/s^2 at 7000 km = 1.43e-17 1/s^2; measured
+            % 2.9e-19 1/s^2 on the C04 series (review probe).
+            testCase.assumeTrue(referenceSystem.mexInfo().built, ...
+                'The MEX gateway is not built.');
+            eop = referenceSystem.readEop(fullfile(testCase.toolboxRoot(), ...
+                'test', 'fixtures', 'eop20c04.txt'));
+            d = 300;
+            offset = (-3:3)'*d;
+            utc = referenceSystem.daySecondToEpoch( ...
+                [repmat(57791, 7, 1), 43200 + offset], "UTC");
+            R = referenceSystem.rotationItrsToGcrs(utc, 'Eop', eop, 'Derivatives', 0);
+            weight = reshape([2 -27 270 -490 270 -27 2]/(180*d^2), 1, 1, 7);
+            reference = sum(R.*weight, 3);
+            centre = referenceSystem.daySecondToEpoch([57791 43200], "UTC");
+            [~, ~, rddot] = referenceSystem.rotationItrsToGcrs(centre, 'Eop', eop, ...
+                'Derivatives', 2);
+            testCase.verifyEqual(rddot, reference, 'AbsTol', ...
+                1e-10 / TestRotation.OrbitRadius);
+        end
+
         function rotationItrsToGcrs_precision_interpolantShouldersReadTheCentrePanel(testCase)
             % 7.1.1: the Interpolant path reads each difference shoulder from
             % its centre's Chebyshev panel, continued past the panel end, as
@@ -1113,7 +1140,11 @@ classdef TestRotation < matlab.unittest.TestCase
         function rotationItrsToGcrs_precision_equinoxRouteAgrees(testCase)
             % SEAM ITEM 5, risk R13b. The classical equinox route and the CIO
             % route describe the same rotation and must agree. A test asset
-            % only: there is no user-facing 'Formulation' option.
+            % only: there is no user-facing 'Formulation' option. NOT AN
+            % INDEPENDENT CHECK OF THE SERIES (L-031): SOFA takes X, Y and the
+            % equation of the origins from the one matrix npb, so this tests
+            % the assembly (ERA, s, composition order and sign). The series
+            % is anchored by the cookbook tests.
             %
             % Observed pole offsets are excluded deliberately. Converting them
             % between the dX/dY and dPsi/dEpsilon parameterisations is a
@@ -1631,6 +1662,12 @@ classdef TestRotation < matlab.unittest.TestCase
             % each side. Bounds as in interpolatedMatchesDirect: P19c's 5e-12
             % on R and D28's 1 nm/s at 7000 km on Rdot. Measured: R 2.2e-16,
             % Rdot 5.5e-19 1/s - the same floors as a span with no leap second.
+            %
+            % 7.2.0: the last 6.9e-16 1/s (7.1.2, run 47182743748) was the
+            % sub-daily tide, whose UTC-MJD argument steps back one second at
+            % the leap second; the direct path read it on the shoulder's own
+            % label, the panel on the centre's. Located channel by channel on
+            % CI (xp 0.057 uas, yp 0.022 uas, dut1 1.0 ns; X, Y, s 1e-5 uas).
             %
             % THE THIRTEENTH EPOCH IS 0.2 us BEFORE 23:59:60 (rev. 1.235), where
             % day + sec/86400 rounds up to the next whole MJD. The panel is

@@ -53,7 +53,7 @@ function ned = enuToNed(enu)
 % See also NEDTOENU, ROTATIONITRSTONED, CARTESIANTOENU.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.1
+% referenceSystem v7.2
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 05:15 (CEST, UTC+02:00) - session S4, prompt P12
 % -------------------------------------------------------------------------
@@ -67,6 +67,11 @@ function ned = enuToNed(enu)
     if ~ismatrix(enu) || (size(enu, 2) ~= 3 && ~isempty(enu))
         error('referenceSystem:enuToNed:wrongPointSize', ...
             'enu must be Nx3, one point per row; it is %s.', mat2str(size(enu)));
+    end
+    if isempty(enu)
+        % [] means no points, as 0x3 does; left 0x0 it failed further down
+        % with a MATLAB-internal error (R-018, fixed in 7.2.0).
+        enu = zeros(0, 3);
     end
 
     ned = [enu(:, 2), enu(:, 1), -enu(:, 3)];

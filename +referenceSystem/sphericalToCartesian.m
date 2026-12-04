@@ -59,7 +59,7 @@ function cartesian = sphericalToCartesian(spherical, options)
 % See also CARTESIANTOSPHERICAL, GEODETICTOCARTESIAN, CARTESIANTOGEODETIC.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.1
+% referenceSystem v7.2
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 05:28 (CEST, UTC+02:00) - session S4, prompt P12
 % -------------------------------------------------------------------------
@@ -76,6 +76,11 @@ function cartesian = sphericalToCartesian(spherical, options)
         error('referenceSystem:sphericalToCartesian:wrongPointSize', ...
             'spherical must be Nx3, one point per row; it is %s.', ...
             mat2str(size(spherical)));
+    end
+    if isempty(spherical)
+        % [] means no points, as 0x3 does; left 0x0 it failed further down
+        % with a MATLAB-internal error (R-018, fixed in 7.2.0).
+        spherical = zeros(0, 3);
     end
 
     latitude = spherical(:, 1);

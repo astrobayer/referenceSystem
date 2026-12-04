@@ -28,7 +28,7 @@ classdef TestEop < matlab.unittest.TestCase
 %   explicitly; it must never import the package (handover section C.5 rule 4).
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.1
+% referenceSystem v7.2
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-25 13:10 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -88,7 +88,8 @@ classdef TestEop < matlab.unittest.TestCase
             testCase.verifyEqual(sort(string(fieldnames(eop.meta))), ...
                 sort(["series"; "cipModel"; "cipModelSource"; ...
                 "cipModelStatement"; "poleOffsetType"; "itrf"; "file"; ...
-                "readTime"; "nRows"; "mjdRange"; "samplingHour"; "bulletin"]));
+                "readTime"; "nRows"; "mjdRange"; "samplingHour"; "bulletin"; ...
+                "lastObservedMjd"]));
 
             rowCount = numel(eop.mjd);
             testCase.verifyGreaterThan(rowCount, 150);
@@ -165,6 +166,35 @@ classdef TestEop < matlab.unittest.TestCase
             testCase.verifyEqual(bulletinA.meta.bulletin, "A");
             testCase.verifyEqual(bulletinB.meta.bulletin, "B");
             testCase.verifyNotEqual(bulletinA.xp, bulletinB.xp);
+        end
+
+        function readEop_contract_keepsWherePredictionsBegin(testCase)
+            % R-032, 7.2.0. finals2000A flags each Bulletin A channel I
+            % (IERS value) or P (prediction), at characters 17, 58 and 96;
+            % the flags were dropped, so a prediction read as an observation.
+            % Oracle: a copy of the fixture with the last 10 pole and UT1
+            % rows and the last 20 nutation rows flagged P. Bulletin B and
+            % C04 are observed to their last row.
+            scratch = TestEop.finalsWithPredictions(10, 20);
+            cleanup = onCleanup(@() TestEop.deleteIfPresent(scratch));
+
+            eop = referenceSystem.readEop(scratch);
+            testCase.verifyEqual(eop.meta.lastObservedMjd, ...
+                struct('pole', 57844, 'dut1', 57844, 'nutation', 57834));
+
+            final = referenceSystem.readEop(scratch, 'Bulletin', "B");
+            testCase.verifyEqual(final.meta.lastObservedMjd, ...
+                struct('pole', 57854, 'dut1', 57854, 'nutation', 57854));
+            % Bulletin B came back empty until 7.2.0: the MJD was skipped
+            % with the Bulletin A columns. Oracle: the last row of the file,
+            % characters 135-165 (xp 0.011606", UT1-UTC 0.4554240 s).
+            testCase.verifyEqual(final.meta.nRows, eop.meta.nRows);
+            testCase.verifyEqual(final.mjd(end), 57854);
+            testCase.verifyEqual(final.xp(end), 0.011606* ...
+                referenceSystem.iersConstants().arcsecondsToRadians, 'RelTol', 1e-14);
+            testCase.verifyEqual(final.dut1(end), 0.4554240, 'RelTol', 1e-14);
+            c04 = referenceSystem.readEop(testCase.fixture('eop20c04.txt'));
+            testCase.verifyEqual(c04.meta.lastObservedMjd.pole, c04.mjd(end));
         end
 
         function interpolateEop_contract_rejectsNonUtcEpoch(testCase)
@@ -888,6 +918,34 @@ classdef TestEop < matlab.unittest.TestCase
                 'interpolateEop did not follow the override to the new boundary.');
         end
 
+        function interpolateEop_diagnostics_predictedValuesWarnOnce(testCase)
+            % R-032, 7.2.0. An epoch past the last observed row warns
+            % predictedEop once per call and is counted in meta.nPredicted;
+            % one on the observed side does neither. A hand-built struct
+            % without lastObservedMjd is taken as observed throughout.
+            scratch = TestEop.finalsWithPredictions(10, 20);
+            cleanup = onCleanup(@() TestEop.deleteIfPresent(scratch));
+            eop = referenceSystem.readEop(scratch);
+
+            observed = referenceSystem.daySecondToEpoch([57820 0; 57830 0], "UTC");
+            result = testCase.verifyWarningFree( ...
+                @() referenceSystem.interpolateEop(eop, observed));
+            testCase.verifyEqual(result.meta.nPredicted, 0);
+
+            % Two epochs past the nutation boundary only, three past all.
+            mixed = referenceSystem.daySecondToEpoch( ...
+                [57830 0; 57836 0; 57840 0; 57846 0; 57848 0; 57850 0], "UTC");
+            result = testCase.verifyWarning( ...
+                @() referenceSystem.interpolateEop(eop, mixed), ...
+                'referenceSystem:interpolateEop:predictedEop');
+            testCase.verifyEqual(result.meta.nPredicted, 5);
+
+            eop.meta = rmfield(eop.meta, 'lastObservedMjd');
+            result = testCase.verifyWarningFree( ...
+                @() referenceSystem.interpolateEop(eop, mixed));
+            testCase.verifyEqual(result.meta.nPredicted, 0);
+        end
+
         function interpolateEop_diagnostics_acceptsAdditiveCorrection(testCase)
             % Seam contract S2 item 1, acceptance direction. An additive
             % correction is applied without ceremony and moves the values.
@@ -1055,6 +1113,26 @@ classdef TestEop < matlab.unittest.TestCase
                     eop.sigma.(name) = eop.sigma.(name)(keep);
                 end
             end
+        end
+
+        function scratch = finalsWithPredictions(nPole, nNutation)
+            %FINALSWITHPREDICTIONS The finals fixture with its last rows P.
+            %   The last nPole rows are flagged P in the pole and UT1 channels,
+            %   the last nNutation rows in the nutation channel.
+            root = fileparts(fileparts(mfilename('fullpath')));
+            lineText = readlines(fullfile(root, 'test', 'fixtures', ...
+                'finals2000A.txt'));
+            lineText = lineText(strlength(lineText) >= 134);
+            last = numel(lineText);
+            for k = last - nPole + 1:last
+                lineText(k) = replaceBetween(lineText(k), 17, 17, "P");
+                lineText(k) = replaceBetween(lineText(k), 58, 58, "P");
+            end
+            for k = last - nNutation + 1:last
+                lineText(k) = replaceBetween(lineText(k), 96, 96, "P");
+            end
+            scratch = string(tempname) + "_finals2000A.txt";
+            writelines(lineText, scratch);
         end
 
         function deleteIfPresent(file)

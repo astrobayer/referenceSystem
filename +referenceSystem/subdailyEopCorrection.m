@@ -43,7 +43,8 @@ function correction = subdailyEopCorrection(epoch)
 %   first-class functions here and handover approximation #5 makes them default
 %   on for the workflow - 'ApplySubdailyCorrection', true in rotationItrsToGcrs,
 %   earthOrientationInterpolant and rotationItrsToGcrsPartials - because
-%   omitting them is a 15 mm error at the surface for GRACE-class work.
+%   omitting them is an error of up to 41 mm at the surface for GRACE-class
+%   work (see the amplitudes under METHOD).
 %
 %   THE SENSE TAG, decision D30. This function returns sense "additive", which
 %   is what interpolateEop accepts by default, because these terms genuinely
@@ -77,8 +78,11 @@ function correction = subdailyEopCorrection(epoch)
 %   2001 epochs spanning 1960 to 2100: the largest disagreement is 1.8e-14 in
 %   the routines' own units, which is 4e-16 relative. ORTHO_EOP is bit-identical.
 %
-%   Amplitudes: up to about 0.5 mas in polar motion and 50 microseconds in UT1,
-%   that is roughly 15 mm and 23 mm respectively at the Earth's surface. This is
+%   Amplitudes, peak values: 732 uas in polar motion and 63.9 us in UT1 over
+%   MJD 60300-60302 (measured on the CI runner), and 991 uas and 88.3 us over
+%   2000-2030 (C replica of the same models) - 31 mm and 41 mm at the Earth's
+%   surface. Until 7.2.0 this paragraph said "about 0.5 mas and 50 us, roughly
+%   15 mm and 23 mm", which understated them by up to a factor of two. This is
 %   the size of the error made by omitting this correction, which is why the
 %   workflow defaults it on.
 %
@@ -129,7 +133,7 @@ function correction = subdailyEopCorrection(epoch)
 % See also INTERPOLATEEOP, ZONALTIDEEOPCORRECTION, READEOP.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.1
+% referenceSystem v7.2
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-25 12:15 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------

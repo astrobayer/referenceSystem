@@ -125,7 +125,7 @@ function geodetic = applyMolodensky(geodetic, shift, options)
 % See also APPLYHELMERT7, GEODETICTOCARTESIAN, CARTESIANTOGEODETIC.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.1
+% referenceSystem v7.2
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 06:35 (CEST, UTC+02:00) - session S4, prompt P11
 % -------------------------------------------------------------------------
@@ -144,6 +144,11 @@ function geodetic = applyMolodensky(geodetic, shift, options)
         error('referenceSystem:applyMolodensky:wrongPointSize', ...
             'geodetic must be Nx3, one point per row as [lat lon h]; it is %s.', ...
             mat2str(size(geodetic)));
+    end
+    if isempty(geodetic)
+        % [] means no points, as 0x3 does; left 0x0 it failed further down
+        % with a MATLAB-internal error (R-018, fixed in 7.2.0).
+        geodetic = zeros(0, 3);
     end
     requireShiftField(shift, "translation");
     requireShiftField(shift, "deltaSemiMajorAxis");

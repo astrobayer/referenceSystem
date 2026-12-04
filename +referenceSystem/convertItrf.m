@@ -133,7 +133,7 @@ function [cartesian, velocity] = convertItrf(cartesian, fromFrame, toFrame, ...
 % See also ITRFPARAMETERS, APPLYHELMERT7, CARTESIANTOGEODETIC.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.1
+% referenceSystem v7.2
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 06:00 (CEST, UTC+02:00) - session S4, prompt P10
 % -------------------------------------------------------------------------
@@ -150,6 +150,11 @@ function [cartesian, velocity] = convertItrf(cartesian, fromFrame, toFrame, ...
         error('referenceSystem:convertItrf:wrongPointSize', ...
             'cartesian must be Nx3, one point per row; it is %s.', ...
             mat2str(size(cartesian)));
+    end
+    if isempty(cartesian)
+        % [] means no points, as 0x3 does; left 0x0 it failed further down
+        % with a MATLAB-internal error (R-018, fixed in 7.2.0).
+        cartesian = zeros(0, 3);
     end
     nPoint = size(cartesian, 1);
 

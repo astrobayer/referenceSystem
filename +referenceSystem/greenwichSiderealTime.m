@@ -46,7 +46,10 @@ function gst = greenwichSiderealTime(epochUt1, epochTt, options)
 %   telescope pointing, for reading older literature - and it is the ingredient
 %   of the equinox-versus-CIO cross-check that TestRotation runs continuously.
 %   Exposing it as a function is what turns that cross-check from a private
-%   assertion into something a user can reproduce.
+%   assertion into something a user can reproduce. The cross-check tests the
+%   assembly, not the precession-nutation series: the equation of the
+%   origins is taken from the same SOFA matrix as X and Y (L-031; see
+%   rotationGcrsToTrueOfDate).
 %
 %   The equation of the origins, ERA - GAST, is the distance from the equinox
 %   to the CIO and is the bridge between the two conventions. It is obtained
@@ -95,7 +98,7 @@ function gst = greenwichSiderealTime(epochUt1, epochTt, options)
 %   CONVERTTIMESCALE.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.1
+% referenceSystem v7.2
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-25 22:05 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------

@@ -11,7 +11,7 @@ classdef TestTime < matlab.unittest.TestCase
 %   out of the namespace, which is exactly what these tests exist to catch.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.1
+% referenceSystem v7.2
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 11:05 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -1173,6 +1173,38 @@ classdef TestTime < matlab.unittest.TestCase
                 (back.sec - start.sec), 0, 'AbsTol', 1e-9);
         end
 
+        function convertTimeScale_precision_everyScaleRoundTripsAtALeapSecond(testCase)
+            testCase.assumeTrue(referenceSystem.mexInfo().built, ...
+                'The MEX gateway is not built.');
+            % L-022, 7.2.0. The every-scale round trip above runs at one
+            % mid-day epoch, where no carry and no leap second is reached.
+            % Here UTC starts on both sides of and inside the inserted second
+            % of 2016-12-31, and in the last microsecond of the day before and
+            % of the leap day, and goes through every scale and back. Oracle:
+            % the identity on the label; AbsTol 1e-9 s as above.
+            utc = referenceSystem.daySecondToEpoch([57752 86399.999999; ...
+                57753 86399.5; 57753 86400.5; 57753 86400.999999; 57754 0.5], ...
+                "UTC");
+            % GLONASS runs three hours ahead of UTC, so the inserted second
+            % falls inside a GLONASS day and is refused there by design
+            % (unrepresentableLeapSecond); it is left out for that scale only.
+            for scaleName = ["TAI", "TT", "TDB", "TCG", "TCB", "GPS", "GST", ...
+                    "BDT", "GLONASS"]
+                start = utc;
+                if scaleName == "GLONASS"
+                    keep = utc.sec < 86400;
+                    start = referenceSystem.daySecondToEpoch( ...
+                        [utc.day(keep), utc.sec(keep)], "UTC");
+                end
+                other = referenceSystem.convertTimeScale(start, scaleName);
+                back = referenceSystem.convertTimeScale(other, "UTC");
+                testCase.verifyEqual(back.day, start.day, ...
+                    "Round trip through " + scaleName + " changed the day.");
+                testCase.verifyEqual(back.sec, start.sec, 'AbsTol', 1e-9, ...
+                    "Round trip through " + scaleName + " did not close.");
+            end
+        end
+
         function convertTimeScale_precision_glonassClosesAroundEveryLeapSecond(testCase)
             testCase.assumeTrue(referenceSystem.mexInfo().built, ...
                 'The MEX gateway is not built.');
@@ -1347,6 +1379,25 @@ classdef TestTime < matlab.unittest.TestCase
     end
 
     methods (Test, TestTags = {'diagnostics'})
+
+        function convertTimeScale_diagnostics_taiToUtcBeyondTheTableWarns(testCase)
+            % R-017 (7.2.0): TAI, TT or GPS -> UTC beyond the leap-second
+            % table's coverage raised no dubiousYear warning, while UTC -> TAI
+            % did, and the accuracy page says every epoch past the coverage
+            % raises it. Both directions now warn.
+            consumeWarning = onCleanup(@() lastwarn('', ''));
+            testCase.assumeTrue(referenceSystem.mexInfo().built, ...
+                'The MEX gateway is not built.');
+            beyond = referenceSystem.leapSecondTable("validThroughDay") + 400;
+            tai = referenceSystem.daySecondToEpoch([beyond 43200], "TAI");
+            testCase.verifyWarning(@() referenceSystem.convertTimeScale(tai, "UTC"), ...
+                'referenceSystem:leapSecondTable:dubiousYear');
+            gps = referenceSystem.daySecondToEpoch([beyond 43200], "GPS");
+            testCase.verifyWarning(@() referenceSystem.convertTimeScale(gps, "UTC"), ...
+                'referenceSystem:leapSecondTable:dubiousYear');
+            inside = referenceSystem.daySecondToEpoch([60000 43200], "TAI");
+            testCase.verifyWarningFree(@() referenceSystem.convertTimeScale(inside, "UTC"));
+        end
 
         function leapSecondTable_diagnostics_oneWarningRegardlessOfN(testCase)
             % THIS TEST ASSERTS A WARNING, SO IT CONSUMES IT. The report lists

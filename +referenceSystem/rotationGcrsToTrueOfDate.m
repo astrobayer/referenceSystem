@@ -35,12 +35,21 @@ function npb = rotationGcrsToTrueOfDate(epochTt)
 %   the documentation.
 %
 %   The classical route is kept for one purpose. Combined with
-%   greenwichSiderealTime it builds the same rotation by a route that shares
-%   almost no arithmetic with the CIO route, so differencing the two is an
-%   independent check that the CIO chain is right and not merely
-%   self-consistent. TestRotation runs that check over an epoch sweep on every
-%   test run. Exposing the ingredient as a function is what makes the check
-%   reproducible by a user rather than a private assertion.
+%   greenwichSiderealTime it builds the same rotation by a second assembly,
+%   and TestRotation differences the two over an epoch sweep on every run.
+%   THAT CHECK IS A CONSISTENCY CHECK OF THE ASSEMBLY, NOT AN INDEPENDENT ONE
+%   (L-031, reworded in 7.2.0; until then this paragraph said the routes
+%   share almost no arithmetic). SOFA iauXys06a takes X and Y from the
+%   iauPnm06a matrix this function returns, and iauGst06a takes the equation
+%   of the origins from the same matrix: cipCoordinates X, Y equal
+%   npb(3,1:2) to 0 rad over twelve epochs. The check therefore catches a
+%   wrong ERA, a wrong composition order or sign, or a wrong s, but not a
+%   wrong precession-nutation series. That is anchored externally by the
+%   SOFA cookbook example (TestRotation, to 3e-15) and would be anchored
+%   independently by the series form iauXy06, which differs from the matrix
+%   X, Y by 0.84 and 1.05 uas over 1990-2050. Exposing the ingredient as a
+%   function makes the check reproducible by a user rather than a private
+%   assertion.
 %
 %   The relation between the two, for a caller who wants to reproduce it:
 %
@@ -86,7 +95,7 @@ function npb = rotationGcrsToTrueOfDate(epochTt)
 % See also ROTATIONGCRSTOCIRS, GREENWICHSIDEREALTIME, ROTATIONITRSTOGCRS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.1
+% referenceSystem v7.2
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-25 23:00 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------

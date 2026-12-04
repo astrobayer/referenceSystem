@@ -12,7 +12,7 @@ classdef TestDispatch < matlab.unittest.TestCase
 %   anyway, which is precisely the defect being tested for.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.1
+% referenceSystem v7.2
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 12:20 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -215,7 +215,11 @@ classdef TestDispatch < matlab.unittest.TestCase
             % build is returned in the report. Static, because a real build
             % takes a minute and a compiler.
             source = string(fileread(which('referenceSystem.buildMex')));
-            code = regexprep(source, '(?m)%.*$', '');
+            % Each comment to the end of ITS line. '(?m)%.*$' cut from the
+            % first percent sign to the end of the file, because MATLAB's dot
+            % matches a newline, and left both checks below nothing to find
+            % (fixed in 7.2.0).
+            code = regexprep(source, '%[^\n]*', '');
             direct = regexp(code, '(?<!@\(\) )\<mex\(', 'match');
             testCase.verifyEmpty(direct, ...
                 'buildMex calls mex directly, so the compiler log reaches the console.');
@@ -2350,16 +2354,37 @@ classdef TestDispatch < matlab.unittest.TestCase
             inStringLiteral = false;
             cutAt = 0;
 
+            % A doubled quote inside a literal is an escaped quote, not its
+            % end. Until 7.2.0 it closed the literal, the second quote then read
+            % as a transpose, and the rest of an error message was scanned as
+            % code: convertCoordinates' "''Inverse'' option of applyRotation"
+            % was reported as an unqualified call.
+            escaped = false;
             for k = 1:numel(character)
-                if inCharLiteral
-                    inCharLiteral = character(k) ~= '''';
-                    if inCharLiteral
+                if escaped
+                    character(k) = ' ';
+                    escaped = false;
+                elseif inCharLiteral
+                    if character(k) == '''' && k < numel(character) && ...
+                            character(k + 1) == ''''
                         character(k) = ' ';
+                        escaped = true;
+                    else
+                        inCharLiteral = character(k) ~= '''';
+                        if inCharLiteral
+                            character(k) = ' ';
+                        end
                     end
                 elseif inStringLiteral
-                    inStringLiteral = character(k) ~= '"';
-                    if inStringLiteral
+                    if character(k) == '"' && k < numel(character) && ...
+                            character(k + 1) == '"'
                         character(k) = ' ';
+                        escaped = true;
+                    else
+                        inStringLiteral = character(k) ~= '"';
+                        if inStringLiteral
+                            character(k) = ' ';
+                        end
                     end
                 elseif character(k) == '"'
                     inStringLiteral = true;

@@ -47,7 +47,7 @@ function [position, velocity] = applyBcrsToGcrs(ingredient, position, velocity)
 % See also BCRSTRANSFORM, GCRSTOBCRS, BCRSTOGCRS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.1
+% referenceSystem v7.2
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-08-02 09:20 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------

@@ -55,7 +55,7 @@ function ellipsoid = resolveEllipsoid(specification, requiredField, functionName
 % See also ELLIPSOIDPARAMETERS, GEODETICTOCARTESIAN, CARTESIANTOGEODETIC.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v7.1
+% referenceSystem v7.2
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-12-03 10:00 (CET, UTC+01:00)
 % -------------------------------------------------------------------------
@@ -71,6 +71,11 @@ function ellipsoid = resolveEllipsoid(specification, requiredField, functionName
                     'carries a, b, f, e2, ep2 and n.'], requiredField{k});
             end
         end
+        % THE VALUES ARE CHECKED, NOT ONLY THE NAMES (R-016, fixed in 7.2.0):
+        % with e2 = 1.2 geodeticToCartesian returned complex coordinates
+        % without a word. Every shape field present must be a finite real
+        % scalar, a and b positive, and f, e2 and n in [0, 1).
+        localCheckValues(specification, functionName);
         ellipsoid = specification;
         return
     end
@@ -80,4 +85,32 @@ function ellipsoid = resolveEllipsoid(specification, requiredField, functionName
             'ellipsoidParameters; it is a %s.'], class(specification));
     end
     ellipsoid = referenceSystem.ellipsoidParameters(string(specification));
+end
+
+function localCheckValues(specification, functionName)
+%LOCALCHECKVALUES Refuse an ellipsoid struct whose numbers are no ellipsoid.
+    field = {'a', 'b', 'f', 'e2', 'ep2', 'n'};
+    lower = [0, 0, 0, 0, 0, 0];
+    upper = [Inf, Inf, 1, 1, Inf, 1];
+    for k = 1:numel(field)
+        if ~isfield(specification, field{k})
+            continue
+        end
+        value = specification.(field{k});
+        positive = k <= 2;
+        valid = isnumeric(value) && isscalar(value) && isreal(value) && ...
+            isfinite(value) && value >= lower(k) && value < upper(k) && ...
+            (~positive || value > 0);
+        if ~valid
+            if isnumeric(value) && isscalar(value)
+                shown = num2str(value, 17);
+            else
+                shown = sprintf('a %s of size %s', class(value), mat2str(size(value)));
+            end
+            error(sprintf('referenceSystem:%s:invalidEllipsoid', functionName), ...
+                ['The ellipsoid field "%s" is %s; it must be a finite real ', ...
+                'scalar, a and b positive, f, e2 and n in [0, 1) and ep2 ', ...
+                'non-negative.'], field{k}, shown);
+        end
+    end
 end
