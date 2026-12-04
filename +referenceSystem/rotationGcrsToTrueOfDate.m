@@ -27,11 +27,11 @@ function npb = rotationGcrsToTrueOfDate(epochTt)
 %   SOFA iauPnm06a, unmodified: frame bias, IAU 2006 precession and IAU 2000A
 %   nutation composed into one matrix.
 %
-%   WHY THIS IS PUBLIC AND WHY IT IS NOT A TRANSFORMATION PATH. The toolbox transforms through the CIO and the Earth
-%   rotation angle, and there is deliberately no user-facing 'Formulation'
-%   option choosing between the two conventions: two paths would mean two error
-%   budgets, two sets of tests and a silent choice for anyone who did not read
-%   the documentation.
+%   WHY THIS IS PUBLIC AND WHY IT IS NOT A TRANSFORMATION PATH. The toolbox
+%   transforms through the CIO and the Earth rotation angle, and there is
+%   deliberately no user-facing 'Formulation' option choosing between the two
+%   conventions: two paths would mean two error budgets, two sets of tests and
+%   a silent choice for anyone who did not read the documentation.
 %
 %   The classical route is kept for one purpose. Combined with
 %   greenwichSiderealTime it builds the same rotation by a second assembly,
@@ -59,9 +59,9 @@ function npb = rotationGcrsToTrueOfDate(epochTt)
 %
 %   NO OBSERVED POLE OFFSETS ARE APPLIED HERE. In the equinox parameterisation
 %   the offsets are dPsi and dEpsilon rather than dX and dY, and converting
-%   between the two is a separate approximation that readEop owns. Mixing it in here would confuse a conversion residual with a
-%   model inconsistency, which is exactly what the cross-check exists to
-%   separate.
+%   between the two is a separate approximation that readEop owns. Mixing it
+%   in here would confuse a conversion residual with a model inconsistency,
+%   which is exactly what the cross-check exists to separate.
 %
 % ACCURACY
 %   Agreement with the CIO route, measured over twelve epochs spanning 1990 to

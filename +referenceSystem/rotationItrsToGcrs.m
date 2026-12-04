@@ -266,6 +266,7 @@ function [R, Rdot, Rddot, info] = rotationItrsToGcrs(epoch, options)
 %       Raised on this function's behalf by interpolateEop on the direct path.
 %   referenceSystem:readEop:fileNotFound
 %   referenceSystem:readEop:unknownFormat
+%   referenceSystem:readEop:unreadableFile
 %   referenceSystem:readEop:noData
 %   referenceSystem:readEop:notMonotonic
 %   referenceSystem:readEop:implausibleValue

@@ -7,10 +7,11 @@ function [X, Y, s] = cipCoordinates(epoch, options)
 %                              'CipModel', "IAU2006/2000A")
 %
 %   Returns the coordinates X and Y of the Celestial Intermediate Pole in the
-%   GCRS (the celestial frame commonly called ECI) and the CIO locator s, evaluated directly from the IAU 2006/2000A
-%   precession-nutation model and optionally corrected by the observed
-%   celestial pole offsets. The offsets are added in the frame they are
-%   referred to, which is the whole point of this function; see METHOD.
+%   GCRS (the celestial frame commonly called ECI) and the CIO locator s,
+%   evaluated directly from the IAU 2006/2000A precession-nutation model and
+%   optionally corrected by the observed celestial pole offsets. The offsets
+%   are added in the frame they are referred to, which is the whole point of
+%   this function; see METHOD.
 %
 % INPUT ARGUMENTS
 %   Name    Size   Type     Units  Description

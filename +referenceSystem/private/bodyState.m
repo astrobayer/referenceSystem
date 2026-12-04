@@ -167,7 +167,8 @@ function [state, status] = localMiceState(tdb, entry, originIndex, ...
 %   cspice_spkezr takes TDB seconds past J2000 directly and convertTimeScale has
 %   already produced TDB, so furnishing naif0012.tls would install a second
 %   leap-second authority beside leapSecondTable, observed by whichever code
-%   happened to ask SPICE instead of the package. That is why this function converts in MATLAB and hands over a number.
+%   happened to ask SPICE instead of the package. That is why this function
+%   converts in MATLAB and hands over a number.
 
     if isempty(ephemeris)
         % Unreachable: ephemerisBodies has already refused an empty struct.

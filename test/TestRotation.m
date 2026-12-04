@@ -2608,7 +2608,7 @@ classdef TestRotation < matlab.unittest.TestCase
             mjd = (centreDay - 2:centreDay + 2)';
             rowCount = numel(mjd);
             tide = @(epoch) referenceSystem.zonalTideEopCorrection( ...
-                referenceSystem.convertTimeScale(epoch, "TT")).dut1;
+                referenceSystem.convertTimeScale(epoch, "TT")).dUt1;
             noon = tide(referenceSystem.daySecondToEpoch([centreDay 43200], "UTC"));
             rowTide = tide(referenceSystem.daySecondToEpoch( ...
                 [mjd, zeros(rowCount, 1)], "UTC"));

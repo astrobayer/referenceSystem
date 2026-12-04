@@ -73,8 +73,9 @@ function [r2, v2, a2] = applyRotation(R, second, third, fourth, fifth, sixth, op
 %   cannot distinguish applyRotation(R, r, 'Inverse', true) from
 %   applyRotation(R, Rdot, r, v). The first release of this function used
 %   nargin and silently returned the forward rotation for both round-trip
-%   calls; the failure is recorded here because the symptom - a plausible wrong state rather than an error - is the class of
-%   defect this toolbox exists to refuse.
+%   calls; the failure is recorded here because the symptom - a plausible
+%   wrong state rather than an error - is the class of defect this toolbox
+%   exists to refuse.
 %
 %   VECTORISATION. The multiplication is a single pagemtimes over all N epochs.
 %   A 3x3 R with a 3xN r applies one rotation to every column, which is the

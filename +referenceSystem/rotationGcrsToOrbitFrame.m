@@ -39,7 +39,9 @@ function [R, info] = rotationGcrsToOrbitFrame(r, v, options)
 %   info                 1x1      struct   -      Diagnostics.
 %   .frame               1x1      string   -      The frame that was built.
 %   .rowAxis             1x3      string   -      What each row of R is.
-%   .sineOfPlaneAngle    1xN      double   -      |r x v| / (|r| |v|), the margin
+%   .sineOfAngleBetweenRAndV
+%                        Nx1      double   -      |r x v| / (|r| |v|), one row
+%                                                 per state: the margin
 %                                                 against the degenerate case.
 %                                                 1 for a circular orbit.
 %
@@ -87,7 +89,7 @@ function [R, info] = rotationGcrsToOrbitFrame(r, v, options)
 %   is then undefined rather than merely ill conditioned. The function errors
 %   instead of returning a plausible triad built on rounding noise, once
 %   |r x v| / (|r| |v|) falls below 1e-12. The margin is reported in
-%   info.sineOfPlaneAngle so a caller integrating towards that condition can
+%   info.sineOfAngleBetweenRAndV so a caller integrating towards that condition can
 %   see it coming.
 %
 % ACCURACY
@@ -104,7 +106,7 @@ function [R, info] = rotationGcrsToOrbitFrame(r, v, options)
 %   with an absolute rounding error of about eps*|r||v|, so the normal of a
 %   nearly radial state is uncertain by about eps/sin(angle between r and v)
 %   radians: 2.2e-6 rad at sin = 1e-10. That is the conditioning of the
-%   state, reported in info.sineOfPlaneAngle, and no formula removes it.
+%   state, reported in info.sineOfAngleBetweenRAndV, and no formula removes it.
 %
 %   The accuracy of the FRAME, as opposed to the matrix, is that of the state.
 %   A 1 mm error in r at 7000 km tilts the radial axis by 1.4e-10 rad, which
@@ -202,17 +204,17 @@ function [R, info] = rotationGcrsToOrbitFrame(r, v, options)
 
     angularMomentum = cross(r, v, 1);
     momentumNorm = sqrt(sum(angularMomentum.^2, 1));
-    sineOfPlaneAngle = momentumNorm./(positionNorm.*velocityNorm);
+    sineOfAngleBetweenRAndV = momentumNorm./(positionNorm.*velocityNorm);
     % Below this sine the orbit normal is rounding noise, not geometry.
     degeneracyThreshold = 1e-12;
-    if any(sineOfPlaneAngle < degeneracyThreshold)
-        bad = find(sineOfPlaneAngle < degeneracyThreshold, 1);
+    if any(sineOfAngleBetweenRAndV < degeneracyThreshold)
+        bad = find(sineOfAngleBetweenRAndV < degeneracyThreshold, 1);
         error('referenceSystem:rotationGcrsToOrbitFrame:degenerateOrbitPlane', ...
             ['State %d has r x v within %.3e of zero relative to |r||v|: the ', ...
             'velocity is radial, the trajectory is rectilinear and the orbit ', ...
-            'normal is undefined. info.sineOfPlaneAngle reports this margin ', ...
+            'normal is undefined. info.sineOfAngleBetweenRAndV reports this margin ', ...
             'for states that are merely close to it.'], bad, ...
-            sineOfPlaneAngle(bad));
+            sineOfAngleBetweenRAndV(bad));
     end
 
     radial = r./positionNorm;
@@ -254,5 +256,5 @@ function [R, info] = rotationGcrsToOrbitFrame(r, v, options)
     info = struct( ...
         'frame', options.Frame, ...
         'rowAxis', rowAxis, ...
-        'sineOfPlaneAngle', sineOfPlaneAngle);
+        'sineOfAngleBetweenRAndV', sineOfAngleBetweenRAndV(:));
 end

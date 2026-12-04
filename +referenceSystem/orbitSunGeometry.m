@@ -38,26 +38,29 @@ function [beta, u, info] = orbitSunGeometry(r, v, epoch, options)
 % OUTPUT ARGUMENTS
 %   Name                Size   Type     Units  Description
 %   ----                ----   ----     -----  -----------
-%   beta                1xN    double   rad    Solar beta angle, [-pi/2, pi/2],
+%   beta                Nx1    double   rad    Solar beta angle, [-pi/2, pi/2],
 %                                              positive when the Sun lies on the
 %                                              side of the orbit normal.
-%   u                   1xN    double   rad    Argument of latitude, [0, 2*pi).
+%   u                   Nx1    double   rad    Argument of latitude, [0, 2*pi).
 %   info                1x1    struct   -      Diagnostics.
 %   .sunDirection       3xN    double   -      Geocentric Sun unit vector, GCRS.
-%   .uSun               1xN    double   rad    Argument of latitude of the Sun's
+%   .uSun               Nx1    double   rad    Argument of latitude of the Sun's
 %                                              projection into the orbit plane,
 %                                              so u - uSun is the orbit angle
 %                                              measured from orbit noon.
 %   .equator            1x1    string   -      The equator that was used.
-%   .sineOfPlaneAngle   1xN    double   -      |r x v|/(|r||v|), the margin
+%   .sineOfAngleBetweenRAndV
+%                       Nx1    double   -      |r x v|/(|r||v|), the margin
 %                                              against a rectilinear state, as
 %                                              rotationGcrsToOrbitFrame
 %                                              reports it.
-%   .sineOfNodeAngle    1xN    double   -      |k x h|, the margin against an
+%   .sineOfNodeAngle    Nx1    double   -      |k x h|, the margin against an
 %                                              orbit in the chosen equator, for
 %                                              which the node is undefined.
 %
 % METHOD
+%   r, v and the Sun direction are in the GCRS, the frame commonly called ECI.
+%
 %   Both quantities are pure geometry of three directions: the orbit normal,
 %   the Sun and the pole of an equator. Nothing here is a force model and
 %   nothing is an orbit propagation.
@@ -166,7 +169,7 @@ function [beta, u, info] = orbitSunGeometry(r, v, epoch, options)
 %
 % KEYWORDS
 %   beta angle, argument of latitude, orbit plane, Sun, eclipse season,
-%   orbit noon, GCRS, CIP, GRACE, satellite
+%   orbit noon, GCRS, ECI, CIP, GRACE, satellite
 %
 % See also ROTATIONGCRSTOORBITFRAME, GEOCENTRICBODYSTATE, CIPCOORDINATES,
 %   ROTATIONGCRSTOCIRS, CONVERTTIMESCALE.
@@ -267,12 +270,16 @@ function [beta, u, info] = orbitSunGeometry(r, v, epoch, options)
     uSun = mod(atan2(sum(sunDirection.*alongNode, 1), ...
         sum(sunDirection.*nodeDirection, 1)), 2*pi);
 
+    % Per-epoch scalars are formed as rows, one column per state, beside the
+    % 3xN vectors; they are returned as columns, one row per state.
+    beta = beta(:);
+    u = u(:);
     info = struct( ...
         'sunDirection', sunDirection, ...
-        'uSun', uSun, ...
+        'uSun', uSun(:), ...
         'equator', options.Equator, ...
-        'sineOfPlaneAngle', rswInfo.sineOfPlaneAngle, ...
-        'sineOfNodeAngle', sineOfNodeAngle);
+        'sineOfAngleBetweenRAndV', rswInfo.sineOfAngleBetweenRAndV, ...
+        'sineOfNodeAngle', sineOfNodeAngle(:));
 end
 
 % =========================== local functions ===========================
