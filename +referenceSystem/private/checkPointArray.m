@@ -8,7 +8,7 @@ function points = checkPointArray(points, columnCount, argumentName, layout, ...
 %   PACKAGE-PRIVATE. Every coordinate function takes its points as an array
 %   with one point per row and a fixed number of columns, and every one of
 %   them accepts [] as "no points". The check and the conversion were copied
-%   into seventeen files; they live here so that the rule cannot drift apart
+%   into nineteen files; they live here so that the rule cannot drift apart
 %   between them. The error is raised under the caller's own name.
 %
 % INPUT ARGUMENTS

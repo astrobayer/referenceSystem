@@ -31,7 +31,9 @@ function [beta, u, info] = orbitSunGeometry(r, v, epoch, options)
 %   Ephemeris   1x1    string|struct   "sofa"    Sun provider, forwarded to
 %                                                geocentricBodyState: "sofa",
 %                                                or the struct readEphemeris
-%                                                returns.
+%                                                returns. "iau", the name of
+%                                                the body-frame functions'
+%                                                table, is refused.
 %
 % OUTPUT ARGUMENTS
 %   Name                Size   Type     Units  Description

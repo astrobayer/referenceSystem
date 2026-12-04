@@ -1,10 +1,12 @@
 function ephemeris = readEphemeris(kernelFile, options)
-%READEPHEMERIS Furnish NAIF kernels and record what was furnished.
+%READEPHEMERIS Furnish NAIF kernels into the SPICE pool and record what was furnished.
 %
 %   ephemeris = readEphemeris(kernelFile)
 %   ephemeris = readEphemeris(kernelFile, Name, Value)
 %
-%   The only function in the toolbox that loads SPICE kernels. It reads
+%   THIS CHANGES PROCESS-WIDE STATE: the kernels are loaded into the one SPICE
+%   pool of the MATLAB session, which every MICE call sees, not only this
+%   package's. The only function in the toolbox that loads SPICE kernels. It reads
 %   each kernel's comment area, records identity rather than content, refuses
 %   combinations that would be wrong in ways nothing downstream could notice,
 %   and only then loads the set - in place of the set it loaded before.
@@ -18,10 +20,18 @@ function ephemeris = readEphemeris(kernelFile, options)
 %   Name              Size   Type      Default  Description
 %   ----              ----   ----      -------  -----------
 %   ExpectedEphemeris 1x1    string    ""       Planetary ephemeris the kernels
-%                                               must name, e.g. "DE440". Empty
-%                                               takes the name from the first
-%                                               SPK and requires the rest to
-%                                               agree with it.
+%                                               must name, e.g. "DE440". When
+%                                               the SPKs name one generation,
+%                                               it must be that one; when they
+%                                               name several, it must be one
+%                                               of them; otherwise
+%                                               mismatchedGeneration. When no
+%                                               comment area names one, it is
+%                                               taken as the caller's
+%                                               declaration, with the
+%                                               generationNotVerified warning.
+%                                               Empty checks nothing and
+%                                               reports what the files name.
 %   AllowGenerations  1xG    string    []       Generations the caller has
 %                                               DECIDED belong together, e.g.
 %                                               ["DE440" "DE441"]. A mixed set
@@ -40,10 +50,13 @@ function ephemeris = readEphemeris(kernelFile, options)
 %   .meta.file        Kx1    string    -      Absolute paths as furnished.
 %   .meta.digest      Kx1    string    -      SHA-256, or "" when Digest false.
 %   .meta.ephemeris   1x1    string    -      Planetary ephemeris named by the
-%                                             SPK comment areas, or the value of
-%                                             ExpectedEphemeris when none names
-%                                             one. Read generationVerified
-%                                             before believing it.
+%                                             SPK comment areas; for a mixed
+%                                             set the names sorted and joined
+%                                             with "+", e.g. "DE440+DE441";
+%                                             the value of ExpectedEphemeris
+%                                             when none names one. Read
+%                                             generationVerified before
+%                                             believing it.
 %   .meta.generations 1xG    string    -      Every distinct planetary ephemeris
 %                                             named across the comment areas.
 %                                             Normally one entry; more when the
@@ -398,13 +411,13 @@ function [namedEphemeris, generationVerified, generations] = localCheckPairing( 
     end
 end
 
-function comment = localReadCommentArea(path)
+function comment = localReadCommentArea(kernelPath)
 %LOCALREADCOMMENTAREA Non-empty lines of one SPK's comment area.
 %
 %   cspice_dafec TAKES A DAF HANDLE, NOT A FILE NAME, and three arguments,
 %   so the file is opened with cspice_dafopr and closed again on exit.
 
-    handle = cspice_dafopr(char(path));
+    handle = cspice_dafopr(char(kernelPath));
     closeHandle = onCleanup(@() cspice_dafcls(handle));
     comment = strings(0, 1);
     done = false;

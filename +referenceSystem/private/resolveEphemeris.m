@@ -35,7 +35,9 @@ function provider = resolveEphemeris(ephemeris, builtIn, functionName)
 %   rather than read further in. A name is compared case-insensitively with
 %   builtIn. Anything else is refused, and the message says that the kernel
 %   path is chosen by passing the struct itself, because "mice" and "pck" were
-%   provider names before 7.0.0 and are the likeliest wrong values.
+%   provider names before 7.0.0 and are the likeliest wrong values. The
+%   callers report the struct path as info.source "kernels", the same word
+%   this function returns.
 %
 % ACCURACY
 %   Not applicable; no arithmetic is performed.

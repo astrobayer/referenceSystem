@@ -22,7 +22,11 @@ function bodies = ephemerisBodies(options)
 %                                                   bundled models, or the
 %                                                   struct readEphemeris
 %                                                   returns for the furnished
-%                                                   kernels (MICE).
+%                                                   kernels (MICE). "iau" is
+%                                                   the name the body-frame
+%                                                   functions use for their
+%                                                   bundled table and is
+%                                                   refused here.
 %
 % OUTPUT ARGUMENTS
 %   Name              Size   Type     Units  Description

@@ -79,12 +79,12 @@ function file = localLoaded(kind)
     end
 end
 
-function text = localList(file)
+function listText = localList(file)
 %LOCALLIST A readable list, "none" when empty.
 
     if isempty(file)
-        text = "none";
+        listText = "none";
     else
-        text = strjoin(file, ", ");
+        listText = strjoin(file, ", ");
     end
 end

@@ -22,6 +22,10 @@ function [position, velocity, info] = barycentricBodyState(body, epoch, options)
 %                                                 bundled models, or the
 %                                                 struct readEphemeris returns
 %                                                 for the furnished kernels.
+%                                                 "iau" is the name the
+%                                                 body-frame functions use
+%                                                 for their bundled table
+%                                                 and is refused here.
 %
 % OUTPUT ARGUMENTS
 %   Name                Size   Type     Units  Description
@@ -32,19 +36,19 @@ function [position, velocity, info] = barycentricBodyState(body, epoch, options)
 %   .body               1x1    string   -      Canonical body name resolved.
 %   .naifId             1x1    double   -      NAIF identifier of that body.
 %   .source             1x1    string   -      Provider actually used: "sofa",
-%                                              or "mice" for an Ephemeris
+%                                              or "kernels" for an Ephemeris
 %                                              struct.
 %   .model              1x1    string   -      What produced the numbers.
 %   .frame              1x1    string   -      "BCRS".
 %   .origin             1x1    string   -      "solar system barycentre".
 %   .epochScale         1x1    string   -      "TDB", the scale evaluated.
 %   .positionError      1x1    double   m      RMS bound, from ephemerisBodies.
-%                                              NaN for "mice".
+%                                              NaN for "kernels".
 %   .velocityError      1x1    double   m/s    RMS bound, from ephemerisBodies.
-%                                              NaN for "mice".
+%                                              NaN for "kernels".
 %   .icrfAligned        1x1    logical  -      True when the output is
 %                                              ICRF-aligned: always for
-%                                              "mice", whose kernels are
+%                                              "kernels", whose kernels are
 %                                              ICRF already, so no bias
 %                                              rotation is applied. False for
 %                                              "sofa", where the planets are
@@ -116,6 +120,8 @@ function [position, velocity, info] = barycentricBodyState(body, epoch, options)
 %       Once per call, whatever N is: at least one epoch lies outside the
 %       interval over which the model's stated accuracy holds.
 %   referenceSystem:barycentricBodyState:seriesNotConverged
+%       Once per call: the bundled planetary series failed to converge at
+%       one or more epochs. Treat those states as unusable, not degraded.
 %
 % REFERENCES
 %   IERS Conventions (2010), IERS Technical Note 36, Ch. 10.

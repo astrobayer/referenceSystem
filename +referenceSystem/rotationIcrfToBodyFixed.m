@@ -27,7 +27,10 @@ function [rotation, info] = rotationIcrfToBodyFixed(body, epoch, options)
 %                                                 struct readEphemeris returns
 %                                                 for any body a furnished
 %                                                 SPICE PCK covers - Tables
-%                                                 1, 2 and 3.
+%                                                 1, 2 and 3. "sofa", the
+%                                                 name the body-state
+%                                                 functions use, is refused
+%                                                 here.
 %   SpiceFrame   1x1    string          ""        Explicit SPICE frame for an
 %                                                 Ephemeris struct, overriding
 %                                                 IAU_<BODY>. Required for the

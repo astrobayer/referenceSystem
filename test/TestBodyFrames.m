@@ -605,4 +605,25 @@ classdef TestBodyFrames < matlab.unittest.TestCase
 
     end
 
+    methods (Test, TestTags = {'contract', 'realdata'})
+
+        function bodyRotationElements_contract_kernelPathShapeAndSource(testCase)
+            % The kernel provider returns the same Nx1 shapes and info fields
+            % as the bundled table, and names itself "kernels".
+            ephemeris = testCase.requireOrientationKernels();
+            epoch = testCase.sampleEpoch(3);
+
+            [rightAscension, declination, primeMeridian, info] = ...
+                referenceSystem.bodyRotationElements("mars", epoch, ...
+                Ephemeris = ephemeris);
+
+            testCase.verifySize(rightAscension, [3 1]);
+            testCase.verifySize(declination, [3 1]);
+            testCase.verifySize(primeMeridian, [3 1]);
+            testCase.verifyEqual(info.source, "kernels");
+            testCase.verifyTrue(isfield(info, 'rotationRatePerDay'));
+        end
+
+    end
+
 end

@@ -46,6 +46,9 @@ function [rightAscension, declination, primeMeridian, info] = ...
 %                                                 WGCCRE Table 1, or the
 %                                                 struct readEphemeris returns
 %                                                 for the furnished PCK.
+%                                                 "sofa", the name the
+%                                                 body-state functions use,
+%                                                 is refused here.
 %   SpiceFrame   1x1    string          ""        Explicit SPICE frame name
 %                                                 for an Ephemeris struct,
 %                                                 overriding IAU_<BODY>. This

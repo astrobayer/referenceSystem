@@ -129,7 +129,7 @@ classdef TestNavigation < matlab.unittest.TestCase
             % where the north-slaved ones cannot.
             origin = [90 0 0; 89.999 0 0];
             [R, rates, info] = referenceSystem.wanderAzimuthRotation( ...
-                origin, 30, 'Velocity', [100 0; 100 0], 'AngleUnit', "deg");
+                origin, 30, 'GroundVelocity', [100 0; 100 0], 'AngleUnit', "deg");
 
             testCase.verifyTrue(all(isfinite(R), 'all'), ...
                 'The rotation must stay finite at the pole.');
@@ -153,7 +153,7 @@ classdef TestNavigation < matlab.unittest.TestCase
             origin = [90 0 0; -90 0 0; 90 0 0; 89.999 0 0];
             velocity = [100 0; 100 0; 0 50; 100 0];
             [R, rates, info] = referenceSystem.wanderAzimuthRotation( ...
-                origin, 30, 'Velocity', velocity, 'AngleUnit', "deg");
+                origin, 30, 'GroundVelocity', velocity, 'AngleUnit', "deg");
             testCase.verifyTrue(all(isnan(rates.wanderAngleRate(1:2))));
             testCase.verifyEqual(rates.wanderAngleRate(3), 0);
             testCase.verifyTrue(isfinite(rates.wanderAngleRate(4)), ...
@@ -163,7 +163,7 @@ classdef TestNavigation < matlab.unittest.TestCase
             testCase.verifyTrue(all(isfinite(rates.total), 'all'));
 
             [~, nedRates] = referenceSystem.wanderAzimuthRotation( ...
-                [90 0 0], 30, 'Velocity', [0 100], 'AngleUnit', "deg", ...
+                [90 0 0], 30, 'GroundVelocity', [0 100], 'AngleUnit', "deg", ...
                 'Convention', "aerospace");
             testCase.verifyTrue(isnan(nedRates.wanderAngleRate));
         end
@@ -180,6 +180,22 @@ classdef TestNavigation < matlab.unittest.TestCase
             testCase.verifyError(@() referenceSystem.wanderAzimuthRotation( ...
                 [52; 13; 0], 0), ...
                 'referenceSystem:wanderAzimuthRotation:wrongOriginSize');
+        end
+
+        function wanderAzimuthRotation_contract_groundVelocityIsChecked(testCase)
+            % 8.0.0: the option is GroundVelocity (m/s, local level); Velocity
+            % elsewhere is a station velocity in m/year.
+            testCase.verifyError(@() referenceSystem.wanderAzimuthRotation( ...
+                [52 13 0], 0, 'GroundVelocity', [1 2 3 4]), ...
+                'referenceSystem:wanderAzimuthRotation:wrongGroundVelocitySize');
+        end
+
+        function wanderAzimuthRotation_contract_emptyBracketsMeanNoOrigins(testCase)
+            [R, rates, info] = referenceSystem.wanderAzimuthRotation([], 0);
+            testCase.verifySize(R, [3 3 0]);
+            testCase.verifySize(rates.earth, [3 0]);
+            testCase.verifySize(rates.wanderAngleRate, [1 0]);
+            testCase.verifySize(info.meridianRadius, [1 0]);
         end
 
     end
@@ -241,7 +257,7 @@ classdef TestNavigation < matlab.unittest.TestCase
             % Every literal computed in Python from the ellipsoid parameters
             % and the curvature formulae, not from this function.
             [R, rates, info] = referenceSystem.wanderAzimuthRotation( ...
-                [52 13 100], 37, 'Velocity', [200 150], 'AngleUnit', "deg");
+                [52 13 100], 37, 'GroundVelocity', [200 150], 'AngleUnit', "deg");
 
             testCase.verifyEqual(info.primeVerticalRadius, ...
                 6391535.2682765769, 'RelTol', 1e-14);
@@ -584,10 +600,10 @@ classdef TestNavigation < matlab.unittest.TestCase
             velocity = (rand(n, 2) - 0.5)*300;
 
             [batchR, batchRates] = referenceSystem.wanderAzimuthRotation( ...
-                origin, angle, 'Velocity', velocity, 'AngleUnit', "deg");
+                origin, angle, 'GroundVelocity', velocity, 'AngleUnit', "deg");
             for k = 1:n
                 [oneR, oneRates] = referenceSystem.wanderAzimuthRotation( ...
-                    origin(k, :), angle(k), 'Velocity', velocity(k, :), ...
+                    origin(k, :), angle(k), 'GroundVelocity', velocity(k, :), ...
                     'AngleUnit', "deg");
                 testCase.verifyEqual(batchR(:, :, k), oneR, 'AbsTol', 1e-15, ...
                     sprintf('Rotation %d differs.', k));

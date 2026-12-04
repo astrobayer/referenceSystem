@@ -128,7 +128,7 @@
 %   rotationIcrfToBodyFixed - Rotation from the ICRF to a body-fixed frame.
 %
 % L6 — Dispatch and infrastructure
-%   convertCoordinates   - Single point of access across the L3 and L4 transformations.
+%   convertCoordinates   - Convert coordinates between frames and representations by routing.
 %   mexInfo              - State of the MEX gateway and the leap-second authority.
 %   mexThreads           - Read or set the OpenMP thread count of the MEX gateway.
 %   mexSourceDigest      - Content checksum of every C source the gateway uses.

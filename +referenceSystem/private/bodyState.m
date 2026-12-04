@@ -74,7 +74,7 @@ function [position, velocity, info] = bodyState(body, epoch, options, ...
     registry = referenceSystem.ephemerisBodies(Ephemeris = options.Ephemeris);
     useKernels = isstruct(options.Ephemeris);
     if useKernels
-        source = "mice";
+        source = "kernels";
     else
         source = "sofa";
     end

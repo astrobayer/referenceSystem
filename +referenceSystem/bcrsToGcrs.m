@@ -36,7 +36,10 @@ function [rGcrs, vGcrs, info] = bcrsToGcrs(rBcrs, vBcrs, epoch, options)
 %   Ephemeris    1x1    string|struct   "sofa"     Provider for U, V and A:
 %                                                  "sofa", or the struct
 %                                                  readEphemeris returns; see
-%                                                  gcrsToBcrs.
+%                                                  gcrsToBcrs. "iau", the
+%                                                  name of the body-frame
+%                                                  functions' table, is
+%                                                  refused.
 %
 % OUTPUT ARGUMENTS
 %   Name    Size   Type     Units  Description
