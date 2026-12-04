@@ -78,18 +78,27 @@ classdef TestEop < matlab.unittest.TestCase
         function readEop_contract_refusesAnUnreadableFile(testCase)
             % 8.0.0: a file that exists but cannot be opened is refused with
             % unreadableFile, no longer with noData, which means "no data row
-            % of the identified layout". The file is made unreadable by its
-            % permissions; where that does not stop fopen (an administrator
-            % account, or a file system without POSIX permissions) the test
-            % cannot construct the condition and is filtered, not passed.
+            % of the identified layout". The condition is built the way each
+            % platform allows: on Windows another handle holds the file with
+            % no sharing (fopen then fails with a sharing violation, whatever
+            % the account); elsewhere the read permission is removed, which
+            % an account that ignores permissions (root) still reads through,
+            % so there the test is filtered, not passed.
             folder = tempname();
             mkdir(folder);
             locked = fullfile(folder, "locked_eop.txt");
             copyfile(testCase.fixture('eop20c04.txt'), locked);
             restore = onCleanup(@() TestEop.removeLockedFolder(folder, locked));
-            revoked = fileattrib(char(locked), '-r', 'a');
-            testCase.assumeTrue(logical(revoked), ...
-                'Read permission cannot be revoked on this file system.');
+            if ispc
+                holder = System.IO.File.Open(char(locked), ...
+                    System.IO.FileMode.Open, System.IO.FileAccess.Read, ...
+                    System.IO.FileShare.None);
+                release = onCleanup(@() holder.Close());
+            else
+                [status, ~] = system("chmod a-r '" + locked + "'");
+                testCase.assumeEqual(status, 0, ...
+                    'Read permission cannot be revoked on this file system.');
+            end
             probe = fopen(locked, 'r');
             if probe >= 0
                 fclose(probe);
@@ -99,6 +108,9 @@ classdef TestEop < matlab.unittest.TestCase
 
             testCase.verifyError(@() referenceSystem.readEop(locked), ...
                 'referenceSystem:readEop:unreadableFile');
+            % The handle must close before the folder is deleted, and MATLAB
+            % does not promise an order in which locals are destroyed.
+            clear release
         end
 
         function readEop_contract_returnsDocumentedFields(testCase, fixtureName)
@@ -1419,7 +1431,9 @@ classdef TestEop < matlab.unittest.TestCase
 
         function removeLockedFolder(folder, locked)
             %REMOVELOCKEDFOLDER Give read permission back, then delete the folder.
-            [~] = fileattrib(char(locked), '+r', 'a');
+            if ~ispc
+                [~, ~] = system("chmod u+r '" + locked + "'");
+            end
             [~] = rmdir(folder, 's');
         end
 
