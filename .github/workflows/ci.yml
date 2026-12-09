@@ -1,16 +1,14 @@
-# referenceSystem CI - modelled on lsqvce's ci.yml, with one job lsqvce has
-# no use for. The repository is PUBLIC, so matlab-actions licenses MATLAB for
-# free and no MLM_LICENSE_TOKEN is needed; making it private would break the
-# `matlab` job and nothing else.
+# referenceSystem CI - one job, `local`, on the organisation's local runner
+# (A8) through astrobayer/ci-actions matlab-local v2.1.0. The repository is
+# private; a pull request costs no GitHub-hosted minute (8.0.2).
 #
-# THREE GATES, CHEAPEST FIRST, and the first two need no MATLAB at all:
+# THREE GATES, CHEAPEST FIRST, in that one job; the first two need no MATLAB:
 #   audit    auditPackage.py, stdlib only, seconds. Exits 1 on findings.
 #   csuites  the five standalone C suites built with plain gcc. Handover
 #            section C.4 requires rsCore.c to stay buildable without MATLAB;
 #            this is where that requirement stops being a promise. It covers
 #            rsCore, the ported IERS routines, the public C API, the
-#            Chebyshev panels and the gateway logic - 237 assertions that
-#            cost no licence and no minutes worth caring about.
+#            Chebyshev panels and the gateway logic - 237 assertions.
 #   matlab   the fast tier of the suite (D135). Only reached when the cheap
 #            gates are green.
 name: referenceSystem CI
@@ -41,42 +39,21 @@ permissions:
   pull-requests: read
 
 jobs:
-  audit:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        # fetch-depth 0: the version-bump check compares Contents.m with the
-        # newest vX.Y.Z tag and with the base branch (HEAD^1 of the merge
-        # preview). A shallow checkout has neither, and the check refuses it
-        # (version/bumpNoTags) rather than passing every pull request.
-        with: { fetch-depth: 0 }
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
-        with: { python-version: '3.12' }
-      # No pip install: auditPackage.py imports os, re, sys and collections
-      # and nothing else. Verified against the source, not assumed.
-      - run: python3 auditPackage.py
-      # D135: the network check proves it fires on injected defects, every run.
-      - run: python3 auditPackage.py --selftest-network
-
-  csuites:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-      - run: sh test/c/runStandaloneTests.sh
-      # fundargIers.csv is a BUILD PRODUCT of testIersModels and TestTime
-      # reads it (obligation O3). Keeping the CI copy makes it possible to
-      # compare the runner's D27 sweep against the one under revision
-      # control when the two ever disagree.
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: always()
-        with:
-          name: fundargIersSweep
-          path: test/fixtures/fundargIers.csv
-
   # The MATLAB gate on the local runner, through the organisation's shared
-  # workflow (CI_GUIDE stage 2, 2026-11-22): gate job, MATLAB probe,
-  # checkout and upload live there, and the four MATLAB steps are one
-  # session. Check: "local / MATLAB local".
+  # workflow (CI_GUIDE stage 2, 2026-11-22): MATLAB probe, checkout and
+  # upload live there, and the four MATLAB steps are one session. Check:
+  # "local / MATLAB local", the only one since 8.0.2.
+  #
+  # 8.0.2 (ci-actions matlab-local v2.1.0, 2026-12-09): the former hosted
+  # jobs `audit` and `csuites` run first in the same job (input `script`,
+  # Git Bash on A8), so a pull request costs no GitHub-hosted minute.
+  # fetch-depth 0: the version-bump check compares Contents.m with the
+  # newest vX.Y.Z tag and with the base branch (HEAD^1 of the merge
+  # preview); a shallow checkout has neither, and the check refuses it
+  # (version/bumpNoTags) rather than passing every pull request. The C
+  # tests take gcc from the PATH, else MATLAB's MinGW (MW_MINGW64_LOC).
+  # fundargIers.csv is a BUILD PRODUCT of testIersModels and TestTime
+  # reads it (obligation O3); it is uploaded with the report.
   #
   # D135 (the organisation's plan of 2026-11-29, D5/D6/D11): NOTHING IS
   # DOWNLOADED. A pull request runs the FAST tier: committed files only, 5 min
@@ -91,12 +68,22 @@ jobs:
   # into every other repository's jobs. A reset lets DATAPOOL answer; the
   # assert proves it did. CI never saves the MATLAB path (Save=false).
   local:
-    needs: [audit, csuites]
-    uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v1.6.0
+    uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v2.1.0
     with:
       timeout-minutes: ${{ (inputs.tier == 'realdata' || inputs.tier == 'speed') && 30 || 8 }}
+      fetch-depth: 0
       artifact-name: referenceSystemTestReport
-      artifacts: referenceSystem_testReport.txt
+      artifacts: |
+        referenceSystem_testReport.txt
+        test/fixtures/fundargIers.csv
+      # auditPackage.py imports os, re, sys and collections and nothing else.
+      script: |
+        python3 auditPackage.py
+        python3 auditPackage.py --selftest-network   # D135: the network check fires on injected defects
+        if ! command -v gcc >/dev/null 2>&1 && [ -n "$MW_MINGW64_LOC" ]; then
+          export CC="$(cygpath -u "$MW_MINGW64_LOC")/bin/gcc"
+        fi
+        sh test/c/runStandaloneTests.sh
       command: |
         setenv('REFERENCESYSTEM_CI', '1');   % read by referenceSystemCiGate; the ONE CI policy switch
         addpath(pwd);
