@@ -68,7 +68,7 @@ jobs:
   # into every other repository's jobs. A reset lets DATAPOOL answer; the
   # assert proves it did. CI never saves the MATLAB path (Save=false).
   local:
-    uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@claude/v2.1.0-fetch-depth
+    uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v2.1.0
     with:
       timeout-minutes: ${{ (inputs.tier == 'realdata' || inputs.tier == 'speed') && 30 || 8 }}
       fetch-depth: 0
