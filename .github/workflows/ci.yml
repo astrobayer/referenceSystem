@@ -1,5 +1,5 @@
 # referenceSystem CI - one job, `local`, on the organisation's local runner
-# (A8) through astrobayer/ci-actions matlab-local v2.1.1. The repository is
+# (A8) through astrobayer/ci-actions matlab-local v2.1.2. The repository is
 # private; a pull request costs no GitHub-hosted minute (8.0.2).
 #
 # THREE GATES, CHEAPEST FIRST, in that one job; the first two need no MATLAB:
@@ -44,7 +44,7 @@ jobs:
   # upload live there, and the four MATLAB steps are one session. Check:
   # "local / MATLAB local", the only one since 8.0.2.
   #
-  # 8.0.2 (ci-actions matlab-local v2.1.1, 2026-12-09): the former hosted
+  # 8.0.2 (ci-actions matlab-local v2.1.2, 2026-12-09): the former hosted
   # jobs `audit` and `csuites` run first in the same job (input `script`,
   # Git Bash on A8), so a pull request costs no GitHub-hosted minute.
   # fetch-depth 0: the version-bump check compares Contents.m with the
@@ -68,7 +68,7 @@ jobs:
   # into every other repository's jobs. A reset lets DATAPOOL answer; the
   # assert proves it did. CI never saves the MATLAB path (Save=false).
   local:
-    uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v2.1.1
+    uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v2.1.2
     with:
       timeout-minutes: ${{ (inputs.tier == 'realdata' || inputs.tier == 'speed') && 30 || 8 }}
       fetch-depth: 0
