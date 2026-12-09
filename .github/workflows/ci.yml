@@ -80,9 +80,19 @@ jobs:
       script: |
         python3 auditPackage.py
         python3 auditPackage.py --selftest-network   # D135: the network check fires on injected defects
-        if ! command -v gcc >/dev/null 2>&1 && [ -n "$MW_MINGW64_LOC" ]; then
-          export CC="$(cygpath -u "$MW_MINGW64_LOC")/bin/gcc"
+        if [ -z "${CC:-}" ]; then
+          for c in cc gcc; do if command -v "$c" >/dev/null 2>&1; then CC="$c"; break; fi; done
         fi
+        if [ -z "${CC:-}" ]; then
+          # MATLAB's MinGW support package: MW_MINGW64_LOC if the account sets it, else its
+          # default place (A8's runner account has neither cc, gcc nor MW_MINGW64_LOC).
+          for d in "${MW_MINGW64_LOC:-}" /c/ProgramData/MATLAB/SupportPackages/*/3P.instrset/mingw_w64.instrset; do
+            if [ -n "$d" ] && [ -x "$(cygpath -u "$d")/bin/gcc.exe" ]; then CC="$(cygpath -m "$(cygpath -u "$d")/bin/gcc.exe")"; break; fi
+          done
+        fi
+        if [ -z "${CC:-}" ]; then echo "::error::no C compiler: no cc or gcc on PATH, no MinGW support package"; exit 1; fi
+        export CC
+        echo "CC=$CC"
         sh test/c/runStandaloneTests.sh
       command: |
         setenv('REFERENCESYSTEM_CI', '1');   % read by referenceSystemCiGate; the ONE CI policy switch
