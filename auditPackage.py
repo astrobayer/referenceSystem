@@ -1272,13 +1272,123 @@ def selftest_network():
     print('network check self-test: silent on a clean tree, fired on 6 defects')
 
 
+TIER_BLOCK = re.compile(r"^\s*methods\s*\((.*)\)")
+TIER_METHOD = re.compile(r"^\s*function\s+(?:[^=\n]*=\s*)?(\w+)\s*\(")
+REPRESENTATIVE = re.compile(r"%\s*Representative:\s*(?:\n\s*%\s*)?(\w+)/(\w+)")
+
+
+def check_deep_tests_name_a_representative(folder=None):
+    """D141, rule 5 of ci-admin CI_GUIDE D-27: every deep correctness test
+    names a fast test that keeps its code path at its tolerance.
+
+    A deep correctness test is a test method whose block carries the tag
+    realdata. Its body must hold a line `% Representative: Class/method`
+    (the name may stand on the next comment line), and that method must exist
+    in test/<Class>.m in a Test block tagged neither realdata nor speed.
+    Speed-only tests are measurements, not correctness tests, and name none.
+    Whether the representative really keeps the same path and tolerance is a
+    reviewer's question; this check makes the claim explicit and keeps it
+    pointing at a test that runs on every pull request.
+    Returns the findings, so `python auditPackage.py --selftest-tiers` can
+    show the check fire on a scratch tree.
+    """
+    folder = os.path.join(ROOT, 'test') if folder is None else folder
+    if not os.path.isdir(folder):
+        return []
+    tags = {}            # (class, method) -> tag list of a Test block
+    deep = []            # (class, method, body text)
+    for leaf in sorted(f for f in os.listdir(folder)
+                       if f.startswith('Test') and f.endswith('.m')):
+        stem = leaf[:-2]
+        lines = open(os.path.join(folder, leaf), encoding='utf-8').read().split('\n')
+        block = None     # None outside a Test block, else its tag list
+        current = None
+        for line in lines:
+            header = TIER_BLOCK.match(line)
+            if header:
+                if current:
+                    deep.append(current)
+                current = None
+                inside = header.group(1)
+                if re.match(r'\s*Test\b', inside):
+                    block = re.findall(r"'(\w+)'", inside)
+                else:
+                    block = None
+                continue
+            method = TIER_METHOD.match(line)
+            if method and block is not None:
+                if current:
+                    deep.append(current)
+                current = None
+                tags[(stem, method.group(1))] = block
+                if 'realdata' in block:
+                    current = [stem, method.group(1), '']
+                continue
+            if current is not None:
+                current[2] += line + '\n'
+        if current:
+            deep.append(current)
+    findings = []
+    for stem, name, body in deep:
+        match = REPRESENTATIVE.search(body)
+        if not match:
+            findings.append(('tier/noRepresentative',
+                             '%s/%s is in the realdata tier and names no fast '
+                             'representative' % (stem, name)))
+            continue
+        target = (match.group(1), match.group(2))
+        if target not in tags:
+            findings.append(('tier/representativeMissing',
+                             '%s/%s names %s/%s, which is no test method' % (
+                                 stem, name, target[0], target[1])))
+        elif {'realdata', 'speed'} & set(tags[target]):
+            findings.append(('tier/representativeNotFast',
+                             '%s/%s names %s/%s, which is not in the fast tier' % (
+                                 stem, name, target[0], target[1])))
+    return findings
+
+
+def selftest_tiers():
+    """Fault injection for the representative check: silent on a healthy
+    scratch suite, firing once on each defect it claims to catch."""
+    import tempfile
+    fast = ("classdef TestA < matlab.unittest.TestCase\n"
+            "    methods (Test, TestTags = {'contract'})\n"
+            "        function f_contract_fast(testCase)\n        end\n    end\n"
+            "    methods (Test, TestTags = {'speed'})\n"
+            "        function f_speed_slow(testCase)\n        end\n    end\n"
+            "    methods (Test, TestTags = {'reference', 'realdata'})\n"
+            "        function f_reference_deep(testCase)\n"
+            "            %% Representative:\n            %% TestA/%s\n"
+            "            x = 1;\n        end\n    end\n"
+            "    methods (Access = private)\n"
+            "        function helper(testCase)\n        end\n    end\nend\n")
+    with tempfile.TemporaryDirectory() as scratch:
+        path = os.path.join(scratch, 'TestA.m')
+        cases = [('f_contract_fast', 0), ('f_speed_slow', 1),
+                 ('f_reference_deep', 1), ('nothing', 1), ('helper', 1)]
+        for target, expected in cases:
+            open(path, 'w').write(fast % target)
+            found = check_deep_tests_name_a_representative(scratch)
+            assert len(found) == expected, (target, found)
+        open(path, 'w').write((fast % 'f_contract_fast').replace('Representative:', 'Note:'))
+        found = check_deep_tests_name_a_representative(scratch)
+        assert [f[0] for f in found] == ['tier/noRepresentative'], found
+    print('tier check self-test: silent on a healthy suite, fired on 5 defects')
+
+
 def main():
     if '--selftest-network' in sys.argv:
         selftest_network()
         return
+    if '--selftest-tiers' in sys.argv:
+        selftest_tiers()
+        return
     check_handover_revision_is_declared()
     check_no_unexpected_file_at_the_root()
     for what, detail in check_no_network_outside_download_data():
+        fail(what, detail)
+    for what, detail in check_deep_tests_name_a_representative():
         fail(what, detail)
     check_benchmark_targets_match_section_b7()
     check_unrun_revisions_against_the_o37_ceiling()
