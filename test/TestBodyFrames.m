@@ -50,8 +50,8 @@ classdef TestBodyFrames < matlab.unittest.TestCase
 
     methods (Access = private)
 
-        function ephemeris = requireOrientationKernels(testCase)
-            %REQUIREORIENTATIONKERNELS Assume MICE and the PCK, or skip.
+        function ephemeris = requireOrientationKernels(testCase, folder)
+            %REQUIREORIENTATIONKERNELS Assume MICE and the PCK of FOLDER or the pool, or skip.
             %   THE SUITE MUST NOT REQUIRE A DOWNLOAD, so these tests INC on a
             %   machine without the kernels rather than fail. This is the
             %   optional kernel-backed tier foreseen when readEphemeris was
@@ -70,22 +70,32 @@ classdef TestBodyFrames < matlab.unittest.TestCase
             % ASKED FOR HERE, NOT THROUGH kernelFolder: the category audit
             % credits a function to a test through ONE helper only, and the
             % reference tests reach dataPool through this one.
-            try
-                [~, location] = referenceSystem.dataPool();
-            catch failure
-                if failure.identifier ~= "referenceSystem:dataPool:noDataPool"
-                    rethrow(failure);
+            % FOLDER IS THE COMMITTED PCK OF THE FAST TIER (D141) WHEN GIVEN;
+            % WITHOUT IT THE POOL IS ASKED, AS BEFORE.
+            if nargin < 2
+                try
+                    [~, location] = referenceSystem.dataPool();
+                catch failure
+                    if failure.identifier ~= "referenceSystem:dataPool:noDataPool"
+                        rethrow(failure);
+                    end
+                    testCase.assumeFail(['No data pool is configured (DATAPOOL ', ...
+                        'unset), so no kernels can be found; set DATAPOOL and run ', ...
+                        'referenceSystem.downloadData("SPICE").']);
                 end
-                testCase.assumeFail(['No data pool is configured (DATAPOOL ', ...
-                    'unset), so no kernels can be found; set DATAPOOL and run ', ...
-                    'referenceSystem.downloadData("SPICE").']);
+                folder = location.SPICE;
             end
-            folder = location.SPICE;
             kernel = fullfile(folder, 'pck00011.tpc');
             testCase.assumeTrue(isfile(kernel), ...
                 "pck00011.tpc is not in " + folder + ...
                 "; run referenceSystem.downloadData(""SPICE"").");
             ephemeris = referenceSystem.readEphemeris(string(kernel));
+        end
+
+        function folder = fixturePckFolder(~)
+            %FIXTUREPCKFOLDER test/fixtures/spice, which holds pck00011.tpc unchanged (D141).
+            folder = string(fullfile(fileparts(fileparts(mfilename('fullpath'))), ...
+                'test', 'fixtures', 'spice'));
         end
 
         function requireGateway(testCase)
@@ -553,6 +563,66 @@ classdef TestBodyFrames < matlab.unittest.TestCase
     methods (Test, TestTags = {'reference', 'realdata'})
 
         function bodyRotationElements_reference_pckAgreesWithTheBundledTable(testCase)
+            % Representative:
+            % TestBodyFrames/bodyRotationElements_reference_fixturePckAgreesWithTable
+            ephemeris = testCase.requireOrientationKernels();
+            testCase.pckAgreesWithTheTable(ephemeris);
+        end
+
+        function rotationIcrfToBodyFixed_reference_pckReachesTablesTwoAndThree(testCase)
+            % Representative:
+            % TestBodyFrames/rotationIcrfToBodyFixed_reference_fixturePckReachesTables
+            ephemeris = testCase.requireOrientationKernels();
+            testCase.pckReachesTablesTwoAndThree(ephemeris);
+        end
+
+    end
+
+    methods (Test, TestTags = {'contract', 'realdata'})
+
+        function bodyRotationElements_contract_kernelPathShapeAndSource(testCase)
+            % Representative:
+            % TestBodyFrames/bodyRotationElements_contract_fixturePckShapeAndSource
+            ephemeris = testCase.requireOrientationKernels();
+            testCase.kernelPathShapeAndSource(ephemeris);
+        end
+
+    end
+
+    methods (Test, TestTags = {'reference'})
+
+        function bodyRotationElements_reference_fixturePckAgreesWithTable(testCase)
+            % bodyRotationElements_reference_pckAgreesWithTheBundledTable,
+            % on the committed pck00011.tpc of test/fixtures/spice (D141).
+            ephemeris = testCase.requireOrientationKernels(testCase.fixturePckFolder());
+            testCase.pckAgreesWithTheTable(ephemeris);
+        end
+
+        function rotationIcrfToBodyFixed_reference_fixturePckReachesTables(testCase)
+            % rotationIcrfToBodyFixed_reference_pckReachesTablesTwoAndThree,
+            % on the committed pck00011.tpc of test/fixtures/spice (D141).
+            ephemeris = testCase.requireOrientationKernels(testCase.fixturePckFolder());
+            testCase.pckReachesTablesTwoAndThree(ephemeris);
+        end
+
+    end
+
+    methods (Test, TestTags = {'contract'})
+
+        function bodyRotationElements_contract_fixturePckShapeAndSource(testCase)
+            % bodyRotationElements_contract_kernelPathShapeAndSource,
+            % on the committed pck00011.tpc of test/fixtures/spice (D141).
+            ephemeris = testCase.requireOrientationKernels(testCase.fixturePckFolder());
+            testCase.kernelPathShapeAndSource(ephemeris);
+        end
+
+    end
+
+    methods (Access = private)
+
+        function pckAgreesWithTheTable(testCase, ephemeris)
+            %PCKAGREESWITHTHETABLE Shared body of a realdata test and its fast twin.
+            %   bodyRotationElements_reference_pckAgreesWithTheBundledTable, on EPHEMERIS.
             % THE CHECK ORIGINALLY ASKED FOR, NOW POSSIBLE. pck00011.tpc is
             % the machine-readable encoding of the same WGCCRE tables, produced
             % by NAIF from the report independently of this toolbox's
@@ -565,7 +635,6 @@ classdef TestBodyFrames < matlab.unittest.TestCase
             % This is what makes the transcription safe rather than merely
             % plausible: the orbital-pole test bounds it to 0.011 deg, this one
             % bounds it to the tabulated digits.
-            ephemeris = testCase.requireOrientationKernels();
             epoch = referenceSystem.daySecondToEpoch([51544 43200], "TT");
 
             for name = ["sun", testCase.orbitingBody]
@@ -583,12 +652,13 @@ classdef TestBodyFrames < matlab.unittest.TestCase
             end
         end
 
-        function rotationIcrfToBodyFixed_reference_pckReachesTablesTwoAndThree(testCase)
+        function pckReachesTablesTwoAndThree(testCase, ephemeris)
+            %PCKREACHESTABLESTWOANDTHREE Shared body of a realdata test and its fast twin.
+            %   rotationIcrfToBodyFixed_reference_pckReachesTablesTwoAndThree, on EPHEMERIS.
             % Tables 2 and 3 are READ, not transcribed. This asserts the
             % route actually works for a satellite and for a minor planet -
             % bodies for which no independent orbital-pole oracle exists,
             % which is precisely why they are not transcribed.
-            ephemeris = testCase.requireOrientationKernels();
             epoch = referenceSystem.daySecondToEpoch([51544 43200], "TT");
 
             for name = ["phobos", "io", "titan", "ceres", "vesta"]
@@ -603,14 +673,11 @@ classdef TestBodyFrames < matlab.unittest.TestCase
             end
         end
 
-    end
-
-    methods (Test, TestTags = {'contract', 'realdata'})
-
-        function bodyRotationElements_contract_kernelPathShapeAndSource(testCase)
+        function kernelPathShapeAndSource(testCase, ephemeris)
+            %KERNELPATHSHAPEANDSOURCE Shared body of a realdata test and its fast twin.
+            %   bodyRotationElements_contract_kernelPathShapeAndSource, on EPHEMERIS.
             % The kernel provider returns the same Nx1 shapes and info fields
             % as the bundled table, and names itself "kernels".
-            ephemeris = testCase.requireOrientationKernels();
             epoch = testCase.sampleEpoch(3);
 
             [rightAscension, declination, primeMeridian, info] = ...

@@ -15,9 +15,12 @@ grants any right in them.
 | JPL HORIZONS state vectors | `test/fixtures/horizonsVectors.txt` | JPL Solar System Dynamics, generated output retained as a reference fixture | Reformatted for the test harness |
 | GRACE-FO IMU1B excerpt | `test/fixtures/imu1bGraceC.txt` | NASA/JPL GRACE Follow-On Science Data System, distributed via PO.DAAC | Excerpt only |
 
-JPL planetary ephemeris kernels (DE440/DE441, `sb441-n16`) and the NAIF
-SPICE/MICE toolkit are **not** distributed with this toolbox. They are fetched
-by the user and remain subject to their own terms.
+| NAIF `pck00011.tpc` | `test/fixtures/spice/pck00011.tpc` | NASA/JPL NAIF, distributed without restriction | **No** — byte-identical copy |
+| JPL `de440s.bsp` and `sb441-n16.bsp` | `test/fixtures/spice/*.bsp` | NASA/JPL (NAIF; Solar System Dynamics), distributed without restriction | **Excerpts** — whole Chebyshev records of a few days, comment areas unchanged (`test/fixtures/spice/README.md`) |
+
+The full JPL ephemeris kernels and the NAIF SPICE/MICE toolkit are **not**
+distributed with this toolbox. The user fetches them, and they remain subject
+to their own terms. The test fixtures above are the exception (D141).
 
 ---
 

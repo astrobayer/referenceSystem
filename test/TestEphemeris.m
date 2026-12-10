@@ -231,8 +231,8 @@ classdef TestEphemeris < matlab.unittest.TestCase
             epoch = referenceSystem.daySecondToEpoch([day sec], "TT");
         end
 
-        function ephemeris = requirePlanetaryKernel(testCase)
-            %REQUIREPLANETARYKERNEL Furnish a COHERENT SPK set from the pool, or skip.
+        function ephemeris = requirePlanetaryKernel(testCase, folder)
+            %REQUIREPLANETARYKERNEL Furnish a COHERENT SPK set from FOLDER or the pool, or skip.
             %
             %   THE REFUSAL THIS HELPER WAS LEANING ON IS GONE: MIXED
             %   GENERATIONS NOW WARN. Before that it offered everything in
@@ -269,17 +269,21 @@ classdef TestEphemeris < matlab.unittest.TestCase
             % ASKED FOR HERE, NOT THROUGH kernelFolder: the category audit
             % credits a function to a test through ONE helper only, and the
             % reference tests reach dataPool through this one.
-            try
-                [~, location] = referenceSystem.dataPool();
-            catch failure
-                if failure.identifier ~= "referenceSystem:dataPool:noDataPool"
-                    rethrow(failure);
+            % FOLDER IS THE COMMITTED KERNELS OF THE FAST TIER (D141) WHEN GIVEN;
+            % WITHOUT IT THE POOL IS ASKED, AS BEFORE.
+            if nargin < 2
+                try
+                    [~, location] = referenceSystem.dataPool();
+                catch failure
+                    if failure.identifier ~= "referenceSystem:dataPool:noDataPool"
+                        rethrow(failure);
+                    end
+                    testCase.assumeFail(['No data pool is configured (DATAPOOL ', ...
+                        'unset), so no kernels can be found; set DATAPOOL and run ', ...
+                        'referenceSystem.downloadData("SPICE").']);
                 end
-                testCase.assumeFail(['No data pool is configured (DATAPOOL ', ...
-                    'unset), so no kernels can be found; set DATAPOOL and run ', ...
-                    'referenceSystem.downloadData("SPICE").']);
+                folder = location.SPICE;
             end
-            folder = location.SPICE;
             planetary = fullfile(folder, 'de440s.bsp');
             testCase.assumeTrue(isfile(planetary), ...
                 "de440s.bsp is not in " + folder + ...
@@ -359,6 +363,14 @@ classdef TestEphemeris < matlab.unittest.TestCase
                     height(ephemeris.meta.bodies) + " bodies covered", ...
                     join(note, "; ")));
             end
+        end
+
+        function folder = fixtureKernelFolder(testCase)
+            %FIXTUREKERNELFOLDER The committed SPICE kernels of the fast tier (D141).
+            %   test/fixtures/spice holds excerpts of de440s.bsp and sb441-n16.bsp
+            %   and pck00011.tpc; its README records how they were cut and their
+            %   SHA-256, which spiceFixtures_contract_digestsAreTheRecordedOnes holds.
+            folder = string(fullfile(testCase.toolboxRoot(), 'test', 'fixtures', 'spice'));
         end
 
         function fixture = horizonsFixture(testCase)
@@ -867,6 +879,8 @@ classdef TestEphemeris < matlab.unittest.TestCase
     methods (Test, TestTags = {'contract', 'realdata'})
 
             function downloadData_contract_realTransferOfTheEopSeries(testCase)
+                % Representative:
+                % TestEop/downloadData_contract_eopSeriesAreFetchedOnceAndRefreshedWhenOld
                 % THE ONE TEST THAT USES THE NETWORK, AND IT IS NOT IN THE FAST
                 % TIER. It downloads the two EOP series (about 9 MB) into
                 % a scratch pool - never the user's - through the built-in
@@ -1789,6 +1803,170 @@ classdef TestEphemeris < matlab.unittest.TestCase
     methods (Test, TestTags = {'contract', 'realdata'})
 
         function readEphemeris_contract_onlyTheLiveSetAnswers(testCase)
+            % Representative: TestEphemeris/readEphemeris_contract_onlyTheLiveSetAnswersOnFixtures
+            testCase.liveSetAnswers(testCase.kernelFolder());
+        end
+
+        function readEphemeris_contract_warnsOnTwoGenerationsFurnishedTogether(testCase)
+            % Representative: TestEphemeris/readEphemeris_contract_warnsOnTwoGenerationsOfFixtures
+            testCase.warnsOnTwoGenerations(testCase.kernelFolder());
+        end
+
+        function readEphemeris_contract_allowGenerationsSilencesTheWarning(testCase)
+            % Representative: TestEphemeris/readEphemeris_contract_allowGenerationsSilencesFixtures
+            testCase.allowGenerationsSilences(testCase.kernelFolder());
+        end
+
+        function readEphemeris_contract_neverAcceptsAnUnverifiedGeneration(testCase)
+            % Representative: TestEphemeris/readEphemeris_contract_neverAcceptsUnverifiedOnFixtures
+            testCase.neverAcceptsUnverified(testCase.kernelFolder());
+        end
+
+    end
+
+    methods (Test, TestTags = {'reference', 'realdata'})
+
+        function barycentricBodyState_reference_miceMatchesTheHorizonsFixture(testCase)
+            % Representative: TestEphemeris/barycentricBodyState_reference_fixturesMatchHorizons
+            ephemeris = testCase.requirePlanetaryKernel();
+            testCase.matchesTheHorizonsFixture(ephemeris);
+        end
+
+    end
+
+    methods (Test, TestTags = {'diagnostics', 'realdata'})
+
+        function readEphemeris_diagnostics_reportsWhatTheCommentAreaNamed(testCase)
+            % Representative: TestEphemeris/readEphemeris_diagnostics_reportsTheFixtureCommentArea
+            testCase.commentAreaDiagnostics(testCase.kernelFolder());
+        end
+
+    end
+
+    methods (Test, TestTags = {'contract'})
+
+        function readEphemeris_contract_onlyTheLiveSetAnswersOnFixtures(testCase)
+            % readEphemeris_contract_onlyTheLiveSetAnswers,
+            % on the committed kernels of test/fixtures/spice (D141).
+            testCase.liveSetAnswers(testCase.fixtureKernelFolder());
+        end
+
+        function readEphemeris_contract_warnsOnTwoGenerationsOfFixtures(testCase)
+            % readEphemeris_contract_warnsOnTwoGenerationsFurnishedTogether,
+            % on the committed kernels of test/fixtures/spice (D141).
+            testCase.warnsOnTwoGenerations(testCase.fixtureKernelFolder());
+        end
+
+        function readEphemeris_contract_allowGenerationsSilencesFixtures(testCase)
+            % readEphemeris_contract_allowGenerationsSilencesTheWarning,
+            % on the committed kernels of test/fixtures/spice (D141).
+            testCase.allowGenerationsSilences(testCase.fixtureKernelFolder());
+        end
+
+        function readEphemeris_contract_neverAcceptsUnverifiedOnFixtures(testCase)
+            % readEphemeris_contract_neverAcceptsAnUnverifiedGeneration,
+            % on the committed kernels of test/fixtures/spice (D141).
+            testCase.neverAcceptsUnverified(testCase.fixtureKernelFolder());
+        end
+
+        function spiceFixtures_contract_digestsAreTheRecordedOnes(testCase)
+            % THE COMMITTED KERNELS ARE THE ONES THEIR README DESCRIBES (D141).
+            % Every fast kernel test reads them, so a kernel changed or added
+            % without its row would move those tests without anything saying
+            % why. The SHA-256 is computed by java.security, not by this
+            % toolbox, so the check holds without MICE and without readEphemeris.
+            folder = testCase.fixtureKernelFolder();
+            readme = fileread(fullfile(folder, 'README.md'));
+            row = regexp(readme, '\| `([\w.-]+)` \| (\d+) \| `([0-9a-f]{64})` \|', ...
+                'tokens');
+            recorded = string(cellfun(@(r) r{1}, row, 'UniformOutput', false));
+            listed = dir(folder);
+            listed = string({listed(~[listed.isdir]).name});
+            kernel = listed(endsWith(listed, [".bsp", ".tpc"]));
+            testCase.verifyEqual(sort(kernel), sort(recorded), ...
+                'Every kernel in test/fixtures/spice has one row in its README.');
+            for k = 1:numel(row)
+                file = fullfile(folder, row{k}{1});
+                testCase.assertTrue(isfile(file), "Missing fixture " + row{k}{1});
+                listing = dir(file);
+                testCase.verifyEqual(listing.bytes, str2double(row{k}{2}), ...
+                    "Size of " + row{k}{1} + " differs from its README row.");
+                testCase.verifyEqual(testCase.sha256OfFile(file), string(row{k}{3}), ...
+                    "SHA-256 of " + row{k}{1} + " differs from its README row.");
+            end
+        end
+
+    end
+
+    methods (Test, TestTags = {'reference'})
+
+        function barycentricBodyState_reference_fixturesMatchHorizons(testCase)
+            % barycentricBodyState_reference_miceMatchesTheHorizonsFixture on the committed
+            % excerpts (D141): the same records, so the same bounds.
+            ephemeris = testCase.requirePlanetaryKernel(testCase.fixtureKernelFolder());
+            testCase.matchesTheHorizonsFixture(ephemeris);
+        end
+
+    end
+
+    methods (Test, TestTags = {'diagnostics'})
+
+        function readEphemeris_diagnostics_reportsTheFixtureCommentArea(testCase)
+            % readEphemeris_diagnostics_reportsWhatTheCommentAreaNamed,
+            % on the committed kernels of test/fixtures/spice (D141).
+            testCase.commentAreaDiagnostics(testCase.fixtureKernelFolder());
+        end
+
+    end
+
+    methods (Test, TestTags = {'reference', 'realdata'})
+
+        function spiceFixtures_reference_excerptsEqualThePoolKernels(testCase)
+            % Representative: TestEphemeris/spiceFixtures_contract_digestsAreTheRecordedOnes
+            % THE EXCERPTS ARE THE POOL'S KERNELS ON THEIR WINDOWS, BIT FOR BIT
+            % (D141). make_spice_excerpts.py copies whole type 2 records, so a
+            % state evaluated inside a window must be the same double whichever
+            % file answers. Checked here at five epochs within 5 days of each
+            % window centre, every body of each file, against de440s.bsp and
+            % sb441-n16.bsp of the user's pool, whose SHA-256 downloadData
+            % checks. AbsTol 0: the claim is identity of the records, not a
+            % numerical agreement. A segment's last instant is not sampled: the
+            % full kernel answers there from its following record.
+            testCase.assumeTrue(exist('cspice_spkezr', 'file') == 2 || ...
+                exist('cspice_spkezr', 'file') == 3, ...
+                'MICE is not on the path; the kernel-backed tier is skipped.');
+            pool = testCase.kernelFolder();
+            fixture = testCase.fixtureKernelFolder();
+            name = ["de440s.bsp", "sb441-n16.bsp"];
+            centre = [0, 10];          % SSB for the planets, the Sun for sb441
+            for k = 1:numel(name)
+                testCase.assumeTrue(isfile(fullfile(pool, name(k))), ...
+                    name(k) + " is not in " + pool + ...
+                    "; run referenceSystem.downloadData(""SPICE"").");
+            end
+            % The window centres of make_spice_excerpts.py, in TDB seconds past J2000.
+            windowCentre = [2451544.5; 2457023.5; 2460000.5; 2460676.5];
+            offsetDay = [-5, -1.3, 0, 2.7, 5];
+            et = reshape(((windowCentre - 2451545) + offsetDay).' * 86400, 1, []);
+            for k = 1:numel(name)
+                excerpt = char(fullfile(fixture, name(k)));
+                full = char(fullfile(pool, name(k)));
+                body = sort(cspice_spkobj(excerpt, 1000));
+                testCase.verifyEqual(body, sort(cspice_spkobj(full, 1000)), ...
+                    name(k) + ": the excerpt must keep every body of the kernel.");
+                testCase.verifyEqual(testCase.spkStates(excerpt, body, et, centre(k)), ...
+                    testCase.spkStates(full, body, et, centre(k)), 'AbsTol', 0, ...
+                    name(k) + ": excerpt and kernel disagree inside a window.");
+            end
+        end
+
+    end
+
+    methods (Access = private)
+
+        function liveSetAnswers(testCase, folder)
+            %LIVESETANSWERS Shared body of a realdata test and its fast twin.
+            %   readEphemeris_contract_onlyTheLiveSetAnswers, on the kernels of FOLDER.
             % SPICE answers from the loaded pool, not from the struct a
             % caller passes, so a result of readEphemeris is usable only while
             % its kernels are exactly the loaded SPK and binary PCK files. Three
@@ -1800,7 +1978,6 @@ classdef TestEphemeris < matlab.unittest.TestCase
             testCase.assumeTrue(exist('cspice_spkezr', 'file') == 2 || ...
                 exist('cspice_spkezr', 'file') == 3, ...
                 'MICE is not on the path; the kernel-backed tier is skipped.');
-            folder = testCase.kernelFolder();
             planetary = string(fullfile(folder, 'de440s.bsp'));
             other = dir(fullfile(folder, '*.bsp'));
             other = string(fullfile({other.folder}, {other.name}));
@@ -1866,7 +2043,10 @@ classdef TestEphemeris < matlab.unittest.TestCase
                 'A refused set replaced the live one.');
         end
 
-        function readEphemeris_contract_warnsOnTwoGenerationsFurnishedTogether(testCase)
+        function warnsOnTwoGenerations(testCase, folder)
+            %WARNSONTWOGENERATIONS Shared body of a realdata test and its fast twin.
+            %   readEphemeris_contract_warnsOnTwoGenerationsFurnishedTogether,
+            %   on the kernels of FOLDER.
             % THE MIXED-GENERATION BRANCH: IT WARNS, IT DOES
             % NOT REFUSE. Mixing generations is not harmless - different fits
             % differ by of order 100 km at the barycentre - but "not harmless"
@@ -1880,9 +2060,9 @@ classdef TestEphemeris < matlab.unittest.TestCase
             testCase.assumeTrue(exist('cspice_spkezr', 'file') == 2 || ...
                 exist('cspice_spkezr', 'file') == 3, ...
                 'MICE is not on the path; the kernel-backed tier is skipped.');
-            found = dir(fullfile(testCase.kernelFolder(), '*.bsp'));
+            found = dir(fullfile(folder, '*.bsp'));
             testCase.assumeGreaterThanOrEqual(numel(found), 2, ...
-                "Fewer than two SPKs are in <pool>/SPICE, so no mixed set exists.");
+                "Fewer than two SPKs are in " + folder + ", so no mixed set exists.");
             kernel = string(fullfile({found.folder}, {found.name}));
 
             consumeWarning = onCleanup(@() lastwarn('', ''));
@@ -1891,7 +2071,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
                 'referenceSystem:readEphemeris:mixedGenerations');
 
             testCase.assumeGreaterThanOrEqual(numel(mixed.meta.generations), 2, ...
-                "The SPKs in <pool>/SPICE name one generation, so nothing is mixed.");
+                "The SPKs in " + folder + " name one generation, so nothing is mixed.");
             testCase.verifyTrue(contains(mixed.meta.ephemeris, "+"), ...
                 'A mixed set names its members, not one of them.');
             testCase.verifyTrue(mixed.meta.generationVerified, ...
@@ -1914,7 +2094,9 @@ classdef TestEphemeris < matlab.unittest.TestCase
             end
         end
 
-        function readEphemeris_contract_allowGenerationsSilencesTheWarning(testCase)
+        function allowGenerationsSilences(testCase, folder)
+            %ALLOWGENERATIONSSILENCES Shared body of a realdata test and its fast twin.
+            %   readEphemeris_contract_allowGenerationsSilencesTheWarning, on the kernels of FOLDER.
             % ONCE THE CALLER HAS DECIDED, THE WARNING MUST STOP - AND ONLY
             % FOR WHAT THEY DECIDED. A warning that keeps firing after the
             % question has been settled is how a WARNINGS section becomes
@@ -1929,9 +2111,9 @@ classdef TestEphemeris < matlab.unittest.TestCase
             testCase.assumeTrue(exist('cspice_spkezr', 'file') == 2 || ...
                 exist('cspice_spkezr', 'file') == 3, ...
                 'MICE is not on the path; the kernel-backed tier is skipped.');
-            found = dir(fullfile(testCase.kernelFolder(), '*.bsp'));
+            found = dir(fullfile(folder, '*.bsp'));
             testCase.assumeGreaterThanOrEqual(numel(found), 2, ...
-                "Fewer than two SPKs are in <pool>/SPICE, so no mixed set exists.");
+                "Fewer than two SPKs are in " + folder + ", so no mixed set exists.");
             kernel = string(fullfile({found.folder}, {found.name}));
 
             present = strings(0, 1);
@@ -1944,7 +2126,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
             end
             distinct = unique(present);
             testCase.assumeGreaterThanOrEqual(numel(distinct), 2, ...
-                "The SPKs in <pool>/SPICE name one generation, so nothing is mixed.");
+                "The SPKs in " + folder + " name one generation, so nothing is mixed.");
 
             consumeWarning = onCleanup(@() lastwarn('', ''));
 
@@ -1968,7 +2150,9 @@ classdef TestEphemeris < matlab.unittest.TestCase
                 'referenceSystem:readEphemeris:mixedGenerations');
         end
 
-        function readEphemeris_contract_neverAcceptsAnUnverifiedGeneration(testCase)
+        function neverAcceptsUnverified(testCase, folder)
+            %NEVERACCEPTSUNVERIFIED Shared body of a realdata test and its fast twin.
+            %   readEphemeris_contract_neverAcceptsAnUnverifiedGeneration, on the kernels of FOLDER.
             % REWRITTEN AFTER A RUN REFUTED THE FIRST VERSION.
             % That version asserted that de440s.bsp with ExpectedEphemeris
             % "DE430" must raise mismatchedGeneration. IT DID NOT RAISE, and
@@ -1991,7 +2175,6 @@ classdef TestEphemeris < matlab.unittest.TestCase
             testCase.assumeTrue(exist('cspice_spkezr', 'file') == 2 || ...
                 exist('cspice_spkezr', 'file') == 3, ...
                 'MICE is not on the path; the kernel-backed tier is skipped.');
-            folder = testCase.kernelFolder();
             kernel = fullfile(folder, 'de440s.bsp');
             testCase.assumeTrue(isfile(kernel), ...
                 "de440s.bsp is not in " + folder + ...
@@ -2047,11 +2230,103 @@ classdef TestEphemeris < matlab.unittest.TestCase
 
         end
 
-    end
+        function commentAreaDiagnostics(testCase, folder)
+            %COMMENTAREADIAGNOSTICS Shared body of a realdata test and its fast twin.
+            %   readEphemeris_diagnostics_reportsWhatTheCommentAreaNamed, on the kernels of FOLDER.
+            % THE INSTRUMENT RUN 68 SHOULD HAVE HAD. The pairing check turned
+            % out to be inert on the shipped kernel and NOTHING IN THE REPORT
+            % SAID WHICH GENERATION HAD BEEN READ, so the failure could say
+            % that the refusal did not happen and not why. This logs the two
+            % facts that settle it - what was parsed, and whether it was
+            % parsed at all - so the next run explains itself instead of
+            % needing a separate command at the prompt. This is the report-row
+            % rule in the shape it takes for a value that is not a tolerance.
+            %
+            % It asserts nothing about WHICH generation. That is a property of
+            % whichever kernel is installed, not of this toolbox, and a test
+            % that pinned it would fail the day somebody furnished de440.bsp
+            % instead of de440s.bsp - correctly furnishing a better kernel.
+            testCase.assumeTrue(exist('cspice_spkezr', 'file') == 2 || ...
+                exist('cspice_spkezr', 'file') == 3, ...
+                'MICE is not on the path; the kernel-backed tier is skipped.');
+            kernel = fullfile(folder, 'de440s.bsp');
+            testCase.assumeTrue(isfile(kernel), ...
+                "de440s.bsp is not in " + folder + ...
+                "; run referenceSystem.downloadData(""SPICE"").");
 
-    methods (Test, TestTags = {'reference', 'realdata'})
+            ephemeris = referenceSystem.readEphemeris(string(kernel));
 
-        function barycentricBodyState_reference_miceMatchesTheHorizonsFixture(testCase)
+            % THE COMMENT AREA IS READ HERE, DIRECTLY, AND NOT THROUGH THE
+            % FUNCTION UNDER DIAGNOSIS. An earlier run established that no generation
+            % is parsed from this kernel; it could not say whether the comment
+            % area is EMPTY or merely worded in a way the DE-?\d{3} pattern
+            % misses, and those have different repairs - one closes the
+            % question as a property of the file, the other is a defect in the pattern.
+            % Asking readEphemeris again would return the same silence.
+            handle = cspice_dafopr(char(kernel));
+            closeHandle = onCleanup(@() cspice_dafcls(handle));
+            comment = strings(0, 1);
+            done = false;
+            while ~done
+                % string(chunk), ONE STRING PER ROW OF THE CHAR MATRIX.
+                % An earlier version wrote string(chunk(:)) here because it copied
+                % the loop out of readEphemeris - INCLUDING ITS DEFECT - so
+                % the "independent" read reproduced the library's column-major
+                % flatten and the two agreed perfectly about nothing.
+                % In its purest form: a reference reconstructed
+                % by the same route as the code under test is not a reference.
+                [chunk, done] = cspice_dafec(handle, 100, 1000);
+                comment = [comment; string(chunk)];         %#ok<AGROW>
+            end
+            clear closeHandle
+            comment = strip(erase(comment, char(0)));
+            comment = comment(strlength(comment) > 0);
+
+            hasGeneration = ~isempty(regexp(join(comment, " "), ...
+                'DE-?\d{3}', 'once'));
+            if isempty(comment)
+                firstLine = "(comment area is empty)";
+            else
+                firstLine = extractBefore(pad(comment(1), 61), 61);
+            end
+
+            testCase.log(1, TestPerformance.noteRecord( ...
+                "readEphemeris comment area", ...
+                sprintf('%d lines, DE token %d, meta "%s", verified %d', ...
+                    numel(comment), hasGeneration, ...
+                    ephemeris.meta.ephemeris, ...
+                    ephemeris.meta.generationVerified), ...
+                "first line: " + firstLine));
+
+            % THE ONE ASSERTION IS THE ONE THAT CANNOT BE WRONG ABOUT A
+            % KERNEL NOBODY CHOSE. Whether this file names a generation is a
+            % property of whichever kernel is installed; what must hold is
+            % that the flag agrees with the parse.
+            testCase.verifyEqual(ephemeris.meta.generationVerified, ...
+                hasGeneration, ['generationVerified disagrees with what the ', ...
+                'comment area actually contains, which means the flag is ', ...
+                'not reporting the parse it claims to report.']);
+
+            % AND THE STRUCTURAL CHECK THAT WOULD HAVE CAUGHT THAT EARLIER
+            % SHARED DEFECT, WHICH THE AGREEMENT ABOVE COULD NOT. Both sides
+            % flattened the char matrix column-major, so both saw 43077
+            % one-character "lines" and agreed that no DE token was present.
+            % A comment area of single characters is not a comment area; the
+            % median line is a sentence fragment, and one character is the
+            % signature of exactly this mistake.
+            if ~isempty(comment)
+                testCase.verifyGreaterThan(median(strlength(comment)), 1, ...
+                    sprintf(['The comment area parsed into %d "lines" with ', ...
+                    'a median length of %g. Single-character lines mean the ', ...
+                    'char matrix was flattened column-major instead of ', ...
+                    'converted one string per row.'], numel(comment), ...
+                    median(strlength(comment))));
+            end
+        end
+
+        function matchesTheHorizonsFixture(testCase, ephemeris)
+            %MATCHESTHEHORIZONSFIXTURE Shared body of a realdata test and its fast twin.
+            %   barycentricBodyState_reference_miceMatchesTheHorizonsFixture, on EPHEMERIS.
             % THE CHECK THE "mice" PROVIDER HAS BEEN WAITING FOR, AND THE
             % FIRST TIME THE "mice" PROVIDER HAS EVER BEEN EXECUTED. The
             % fixture is a committed record of what JPL HORIZONS returned on
@@ -2068,7 +2343,6 @@ classdef TestEphemeris < matlab.unittest.TestCase
             % Ceres needs sb441-n16.bsp, which is not in the "orientation"
             % kernel set, so its rows are skipped rather than failed - a body
             % the furnished kernels do not cover is not a defect.
-            ephemeris = testCase.requirePlanetaryKernel();
             fixture = testCase.horizonsFixture();
 
             name = containers.Map( ...
@@ -2223,103 +2497,30 @@ classdef TestEphemeris < matlab.unittest.TestCase
             end
         end
 
-    end
-
-    methods (Test, TestTags = {'diagnostics', 'realdata'})
-
-        function readEphemeris_diagnostics_reportsWhatTheCommentAreaNamed(testCase)
-            % THE INSTRUMENT RUN 68 SHOULD HAVE HAD. The pairing check turned
-            % out to be inert on the shipped kernel and NOTHING IN THE REPORT
-            % SAID WHICH GENERATION HAD BEEN READ, so the failure could say
-            % that the refusal did not happen and not why. This logs the two
-            % facts that settle it - what was parsed, and whether it was
-            % parsed at all - so the next run explains itself instead of
-            % needing a separate command at the prompt. This is the report-row
-            % rule in the shape it takes for a value that is not a tolerance.
-            %
-            % It asserts nothing about WHICH generation. That is a property of
-            % whichever kernel is installed, not of this toolbox, and a test
-            % that pinned it would fail the day somebody furnished de440.bsp
-            % instead of de440s.bsp - correctly furnishing a better kernel.
-            testCase.assumeTrue(exist('cspice_spkezr', 'file') == 2 || ...
-                exist('cspice_spkezr', 'file') == 3, ...
-                'MICE is not on the path; the kernel-backed tier is skipped.');
-            folder = testCase.kernelFolder();
-            kernel = fullfile(folder, 'de440s.bsp');
-            testCase.assumeTrue(isfile(kernel), ...
-                "de440s.bsp is not in " + folder + ...
-                "; run referenceSystem.downloadData(""SPICE"").");
-
-            ephemeris = referenceSystem.readEphemeris(string(kernel));
-
-            % THE COMMENT AREA IS READ HERE, DIRECTLY, AND NOT THROUGH THE
-            % FUNCTION UNDER DIAGNOSIS. An earlier run established that no generation
-            % is parsed from this kernel; it could not say whether the comment
-            % area is EMPTY or merely worded in a way the DE-?\d{3} pattern
-            % misses, and those have different repairs - one closes the
-            % question as a property of the file, the other is a defect in the pattern.
-            % Asking readEphemeris again would return the same silence.
-            handle = cspice_dafopr(char(kernel));
-            closeHandle = onCleanup(@() cspice_dafcls(handle));
-            comment = strings(0, 1);
-            done = false;
-            while ~done
-                % string(chunk), ONE STRING PER ROW OF THE CHAR MATRIX.
-                % An earlier version wrote string(chunk(:)) here because it copied
-                % the loop out of readEphemeris - INCLUDING ITS DEFECT - so
-                % the "independent" read reproduced the library's column-major
-                % flatten and the two agreed perfectly about nothing.
-                % In its purest form: a reference reconstructed
-                % by the same route as the code under test is not a reference.
-                [chunk, done] = cspice_dafec(handle, 100, 1000);
-                comment = [comment; string(chunk)];         %#ok<AGROW>
-            end
-            clear closeHandle
-            comment = strip(erase(comment, char(0)));
-            comment = comment(strlength(comment) > 0);
-
-            hasGeneration = ~isempty(regexp(join(comment, " "), ...
-                'DE-?\d{3}', 'once'));
-            if isempty(comment)
-                firstLine = "(comment area is empty)";
-            else
-                firstLine = extractBefore(pad(comment(1), 61), 61);
-            end
-
-            testCase.log(1, TestPerformance.noteRecord( ...
-                "readEphemeris comment area", ...
-                sprintf('%d lines, DE token %d, meta "%s", verified %d', ...
-                    numel(comment), hasGeneration, ...
-                    ephemeris.meta.ephemeris, ...
-                    ephemeris.meta.generationVerified), ...
-                "first line: " + firstLine));
-
-            % THE ONE ASSERTION IS THE ONE THAT CANNOT BE WRONG ABOUT A
-            % KERNEL NOBODY CHOSE. Whether this file names a generation is a
-            % property of whichever kernel is installed; what must hold is
-            % that the flag agrees with the parse.
-            testCase.verifyEqual(ephemeris.meta.generationVerified, ...
-                hasGeneration, ['generationVerified disagrees with what the ', ...
-                'comment area actually contains, which means the flag is ', ...
-                'not reporting the parse it claims to report.']);
-
-            % AND THE STRUCTURAL CHECK THAT WOULD HAVE CAUGHT THAT EARLIER
-            % SHARED DEFECT, WHICH THE AGREEMENT ABOVE COULD NOT. Both sides
-            % flattened the char matrix column-major, so both saw 43077
-            % one-character "lines" and agreed that no DE token was present.
-            % A comment area of single characters is not a comment area; the
-            % median line is a sentence fragment, and one character is the
-            % signature of exactly this mistake.
-            if ~isempty(comment)
-                testCase.verifyGreaterThan(median(strlength(comment)), 1, ...
-                    sprintf(['The comment area parsed into %d "lines" with ', ...
-                    'a median length of %g. Single-character lines mean the ', ...
-                    'char matrix was flattened column-major instead of ', ...
-                    'converted one string per row.'], numel(comment), ...
-                    median(strlength(comment))));
-            end
+        function digest = sha256OfFile(~, file)
+            %SHA256OFFILE Lower-case hex SHA-256 of FILE, by java.security.
+            handle = fopen(file, 'r');
+            closeFile = onCleanup(@() fclose(handle));
+            bytes = fread(handle, Inf, '*uint8');
+            engine = java.security.MessageDigest.getInstance('SHA-256');
+            engine.update(typecast(bytes, 'int8'));
+            raw = typecast(engine.digest(), 'uint8');
+            digest = string(lower(reshape(dec2hex(raw, 2).', 1, [])));
         end
 
+        function state = spkStates(~, file, body, et, centre)
+            %SPKSTATES 6 x numel(et) x numel(body) states of BODY from FILE alone.
+            %   Loaded last, so SPICE answers from FILE; unloaded on return, so
+            %   the set a later readEphemeris checks is left as it was.
+            cspice_furnsh(file);
+            unload = onCleanup(@() cspice_unload(file));
+            state = zeros(6, numel(et), numel(body));
+            for b = 1:numel(body)
+                for e = 1:numel(et)
+                    state(:, e, b) = cspice_spkgeo(body(b), et(e), 'J2000', centre);
+                end
+            end
+        end
     end
 
 end

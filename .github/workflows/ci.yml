@@ -80,6 +80,7 @@ jobs:
       script: |
         python3 auditPackage.py
         python3 auditPackage.py --selftest-network   # D135: the network check fires on injected defects
+        python3 auditPackage.py --selftest-tiers     # D141: the representative check fires on injected defects
         if [ -z "${CC:-}" ]; then
           for c in cc gcc; do if command -v "$c" >/dev/null 2>&1; then CC="$c"; break; fi; done
         fi
