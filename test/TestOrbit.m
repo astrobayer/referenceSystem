@@ -11,7 +11,7 @@ classdef TestOrbit < matlab.unittest.TestCase
 %   explicitly; it must never import the package.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v8.0
+% referenceSystem v9.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 23:05 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -1057,7 +1057,7 @@ classdef TestOrbit < matlab.unittest.TestCase
             % nutation series is in the measurement.
             %
             % 0.051 s, SET FROM THE MEASURED MEDIAN AND NO LONGER FROM A
-            % BOUND. referenceSystemCiGate now echoes the BENCHMARKS
+            % BOUND. runTest_referenceSystem now echoes the BENCHMARKS
             % table to the job log, which a CI-only session can fetch; the
             % report artefact, whose blob host the egress policy refuses, is no
             % longer the only copy. The earlier bound of 0.078 s - all a

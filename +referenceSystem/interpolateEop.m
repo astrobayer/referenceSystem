@@ -260,7 +260,7 @@ function eopAtEpoch = interpolateEop(eop, epoch, options)
 %     utility.
 %
 % EXAMPLE
-%   file = fullfile(fileparts(which("setupReferenceSystem")), "data", "eopc04.1962-now");
+%   file = fullfile(fileparts(which("setup_referenceSystem")), "data", "eopc04.1962-now");
 %   eop = referenceSystem.readEop(file);
 %   % Expected: every call warns preUtcRowsIgnored once with this bundled series.
 %   % Its rows before 1972 are not UTC as this toolbox models it and are skipped.
@@ -274,7 +274,7 @@ function eopAtEpoch = interpolateEop(eop, epoch, options)
 % See also READEOP, SUBDAILYEOPCORRECTION, ZONALTIDEEOPCORRECTION, LEAPSECONDTABLE.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v8.0
+% referenceSystem v9.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-25 11:55 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------

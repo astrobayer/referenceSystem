@@ -10,7 +10,7 @@ function report = buildDocumentation(options)
 %
 %   This is the single point of access for building documentation, beside
 %   buildMex for the gateway. Those two are the build steps the toolbox has,
-%   and setupReferenceSystem drives both; runTestSuite runs the suite and is
+%   and setup_referenceSystem drives both; runTestSuite runs the suite and is
 %   not a build step.
 %
 % INPUT ARGUMENTS
@@ -109,7 +109,7 @@ function report = buildDocumentation(options)
 % See also BUILDMEX, RUNTESTSUITE, MEXINFO.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v8.0
+% referenceSystem v9.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-27 09:40 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------

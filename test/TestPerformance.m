@@ -31,7 +31,7 @@ classdef TestPerformance < matlab.unittest.TestCase
 %   the slowerThanTarget warning, which is where a regression should first be
 %   visible; it does not move the hard failure, which stays at five times the
 %   target and is asserted on the FASTEST repetition wherever one is kept.
-%   referenceSystemCiGate goes red on a failed test or an unexpected filter
+%   runTest_referenceSystem goes red on a failed test or an unexpected filter
 %   and on nothing else, so a SLOW row informs and never stops the run.
 %
 %   This class also owns the two record formats that referenceSystem.runTestSuite
@@ -48,7 +48,7 @@ classdef TestPerformance < matlab.unittest.TestCase
 %   explicitly; it must never import the package.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v8.0
+% referenceSystem v9.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 12:20 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------

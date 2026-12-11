@@ -1,11 +1,11 @@
 % referenceSystem — Time systems, Earth orientation and coordinate transformations
-% Version 8.0.4  10-Dec-2026
+% Version 9.0.0  11-Dec-2026
 %
 %   Reference and time system transformations for satellite geodesy, built on
 %   the IERS Conventions (2010) and the IAU SOFA library. All functions live in
 %   the single-level +referenceSystem namespace and are called as
 %   referenceSystem.<function>. Only the parent folder belongs on the MATLAB
-%   path; never add +referenceSystem itself. Run setupReferenceSystem once in
+%   path; never add +referenceSystem itself. Run setup_referenceSystem once in
 %   the distribution folder: it sets the path, compiles the MEX gateway when
 %   it is missing or stale, and builds the documentation.
 %
@@ -14,7 +14,7 @@
 %
 % L0 — Time and constants
 %   toolboxVersion       - Version, build date and provenance of the toolbox.
-%   dataPool           - Get or set the root of the data pool for EOP files and kernels.
+%   dataPool             - Optional helper: the absolute root of a data pool and its folders.
 %   dataCatalogue        - The data products this toolbox reads: source, files, pool folder.
 %   iersConstants        - Named IERS, IAU and BIPM constants.
 %   ellipsoidParameters  - Defining and derived parameters of a reference ellipsoid.
@@ -143,7 +143,7 @@
 %   that govern every function in this package.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v8.0
+% referenceSystem v9.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 20:30 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------

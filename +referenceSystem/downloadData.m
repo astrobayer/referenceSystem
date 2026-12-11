@@ -1,19 +1,20 @@
 function manifest = downloadData(products, options)
 %DOWNLOADDATA Download referenceSystem's data products into the data pool.
 %
-%   manifest = downloadData()
-%   manifest = downloadData(products)
-%   manifest = downloadData(products, Name = Value)
+%   manifest = downloadData(DataPool = folder)
+%   manifest = downloadData(products, DataPool = folder)
+%   manifest = downloadData(products, DataPool = folder, Name = Value)
 %
 %   THE ONE FUNCTION OF THE TOOLBOX THAT USES THE NETWORK, as the
-%   organisation's data-pool convention requires. With no argument it
-%   downloads every default product of referenceSystem.dataCatalogue - the
+%   organisation's data-pool convention requires. It runs only when YOU call
+%   it, with the absolute folder to fill (DataPool, required). Without
+%   products it downloads every default product of referenceSystem.dataCatalogue - the
 %   two IERS Earth orientation series and the full SPICE kernel set, about
 %   840 MB on a first run - into the data pool, states the size before the
 %   first transfer, and skips every file already there. downloadData(["EOP", "SPICE"]) names the
 %   products; downloadData("EOP") takes the two EOP series alone.
 %
-%   Nothing in the toolbox calls it: not setupReferenceSystem, not a test of
+%   Nothing in the toolbox calls it: not setup_referenceSystem, not a test of
 %   the fast tier, not a workflow on a pull request. The setup prints what is
 %   missing and names this function; the user decides when bytes move.
 %
@@ -47,12 +48,14 @@ function manifest = downloadData(products, options)
 %                                                 "EOP 20 C04" and
 %                                                 "finals2000A". Needs "EOP"
 %                                                 among the products.
-%   DataPool    1x1   string            ""        Data pool root for this
-%                                                 call, as the DataPool option
-%                                                 of referenceSystem.dataPool.
-%                                                 "" means the data pool
-%                                                 referenceSystem.dataPool
-%                                                 resolves.
+%   DataPool    1x1   string            ""        ABSOLUTE path of the folder
+%                                                 to fill, an existing folder:
+%                                                 the files go to its product
+%                                                 folders EOP and SPICE.
+%                                                 REQUIRED (since 9.0 it is not
+%                                                 looked up). To use the folder
+%                                                 DATAPOOL names, pass
+%                                                 referenceSystem.dataPool().
 %   Overwrite   1x1   logical           false     Download a file again even
 %                                                 when it is present.
 %   MaxAge      1x1   duration          days(7)   An EOP series younger than
@@ -102,10 +105,11 @@ function manifest = downloadData(products, options)
 %   renamed, unpacked or moved after the transfer, and a Catalogue row whose
 %   File differs from that name is refused before any transfer.
 %
-%   THE POOL IS RESOLVED FIRST, AND WITHOUT ONE THE CALL REFUSES. Files go to
-%   <pool>/EOP and <pool>/SPICE, spelled by referenceSystem.dataPool alone;
-%   without a data pool referenceSystem.dataPool raises noDataPool before any
-%   transfer. There is no fallback inside the toolbox folder.
+%   THE FOLDER TO FILL IS THE CALLER'S, AND WITHOUT ONE THE CALL REFUSES.
+%   DataPool is required and is not looked up; referenceSystem.dataPool
+%   checks it (absolute, an existing folder) before any transfer. Files go to
+%   <DataPool>/EOP and <DataPool>/SPICE, spelled by referenceSystem.dataPool
+%   alone. There is no fallback inside the toolbox folder.
 %
 %   A KERNEL IS SKIPPED WHEN IT IS PRESENT WITH THE RECORDED DIGEST. One that
 %   is present with ANOTHER digest is left untouched and reported as FAILED:
@@ -131,9 +135,9 @@ function manifest = downloadData(products, options)
 %   THIS FUNCTION PRINTS ITS PLAN AND PROGRESS UNDER Verbose, which defaults
 %   to true here, an exception to the rule that Verbose defaults to false.
 %   The toolbox's printing rule (handover section B.1, principle 10): the
-%   installer summary of setupReferenceSystem, these plan and progress lines
+%   installer summary of setup_referenceSystem, these plan and progress lines
 %   of downloadData under Verbose, the opt-in framework output of runTestSuite and the
-%   root-level CI gate referenceSystemCiGate may print; nothing else does.
+%   root-level CI gate runTest_referenceSystem may print; nothing else does.
 %   The size has to be stated before anything moves, and a 646 MB transfer
 %   that shows nothing is indistinguishable from a hang. Verbose = false
 %   silences it.
@@ -163,8 +167,13 @@ function manifest = downloadData(products, options)
 %   referenceSystem:downloadData:folderNotWritable
 %       A product folder below the pool could not be created. Raised before
 %       any transfer.
-%   referenceSystem:dataPool:noDataPool
-%       No data pool is configured and DataPool is "". Raised by
+%   referenceSystem:downloadData:dataPoolRequired
+%       DataPool was not given. The folder to fill is not looked up (since
+%       9.0): no environment variable and no preference is read.
+%   referenceSystem:dataPool:pathNotAbsolute
+%   referenceSystem:dataPool:pathIsAFile
+%   referenceSystem:dataPool:noSuchFolder
+%       DataPool is relative, a file, or does not exist. Raised by
 %       referenceSystem.dataPool before any transfer; see there.
 %   referenceSystem:downloadData:nothingWritten
 %       Raised for one entry when the Downloader returned without writing
@@ -185,20 +194,24 @@ function manifest = downloadData(products, options)
 %
 % EXAMPLE
 %   catalogue = referenceSystem.dataCatalogue();     % what would come, offline
-%   eopManifest = referenceSystem.downloadData("EOP");  % the two series, ~9 MB
-%   eop = referenceSystem.readEop(eopManifest.Path(1));
-%   kernelManifest = referenceSystem.downloadData("SPICE", ...
-%       Set = "orientation", Span = "short");   % kernels for body-fixed frames
+%   % NOT RUN here: these lines use the network and write into the folder
+%   % named (your own pool in place of E:\DATAPOOL).
+%   %   pool = "E:\DATAPOOL";
+%   %   eopManifest = referenceSystem.downloadData("EOP", DataPool = pool);
+%   %   eop = referenceSystem.readEop(eopManifest.Path(1));
+%   %   kernelManifest = referenceSystem.downloadData("SPICE", ...
+%   %       DataPool = pool, Set = "orientation", Span = "short");
 %
 % KEYWORDS
 %   download, data pool, EOP, C04, finals2000A, SPICE, kernel, NAIF, IERS
 %
-% See also DATACATALOGUE, DATAPOOL, SETUPREFERENCESYSTEM, READEOP, READEPHEMERIS.
+% See also DATACATALOGUE, DATAPOOL, SETUP_REFERENCESYSTEM, READEOP, READEPHEMERIS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v8.0
+% referenceSystem v9.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-11-30 20:45 (CET, UTC+01:00)
+% Revised: 2026-12-11 15:10 (CET, UTC+01:00)
 % -------------------------------------------------------------------------
 
     arguments
@@ -230,6 +243,14 @@ function manifest = downloadData(products, options)
     rows = localSelectRows(products, options);
 
     % THE POOL, BEFORE ANYTHING ELSE TOUCHES THE DISK OR THE NETWORK.
+    % REQUIRED, NEVER LOOKED UP (9.0): the caller says where bytes go.
+    if strlength(strtrim(options.DataPool)) == 0
+        error('referenceSystem:downloadData:dataPoolRequired', ...
+            ['DataPool is required: the absolute path of the existing ', ...
+            'folder to fill (docs/DATA_POOL.md section 1). It is not looked ', ...
+            'up since 9.0; pass DataPool = referenceSystem.dataPool() to ', ...
+            'use the folder the environment variable DATAPOOL names.']);
+    end
     [~, location] = referenceSystem.dataPool(DataPool = options.DataPool);
     count = height(rows);
     target = strings(count, 1);

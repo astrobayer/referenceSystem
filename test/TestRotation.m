@@ -17,7 +17,7 @@ classdef TestRotation < matlab.unittest.TestCase
 %   explicitly; it must never import the package.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v8.0
+% referenceSystem v9.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 12:20 (CEST, UTC+02:00)
 % Populated: 2026-07-25 23:05 (CEST, UTC+02:00)
@@ -397,6 +397,39 @@ classdef TestRotation < matlab.unittest.TestCase
                 'The order of differencing was chosen; info must record which.');
         end
 
+
+        function readInterpolant_contract_refusesARelativePath(testCase)
+            % 9.0, docs/DATA_POOL.md section 1: a relative name is refused as
+            % relative, before it is asked whether the file exists. The
+            % current folder holds the fixture, so a reader that resolved the
+            % bare name would read it. Fails on 8.x, which read the file.
+            folder = fullfile(fileparts(mfilename('fullpath')), 'fixtures');
+            testCase.assertTrue(isfile(fullfile(folder, "arc.eopi")));
+            previousFolder = pwd;
+            restoreFolder = onCleanup(@() cd(previousFolder));
+            cd(folder);
+            testCase.verifyError(@() referenceSystem.readInterpolant("arc.eopi"), ...
+                'referenceSystem:readInterpolant:pathNotAbsolute');
+            interpolant = referenceSystem.readInterpolant(fullfile(folder, "arc.eopi"));
+            testCase.verifyNotEmpty(interpolant.panelStartMjd);
+        end
+
+        function writeInterpolant_contract_refusesARelativePath(testCase)
+            % 9.0: the destination is absolute too, and the refusal comes
+            % before the struct is looked at, so nothing is written into the
+            % current folder. Fails on 8.x, which wrote there.
+            scratch = tempname();
+            mkdir(scratch);
+            cleanup = onCleanup(@() rmdir(scratch, 's'));
+            previousFolder = pwd;
+            restoreFolder = onCleanup(@() cd(previousFolder));
+            cd(scratch);
+            testCase.verifyError(@() referenceSystem.writeInterpolant( ...
+                struct(), "written.eopi"), ...
+                'referenceSystem:writeInterpolant:pathNotAbsolute');
+            testCase.verifyFalse(isfile(fullfile(scratch, "written.eopi")));
+            cd(previousFolder);
+        end
 
         function readInterpolant_contract_refusesWhatItCannotTrust(testCase)
             % Three ways a file can be wrong, and all three are refused rather

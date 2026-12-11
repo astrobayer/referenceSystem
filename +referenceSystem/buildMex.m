@@ -8,7 +8,7 @@ function buildReport = buildMex(options)
 %   mex/sofa/ and mex/iers/ into one MEX file in +referenceSystem/private/,
 %   where it is callable from inside the package and from nowhere else. Run it
 %   once after unpacking the toolbox, and again whenever the C sources change.
-%   setupReferenceSystem runs it for you when the gateway is missing or stale.
+%   setup_referenceSystem runs it for you when the gateway is missing or stale.
 %
 % INPUT ARGUMENTS
 %   (none) The sources, the output folder and the SOFA release are all fixed by
@@ -67,9 +67,9 @@ function buildReport = buildMex(options)
 %   compiler log of the gateway build is returned in .compilerLog, and a
 %   failed build carries mex's own message, which holds the compiler errors,
 %   in buildFailed. The printing rule of the toolbox (handover section B.1,
-%   principle 10): the installer summary of setupReferenceSystem,
+%   principle 10): the installer summary of setup_referenceSystem,
 %   downloadData's plan and progress lines under Verbose, runTestSuite's opt-in framework output and
-%   the root-level CI gate referenceSystemCiGate may print; nothing else.
+%   the root-level CI gate runTest_referenceSystem may print; nothing else.
 %
 %   The result is verified by asking mexInfo, which queries the gateway itself,
 %   so a build that produced a file the process cannot load is a failure here
@@ -102,7 +102,7 @@ function buildReport = buildMex(options)
 % WARNINGS
 %   referenceSystem:buildMex:manifestNotWritten
 %       The gateway was built but private/mexGateway.sources could not be
-%       written. setupReferenceSystem then has no digest to compare and falls
+%       written. setup_referenceSystem then has no digest to compare and falls
 %       back to timestamps, so the next setup may rebuild or miss a change.
 %
 % REFERENCES
@@ -120,7 +120,7 @@ function buildReport = buildMex(options)
 % See also MEXINFO, LEAPSECONDTABLE.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v8.0
+% referenceSystem v9.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 20:20 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -144,7 +144,7 @@ function buildReport = buildMex(options)
             ['The +referenceSystem folder is on the MATLAB path, which ', ...
             'makes every function visible both qualified and unqualified. ', ...
             'Remove it and add ', ...
-            '"%s" instead, or run setupReferenceSystem, before building.'], ...
+            '"%s" instead, or run setup_referenceSystem, before building.'], ...
             toolboxRoot);
     end
 
@@ -251,7 +251,7 @@ function buildReport = buildMex(options)
     if fileId < 0
         warning('referenceSystem:buildMex:manifestNotWritten', ...
             ['The gateway was built but its source manifest %s could not ', ...
-            'be written, so setupReferenceSystem cannot compare digests ', ...
+            'be written, so setup_referenceSystem cannot compare digests ', ...
             'and falls back to timestamps. Check write access to the ', ...
             'private folder and build again.'], manifestFile);
         return

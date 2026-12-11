@@ -8,7 +8,7 @@ function status = teardownReferenceSystem(options)
 %   holding it.
 %
 %   status = teardownReferenceSystem('Save', true) also calls savepath, so the
-%   removal survives the MATLAB session. setupReferenceSystem saves the path
+%   removal survives the MATLAB session. setup_referenceSystem saves the path
 %   by default and this function does not: after a default setup, pass
 %   Save=true here to make the removal permanent, or the root is back on the
 %   path at the next start of MATLAB.
@@ -135,7 +135,7 @@ function status = teardownReferenceSystem(options)
 %   Restarting MATLAB releases all of them, which is worth saying plainly: this
 %   function exists so that a restart is not needed, not to claim it never is.
 %
-%   WHY THIS LIVES INSIDE THE NAMESPACE AND setupReferenceSystem DOES NOT. Setup
+%   WHY THIS LIVES INSIDE THE NAMESPACE AND setup_referenceSystem DOES NOT. Setup
 %   has to be callable before the toolbox root is on the path, so it sits at the
 %   root as a plain function. Teardown can only be wanted after setup has run,
 %   which is exactly when referenceSystem.* resolves, so it belongs with the
@@ -174,10 +174,10 @@ function status = teardownReferenceSystem(options)
 % KEYWORDS
 %   teardown, uninstall, unload, MEX, DLL, file lock, Windows, path, cleanup
 %
-% See also SETUPREFERENCESYSTEM, BUILDMEX, MEXINFO.
+% See also SETUP_REFERENCESYSTEM, BUILDMEX, MEXINFO.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v8.0
+% referenceSystem v9.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 12:30 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------

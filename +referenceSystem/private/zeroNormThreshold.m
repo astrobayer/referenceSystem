@@ -44,7 +44,7 @@ function threshold = zeroNormThreshold()
 %   ROTATIONFROMAXISANGLE.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v8.0
+% referenceSystem v9.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-12-04 12:00 (CET, UTC+01:00)
 % -------------------------------------------------------------------------

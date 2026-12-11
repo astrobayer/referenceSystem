@@ -1,50 +1,69 @@
-function referenceSystemCiGate(options)
-%REFERENCESYSTEMCIGATE The ONE CI entry point: install, run the suite, judge, or error.
+function results = runTest_referenceSystem(tier, options)
+%RUNTEST_REFERENCESYSTEM The ONE test entry point: set up, run a tier, judge, or error.
 %
-%   referenceSystemCiGate()
-%   referenceSystemCiGate(Suite="realdata")
-%   referenceSystemCiGate(Suite="speed")
+%   runTest_referenceSystem()
+%   runTest_referenceSystem("deep", DataPool = "E:\DATAPOOL")
+%   results = runTest_referenceSystem(tier, Name = Value)
 %
-%   Called by the CI (`matlab-actions/run-command`: `referenceSystemCiGate`) and usable as a
-%   local postflight (`matlab -batch referenceSystemCiGate`). It is the gate that protects
+%   THIS IS THE ONE TEST ENTRY POINT OF THE TOOLBOX, runTest_<reponame>.m as
+%   in every astrobayer repository (docs/DATA_POOL.md section 5;
+%   referenceSystemCiGate.m through 8.x). A developer and the CI job call it
+%   (`matlab -batch "runTest_referenceSystem"`). It is the gate that protects
 %   main, and it is NEVER a bare runTestSuite call: runTestSuite RETURNS its
 %   results and does not raise for failed or filtered tests - only for a
 %   broken run (see its ERRORS) - so a caller that merely checks for an
 %   exception treats a red run as a pass. The judgement is this file's job
 %   and is made in one place.
 %
-%   It prints its verdict: the root-level CI gate is one of the four places
-%   the toolbox's printing rule (handover section B.1, principle 10) allows,
-%   beside setup's installer summary, downloadData's plan and progress under
-%   Verbose and runTestSuite's opt-in framework output.
+%   It calls setup_referenceSystem(Save = false), so pathdef.m is never
+%   written, and puts back the MATLAB path and DATAPOOL it found when it ends.
+%
+%   It prints its verdict: the root-level test entry point is one of the four
+%   places the toolbox's printing rule (handover section B.1, principle 10)
+%   allows, beside setup's installer summary, downloadData's plan and progress
+%   under Verbose and runTestSuite's opt-in framework output.
 %
 % INPUT ARGUMENTS
-%   (none)      CI policy is decided HERE and nowhere else. Mechanism lives in
-%               setupReferenceSystem and referenceSystem.runTestSuite; the
-%               choice of what CI installs and what it tolerates is local.
+%   Name    Size  Type     Units  Description
+%   ----    ----  ----     -----  -----------
+%   tier    1x1   string   -      The test tier. Default "fast".
+%                                 "fast": every test WITHOUT the tags speed
+%                                 and realdata - the development tier, what a
+%                                 pull request runs; committed data only, no
+%                                 data folder and no network.
+%                                 "deep": the fast tier PLUS the tests that
+%                                 read the full data (tag realdata) and the
+%                                 speed tests (tag speed), with the BENCHMARKS
+%                                 table. Started by hand. A realdata test
+%                                 whose data are absent is skipped by design
+%                                 (runTestSuite's allow-list), never failed.
 %
 % OPTIONAL NAME-VALUE ARGUMENTS
-%   Name    Size  Type     Default  Description
-%   ----    ----  ----     -------  -----------
-%   Suite   1x1   string   "fast"   The test tier:
-%                                   "fast": every test WITHOUT the tags
-%                                   speed and realdata - what a pull request
-%                                   runs; committed data only, 5 min or less
-%                                   on the shared CI runner. "realdata": the
-%                                   tests that read the user's data pool
-%                                   (tag realdata); a skip for absent data
-%                                   is intended (runTestSuite's
-%                                   allow-list). "speed": the speed tests, with
-%                                   the BENCHMARKS table. Both are started by
-%                                   hand (workflow_dispatch, input tier). A
-%                                   class with no test in the chosen tier is
-%                                   expected to contribute nothing and is not
-%                                   reported missing.
+%   Name      Size  Type      Default  Description
+%   ----      ----  ----      -------  -----------
+%   DataPool  1x1   string    ""       ABSOLUTE path of the existing folder
+%                                      that holds the data of the deep tier,
+%                                      in the layout setup_referenceSystem
+%                                      prints. It is set as DATAPOOL for the
+%                                      run, which is how the tests receive
+%                                      it, and DATAPOOL is restored after.
+%                                      "" leaves DATAPOOL as it is; when that
+%                                      is unset too, the realdata tests skip.
+%   Exit      1x1   logical   false    End MATLAB with status 0 (green) or 1
+%                                      (red) instead of returning or raising.
+%                                      For -batch runs only: it closes an
+%                                      interactive session.
 %
 % OUTPUT ARGUMENTS
-%   (none)      Side effects: console summary, the test report written by
-%               runTestSuite (uploaded as the CI artefact), and an error on
-%               red so that `matlab -batch` exits non-zero.
+%   Name      Size  Type                        Units  Description
+%   ----      ----  ----                        -----  -----------
+%   results   1xT   matlab.unittest.TestResult  -      The result of every
+%                                                      test run. Side
+%                                                      effects: console
+%                                                      summary, the report
+%                                                      written by
+%                                                      runTestSuite, and an
+%                                                      error on red.
 %
 % METHOD
 %   THE ALLOW-LIST IS NOT COPIED HERE. runTestSuite owns the catalogue of
@@ -69,7 +88,11 @@ function referenceSystemCiGate(options)
 %   quantity. The figures it prints are counts taken from the results.
 %
 % ERRORS
-%   referenceSystem:referenceSystemCiGate:red
+%   referenceSystem:runTest_referenceSystem:pathNotAbsolute
+%       DataPool is a relative path.
+%   referenceSystem:runTest_referenceSystem:noSuchFolder
+%       DataPool is no existing folder.
+%   referenceSystem:runTest_referenceSystem:red
 %       The run is not green. Raised for any of: a failed test; a filtered
 %       test that is NOT on the runTestSuite allow-list; a test class on disk
 %       that contributed nothing to the run; a report file that was not
@@ -81,27 +104,45 @@ function referenceSystemCiGate(options)
 %
 % EXAMPLE
 %   % exactly what the CI runs:
-%   %   matlab -batch "referenceSystemCiGate"
-%   referenceSystemCiGate();
+%   %   matlab -batch "runTest_referenceSystem"
+%   runTest_referenceSystem();
+%   % everything, on the full data in your folder (NOT RUN here):
+%   %   runTest_referenceSystem("deep", DataPool = "E:\DATAPOOL");
 %
 % KEYWORDS
-%   ci, gate, continuous integration, test suite, verdict
+%   test entry point, tier, fast, deep, ci, gate, test suite, verdict
 %
-% See also SETUPREFERENCESYSTEM, REFERENCESYSTEM.RUNTESTSUITE
+% See also SETUP_REFERENCESYSTEM, REFERENCESYSTEM.RUNTESTSUITE
 %
 % -------------------------------------------------------------------------
-% referenceSystem v8.0
+% referenceSystem v9.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-08-21 15:20 (CEST, UTC+02:00)
-% Revised: 2026-11-30 21:45 (CET, UTC+01:00)
+% Revised: 2026-12-11 15:10 (CET, UTC+01:00)
 % -------------------------------------------------------------------------
 
     arguments
-        options.Suite (1,1) string {mustBeMember(options.Suite, ...
-            ["fast", "realdata", "speed"])} = "fast"
+        tier (1,1) string {mustBeMember(tier, ["fast", "deep"])} = "fast"
+        options.DataPool (1,1) string = ""
+        options.Exit (1,1) logical = false
     end
 
     toolboxRoot = string(fileparts(mfilename('fullpath')));
+
+    % NO TRACE: the path found is put back when this function ends, however
+    % it ends. Setup below runs with Save=false, so pathdef.m is not written.
+    previousPath = path();
+    restorePath = onCleanup(@() path(previousPath));
+
+    % THE DATA FOLDER OF THE DEEP TIER REACHES THE TESTS AS DATAPOOL, the one
+    % variable the tests read (docs/DATA_POOL.md sections 1 and 5). Judged
+    % here, before anything runs; the functions under test look nothing up.
+    if strlength(strtrim(options.DataPool)) > 0
+        dataPool = checkedDataPool(strtrim(options.DataPool));
+        previousPool = getenv('DATAPOOL');
+        restorePool = onCleanup(@() setenv('DATAPOOL', previousPool));
+        setenv('DATAPOOL', char(dataPool));
+    end
 
     isCi = strcmp(getenv('REFERENCESYSTEM_CI'), '1');
     if isCi
@@ -124,7 +165,7 @@ function referenceSystemCiGate(options)
     %   MATLAB next to one that already has the toolbox loaded: the
     %   toolboxInstaller GUI runs setup in its own MATLAB and this gate in a
     %   "-batch" one, and a desktop session runs `matlab -batch
-    %   referenceSystemCiGate` the same way. Windows refuses to overwrite a
+    %   runTest_referenceSystem` the same way. Windows refuses to overwrite a
     %   DLL another process has mapped, so a forced relink fails there
     %   (MEASURED 2026-11-06: the installer's MATLAB held mexGateway.mexw64
     %   and the gate's relink failed with mexBuildFailed). "auto" still
@@ -137,18 +178,15 @@ function referenceSystemCiGate(options)
     else
         buildMode = "auto";
     end
-    setupReferenceSystem('Save', false, 'Build', buildMode, 'Verbose', true);
+    setup_referenceSystem('Save', false, 'Build', buildMode, 'Verbose', true);
 
     % --- run -------------------------------------------------------------
     % D135: the fast tier is every test but the two optional tiers; each
     % optional tier is its own tag.
+    selected = "all";
     excluded = strings(1, 0);
-    switch options.Suite
-        case "fast"
-            selected = "all";
-            excluded = ["speed", "realdata"];
-        otherwise
-            selected = options.Suite;
+    if tier == "fast"
+        excluded = ["speed", "realdata"];
     end
     [results, reportFile, summary] = referenceSystem.runTestSuite( ...
         'Verbose', true, 'Tags', selected, 'ExcludeTags', excluded);
@@ -193,24 +231,56 @@ function referenceSystemCiGate(options)
     end
 
     % --- verdict ---------------------------------------------------------
-    fprintf('\nreferenceSystemCiGate: suite %s (tags %s; excluded: %s)\n', ...
-        options.Suite, join(selected, ", "), strjoin([excluded, ""], " "));
-    fprintf(['\nreferenceSystemCiGate: %d tests, %d passed, %d failed, %d skipped by ', ...
+    fprintf('\nrunTest_referenceSystem: tier %s (tags %s; excluded: %s)\n', ...
+        tier, join(selected, ", "), strjoin([excluded, ""], " "));
+    fprintf(['\nrunTest_referenceSystem: %d tests, %d passed, %d failed, %d skipped by ', ...
         'design, %d unexpected filters\n'], numel(results), ...
         sum([results.Passed]), failedCount, summary.intendedSkip, ...
         summary.unexpectedFilter);
-    fprintf('referenceSystemCiGate: report at %s\n', reportFile);
+    fprintf('runTest_referenceSystem: report at %s\n', reportFile);
     echoBenchmarks(reportFile);
 
     if ~isempty(reason)
-        error('referenceSystem:referenceSystemCiGate:red', 'referenceSystemCiGate RED:\n  %s', ...
-            join(reason, sprintf('\n  ')));
+        if options.Exit
+            fprintf(2, 'runTest_referenceSystem RED:\n  %s\n', ...
+                join(reason, sprintf('\n  ')));
+            exit(1);
+        end
+        error('referenceSystem:runTest_referenceSystem:red', ...
+            'runTest_referenceSystem RED:\n  %s', join(reason, sprintf('\n  ')));
     end
 
-    fprintf('referenceSystemCiGate: GREEN\n');
+    fprintf('runTest_referenceSystem: GREEN\n');
+    if options.Exit
+        exit(0);
+    end
 end
 
 % =========================== local functions ===========================
+
+function dataPool = checkedDataPool(dataPool)
+%CHECKEDDATAPOOL Refuse a DataPool that is relative or no existing folder.
+%   Judged with this file's own identifiers and without the package, which
+%   is not on the path before setup ran.
+%
+%   dataPool   1x1   string   the DataPool option, trimmed and not empty
+
+    if ispc
+        isAbsolute = ~isempty(regexp(char(dataPool), ...
+            '^([A-Za-z]:[\\/]|\\\\[^\\/]|//[^\\/])', 'once'));
+    else
+        isAbsolute = startsWith(dataPool, "/");
+    end
+    if ~isAbsolute
+        error('referenceSystem:runTest_referenceSystem:pathNotAbsolute', ...
+            ['DataPool "%s" is not an absolute path (docs/DATA_POOL.md ', ...
+            'section 1).'], dataPool);
+    end
+    if ~isfolder(dataPool)
+        error('referenceSystem:runTest_referenceSystem:noSuchFolder', ...
+            'DataPool "%s" is not an existing folder.', dataPool);
+    end
+end
 
 function className = testClassName(testName)
 %TESTCLASSNAME The test class of each test name, parameters removed.
@@ -278,6 +348,6 @@ function echoBenchmarks(reportFile)
         last = numel(reportLine);
     end
 
-    fprintf('\nreferenceSystemCiGate: benchmarks as recorded in the report\n');
+    fprintf('\nrunTest_referenceSystem: benchmarks as recorded in the report\n');
     fprintf('%s\n', reportLine(first:last));
 end

@@ -142,7 +142,7 @@ function [R, info] = rotationGcrsToOrbitFrame(r, v, options)
 % See also APPLYROTATION, INVERTROTATION, ROTATIONITRSTOGCRS, INTERPOLATEQUATERNIONS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v8.0
+% referenceSystem v9.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 21:10 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------

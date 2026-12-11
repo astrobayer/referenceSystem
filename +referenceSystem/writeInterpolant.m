@@ -11,7 +11,7 @@ function file = writeInterpolant(interpolant, file)
 %   Name          Size   Type     Units  Description
 %   ----          ----   ----     -----  -----------
 %   interpolant   1x1    struct   -      Output of earthOrientationInterpolant.
-%   file          1x1    string   -      Destination path.
+%   file          1x1    string   -      ABSOLUTE destination path.
 %
 % OUTPUT ARGUMENTS
 %   Name   Size   Type     Units  Description
@@ -45,6 +45,8 @@ function file = writeInterpolant(interpolant, file)
 %   asserts it with AbsTol 0 rather than a tolerance.
 %
 % ERRORS
+%   referenceSystem:writeInterpolant:pathNotAbsolute
+%       file is a relative path (refused since 9.0).
 %   referenceSystem:writeInterpolant:badInterpolant
 %   referenceSystem:writeInterpolant:cannotOpen
 %
@@ -52,7 +54,7 @@ function file = writeInterpolant(interpolant, file)
 %   mex/rsApi.h for the same layout on the C side.
 %
 % EXAMPLE
-%   file = fullfile(fileparts(which("setupReferenceSystem")), "data", "eopc04.1962-now");
+%   file = fullfile(fileparts(which("setup_referenceSystem")), "data", "eopc04.1962-now");
 %   eop = referenceSystem.readEop(file);
 %   % Expected warning interpolateEop:preUtcRowsIgnored: this bundled series
 %   % begins in 1962, and rows before 1972 are not UTC and are skipped.
@@ -66,9 +68,10 @@ function file = writeInterpolant(interpolant, file)
 % See also EARTHORIENTATIONINTERPOLANT, READINTERPOLANT, EVALUATEINTERPOLANT.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v8.0
+% referenceSystem v9.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-27 21:10 (CEST, UTC+02:00)
+% Revised: 2026-12-11 15:10 (CET, UTC+01:00)
 % -------------------------------------------------------------------------
 
     arguments
@@ -76,6 +79,7 @@ function file = writeInterpolant(interpolant, file)
         file (1,1) string
     end
 
+    requireAbsolutePath(file, "writeInterpolant", "file");
     required = ["panelStartMjd", "panelSpan", "degree", "quantity", ...
         "coefficient", "taiMinusUtc", "meta"];
     missing = required(~isfield(interpolant, required));

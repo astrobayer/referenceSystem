@@ -219,7 +219,7 @@ function [deltaTheta, epoch, info] = graceFoImuIncrements(imu, options)
 %   rate argument. Its coning error terms assume unfiltered increments.
 %
 % EXAMPLE
-%   root = fileparts(which("setupReferenceSystem"));
+%   root = fileparts(which("setup_referenceSystem"));
 %   fileName = fullfile(root, "test", "fixtures", "imu1bGraceC.txt");
 %   imu = referenceSystem.readImu1b(fileName);
 %   [deltaTheta, epoch, info] = referenceSystem.graceFoImuIncrements(imu);
@@ -232,7 +232,7 @@ function [deltaTheta, epoch, info] = graceFoImuIncrements(imu, options)
 %          INTEGRATEATTITUDE.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v8.0
+% referenceSystem v9.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-27 21:40 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------

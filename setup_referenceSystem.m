@@ -1,7 +1,7 @@
-function status = setupReferenceSystem(options)
-%SETUPREFERENCESYSTEM Install referenceSystem: set the path, build, check the data.
+function status = setup_referenceSystem(options)
+%SETUP_REFERENCESYSTEM Install referenceSystem: set the path, build, check the data.
 %
-%   status = setupReferenceSystem() adds the folder containing this file to the
+%   status = setup_referenceSystem() adds the folder containing this file to the
 %   MATLAB path, SAVES the whole MATLAB path (see Save), removes any
 %   misconfigured or stale entry belonging to this toolbox, verifies that the
 %   package is reachable, CHECKS THE DATA POOL - for every file of
@@ -14,27 +14,35 @@ function status = setupReferenceSystem(options)
 %   git clone takes one command and not three. Every step is idempotent, so
 %   calling setup from startup.m costs milliseconds once all is in place.
 %
-%   SETUP DOWNLOADS NOTHING (since referenceSystem 4.0; docs/DATA_POOL.md
-%   section 5). The data are the user's to fetch: the summary names
-%   referenceSystem.downloadData as the one command that fetches what is
-%   missing, with its size. Missing data never make setup fail, and without a
-%   pool the summary says how to set DATAPOOL.
+%   SETUP DOWNLOADS NOTHING, CREATES NO DATA FOLDER AND STORES NO DATA
+%   LOCATION (docs/DATA_POOL.md section 5). The data are the user's to fetch:
+%   the summary prints, for every default file, where it is published, its
+%   format and the folder below a data folder of your choice where it is
+%   expected, and names referenceSystem.downloadData as the one command that
+%   fetches them. Missing data never make setup fail. No environment variable
+%   and no preference is read: every function takes the absolute path of the
+%   file or folder it works on.
 %
-%   status = setupReferenceSystem(DataPool="E:\DATAPOOL") names and stores the pool.
-%   status = setupReferenceSystem(Save=false) sets the path for this session only.
-%   status = setupReferenceSystem(Verbose=false) prints no summary; warnings
+%   THIS IS THE ONE SETUP OF THE TOOLBOX, setup_<reponame>.m as in every
+%   astrobayer repository (setupReferenceSystem.m through 8.x). It checks the
+%   toolboxes this one needs - none - and never fetches or sets one up.
+%
+%   status = setup_referenceSystem(DataPool="E:\DATAPOOL") also reports, for
+%   that folder, which files are there; the folder is inspected only.
+%   status = setup_referenceSystem(Save=false) sets the path for this session only.
+%   status = setup_referenceSystem(Verbose=false) prints no summary; warnings
 %   still appear.
-%   status = setupReferenceSystem(Build="always") rebuilds everything.
-%   status = setupReferenceSystem(Build="never") only reports, building nothing.
+%   status = setup_referenceSystem(Build="always") rebuilds everything.
+%   status = setup_referenceSystem(Build="never") only reports, building nothing.
 %
 %   The quiet, session-only call - what a script, a test, a CI job or a
 %   shared installation wants - is therefore:
 %
-%       status = setupReferenceSystem(Save=false, Verbose=false);
+%       status = setup_referenceSystem(Save=false, Verbose=false);
 %
 %   Run it once, from anywhere:
 %
-%       run('<path>/referenceSystem/setupReferenceSystem.m')
+%       run('<path>/referenceSystem/setup_referenceSystem.m')
 %
 %   This file lives in the distribution folder and not in the package, because
 %   the package cannot be addressed before the path is set. It is therefore the
@@ -67,20 +75,17 @@ function status = setupReferenceSystem(options)
 %                                           (build when the sources differ
 %                                           from or are newer than the
 %                                           product), "always" or "never".
-%   DataPool     1x1    string    ""        ROOT OF THE DATA POOL whose
+%   DataPool     1x1    string    ""        ABSOLUTE path of an existing
+%                                           folder holding your data, whose
 %                                           <DataPool>/EOP and
 %                                           <DataPool>/SPICE the data check
-%                                           reads. "" means the data pool
-%                                           referenceSystem.dataPool
-%                                           resolves (DATAPOOL, then the
-%                                           shared preference
-%                                           astrobayer/dataPool); never the
-%                                           toolbox folder. A named folder is
-%                                           created when it does not exist,
-%                                           reported absolute in
-%                                           status.dataPool.root, and STORED
-%                                           as astrobayer/dataPool, which
-%                                           every astrobayer toolbox reads.
+%                                           reads. It is INSPECTED ONLY: not
+%                                           created, not stored, nothing is
+%                                           written to it. "" means no
+%                                           check: the list is printed
+%                                           against <data folder>. Nothing
+%                                           is looked up (DATAPOOL is not
+%                                           read).
 %
 %   REMOVED OPTIONS. Fetch, KernelSet, KernelSpan, TestData, Downloader and
 %   TestDataSources were removed in 4.0, when setup stopped downloading;
@@ -89,8 +94,7 @@ function status = setupReferenceSystem(options)
 %   removed in 5.0: the old folder <pool>/Ephemeris/spice is no longer read
 %   or reported, and optionRemoved says to move the kernels into
 %   <pool>/SPICE by hand. DataFolder, the older name of DataPool, was removed
-%   in 7.0: optionRemoved names DataPool, referenceSystem.dataPool(folder)
-%   and the DATAPOOL environment variable.
+%   in 7.0: optionRemoved names DataPool.
 %
 % OUTPUT ARGUMENTS
 %   Name                  Size   Type      Units  Description
@@ -119,13 +123,11 @@ function status = setupReferenceSystem(options)
 %   .mex                  1x1    struct    -      The mexInfo report, see there.
 %   .dataPool             1x1    struct    -      The location struct of
 %                                                 referenceSystem.dataPool:
-%                                                 .root, the ABSOLUTE pool root
-%                                                 (the DataPool option
-%                                                 resolved, or the data pool
-%                                                 referenceSystem.dataPool
-%                                                 resolves), .source, .SPICE
-%                                                 and .EOP; all "" without a
-%                                                 data pool.
+%                                                 .root, the ABSOLUTE folder
+%                                                 the DataPool option named,
+%                                                 .source ("argument"), .SPICE
+%                                                 and .EOP; all "" without
+%                                                 DataPool.
 %   .eopSources           Nx1    string    -      EOP series in <pool>/EOP and
 %                                                 the tables committed to the
 %                                                 toolbox's data/, labelled.
@@ -160,26 +162,25 @@ function status = setupReferenceSystem(options)
 %                                                 and .data.State for those.
 %
 % METHOD
-%   SETUP WRITES NO FILE INTO THE DATA POOL (docs/DATA_POOL.md); it only
-%   creates a NAMED pool root that does not exist yet and stores it (see
-%   below). The pool root is resolved by referenceSystem.dataPool - DataPool
-%   here, else DATAPOOL, else the shared preference astrobayer/dataPool, else
-%   no data pool - and the products sit under it as SPICE/ and EOP/, spelled
-%   by referenceSystem.dataPool alone. For every default file of
-%   referenceSystem.dataCatalogue the summary prints [ok] or [missing], and
-%   for a missing file where it is published, its name and the folder it goes
-%   in; it ends with the downloadData call that fetches what is missing, and
-%   its size. Without a data pool the toolbox is still installed, the same
-%   list is printed against <pool>, and its heading says how to set DATAPOOL;
-%   nothing is raised and nothing warns, because nothing was assumed. The two
-%   EOP tables committed to the repository's data/ folder are part of the
-%   toolbox, not downloads: they stay, nothing writes there, and the summary
-%   lists them beside the data pool's.
+%   SETUP TOUCHES NO DATA FOLDER (docs/DATA_POOL.md sections 1 and 5). It
+%   writes no file into one, creates none and stores no location: the shared
+%   preference astrobayer/dataPool, which 3.1 to 8.x wrote for a named
+%   DataPool, is neither written nor read, and DATAPOOL is not read here. For
+%   every default file of referenceSystem.dataCatalogue the summary prints
+%   where it is published, its name, its format and the folder it goes in,
+%   below "<data folder>"; it ends with the downloadData call that fetches
+%   them. Given DataPool - checked by referenceSystem.dataPool: absolute, an
+%   existing folder - each file is also marked [ok], [missing] or
+%   [size differs] for that folder, and the products sit under it as SPICE/
+%   and EOP/, spelled by referenceSystem.dataPool alone. The two EOP tables
+%   committed to the repository's data/ folder are part of the toolbox, not
+%   downloads: they stay, nothing writes there, and the summary lists them.
 %
-%   DataPool IS STORED. A named data pool is written to the shared preference
-%   astrobayer/dataPool, as every astrobayer setup does, so a later bare
-%   downloadData() - or another toolbox - finds the same data pool. DATAPOOL
-%   still outranks it, by the convention's order.
+%   THE TOOLBOXES THIS ONE NEEDS ARE CHECKED, NEVER FETCHED. referenceSystem
+%   needs none, so the table of dependencies is empty; the check is the
+%   pattern of every astrobayer setup: a toolbox that is missing or too old
+%   stops the setup with missingDependency, which names the repository to
+%   clone and the setup_<reponame>.m to run first.
 %
 %   Three things are checked, in the order in which they break a session.
 %
@@ -217,7 +218,7 @@ function status = setupReferenceSystem(options)
 %   PRINTING. The toolbox's printing rule (handover section B.1, principle
 %   10) allows the installer summary of this function, downloadData's plan
 %   and progress lines under Verbose, runTestSuite's opt-in framework output
-%   and the root-level CI gate referenceSystemCiGate to print; nothing else.
+%   and the root-level CI gate runTest_referenceSystem to print; nothing else.
 %   Setup prints because it runs before there is a toolbox to return anything
 %   through; the compiler log of the gateway build is captured by buildMex and
 %   not printed.
@@ -242,50 +243,54 @@ function status = setupReferenceSystem(options)
 %   numerical quantity.
 %
 % ERRORS
-%   referenceSystem:setupReferenceSystem:packageMissing
+%   referenceSystem:setup_referenceSystem:packageMissing
 %       The +referenceSystem folder is not next to this file. The distribution
 %       folder has been split; unpack it again as one folder.
-%   referenceSystem:setupReferenceSystem:unsupportedRelease
+%   referenceSystem:setup_referenceSystem:unsupportedRelease
 %       The MATLAB release is older than R2026a.
-%   referenceSystem:setupReferenceSystem:packageNotReachable
+%   referenceSystem:setup_referenceSystem:packageNotReachable
 %       The folder was added but referenceSystem.toolboxVersion still does not
 %       resolve, which means the package folder is unreadable or damaged. The
 %       message reports the file it expected and whether that file is on disk.
-%   referenceSystem:setupReferenceSystem:otherInstallationResolved
+%   referenceSystem:setup_referenceSystem:otherInstallationResolved
 %       The name resolves to a copy of the toolbox outside this folder.
-%   referenceSystem:setupReferenceSystem:dataPoolIsAFile
-%       DataPool names an existing file.
-%   referenceSystem:setupReferenceSystem:dataPoolNotCreated
-%       DataPool does not exist and could not be created.
-%   referenceSystem:setupReferenceSystem:optionRemoved
+%   referenceSystem:setup_referenceSystem:missingDependency
+%       A toolbox this one needs is not on the path or is too old. The
+%       message names the repository to clone and the setup to run first.
+%       referenceSystem needs none, so this is not raised today.
+%   referenceSystem:dataPool:pathNotAbsolute
+%   referenceSystem:dataPool:pathIsAFile
+%   referenceSystem:dataPool:noSuchFolder
+%       DataPool is relative, a file, or does not exist; raised by
+%       referenceSystem.dataPool. Setup creates no folder.
+%   referenceSystem:setup_referenceSystem:optionRemoved
 %       A download option removed in 4.0 was passed (Fetch, KernelSet,
 %       KernelSpan, TestData, Downloader, TestDataSources), MovePool,
 %       removed in 5.0, or DataFolder, removed in 7.0. The message names the
 %       replacement: referenceSystem.downloadData and its equivalent, for
-%       MovePool a move by hand into <pool>/SPICE, for DataFolder DataPool,
-%       referenceSystem.dataPool(folder) or the DATAPOOL variable.
+%       MovePool a move by hand into <pool>/SPICE, for DataFolder DataPool.
 %
 % WARNINGS
 %   All suppressible by identifier.
-%   referenceSystem:setupReferenceSystem:packageFolderRemoved
+%   referenceSystem:setup_referenceSystem:packageFolderRemoved
 %       A +referenceSystem folder was on the path and has been removed; only
 %       the distribution folder belongs there.
-%   referenceSystem:setupReferenceSystem:otherInstallationRemoved
+%   referenceSystem:setup_referenceSystem:otherInstallationRemoved
 %       Another distribution folder of referenceSystem was on the path and
 %       has been removed, so only this copy answers calls.
-%   referenceSystem:setupReferenceSystem:pathNotSaved
+%   referenceSystem:setup_referenceSystem:pathNotSaved
 %       Save was true but savepath failed (no write access to the pathdef.m
 %       in use); the path is set for this session only.
-%   referenceSystem:setupReferenceSystem:unlistedPackageFile
+%   referenceSystem:setup_referenceSystem:unlistedPackageFile
 %       A .m file in the package is not listed in Contents.m: undocumented,
 %       or left behind by an earlier version unpacked over this one.
-%   referenceSystem:setupReferenceSystem:mexBuildFailed
+%   referenceSystem:setup_referenceSystem:mexBuildFailed
 %       The MEX build raised; the message carries buildMex's error.
-%   referenceSystem:setupReferenceSystem:mexNotBuilt
+%   referenceSystem:setup_referenceSystem:mexNotBuilt
 %       After the build step no gateway exists.
-%   referenceSystem:setupReferenceSystem:documentationBuildFailed
+%   referenceSystem:setup_referenceSystem:documentationBuildFailed
 %       buildDocumentation raised.
-%   referenceSystem:setupReferenceSystem:documentationNotRegistered
+%   referenceSystem:setup_referenceSystem:documentationNotRegistered
 %       "doc referenceSystem" cannot reach the help pages.
 %
 % REFERENCES
@@ -293,10 +298,10 @@ function status = setupReferenceSystem(options)
 %   C.10 (installation and this entry point); docs/DATA_POOL.md.
 %
 % EXAMPLE
-%   status = setupReferenceSystem();                  % install, check, save
-%   status = setupReferenceSystem( ...                % name the pool once
+%   status = setup_referenceSystem();                  % install, save, instruct
+%   status = setup_referenceSystem( ...                % and report on a folder
 %       DataPool="E:\DATAPOOL");
-%   status = setupReferenceSystem(Save=false, ...     % quiet, this session
+%   status = setup_referenceSystem(Save=false, ...     % quiet, this session
 %       Verbose=false);
 %   status.data(status.data.State ~= "present", ["Product", "File"])
 %   t = referenceSystem.iersConstants();
@@ -307,10 +312,10 @@ function status = setupReferenceSystem(options)
 % See also RUNTESTSUITE, MEXINFO, TOOLBOXVERSION, DOWNLOADDATA, DATACATALOGUE.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v8.0
+% referenceSystem v9.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 13:45 (CEST, UTC+02:00)
-% Revised: 2026-11-30 23:00 (CET, UTC+01:00)
+% Revised: 2026-12-11 15:10 (CET, UTC+01:00)
 % -------------------------------------------------------------------------
 
     arguments
@@ -335,10 +340,13 @@ function status = setupReferenceSystem(options)
 
     refuseRemovedOptions(options);
 
+    % CHECKED, NEVER FETCHED OR SET UP FROM HERE (docs/DATA_POOL.md section 5).
+    checkDependencies(dependencyTable());
+
     toolboxRoot = string(fileparts(mfilename('fullpath')));
     packageFolder = fullfile(toolboxRoot, '+referenceSystem');
     if ~isfolder(packageFolder)
-        error('referenceSystem:setupReferenceSystem:packageMissing', ...
+        error('referenceSystem:setup_referenceSystem:packageMissing', ...
             ['The package folder %s does not exist. This file must stay in the ', ...
             'distribution folder next to +referenceSystem.'], packageFolder);
     end
@@ -348,7 +356,7 @@ function status = setupReferenceSystem(options)
     minimumRelease = 26.1;
     releaseNumber = str2double(regexp(version(), '^\d+\.\d+', 'match', 'once'));
     if releaseNumber < minimumRelease
-        error('referenceSystem:setupReferenceSystem:unsupportedRelease', ...
+        error('referenceSystem:setup_referenceSystem:unsupportedRelease', ...
             ['referenceSystem requires MATLAB R2026a or later; this is %s. ', ...
             'R2026a is the only release the toolbox has been run on.'], ...
             version('-release'));
@@ -396,14 +404,14 @@ function report = installAndReport(toolboxRoot, packageFolder, pathAdded, ...
     resolvedFile = string(which('referenceSystem.toolboxVersion'));
     expectedFile = fullfile(packageFolder, 'toolboxVersion.m');
     if strlength(resolvedFile) == 0
-        error('referenceSystem:setupReferenceSystem:packageNotReachable', ...
+        error('referenceSystem:setup_referenceSystem:packageNotReachable', ...
             ['%s is on the path but referenceSystem.toolboxVersion does not ', ...
             'resolve.\n  expected file : %s\n  file on disk  : %s\n', ...
             'Try "rehash toolboxcache" and check that the folder is readable.'], ...
             toolboxRoot, expectedFile, string(isfile(expectedFile)));
     end
     if ~startsWith(normalizePath(resolvedFile), normalizePath(toolboxRoot))
-        error('referenceSystem:setupReferenceSystem:otherInstallationResolved', ...
+        error('referenceSystem:setup_referenceSystem:otherInstallationResolved', ...
             ['referenceSystem.toolboxVersion resolves to %s, which is outside ', ...
             '%s. Remove the other installation from the path.'], ...
             resolvedFile, toolboxRoot);
@@ -413,7 +421,7 @@ function report = installAndReport(toolboxRoot, packageFolder, pathAdded, ...
     if options.Save
         pathSaved = savepath() == 0;
         if ~pathSaved
-            warning('referenceSystem:setupReferenceSystem:pathNotSaved', ...
+            warning('referenceSystem:setup_referenceSystem:pathNotSaved', ...
                 ['The path was set for this session but could not be saved. ', ...
                 'Check write access to the pathdef.m in use.']);
         end
@@ -421,7 +429,7 @@ function report = installAndReport(toolboxRoot, packageFolder, pathAdded, ...
 
     unlistedFile = unlistedPackageFiles(packageFolder);
     if ~isempty(unlistedFile)
-        warning('referenceSystem:setupReferenceSystem:unlistedPackageFile', ...
+        warning('referenceSystem:setup_referenceSystem:unlistedPackageFile', ...
             ['%d file(s) in the package are not listed in Contents.m, the first ', ...
             'being %s.m. A file left behind by an earlier version still answers ', ...
             'calls and still shadows nothing you can see. Unpack the toolbox into ', ...
@@ -451,7 +459,7 @@ function report = installAndReport(toolboxRoot, packageFolder, pathAdded, ...
 
     mexState = referenceSystem.mexInfo();
     if ~mexState.built
-        warning('referenceSystem:setupReferenceSystem:mexNotBuilt', ...
+        warning('referenceSystem:setup_referenceSystem:mexNotBuilt', ...
             ['The MEX gateway is not built, so leap seconds, time-scale ', ...
             'conversion and the fundamental arguments are unavailable. ', ...
             'Setup tried and did not succeed: %s. Run ', ...
@@ -466,7 +474,7 @@ function report = installAndReport(toolboxRoot, packageFolder, pathAdded, ...
     % worse than none.
     documentation = documentationState(toolboxRoot);
     if ~documentation.registered
-        warning('referenceSystem:setupReferenceSystem:documentationNotRegistered', ...
+        warning('referenceSystem:setup_referenceSystem:documentationNotRegistered', ...
             ['"doc referenceSystem" will not open the Getting Started page: ', ...
             '%s. MATLAB finds custom documentation through an info.xml on the ', ...
             'path, whose help_location names the folder holding the HTML and ', ...
@@ -526,14 +534,14 @@ function removedFromPath = cleanPath(toolboxRoot)
     end
 
     if any(isPackageFolder)
-        warning('referenceSystem:setupReferenceSystem:packageFolderRemoved', ...
+        warning('referenceSystem:setup_referenceSystem:packageFolderRemoved', ...
             ['Removed %d package folder(s) from the path. Only the distribution ', ...
             'folder belongs there; a +referenceSystem folder on the path makes ', ...
             'every function visible both qualified and unqualified.'], ...
             sum(isPackageFolder));
     end
     if any(isOtherRoot)
-        warning('referenceSystem:setupReferenceSystem:otherInstallationRemoved', ...
+        warning('referenceSystem:setup_referenceSystem:otherInstallationRemoved', ...
             ['Removed %d other installation(s) of referenceSystem from the path, ', ...
             'the first being %s. Two copies leave it undefined which one answers ', ...
             'a call.'], sum(isOtherRoot), pathEntry(find(isOtherRoot, 1)));
@@ -602,7 +610,7 @@ function build = performBuildSteps(toolboxRoot, mode)
             %
             % The documentation build already warned on failure. The MEX build,
             % which matters far more, did not. That asymmetry was the defect.
-            warning('referenceSystem:setupReferenceSystem:mexBuildFailed', ...
+            warning('referenceSystem:setup_referenceSystem:mexBuildFailed', ...
                 ['The MEX gateway could not be built, so the compiled ', ...
                 'gateway on this machine does NOT match the C sources. ', ...
                 'Anything measured against it describes the old binary.\n\n%s'], ...
@@ -619,7 +627,7 @@ function build = performBuildSteps(toolboxRoot, mode)
         build.searchAction = report.searchAction;
     catch cause
         build.documentationAction = "failed";
-        warning('referenceSystem:setupReferenceSystem:documentationBuildFailed', ...
+        warning('referenceSystem:setup_referenceSystem:documentationBuildFailed', ...
             ['The documentation could not be built: %s. The toolbox itself ', ...
             'is unaffected; only the function reference page and the Help ', ...
             'browser entry are out of date.'], cause.message);
@@ -762,67 +770,72 @@ function state = documentationState(toolboxRoot)
 end
 
 function poolLocation = resolveDataPool(dataPoolOption)
-%RESOLVEDATAPOOL Decide which data pool this call reads, before any report.
+%RESOLVEDATAPOOL The data folder this call reports on, or none.
 %
-%   AN OMISSION AND A CHOICE ARE DISTINGUISHABLE, WHICH IS THE D113 IDIOM.
-%   The default is the empty string rather than a path, so this function can
-%   tell "the caller said nothing" from "the caller named a folder", and the
-%   two get different treatment: a NAMED folder is created when absent,
-%   because naming it is a deliberate act; an OMITTED one is whatever
-%   referenceSystem.dataPool resolves, and no folder of setup's own.
-%
-%   WITHOUT A POOL, SETUP STILL INSTALLS. An omitted pool that no rule
-%   resolves gives an empty location; dataState then lists every file as
-%   missing below "<pool>" and the summary says how to set DATAPOOL
-%   (docs/DATA_POOL.md section 5), and the path, the build and the
-%   documentation are done regardless. There is no toolbox-folder fallback.
-%
-%   D134: A NAMED POOL IS STORED. DataPool is written to the shared
-%   preference astrobayer/dataPool through referenceSystem.dataPool(path),
-%   as every astrobayer setup does, so it is set once for all of them. This
-%   call itself uses it as an argument.
-%
-%   A PATH THAT IS ALREADY A FILE IS REFUSED RATHER THAN WORKED AROUND. mkdir
-%   would fail later, inside downloadData, with the message of whichever
-%   transfer happened to go first; the caller would then be reading about a
-%   kernel when the defect is in their argument.
+%   NOTHING IS LOOKED UP, CREATED OR STORED (9.0, docs/DATA_POOL.md sections 1
+%   and 5). An omitted DataPool gives an empty location: dataState then lists
+%   every file below "<data folder>", and the path, the build and the
+%   documentation are done regardless. A named one is checked by
+%   referenceSystem.dataPool - absolute, an existing folder, not a file - and
+%   its refusal is the setup's refusal; the product folders come from that
+%   one authority.
 
     requested = strtrim(dataPoolOption);
-
     if strlength(requested) == 0
-        try
-            [~, poolLocation] = referenceSystem.dataPool();
-        catch failure
-            if failure.identifier ~= "referenceSystem:dataPool:noDataPool"
-                rethrow(failure);
-            end
-            poolLocation = struct('root', "", 'source', "", 'SPICE', "", 'EOP', "");
-        end
+        poolLocation = struct('root', "", 'source', "", 'SPICE', "", 'EOP', "");
         return
     end
+    [~, poolLocation] = referenceSystem.dataPool(DataPool = requested);
+end
 
-    poolRoot = string(strtrim(requested));
-    if isfile(poolRoot)
-        error('referenceSystem:setupReferenceSystem:dataPoolIsAFile', ...
-            ['The pool folder "%s" is an existing FILE, so no data pool can be ', ...
-            'made there. Name a directory, or a path that does not exist ', ...
-            'yet.'], poolRoot);
-    end
+function dependency = dependencyTable()
+%DEPENDENCYTABLE The toolboxes referenceSystem needs: none.
+%   The table is the pattern of every astrobayer setup: one row per toolbox,
+%   with the function whose presence on the path proves it and which returns
+%   its version as "X.Y.Z" (probe), the lowest version that works, the
+%   repository and its setup.
 
-    if ~isfolder(poolRoot)
-        [made, message] = mkdir(char(poolRoot));
-        if ~made
-            error('referenceSystem:setupReferenceSystem:dataPoolNotCreated', ...
-                'The pool folder "%s" could not be created: %s', poolRoot, message);
+    dependency = struct('name', {}, 'probe', {}, 'minimumVersion', {}, ...
+        'repository', {}, 'setup', {});
+end
+
+function checkDependencies(dependency)
+%CHECKDEPENDENCIES Refuse the setup when a needed toolbox is missing or too old.
+%   One error that lists every one of them and what to do about each. Nothing
+%   is cloned, added to the path or set up from here.
+
+    line = strings(0, 1);
+    for k = 1:numel(dependency)
+        if isempty(which(dependency(k).probe))
+            line(end + 1) = sprintf("%s is not on the path", ...
+                dependency(k).name); %#ok<AGROW>
+        else
+            have = string(feval(dependency(k).probe));
+            if ~versionIsLower(have, dependency(k).minimumVersion)
+                continue
+            end
+            line(end + 1) = sprintf("%s is v%s, v%s or later is needed", ...
+                dependency(k).name, have, dependency(k).minimumVersion); %#ok<AGROW>
         end
+        line(end + 1) = sprintf("    clone %s and run %s there", ...
+            dependency(k).repository, dependency(k).setup); %#ok<AGROW>
     end
+    if ~isempty(line)
+        error('referenceSystem:setup_referenceSystem:missingDependency', ...
+            ['referenceSystem was not set up, because a toolbox it needs is ', ...
+            'missing or too old:\n%s\nThen run setup_referenceSystem again.'], ...
+            strjoin("  " + line, newline));
+    end
+end
 
-    % ABSOLUTE, AND THE PRODUCT FOLDERS FROM THEIR ONE AUTHORITY. The function
-    % makes the path absolute through what() and spells SPICE/ and EOP/; the
-    % DataPool argument uses the folder for this call. The absolute path is
-    % then stored as the shared preference (D134).
-    [poolRoot, poolLocation] = referenceSystem.dataPool(DataPool = poolRoot);
-    referenceSystem.dataPool(poolRoot);
+function isLower = versionIsLower(have, need)
+%VERSIONISLOWER True when version text have ("X.Y.Z") is lower than need.
+    h = sscanf(char(have), '%d.%d.%d').';
+    n = sscanf(char(need), '%d.%d.%d').';
+    h(end + 1:3) = 0;
+    n(end + 1:3) = 0;
+    k = find(h ~= n, 1);
+    isLower = ~isempty(k) && h(k) < n(k);
 end
 
 function refuseRemovedOptions(options)
@@ -845,10 +858,8 @@ function refuseRemovedOptions(options)
         "referenceSystem.dataCatalogue(); test/data/SOURCES.json is gone"; ...
         "a move by hand of the kernels from <pool>/Ephemeris/spice into " + ...
             "<pool>/SPICE (docs/DATA_POOL.md section 3)"; ...
-        "setupReferenceSystem(DataPool = folder), which names and stores " + ...
-            "the pool, or referenceSystem.dataPool(folder) to store it " + ...
-            "alone, or the DATAPOOL environment variable; " + ...
-            "referenceSystem.dataPool() reports the pool in use"];
+        "setup_referenceSystem(DataPool = folder), which reports on the " + ...
+            "folder and stores nothing"];
     release = ["4.0", "4.0", "4.0", "4.0", "4.0", "4.0", "5.0", "7.0"];
     reason = [repmat( ...
         "setup no longer downloads (docs/DATA_POOL.md section 5)", 1, 6), ...
@@ -857,8 +868,8 @@ function refuseRemovedOptions(options)
     given = arrayfun(@(name) ~isempty(options.(name)), removed);
     if any(given)
         k = find(given, 1);
-        error('referenceSystem:setupReferenceSystem:optionRemoved', ...
-            ['setupReferenceSystem option %s was removed in referenceSystem %s: ', ...
+        error('referenceSystem:setup_referenceSystem:optionRemoved', ...
+            ['setup_referenceSystem option %s was removed in referenceSystem %s: ', ...
             '%s. Use %s instead.'], removed(k), release(k), reason(k), replacement(k));
     end
 end
@@ -880,7 +891,7 @@ function data = dataState(poolLocation)
     for k = 1:count
         product = catalogue.Product(k);
         if strlength(poolLocation.root) == 0
-            folder(k) = "<pool>" + filesep + product;
+            folder(k) = "<data folder>" + filesep + product;
             target(k) = folder(k) + filesep + catalogue.File(k);
             continue
         end
@@ -905,34 +916,58 @@ function printData(status)
 %   downloadData call printed last.
 
     data = status.data;
-    if strlength(status.dataPool.root) == 0 && ispc()
-        fprintf('Data (no pool set: setx DATAPOOL <folder>, then restart MATLAB)\n');
-    elseif strlength(status.dataPool.root) == 0
-        fprintf(['Data (no pool set: export DATAPOOL=<folder> in the shell ', ...
-            'that starts MATLAB, or setupReferenceSystem(DataPool=...))\n']);
+    hasPool = strlength(status.dataPool.root) > 0;
+    fprintf(['Data. referenceSystem downloads nothing by itself and reads the ', ...
+        'files you name by absolute path.\n']);
+    if hasPool
+        fprintf('Report for the data folder %s\n', status.dataPool.root);
     else
-        fprintf('Data (pool %s, from %s)\n', status.dataPool.root, ...
-            status.dataPool.source);
+        fprintf(['<data folder> is any folder of your choice; pass its ', ...
+            'absolute path as DataPool for a report on what it holds.\n']);
     end
     for k = 1:height(data)
         label = data.File(k);
         if strlength(data.Series(k)) > 0
             label = data.Series(k) + "   " + data.File(k);
         end
-        if data.State(k) == "present"
+        if hasPool && data.State(k) == "present"
             fprintf('  [ok]      %-6s %s\n', data.Product(k), label);
             continue
         end
-        fprintf('  [%s] %-6s %s\n', data.State(k), data.Product(k), label);
-        fprintf('            from  %s\n', data.Url(k));
-        fprintf('            to    %s%s\n', data.Folder(k), filesep);
+        mark = "[" + data.State(k) + "]";
+        if ~hasPool
+            mark = "[file]";
+        end
+        fprintf('  %-9s %-6s %s\n', mark, data.Product(k), label);
+        fprintf('            from    %s\n', data.Url(k));
+        fprintf('            format  %s\n', fileFormat(data.File(k)));
+        fprintf('            to      %s%s\n', data.Folder(k), filesep);
     end
-    missing = data.State ~= "present";
-    if any(missing)
-        products = unique(data.Product(missing), 'stable');
-        fprintf(['  fetch the %d missing file(s), ~%.0f MB, with ', ...
-            'referenceSystem.downloadData(["%s"])\n'], sum(missing), ...
-            sum(data.Bytes(missing), 'omitnan')/1e6, strjoin(products, '", "'));
+    wanted = ~hasPool | data.State ~= "present";
+    if any(wanted)
+        products = unique(data.Product(wanted), 'stable');
+        root = status.dataPool.root;
+        if ~hasPool
+            root = "<data folder>";
+        end
+        fprintf(['  fetch the %d file(s), ~%.0f MB, with ', ...
+            'referenceSystem.downloadData(["%s"], DataPool = "%s")\n'], ...
+            sum(wanted), sum(data.Bytes(wanted), 'omitnan')/1e6, ...
+            strjoin(products, '", "'), root);
+        fprintf('  (it runs only when you call it; every file is kept as downloaded)\n');
+    end
+end
+
+function description = fileFormat(file)
+%FILEFORMAT The format of a catalogue file, in words, from its name.
+    if endsWith(file, ".bsp")
+        description = "SPICE SPK kernel (binary DAF), kept as downloaded";
+    elseif endsWith(file, ".bpc")
+        description = "SPICE binary PCK kernel (binary DAF), kept as downloaded";
+    elseif endsWith(file, [".tpc", ".tf", ".tls"])
+        description = "SPICE text kernel (ASCII), kept as downloaded";
+    else
+        description = "IERS ASCII table, fixed columns, kept as downloaded";
     end
 end
 

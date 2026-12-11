@@ -16,32 +16,35 @@ into one package with a single set of conventions.</p>
 
 <pre>
 &gt;&gt; cd &lt;wherever you unpacked or cloned it&gt;/referenceSystem
-&gt;&gt; setupReferenceSystem
+&gt;&gt; setup_referenceSystem
 </pre>
 
-<p>That is all of it. <code>setupReferenceSystem</code> installs the
+<p>That is all of it. <code>setup_referenceSystem</code> installs the
 <b>toolbox</b>: it compiles the MEX gateway, builds the documentation and saves
 the path &mdash; each step only when it is missing or out of date, and nothing at
 all when everything is current. It touches no network and takes seconds, so it is
 safe in <code>startup.m</code>.</p>
 
-<p>It does <b>not</b> download the external <b>data</b>, and since 4.0 it cannot.
-It lists every file of <code>referenceSystem.dataCatalogue</code> as [ok] or
-[missing], with where to get a missing one, and names the one function that
-downloads: <code>referenceSystem.downloadData()</code>, about 840 MB on a first
-run and nothing afterwards; <code>downloadData("SPICE", Set="minimal")</code>
-leaves out the 646 MB small-body kernel. An empty data pool is never silent. The data goes to the shared
-<b>data pool</b> and never into the toolbox: kernels to
-<code>&lt;pool&gt;/SPICE</code>, Earth orientation series to
-<code>&lt;pool&gt;/EOP</code>. <code>referenceSystem.dataFolder</code> finds the
-pool root - a stored choice, else the <code>DATAPOOL</code> environment variable
-- and refuses when neither is set.</p>
+<p>It does <b>not</b> download the external <b>data</b>, creates no data folder
+and stores no data location. It lists every file of
+<code>referenceSystem.dataCatalogue</code> with where it is published, its format
+and the folder it is expected in, and names the one function that downloads:
+<code>referenceSystem.downloadData(DataPool="E:\DATAPOOL")</code>, about 840 MB on a
+first run and nothing afterwards; <code>downloadData("SPICE", DataPool=...,
+Set="minimal")</code> leaves out the 646 MB small-body kernel. It runs only when
+you call it, with the absolute folder to fill. Every function takes absolute
+paths and looks no data folder up: kernels go to
+<code>&lt;folder&gt;/SPICE</code>, Earth orientation series to
+<code>&lt;folder&gt;/EOP</code>, and <code>referenceSystem.dataPool()</code> is an
+optional helper that returns the folder the <code>DATAPOOL</code> environment
+variable names. <code>runTest_referenceSystem</code> is the one test entry
+point.</p>
 
 <p>It is also the only unqualified name the toolbox installs, and the one place
 permitted to print. It prints by default, and this is what it says:</p>
 
 <pre>
-&gt;&gt; setupReferenceSystem
+&gt;&gt; setup_referenceSystem
 referenceSystem 2.1.204 is ready.
   root    : /home/you/referenceSystem
   path    : added for this session, saved permanently
@@ -70,7 +73,7 @@ itself.</b> A folder whose name begins with <code>+</code> is a namespace
 folder, and it is never on the MATLAB path &mdash; that is what makes it a
 namespace. Adding it makes every function visible both qualified and
 unqualified, which is precisely the collision hazard the namespace exists to
-prevent. <code>setupReferenceSystem</code> removes it if it finds it there.</p>
+prevent. <code>setup_referenceSystem</code> removes it if it finds it there.</p>
 </div>
 
 <p>Every function is called qualified:</p>

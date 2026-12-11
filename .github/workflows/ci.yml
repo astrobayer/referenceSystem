@@ -9,7 +9,8 @@
 #            this is where that requirement stops being a promise. It covers
 #            rsCore, the ported IERS routines, the public C API, the
 #            Chebyshev panels and the gateway logic - 237 assertions.
-#   matlab   the fast tier of the suite (D135). Only reached when the cheap
+#   matlab   the fast tier of the suite (D135), through the one test entry
+#            point runTest_referenceSystem (9.0). Only reached when the cheap
 #            gates are green.
 name: referenceSystem CI
 
@@ -22,12 +23,12 @@ on:
     inputs:
       tier:
         description: >-
-          Test tier (D135). fast: committed data only, what every pull
-          request runs. realdata: the tests that read the runner's data pool
-          (DATAPOOL); they skip where data are absent. speed: the speed tests
-          and their BENCHMARKS table.
+          Test tier (docs/DATA_POOL.md section 5, 9.0). fast: committed data
+          only, what every pull request runs. deep: the fast tests plus the
+          tests that read the runner's data pool (DATAPOOL; they skip where
+          data are absent) and the speed tests with their BENCHMARKS table.
         type: choice
-        options: [fast, realdata, speed]
+        options: [fast, deep]
         default: fast
   pull_request:        # ONE run per dev push, on the merge-preview commit.
                        # push-on-all-branches PLUS pull_request runs
@@ -59,18 +60,17 @@ jobs:
   # DOWNLOADED. A pull request runs the FAST tier: committed files only, 5 min
   # or less on A8, hard stop at 8. Its DATAPOOL is an EMPTY folder of the
   # runner, so a test that reached for the pool would find nothing rather
-  # than whatever A8 holds. The realdata tier (tag realdata) reads the pool
-  # ci-actions v1.6.0 exports as DATAPOOL and skips where data are absent;
-  # the speed tier runs the benchmarks. Both start only by hand.
+  # than whatever A8 holds. The DEEP tier (9.0: the fast tests plus the tags
+  # realdata and speed) reads the pool ci-actions exports as DATAPOOL, skips
+  # where data are absent and runs the benchmarks. It starts only by hand.
   #
-  # THE STORED PREFERENCE IS DISCARDED, NOT SET (3.0.1): setpref is per user
-  # and outlives the job on a local machine, so a stored pool would leak
-  # into every other repository's jobs. A reset lets DATAPOOL answer; the
-  # assert proves it did. CI never saves the MATLAB path (Save=false).
+  # NOTHING IS STORED (9.0): no preference is written or read, so nothing can
+  # leak from one job into another; DATAPOOL reaches the tests and nothing
+  # else. CI never saves the MATLAB path (Save=false).
   local:
     uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v2.1.2
     with:
-      timeout-minutes: ${{ (inputs.tier == 'realdata' || inputs.tier == 'speed') && 30 || 8 }}
+      timeout-minutes: ${{ inputs.tier == 'deep' && 45 || 8 }}
       fetch-depth: 0
       artifact-name: referenceSystemTestReport
       artifacts: |
@@ -96,10 +96,10 @@ jobs:
         echo "CC=$CC"
         sh test/c/runStandaloneTests.sh
       command: |
-        setenv('REFERENCESYSTEM_CI', '1');   % read by referenceSystemCiGate; the ONE CI policy switch
+        setenv('REFERENCESYSTEM_CI', '1');   % read by runTest_referenceSystem; the ONE CI policy switch
         addpath(pwd);
         tier = "${{ inputs.tier || 'fast' }}";
-        if tier ~= "realdata"
+        if tier ~= "deep"
             pool = string(fullfile(getenv("RUNNER_TEMP"), "emptyDatapool"));
             if isfolder(pool)
                 rmdir(pool, 's');
@@ -107,10 +107,9 @@ jobs:
             mkdir(pool);
             setenv('DATAPOOL', pool);
         end
-        referenceSystem.dataPool("reset");
+        % 9.0: nothing is stored, so there is nothing to reset. The tests read DATAPOOL
+        % through this helper and nothing else does.
         [root, location] = referenceSystem.dataPool();
-        assert(location.source == "DATAPOOL", 'referenceSystem:ci:poolNotFromDatapool', ...
-            'After the reset the pool must come from DATAPOOL, not %s.', location.source);
         fprintf('tier     : %s\n', tier);
         fprintf('data pool: %s (from %s)\n', root, location.source);
         % MICE is optional: the realdata tests skip without it, and a skipped tier looks like a pass.
@@ -122,4 +121,4 @@ jobs:
         end
         disp("Code Analyzer: clean");
         % Renamed from ciGate at rev. 1.229: a sibling project's ciGate.m won on the path.
-        referenceSystemCiGate(Suite=tier)
+        runTest_referenceSystem(tier)

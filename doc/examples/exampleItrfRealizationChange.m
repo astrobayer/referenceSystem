@@ -2,12 +2,12 @@
 % A station coordinate is meaningless without its realization and its epoch.
 % This example moves one between two of them and shows what each step is worth.
 %
-% referenceSystem v8.0
+% referenceSystem v9.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 23:05 (CEST, UTC+02:00)
 
 %% Set up
-setupReferenceSystem;
+setup_referenceSystem;
 
 %% The published parameters
 % ITRF parameters are published FROM ITRF2020 TO a past realization, with rates.

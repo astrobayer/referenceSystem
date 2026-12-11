@@ -152,7 +152,7 @@ function result = leapSecondTable(command, epochOrFile)
 % See also CONVERTTIMESCALE, NORMALIZEEPOCH, MEXINFO.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v8.0
+% referenceSystem v9.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 19:40 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------

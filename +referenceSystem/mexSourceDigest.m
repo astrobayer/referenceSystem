@@ -3,8 +3,8 @@ function digest = mexSourceDigest(toolboxRoot)
 %
 %   digest = mexSourceDigest() returns a checksum (not a hash) that changes
 %   when any byte of any .c or .h file under mex/ of this toolbox changes, and
-%   when such a file is added or removed. It is what setupReferenceSystem uses to decide whether the
-%   compiled gateway is stale.
+%   when such a file is added or removed. It is what setup_referenceSystem
+%   uses to decide whether the compiled gateway is stale.
 %
 %   digest = mexSourceDigest(toolboxRoot) digests the mex/ folder of another
 %   distribution folder instead.
@@ -78,10 +78,10 @@ function digest = mexSourceDigest(toolboxRoot)
 % KEYWORDS
 %   build, staleness, digest, checksum, MEX
 %
-% See also BUILDMEX, SETUPREFERENCESYSTEM, MEXINFO.
+% See also BUILDMEX, SETUP_REFERENCESYSTEM, MEXINFO.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v8.0
+% referenceSystem v9.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-27 18:30 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------

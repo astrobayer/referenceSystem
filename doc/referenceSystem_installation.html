@@ -15,14 +15,14 @@ works happens in one command.</p>
 
 <pre>
 &gt;&gt; cd &lt;wherever you unpacked or cloned it&gt;/referenceSystem
-&gt;&gt; setupReferenceSystem
+&gt;&gt; setup_referenceSystem
 </pre>
 
 <p>That is the whole procedure. On a fresh copy it takes about a minute,
 because it compiles the gateway; afterwards it takes milliseconds.</p>
 
 <div class="key">
-<p><b><code>setupReferenceSystem</code> is the installer, and it is
+<p><b><code>setup_referenceSystem</code> is the installer, and it is
 idempotent.</b> Every step compares its inputs against its output and does
 nothing when the output is already newer, so it is safe to call from
 <code>startup.m</code>. It does five things:</p>
@@ -38,65 +38,68 @@ than the binary;</li>
 the page, and rebuilds the <b>Help browser search database</b> if any page is
 newer than the database;</li>
 <li><b>saves</b> the path, so the toolbox is still there after a restart;</li>
-<li><b>checks the data pool</b>: every file of
-<code>referenceSystem.dataCatalogue</code> is listed as [ok] or [missing] in
-<code>&lt;pool&gt;/EOP</code> and <code>&lt;pool&gt;/SPICE</code>, with the source
-and folder of a missing one. It downloads nothing;</li>
+<li><b>prints where the data come from</b>: every file of
+<code>referenceSystem.dataCatalogue</code> with its source, its format and the
+folder it is expected in; given <code>DataPool=</code>, also [ok] or [missing]
+for that folder. It downloads nothing, creates no data folder and stores no
+data location;</li>
 <li>prints what it found and what it did.</li>
 </ol>
 </div>
 
 <p><b>Setup installs the toolbox; the data are yours to place.</b> Setup is
 offline and takes seconds. Place the files by hand, or call
-<code>referenceSystem.downloadData()</code>, the one function of the toolbox that
-uses the network: a few minutes and about 840 MB, of which 646 MB is the
-small-body kernel <code>sb441-n16.bsp</code>, the size stated before the first
-transfer; later calls cost nothing, because every file already there is
-skipped. A failed transfer is a FAILED row of the returned manifest and one
-warning, never a lost record.</p>
+<code>referenceSystem.downloadData(DataPool="E:\DATAPOOL")</code>, the one
+function of the toolbox that uses the network. It runs only when you call it,
+with the absolute folder to fill: a few minutes and about 840 MB, of which
+646 MB is the small-body kernel <code>sb441-n16.bsp</code>, the size stated
+before the first transfer; later calls cost nothing, because every file already
+there is skipped. A failed transfer is a FAILED row of the returned manifest and
+one warning, never a lost record.</p>
 
-<p><b>Downloaded data goes to the data pool, never into the toolbox.</b> The
-pool is one folder shared by every astrobayer toolbox, laid out by product:
-<code>&lt;pool&gt;/SPICE</code> for the kernels and <code>&lt;pool&gt;/EOP</code> for
-the Earth orientation series. <code>referenceSystem.dataFolder</code> is the one
-authority for its root and resolves it in this order: an explicit argument
-(<code>DataPool=</code> to setup, to dataFolder and to downloadData), the
-<code>DATAPOOL</code> environment variable, the shared preference
-<code>astrobayer/dataPool</code> (<code>referenceSystem.dataFolder(path)</code>,
-persistent), and otherwise a refusal,
-<code>referenceSystem:dataFolder:noDataPool</code>. Since 5.0 the retired
-preference <code>referenceSystem/dataFolder</code>, <code>READING_DATA_POOL</code>
-and the old folder <code>&lt;pool&gt;/Ephemeris/spice</code> are no longer read. There is no default inside the
-toolbox folder. The two EOP tables committed to <code>data/</code> are part of
-the repository and stay there.</p>
+<p><b>Every function takes absolute paths, and nothing looks a data folder
+up</b> (since 9.0). The readers take the absolute path of a file; a relative one
+is refused with <code>referenceSystem:&lt;function&gt;:pathNotAbsolute</code>.
+Downloaded data never go into the toolbox. A data pool is one folder laid out by
+product: <code>&lt;pool&gt;/SPICE</code> for the kernels and
+<code>&lt;pool&gt;/EOP</code> for the Earth orientation series.
+<code>referenceSystem.dataPool</code> is an optional helper that returns its
+absolute root: the folder given as <code>DataPool=</code>, otherwise the folder
+the <code>DATAPOOL</code> environment variable names, otherwise a refusal,
+<code>referenceSystem:dataPool:noDataPool</code>. You call it yourself and pass
+the result on; nothing is stored and nothing is created. The shared preference
+<code>astrobayer/dataPool</code> of 3.1 to 8.x is neither written nor read. The
+two EOP tables committed to <code>data/</code> are part of the repository and
+stay there.</p>
 
-<p><b>Upgrading from 2.x:</b> the stored preference now names the pool
-<i>root</i>. Move the files of a per-toolbox folder into
-<code>&lt;pool&gt;/SPICE</code> and <code>&lt;pool&gt;/EOP</code> once, by hand, and
-point the preference at the root, or reset it with
-<code>referenceSystem.dataFolder("reset")</code> so that <code>DATAPOOL</code>
-answers. No code looks in the old place.</p>
+<p><b>Tests:</b> <code>runTest_referenceSystem</code> is the one test entry
+point. <code>runTest_referenceSystem()</code> runs the fast tier on committed
+files; <code>runTest_referenceSystem("deep", DataPool="E:\DATAPOOL")</code> adds
+the tests on the full data and the speed tests.</p>
 
 <table>
 <tr><th>Call</th><th>Use it when</th></tr>
-<tr><td><code>setupReferenceSystem</code></td>
+<tr><td><code>setup_referenceSystem</code></td>
     <td>Normal use. Sets and saves the path, builds what is out of date, and
         downloads nothing.</td></tr>
-<tr><td><code>referenceSystem.downloadData()</code></td>
+<tr><td><code>setup_referenceSystem(DataPool="E:\DATAPOOL")</code></td>
+    <td>As above, with a report of which files that folder holds. The folder
+        is inspected only.</td></tr>
+<tr><td><code>referenceSystem.downloadData(DataPool="E:\DATAPOOL")</code></td>
     <td>Install the external data: both EOP series and the full kernel set,
         about 840 MB once.</td></tr>
-<tr><td><code>referenceSystem.downloadData("SPICE", Set="minimal", Span="short")</code></td>
+<tr><td><code>referenceSystem.downloadData("SPICE", DataPool="E:\DATAPOOL", Set="minimal", Span="short")</code></td>
     <td>You want the planetary ephemeris <code>de440s.bsp</code> (~33 MB) and
         not the orientation or small-body kernels.</td></tr>
-<tr><td><code>setupReferenceSystem(Save=false)</code></td>
+<tr><td><code>setup_referenceSystem(Save=false)</code></td>
     <td>You want the path for this session only, leaving
         <code>pathdef.m</code> untouched.</td></tr>
-<tr><td><code>setupReferenceSystem(Verbose=false)</code></td>
+<tr><td><code>setup_referenceSystem(Verbose=false)</code></td>
     <td>A scripted call that should print nothing.</td></tr>
-<tr><td><code>setupReferenceSystem(Build="always")</code></td>
+<tr><td><code>setup_referenceSystem(Build="always")</code></td>
     <td>After changing a compiler, a MATLAB release, or anything under
         <code>mex/</code> that the timestamp check might not catch.</td></tr>
-<tr><td><code>setupReferenceSystem(Build="never")</code></td>
+<tr><td><code>setup_referenceSystem(Build="never")</code></td>
     <td>A read-only installation, a diagnostic run, or a CI job that builds
         separately. Setup then only reports.</td></tr>
 </table>
@@ -207,7 +210,7 @@ otherwise silent:</p>
         still open, they just are not found by the search box.</td></tr>
 </table>
 
-<p><code>setupReferenceSystem(Verbose=true)</code> reports which of the three is
+<p><code>setup_referenceSystem(Verbose=true)</code> reports which of the three is
 absent, because the three have three different repairs. After a manual change,
 <code>rehash toolboxcache</code> makes MATLAB notice.</p>
 

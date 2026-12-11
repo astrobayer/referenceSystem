@@ -18,7 +18,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
 %   explicitly and never imports the package.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v8.0
+% referenceSystem v9.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-28 11:45 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -184,6 +184,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
             %   downloadData's, and nothing moves.
             pool = string(tempname);
             cleanupPool = onCleanup(@() TestEphemeris.removeFolder(pool));
+            mkdir(pool);
             previousState = warning('off', 'referenceSystem:downloadData:incompleteFetch');
             restoreWarning = onCleanup(@() warning(previousState));
             consumeWarning = onCleanup(@() lastwarn('', ''));
@@ -213,8 +214,9 @@ classdef TestEphemeris < matlab.unittest.TestCase
                     rethrow(failure);
                 end
                 testCase.assumeFail(['No data pool is configured (DATAPOOL ', ...
-                    'unset), so no kernels can be found; set DATAPOOL and run ', ...
-                    'referenceSystem.downloadData("SPICE").']);
+                    'unset), so no kernels can be found; fetch them with ', ...
+                    'referenceSystem.downloadData("SPICE", DataPool = folder) and ', ...
+                    'run runTest_referenceSystem("deep", DataPool = folder).']);
             end
             folder = location.SPICE;
         end
@@ -279,15 +281,17 @@ classdef TestEphemeris < matlab.unittest.TestCase
                         rethrow(failure);
                     end
                     testCase.assumeFail(['No data pool is configured (DATAPOOL ', ...
-                        'unset), so no kernels can be found; set DATAPOOL and run ', ...
-                        'referenceSystem.downloadData("SPICE").']);
+                        'unset), so no kernels can be found; fetch them with ', ...
+                        'referenceSystem.downloadData("SPICE", DataPool = folder) and ', ...
+                    'run runTest_referenceSystem("deep", DataPool = folder).']);
                 end
                 folder = location.SPICE;
             end
             planetary = fullfile(folder, 'de440s.bsp');
             testCase.assumeTrue(isfile(planetary), ...
                 "de440s.bsp is not in " + folder + ...
-                "; run referenceSystem.downloadData(""SPICE"").");
+                "; fetch it with referenceSystem.downloadData(""SPICE"", " + ...
+                "DataPool = folder), keeping it as downloaded.");
 
             found = dir(fullfile(folder, '*.bsp'));
             kernel = string(fullfile({found.folder}, {found.name}));
@@ -514,6 +518,19 @@ classdef TestEphemeris < matlab.unittest.TestCase
                     @() referenceSystem.readEphemeris(["de440s.bsp", "naif0012.TLS"]), ...
                     'referenceSystem:readEphemeris:leapSecondKernelRefused', ...
                     'The extension test must be case-insensitive.');
+            end
+
+            function readEphemeris_contract_refusesARelativePath(testCase)
+                % 9.0, docs/DATA_POOL.md section 1: a relative kernel path is
+                % refused as relative, with or without MICE, before the file
+                % is looked for; one relative path among absolute ones is
+                % enough. The leap-second refusal still comes first.
+                testCase.verifyError( ...
+                    @() referenceSystem.readEphemeris("de440s.bsp"), ...
+                    'referenceSystem:readEphemeris:pathNotAbsolute');
+                testCase.verifyError(@() referenceSystem.readEphemeris( ...
+                    [string(tempname) + ".bsp", "pck00011.tpc"]), ...
+                    'referenceSystem:readEphemeris:pathNotAbsolute');
             end
 
             function readEphemeris_contract_missingKernelIsNamed(testCase)
@@ -749,6 +766,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
                 % under its upstream name (renamedFile).
                 pool = string(tempname);
                 cleanupPool = onCleanup(@() TestEphemeris.removeFolder(pool));
+                mkdir(pool);
                 given = TestEphemeris.abcCatalogue();
                 manifest = referenceSystem.downloadData("SPICE", Catalogue = given, ...
                     DataPool = pool, Verbose = false, Downloader = @TestEphemeris.writeAbc);
@@ -777,6 +795,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
                 % to overwrite - until Overwrite = true says otherwise.
                 pool = string(tempname);
                 cleanupPool = onCleanup(@() TestEphemeris.removeFolder(pool));
+                mkdir(pool);
                 refuse = @(url, ~, ~) error('TestEphemeris:unexpectedDownload', ...
                     'A download of %s was attempted.', url);
                 given = TestEphemeris.abcCatalogue();
@@ -813,6 +832,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
                 % nothing is a FAILED row too, never "fetched".
                 pool = string(tempname);
                 cleanupPool = onCleanup(@() TestEphemeris.removeFolder(pool));
+                mkdir(pool);
                 warningId = 'referenceSystem:downloadData:incompleteFetch';
                 previousState = warning('off', warningId);
                 restoreWarning = onCleanup(@() warning(previousState));
@@ -852,6 +872,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
                 lastwarn('', '');
                 pool = string(tempname);
                 cleanupPool = onCleanup(@() TestEphemeris.removeFolder(pool));
+                mkdir(pool);
                 fail = @(url, ~, ~) error('TestEphemeris:offline', 'no route to %s', url);
 
                 manifest = [];
@@ -889,6 +910,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
                 % the realdata tier, by hand; offline it fails, informatively.
                 pool = string(tempname);
                 cleanupPool = onCleanup(@() TestEphemeris.removeFolder(pool));
+                mkdir(pool);
                 manifest = referenceSystem.downloadData("EOP", DataPool = pool, ...
                     Verbose = false);
                 testCase.verifyEqual(manifest.State, ["fetched"; "fetched"], ...
@@ -913,6 +935,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
             % authority readEphemeris shares.
             pool = string(tempname);
             cleanupPool = onCleanup(@() TestEphemeris.removeFolder(pool));
+            mkdir(pool);
             manifest = referenceSystem.downloadData("SPICE", ...
                 Catalogue = TestEphemeris.abcCatalogue(), DataPool = pool, ...
                 Verbose = false, Downloader = @TestEphemeris.writeAbc);
@@ -1942,7 +1965,8 @@ classdef TestEphemeris < matlab.unittest.TestCase
             for k = 1:numel(name)
                 testCase.assumeTrue(isfile(fullfile(pool, name(k))), ...
                     name(k) + " is not in " + pool + ...
-                    "; run referenceSystem.downloadData(""SPICE"").");
+                    "; fetch it with referenceSystem.downloadData(""SPICE"", " + ...
+                "DataPool = folder), keeping it as downloaded.");
             end
             % The window centres of make_spice_excerpts.py, in TDB seconds past J2000.
             windowCentre = [2451544.5; 2457023.5; 2460000.5; 2460676.5];
@@ -2178,7 +2202,8 @@ classdef TestEphemeris < matlab.unittest.TestCase
             kernel = fullfile(folder, 'de440s.bsp');
             testCase.assumeTrue(isfile(kernel), ...
                 "de440s.bsp is not in " + folder + ...
-                "; run referenceSystem.downloadData(""SPICE"").");
+                "; fetch it with referenceSystem.downloadData(""SPICE"", " + ...
+                "DataPool = folder), keeping it as downloaded.");
 
             refused = false;
             reportedUnverified = false;
@@ -2252,7 +2277,8 @@ classdef TestEphemeris < matlab.unittest.TestCase
             kernel = fullfile(folder, 'de440s.bsp');
             testCase.assumeTrue(isfile(kernel), ...
                 "de440s.bsp is not in " + folder + ...
-                "; run referenceSystem.downloadData(""SPICE"").");
+                "; fetch it with referenceSystem.downloadData(""SPICE"", " + ...
+                "DataPool = folder), keeping it as downloaded.");
 
             ephemeris = referenceSystem.readEphemeris(string(kernel));
 
