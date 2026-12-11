@@ -16,9 +16,11 @@ stored once, in one folder, whichever toolbox documents it or reads it (sections
 and 3). The pool is a layout, not a place the code knows:
 
 - **Every function takes absolute paths.** A function that reads, lists, verifies or
-  downloads data is given the absolute path of the file or folder it works on. A
-  relative path is refused with an error (`<toolbox>:path:notAbsolute`), not resolved
-  against the current folder.
+  downloads data is given the absolute path of the folder it works on, and for a file
+  either its absolute path or a bare file name that MATLAB finds on its path (`which`,
+  the current folder included). Anything else - a name with a folder part, a folder
+  named relative - is refused with an error (`<toolbox>:path:notAbsolute`), not
+  resolved against the current folder.
 - **No function looks a data folder up.** No environment variable and no preference is
   read by a function that works on data, and no setup stores a data location. A
   function that needs the pool root (one that composes file names from the layout of
@@ -173,6 +175,9 @@ creates no folder and stores no data location (section 5).
 Since 9.0 no function of referenceSystem looks a data folder up (section 1): `readEop`,
 `readEphemeris`, `readImu1b`, `readInterpolant` and `writeInterpolant` take the absolute
 path of a file, wherever it lies, and `downloadData` takes the absolute folder to fill.
+Since 9.1 the four readers also take a bare file name that `which` finds on the MATLAB
+path (the current folder included) and read the full path it names; `writeInterpolant`,
+which writes, and every folder stay absolute only.
 In this toolbox the refusal of a relative path carries the identifier of the function
 that was called, `referenceSystem:<function>:pathNotAbsolute`, as its rule for error
 identifiers requires (handover C.2); section 1 writes the same refusal as
@@ -275,7 +280,7 @@ it. Get it from <https://naif.jpl.nasa.gov/naif/toolkit_MATLAB.html> and add its
 | `referenceSystemCiGate(Suite=...)`, suites `fast`, `realdata`, `speed` | `runTest_referenceSystem(tier, DataPool=..., Exit=...)`, tiers `"fast"` and `"deep"` (the fast tests plus `realdata` and `speed`); the path and `DATAPOOL` are put back |
 | `downloadData()` resolved the pool | `DataPool=<absolute folder>` is required |
 | `dataPool(path)`, `dataPool("reset")`, the shared preference as third rule, the root created on query | `dataPool(DataPool=path)` or `DATAPOOL`, nothing stored, nothing created |
-| `readEop`, `readInterpolant`, `writeInterpolant` resolved a relative name against the current folder; `readImu1b` also searched the MATLAB path | refused, `referenceSystem:<function>:pathNotAbsolute` (also `readEphemeris`) |
+| `readEop`, `readInterpolant`, `writeInterpolant` resolved a relative name against the current folder; `readImu1b` also searched the MATLAB path | refused, `referenceSystem:<function>:pathNotAbsolute` (also `readEphemeris`); since 9.1 a bare file name on the MATLAB path is read from the full path `which` names, a name with a folder part stays refused, and `writeInterpolant` stays absolute only |
 
 `<pool>/Ephemeris/spice/` (kernels orbitintegration fetched before the convention) is not
 read or reported since 5.0. Move any kernel still there into `SPICE/` by hand.

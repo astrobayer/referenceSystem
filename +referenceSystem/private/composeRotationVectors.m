@@ -81,7 +81,7 @@ function [q, stepAngle] = composeRotationVectors(startQuaternion, ...
 % See also INTEGRATEATTITUDE, INTEGRATEATTITUDEINCREMENTS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.0
+% referenceSystem v9.1
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-27 23:55 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------

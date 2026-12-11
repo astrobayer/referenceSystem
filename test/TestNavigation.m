@@ -16,7 +16,7 @@ classdef TestNavigation < matlab.unittest.TestCase
 %   explicitly; it must never import the package.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.0
+% referenceSystem v9.1
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 23:20 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -840,19 +840,21 @@ classdef TestNavigation < matlab.unittest.TestCase
         end
 
         function readImu1b_contract_refusesARelativePath(testCase)
-            % 9.0, docs/DATA_POOL.md section 1: a relative name is refused.
-            % Through 8.x a bare name was looked up with which(), on the
-            % MATLAB path and in the current folder, so the file read
-            % depended on both; the current folder here holds the fixture.
+            % 9.1, docs/DATA_POOL.md section 1 as amended 2026-12-11: a bare
+            % name which() finds on the MATLAB path (here the current
+            % folder, which holds the fixture) is read from that full path,
+            % as through 8.x; a name with a folder part is refused (9.0).
             fixture = string(testCase.imuFixture());
             [folder, name, extension] = fileparts(fixture);
             previousFolder = pwd;
             restoreFolder = onCleanup(@() cd(previousFolder));
             cd(folder);
-            testCase.verifyError(@() referenceSystem.readImu1b(name + extension), ...
+            testCase.verifyError(@() referenceSystem.readImu1b("./" + name + extension), ...
                 'referenceSystem:readImu1b:pathNotAbsolute');
             imu = referenceSystem.readImu1b(fixture);
             testCase.verifyNotEmpty(imu.gyroId);
+            bare = referenceSystem.readImu1b(name + extension);
+            testCase.verifyEqual(bare.gyroId, imu.gyroId);
         end
 
         function readImu1b_contract_refusesAnUnexpectedLayout(testCase)

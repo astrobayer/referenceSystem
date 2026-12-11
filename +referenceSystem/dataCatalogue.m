@@ -114,7 +114,7 @@ function catalogue = dataCatalogue()
 % See also DOWNLOADDATA, DATAPOOL, SETUP_REFERENCESYSTEM, READEOP, READEPHEMERIS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.0
+% referenceSystem v9.1
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-11-30 20:30 (CET, UTC+01:00)
 % -------------------------------------------------------------------------

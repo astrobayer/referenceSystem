@@ -10,7 +10,9 @@ function interpolant = readInterpolant(file)
 % INPUT ARGUMENTS
 %   Name   Size   Type     Units  Description
 %   ----   ----   ----     -----  -----------
-%   file   1x1    string   -      ABSOLUTE path written by writeInterpolant.
+%   file   1x1    string   -      ABSOLUTE path written by writeInterpolant,
+%                                 or a bare file name which() finds on the
+%                                 MATLAB path (9.1).
 %
 % OUTPUT ARGUMENTS
 %   Name          Size   Type     Units  Description
@@ -44,7 +46,8 @@ function interpolant = readInterpolant(file)
 %
 % ERRORS
 %   referenceSystem:readInterpolant:pathNotAbsolute
-%       file is a relative path (refused since 9.0).
+%       file is neither absolute nor a bare file name on the MATLAB path
+%       (since 9.0; bare names since 9.1).
 %   referenceSystem:readInterpolant:fileNotFound
 %   referenceSystem:readInterpolant:badFormat
 %
@@ -62,7 +65,7 @@ function interpolant = readInterpolant(file)
 % See also WRITEINTERPOLANT, EARTHORIENTATIONINTERPOLANT, EVALUATEINTERPOLANT.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.0
+% referenceSystem v9.1
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-27 21:10 (CEST, UTC+02:00)
 % Revised: 2026-12-11 15:10 (CET, UTC+01:00)
@@ -72,11 +75,10 @@ function interpolant = readInterpolant(file)
         file (1,1) string
     end
 
-    requireAbsolutePath(file, "readInterpolant", "file");
+    file = resolveFilePath(file, "readInterpolant", "file");
     if ~isfile(file)
         error('referenceSystem:readInterpolant:fileNotFound', ...
-            ['No interpolant file "%s". The path is taken as given; the ', ...
-            'current folder and the MATLAB path are not searched.'], file);
+            'No interpolant file "%s". The path is taken as given.', file);
     end
     fileLine = string(splitlines(strtrim(fileread(file))));
 

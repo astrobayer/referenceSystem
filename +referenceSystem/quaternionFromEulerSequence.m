@@ -78,7 +78,7 @@ function [q, convention] = quaternionFromEulerSequence(angles, options)
 % See also EULERSEQUENCEFROMQUATERNION, ROTATIONFROMEULERSEQUENCE, MULTIPLYQUATERNIONS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.0
+% referenceSystem v9.1
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 03:55 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------

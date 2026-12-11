@@ -274,7 +274,7 @@ function eopAtEpoch = interpolateEop(eop, epoch, options)
 % See also READEOP, SUBDAILYEOPCORRECTION, ZONALTIDEEOPCORRECTION, LEAPSECONDTABLE.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.0
+% referenceSystem v9.1
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-25 11:55 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------

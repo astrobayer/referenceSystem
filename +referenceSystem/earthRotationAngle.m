@@ -108,7 +108,7 @@ function [era, eraRate] = earthRotationAngle(epochUt1, options)
 % See also GREENWICHSIDEREALTIME, ROTATIONITRSTOGCRS, INTERPOLATEEOP.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.0
+% referenceSystem v9.1
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-25 21:55 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------

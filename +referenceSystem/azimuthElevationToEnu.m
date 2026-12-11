@@ -65,7 +65,7 @@ function enu = azimuthElevationToEnu(azimuthElevationRange, options)
 % See also ENUTOAZIMUTHELEVATION, ENUTOCARTESIAN, CARTESIANTOENU.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.0
+% referenceSystem v9.1
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 05:22 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------

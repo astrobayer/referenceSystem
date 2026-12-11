@@ -13,11 +13,13 @@ function [eop, info] = readEop(file, options)
 % INPUT ARGUMENTS
 %   Name    Size   Type            Units  Description
 %   ----    ----   ----            -----  -----------
-%   file    1x1    string | char   -      ABSOLUTE path to the series file.
-%                                          Nothing is searched: not the
-%                                          current folder, the MATLAB path or
-%                                          a data pool; see EXAMPLE for the
-%                                          committed copy in data/.
+%   file    1x1    string | char   -      ABSOLUTE path to the series file,
+%                                          or a bare file name which() finds
+%                                          on the MATLAB path (9.1). A name
+%                                          with a folder part is refused and
+%                                          no data pool is searched; see
+%                                          EXAMPLE for the committed copy in
+%                                          data/.
 %
 % OPTIONAL NAME-VALUE ARGUMENTS
 %   Name       Size  Type    Default   Description
@@ -199,7 +201,8 @@ function [eop, info] = readEop(file, options)
 %
 % ERRORS
 %   referenceSystem:readEop:pathNotAbsolute
-%       file is a relative path (refused since 9.0).
+%       file is neither absolute nor a bare file name on the MATLAB path
+%       (refused since 9.0; bare names on the path accepted since 9.1).
 %   referenceSystem:readEop:fileNotFound
 %   referenceSystem:readEop:unreadableFile
 %       The file exists but cannot be opened for reading.
@@ -231,7 +234,7 @@ function [eop, info] = readEop(file, options)
 % See also INTERPOLATEEOP, DOWNLOADDATA, SUBDAILYEOPCORRECTION.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.0
+% referenceSystem v9.1
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-25 11:20 (CEST, UTC+02:00)
 % Revised: 2026-12-11 15:10 (CET, UTC+01:00)
@@ -252,12 +255,11 @@ function [eop, info] = readEop(file, options)
     % Checked here rather than by mustBeFile, so that the refusal carries an
     % identifier of this function. Absolute first: a relative name is refused
     % as relative, not as "not found" (docs/DATA_POOL.md section 1).
-    requireAbsolutePath(file, "readEop", "file");
+    file = resolveFilePath(file, "readEop", "file");
     if ~isfile(file)
         error('referenceSystem:readEop:fileNotFound', ...
             ['No EOP series file "%s". The path is taken as given; the ', ...
-            'current folder, the MATLAB path and the data pool are not ', ...
-            'searched.'], file);
+            'data pool is not searched.'], file);
     end
     registry = localFormatRegistry();
     headerText = localReadHead(file);

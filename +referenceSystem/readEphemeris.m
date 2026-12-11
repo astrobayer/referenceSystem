@@ -14,8 +14,10 @@ function ephemeris = readEphemeris(kernelFile, options)
 % INPUT ARGUMENTS
 %   Name         Size   Type              Units  Description
 %   ----         ----   ----              -----  -----------
-%   kernelFile   1xK    string | char     -      ABSOLUTE kernel paths, in load
-%                                                  order.
+%   kernelFile   1xK    string | char     -      ABSOLUTE kernel paths, or bare
+%                                                  file names which() finds on
+%                                                  the MATLAB path (9.1), in
+%                                                  load order.
 %
 % OPTIONAL NAME-VALUE ARGUMENTS
 %   Name              Size   Type      Default  Description
@@ -133,7 +135,8 @@ function ephemeris = readEphemeris(kernelFile, options)
 %
 % ERRORS
 %   referenceSystem:readEphemeris:pathNotAbsolute
-%       A kernel path is relative (refused since 9.0).
+%       A kernel path is neither absolute nor a bare file name on the
+%       MATLAB path (since 9.0; bare names since 9.1).
 %   referenceSystem:readEphemeris:miceUnavailable
 %   referenceSystem:readEphemeris:fileNotFound
 %   referenceSystem:readEphemeris:leapSecondKernelRefused
@@ -174,7 +177,7 @@ function ephemeris = readEphemeris(kernelFile, options)
 %          DOWNLOADDATA.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.0
+% referenceSystem v9.1
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-28 11:10 (CEST, UTC+02:00)
 % Revised: 2026-12-11 15:10 (CET, UTC+01:00)
@@ -191,7 +194,8 @@ function ephemeris = readEphemeris(kernelFile, options)
     % refused on a machine without MICE too, or the guard would only hold where
     % it is least likely to be tested.
     localRefuseLeapSecondKernel(kernelFile);
-    requireAbsolutePath(kernelFile, "readEphemeris", "kernelFile");
+    kernelFile = reshape(resolveFilePath(kernelFile, "readEphemeris", ...
+        "kernelFile"), 1, []);
 
     missing = ~isfile(kernelFile);
     if any(missing)

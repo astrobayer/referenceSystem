@@ -18,7 +18,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
 %   explicitly and never imports the package.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.0
+% referenceSystem v9.1
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-28 11:45 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -521,15 +521,17 @@ classdef TestEphemeris < matlab.unittest.TestCase
             end
 
             function readEphemeris_contract_refusesARelativePath(testCase)
-                % 9.0, docs/DATA_POOL.md section 1: a relative kernel path is
-                % refused as relative, with or without MICE, before the file
-                % is looked for; one relative path among absolute ones is
-                % enough. The leap-second refusal still comes first.
+                % 9.0, docs/DATA_POOL.md section 1 (amended 9.1): a kernel
+                % path with a folder part, or a bare name which() does not
+                % find on the MATLAB path, is refused as relative, with or
+                % without MICE, before the file is looked for; one such name
+                % among absolute ones is enough. The leap-second refusal
+                % still comes first.
                 testCase.verifyError( ...
-                    @() referenceSystem.readEphemeris("de440s.bsp"), ...
+                    @() referenceSystem.readEphemeris("zz_no_such_de440s.bsp"), ...
                     'referenceSystem:readEphemeris:pathNotAbsolute');
                 testCase.verifyError(@() referenceSystem.readEphemeris( ...
-                    [string(tempname) + ".bsp", "pck00011.tpc"]), ...
+                    [string(tempname) + ".bsp", "./pck00011.tpc"]), ...
                     'referenceSystem:readEphemeris:pathNotAbsolute');
             end
 
