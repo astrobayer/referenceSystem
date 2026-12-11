@@ -17,7 +17,7 @@ classdef TestRotation < matlab.unittest.TestCase
 %   explicitly; it must never import the package.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.0
+% referenceSystem v9.1
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 12:20 (CEST, UTC+02:00)
 % Populated: 2026-07-25 23:05 (CEST, UTC+02:00)
@@ -399,19 +399,22 @@ classdef TestRotation < matlab.unittest.TestCase
 
 
         function readInterpolant_contract_refusesARelativePath(testCase)
-            % 9.0, docs/DATA_POOL.md section 1: a relative name is refused as
-            % relative, before it is asked whether the file exists. The
-            % current folder holds the fixture, so a reader that resolved the
-            % bare name would read it. Fails on 8.x, which read the file.
+            % 9.0, docs/DATA_POOL.md section 1 (amended 9.1): a name with a
+            % folder part is refused as relative, before it is asked whether
+            % the file exists; a bare name which() finds on the MATLAB path
+            % (here the current folder, which holds the fixture) is read
+            % from that full path.
             folder = fullfile(fileparts(mfilename('fullpath')), 'fixtures');
             testCase.assertTrue(isfile(fullfile(folder, "arc.eopi")));
             previousFolder = pwd;
             restoreFolder = onCleanup(@() cd(previousFolder));
             cd(folder);
-            testCase.verifyError(@() referenceSystem.readInterpolant("arc.eopi"), ...
+            testCase.verifyError(@() referenceSystem.readInterpolant("./arc.eopi"), ...
                 'referenceSystem:readInterpolant:pathNotAbsolute');
             interpolant = referenceSystem.readInterpolant(fullfile(folder, "arc.eopi"));
             testCase.verifyNotEmpty(interpolant.panelStartMjd);
+            bare = referenceSystem.readInterpolant("arc.eopi");
+            testCase.verifyEqual(bare.panelStartMjd, interpolant.panelStartMjd);
         end
 
         function writeInterpolant_contract_refusesARelativePath(testCase)

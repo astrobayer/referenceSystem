@@ -115,7 +115,7 @@ function results = runTest_referenceSystem(tier, options)
 % See also SETUP_REFERENCESYSTEM, REFERENCESYSTEM.RUNTESTSUITE
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.0
+% referenceSystem v9.1
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-08-21 15:20 (CEST, UTC+02:00)
 % Revised: 2026-12-11 15:10 (CET, UTC+01:00)

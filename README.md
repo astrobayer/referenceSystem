@@ -1,4 +1,4 @@
-# referenceSystem v9.0
+# referenceSystem v9.1
 
 Time systems, Earth orientation and coordinate transformations for satellite
 geodesy, in MATLAB with a C/MEX floor. Built on the **IERS Conventions (2010)**
@@ -42,8 +42,10 @@ runs only when you call it, with the absolute folder to fill:
 **Every function takes absolute paths, and nothing looks a data folder up**
 (since 9.0, `docs/DATA_POOL.md` section 1). `readEop`, `readEphemeris`,
 `readImu1b`, `readInterpolant` and `writeInterpolant` take the absolute path of
-a file; a relative one is refused (`referenceSystem:<function>:pathNotAbsolute`),
-not resolved against the current folder. Data never go into the toolbox. If you
+a file; the four readers also take a bare file name that `which` finds on the
+MATLAB path (since 9.1). Any other relative name is refused
+(`referenceSystem:<function>:pathNotAbsolute`), not resolved against the current
+folder. Data never go into the toolbox. If you
 keep them below one folder, the pool, it is laid out by product: kernels in
 `<pool>/SPICE`, Earth orientation series in `<pool>/EOP`.
 `referenceSystem.dataPool` is an **optional helper** that returns the absolute
@@ -275,5 +277,5 @@ the single test case in its own header.
 
 ---
 
-*referenceSystem v9.0*
+*referenceSystem v9.1*
 *Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)*

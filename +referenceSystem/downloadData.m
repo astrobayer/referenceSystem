@@ -208,7 +208,7 @@ function manifest = downloadData(products, options)
 % See also DATACATALOGUE, DATAPOOL, SETUP_REFERENCESYSTEM, READEOP, READEPHEMERIS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.0
+% referenceSystem v9.1
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-11-30 20:45 (CET, UTC+01:00)
 % Revised: 2026-12-11 15:10 (CET, UTC+01:00)

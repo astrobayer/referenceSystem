@@ -56,7 +56,7 @@ function rejectLeapCrossing(epoch, offset, functionName)
 % See also ADDSECONDS, SECONDSBETWEEN, LEAPSECONDTABLE.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.0
+% referenceSystem v9.1
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-12-03 12:10 (CET, UTC+01:00)
 % -------------------------------------------------------------------------
