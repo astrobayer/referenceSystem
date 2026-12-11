@@ -78,7 +78,7 @@ function interpolant = readInterpolant(file)
     file = resolveFilePath(file, "readInterpolant", "file");
     if ~isfile(file)
         error('referenceSystem:readInterpolant:fileNotFound', ...
-            ['No interpolant file "%s". The path is taken as given.'], file);
+            'No interpolant file "%s". The path is taken as given.', file);
     end
     fileLine = string(splitlines(strtrim(fileread(file))));
 
