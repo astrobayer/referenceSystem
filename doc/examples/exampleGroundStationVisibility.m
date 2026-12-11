@@ -2,12 +2,12 @@
 % Local-level geometry: earth-fixed to ENU, then to azimuth, elevation and
 % range, with the conventions stated rather than assumed.
 %
-% referenceSystem v8.0
+% referenceSystem v9.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 23:05 (CEST, UTC+02:00)
 
 %% Set up
-setupReferenceSystem;
+setup_referenceSystem;
 
 %% The station and a satellite track
 station = [49.144969, 12.877940, 665.0];        % geodetic, degrees and metres

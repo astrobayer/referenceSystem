@@ -360,5 +360,25 @@ coordinate functions.</p>
     <td>Nx1</td></tr>
 </table>
 
-<p class="foot">referenceSystem v7.0.</p>
+<h2>10. Upgrading from 8.x to 9.0.0</h2>
+<p>9.0.0 is a MAJOR release that brings the toolbox to the organisation's one
+pattern for setup, tests and data (<code>docs/DATA_POOL.md</code> sections 1, 4
+and 5, revised 2026-12-11): one setup, one test entry point, and every function
+takes the absolute path of its data. The old names were <b>deleted</b>, not
+aliased. No numerical result changes.</p>
+<table>
+<tr><th>8.x</th><th>9.0.0</th></tr>
+<tr><td><code>setupReferenceSystem</code></td>
+    <td><code>setup_referenceSystem</code>; identifiers <code>setupReferenceSystem:*</code> &rarr; <code>setup_referenceSystem:*</code>. <code>DataPool</code> is inspected only: not created, not stored (<code>dataPoolIsAFile</code>/<code>dataPoolNotCreated</code> &rarr; <code>dataPool:pathIsAFile</code>/<code>dataPool:noSuchFolder</code>). Without it no folder is looked up</td></tr>
+<tr><td><code>referenceSystemCiGate(Suite="fast"|"realdata"|"speed")</code></td>
+    <td><code>runTest_referenceSystem(tier, DataPool=..., Exit=...)</code>, tiers <code>"fast"</code> and <code>"deep"</code> (the fast tests plus realdata and speed); identifier <code>runTest_referenceSystem:red</code></td></tr>
+<tr><td><code>downloadData()</code>, <code>downloadData(products)</code></td>
+    <td><code>DataPool=&lt;absolute, existing folder&gt;</code> is required (<code>downloadData:dataPoolRequired</code>)</td></tr>
+<tr><td><code>dataPool(folder)</code>, <code>dataPool("reset")</code>; the shared preference <code>astrobayer/dataPool</code> as third rule; the root created on query</td>
+    <td><code>dataPool(DataPool=folder)</code> or <code>DATAPOOL</code>; nothing stored, nothing created (<code>dataPool:noSuchFolder</code>, <code>dataPool:pathNotAbsolute</code>); <code>notCreated</code> and the warning <code>oldLayout</code> are gone</td></tr>
+<tr><td><code>readEop</code>, <code>readInterpolant</code>, <code>writeInterpolant</code> with a name relative to the current folder; <code>readImu1b</code> with a name on the MATLAB path</td>
+    <td>refused: <code>&lt;function&gt;:pathNotAbsolute</code> (also <code>readEphemeris</code>). Pass <code>fullfile(folder, name)</code></td></tr>
+</table>
+
+<p class="foot">referenceSystem v9.0.</p>
 </body></html>

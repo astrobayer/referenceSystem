@@ -14,7 +14,8 @@ function ephemeris = readEphemeris(kernelFile, options)
 % INPUT ARGUMENTS
 %   Name         Size   Type              Units  Description
 %   ----         ----   ----              -----  -----------
-%   kernelFile   1xK    string | char     -      Kernel paths, in load order.
+%   kernelFile   1xK    string | char     -      ABSOLUTE kernel paths, in load
+%                                                  order.
 %
 % OPTIONAL NAME-VALUE ARGUMENTS
 %   Name              Size   Type      Default  Description
@@ -131,6 +132,8 @@ function ephemeris = readEphemeris(kernelFile, options)
 %   are NaN.
 %
 % ERRORS
+%   referenceSystem:readEphemeris:pathNotAbsolute
+%       A kernel path is relative (refused since 9.0).
 %   referenceSystem:readEphemeris:miceUnavailable
 %   referenceSystem:readEphemeris:fileNotFound
 %   referenceSystem:readEphemeris:leapSecondKernelRefused
@@ -171,9 +174,10 @@ function ephemeris = readEphemeris(kernelFile, options)
 %          DOWNLOADDATA.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v8.0
+% referenceSystem v9.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-28 11:10 (CEST, UTC+02:00)
+% Revised: 2026-12-11 15:10 (CET, UTC+01:00)
 % -------------------------------------------------------------------------
 
     arguments
@@ -187,6 +191,7 @@ function ephemeris = readEphemeris(kernelFile, options)
     % refused on a machine without MICE too, or the guard would only hold where
     % it is least likely to be tested.
     localRefuseLeapSecondKernel(kernelFile);
+    requireAbsolutePath(kernelFile, "readEphemeris", "kernelFile");
 
     missing = ~isfile(kernelFile);
     if any(missing)

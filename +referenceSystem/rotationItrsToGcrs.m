@@ -291,7 +291,7 @@ function [R, Rdot, Rddot, info] = rotationItrsToGcrs(epoch, options)
 %   Montenbruck, O. and Gill, E., 2000, Satellite Orbits, Sec. 5.3.
 %
 % EXAMPLE
-%   file = fullfile(fileparts(which("setupReferenceSystem")), "data", "eopc04.1962-now");
+%   file = fullfile(fileparts(which("setup_referenceSystem")), "data", "eopc04.1962-now");
 %   eop = referenceSystem.readEop(file);
 %   % Expected warning interpolateEop:preUtcRowsIgnored: this bundled series
 %   % begins in 1962, and rows before 1972 are not UTC and are skipped.
@@ -310,7 +310,7 @@ function [R, Rdot, Rddot, info] = rotationItrsToGcrs(epoch, options)
 %   INTERPOLATEEOP, READEOP, EARTHORIENTATIONINTERPOLANT.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v8.0
+% referenceSystem v9.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-25 22:50 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------

@@ -121,7 +121,7 @@ function convention = attitudeConvention(specification)
 % See also QUATERNIONFROMROTATION, ROTATIONFROMEULERSEQUENCE, MULTIPLYQUATERNIONS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v8.0
+% referenceSystem v9.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 02:05 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------

@@ -5,11 +5,10 @@ the test data: [`docs/DATA_POOL.md`](../docs/DATA_POOL.md).** That file is the
 organisation's data-pool convention (sections 1-5, the same in every
 astrobayer repository) followed by this toolbox's products (section 6).
 
-**Nothing is downloaded into this folder.** Every file the toolbox fetches goes
-to the shared data pool, by product: SPICE kernels to `<pool>/SPICE`, Earth
-orientation series to `<pool>/EOP` (decisions D133 and D134). `referenceSystem.dataPool`
-resolves the pool root - an explicit argument, `DATAPOOL`, the shared preference
-`astrobayer/dataPool` - and refuses when none is set; it never falls back to here.
+**Nothing is downloaded into this folder.** Every file `downloadData` fetches goes
+to the folder its caller names (`DataPool`, required since 9.0), by product: SPICE
+kernels to `<pool>/SPICE`, Earth orientation series to `<pool>/EOP`. No function
+looks a data folder up, and none falls back to here.
 
 **What this folder holds is committed and stays:** `eopc04.1962-now` and
 `finals2000A.all`, pinned copies tracked by git so that the CI gate needs to
@@ -39,7 +38,7 @@ and `docs/DATA_POOL.md` section 6.2 is held to it by a test.
 referenceSystem.dataCatalogue()                         % what there is, offline
 referenceSystem.downloadData()                          % everything, size printed first
 referenceSystem.downloadData("SPICE", Set = "minimal")  % selected kernels
-setupReferenceSystem()                                  % [ok]/[missing] per file
+setup_referenceSystem()                                  % [ok]/[missing] per file
 ```
 
 Setup downloads nothing (docs/DATA_POOL.md section 5); `downloadData` is the one

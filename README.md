@@ -1,4 +1,4 @@
-# referenceSystem v8.0
+# referenceSystem v9.0
 
 Time systems, Earth orientation and coordinate transformations for satellite
 geodesy, in MATLAB with a C/MEX floor. Built on the **IERS Conventions (2010)**
@@ -15,77 +15,82 @@ installer and no `.mltbx`.
 
 ```matlab
 >> cd <wherever you unpacked or cloned it>/referenceSystem
->> setupReferenceSystem
+>> setup_referenceSystem
 ```
 
-That is the whole procedure. `setupReferenceSystem` installs the **toolbox**
-(the organisation's convention, [`docs/DATA_POOL.md`](docs/DATA_POOL.md)
+That is the whole procedure. `setup_referenceSystem` is the **one setup** of the
+toolbox (the organisation's convention, [`docs/DATA_POOL.md`](docs/DATA_POOL.md)
 section 5): it sets **and saves** the path (`savepath` writes the whole current
 MATLAB path to the `pathdef.m` in use, not only this entry; pass `Save=false` in
 scripts, CI and shared installations), compiles the MEX gateway, builds the
 function reference and the help search database — **each step only when it is
-out of date or absent** — and **checks the data pool**: for every file of
-`referenceSystem.dataCatalogue` (both Earth orientation series, the NAIF kernels)
-it prints `[ok]` or `[missing]`, and for a missing one where it is published and
-the folder it goes in. **Setup downloads nothing** (since 4.0). The data are
-yours to place, by hand or with the one function that downloads:
+out of date or absent** — and **prints where the data come from**: for every file
+of `referenceSystem.dataCatalogue` (both Earth orientation series, the NAIF
+kernels) where it is published, its format and the folder it is expected in.
+**Setup downloads nothing, creates no data folder and stores no data location.**
+The data are yours to place, by hand or with the one function that downloads. It
+runs only when you call it, with the absolute folder to fill:
 
 ```matlab
->> referenceSystem.downloadData()            % everything, ~840 MB, size stated first
->> referenceSystem.downloadData("EOP")       % the two EOP series, ~9 MB
->> referenceSystem.downloadData("SPICE", Set="minimal", Span="short")  % ~33 MB
->> referenceSystem.dataCatalogue()           % what each file is, offline
+>> pool = "E:\DATAPOOL";                      % your own folder; it must exist
+>> referenceSystem.downloadData(DataPool=pool)            % everything, ~840 MB, size stated first
+>> referenceSystem.downloadData("EOP", DataPool=pool)     % the two EOP series, ~9 MB
+>> referenceSystem.downloadData("SPICE", DataPool=pool, Set="minimal", Span="short")  % ~33 MB
+>> referenceSystem.dataCatalogue()            % what each file is, offline
 ```
 
-**Data go to the data pool, never into the toolbox.** The pool is
-the one folder all astrobayer toolboxes share, laid out by product: kernels in
-`<pool>/SPICE`, Earth orientation series in `<pool>/EOP`. `referenceSystem.dataPool`
-is the one authority for the pool root and resolves it in this order:
+**Every function takes absolute paths, and nothing looks a data folder up**
+(since 9.0, `docs/DATA_POOL.md` section 1). `readEop`, `readEphemeris`,
+`readImu1b`, `readInterpolant` and `writeInterpolant` take the absolute path of
+a file; a relative one is refused (`referenceSystem:<function>:pathNotAbsolute`),
+not resolved against the current folder. Data never go into the toolbox. If you
+keep them below one folder, the pool, it is laid out by product: kernels in
+`<pool>/SPICE`, Earth orientation series in `<pool>/EOP`.
+`referenceSystem.dataPool` is an **optional helper** that returns the absolute
+pool root and spells the two product folders:
 
-1. an explicit argument - `setupReferenceSystem(DataPool=...)`,
-   `referenceSystem.dataPool(DataPool=...)` or `downloadData(DataPool=...)`;
-2. the environment variable `DATAPOOL` (Windows: `setx DATAPOOL E:\DATAPOOL`);
-3. the shared preference `astrobayer/dataPool`, which
-   `referenceSystem.dataPool("E:\DATAPOOL")` and any astrobayer setup given
-   `DataPool` write, and which persists across sessions;
-4. otherwise a refusal, `referenceSystem:dataPool:noDataPool`. There is no
-   default inside the toolbox folder.
+1. `referenceSystem.dataPool(DataPool=...)` checks and returns the folder you name;
+2. `referenceSystem.dataPool()` returns the folder the environment variable
+   `DATAPOOL` names (Windows: `setx DATAPOOL E:\DATAPOOL`);
+3. otherwise a refusal, `referenceSystem:dataPool:noDataPool`.
 
-**Without a pool, setup still installs the toolbox** and prints how to set
-`DATAPOOL`; missing data never make it fail. `referenceSystem.dataPool("reset")` discards the preference. The
-two EOP tables committed to `data/` are part of the repository and stay there;
-nothing downloads into `data/`. Since 5.0 the retired preference
-`referenceSystem/dataFolder`, `READING_DATA_POOL` and the old folder
-`<pool>/Ephemeris/spice` are no longer read; move kernels still there into
-`<pool>/SPICE` by hand.
+You call it yourself and pass the result on; no function calls it for you, nothing
+is stored and nothing is created. The shared preference `astrobayer/dataPool` of
+3.1 to 8.x, `dataPool(folder)` and `dataPool("reset")` are gone. The two EOP tables
+committed to `data/` are part of the repository and stay there; nothing downloads
+into `data/`.
 
 ```matlab
->> setupReferenceSystem(DataPool="E:\DATAPOOL")  % name and store the pool once
->> setupReferenceSystem(Save=false)        % this session only
->> setupReferenceSystem(Verbose=false)     % no summary
->> setupReferenceSystem(Build="always")    % rebuild everything
->> setupReferenceSystem(Build="never")     % report only, build nothing
->> referenceSystem.runTestSuite            % writes referenceSystem_testReport.txt
+>> setup_referenceSystem(DataPool="E:\DATAPOOL")  % also report what that folder holds
+>> setup_referenceSystem(Save=false)        % this session only, pathdef.m untouched
+>> setup_referenceSystem(Verbose=false)     % no summary
+>> setup_referenceSystem(Build="always")    % rebuild everything
+>> setup_referenceSystem(Build="never")     % report only, build nothing
+>> runTest_referenceSystem                  % the fast test tier; writes referenceSystem_testReport.txt
+>> runTest_referenceSystem("deep", DataPool="E:\DATAPOOL")   % plus the realdata and speed tests
 ```
 
-The 3.x download options of setup (`Fetch`, `KernelSet`, `KernelSpan`,
-`TestData`, `Downloader`, `TestDataSources`), 4.x's `MovePool` and 6.x's
-`DataFolder` are refused with
-`referenceSystem:setupReferenceSystem:optionRemoved`, which names what replaces
-each (`DataFolder` became `DataPool`; the pool root is `status.dataPool.root`). The NAIF MICE toolkit, which the
-`realdata` tests use, is detected and never installed; see `docs/DATA_POOL.md`
-section 6.4.
+`runTest_referenceSystem` is the **one test entry point** (`referenceSystemCiGate`
+through 8.x): it calls `setup_referenceSystem(Save=false)`, runs a tier, judges the
+run and puts the path back. The 3.x download options of setup (`Fetch`,
+`KernelSet`, `KernelSpan`, `TestData`, `Downloader`, `TestDataSources`), 4.x's
+`MovePool` and 6.x's `DataFolder` are refused with
+`referenceSystem:setup_referenceSystem:optionRemoved`, which names what replaces
+each. The NAIF MICE toolkit, which the `realdata` tests use, is detected and never
+installed; see `docs/DATA_POOL.md` section 6.4, and section 6.5 for what changed
+in 9.0.
 
 **Add the parent folder to the path, never `+referenceSystem` itself.** A folder
 whose name begins with `+` is a namespace folder and is never on the path — that
-is what makes it a namespace. `setupReferenceSystem` removes it if it finds it
+is what makes it a namespace. `setup_referenceSystem` removes it if it finds it
 there.
 
 A build failure never stops setup: the path is the one thing it must get right,
 and a toolbox on the path with no gateway still gives a working namespace,
 readable help and an error that names the missing piece. The two build steps,
-`referenceSystem.buildMex` and `referenceSystem.buildDocumentation`, and the test
-suite, `referenceSystem.runTestSuite`, are also callable directly.
+`referenceSystem.buildMex` and `referenceSystem.buildDocumentation`, are also
+callable directly; `referenceSystem.runTestSuite` is the engine
+`runTest_referenceSystem` drives and returns results without judging them.
 
 One further instrument ships beside the suite and is **not** part of the toolbox
 API: `test/profileRotationCall.m`. It profiles a single-epoch
@@ -130,7 +135,7 @@ files, and removal.
 ## Quick start
 
 ```matlab
-file  = fullfile(fileparts(which("setupReferenceSystem")), "data", "eopc04.1962-now");
+file  = fullfile(fileparts(which("setup_referenceSystem")), "data", "eopc04.1962-now");
 eop   = referenceSystem.readEop(file);          % a path: readEop searches nothing
 utc   = referenceSystem.daySecondToEpoch([57754 43200], "UTC");  % MJD, s of day
 rItrs = [6378137; 0; 0];                        % m, 3xN, one column per epoch
@@ -222,13 +227,14 @@ Never edit the function reference by hand. Edit the help block and build again
   the expected format and errors outside its grid rather than returning NaN.
 - **The leap-second table is frozen at 2017-01-01.** Check IERS Bulletin C and
   supply an override before operational use.
-- **The tests run in three tiers** (since 4.0). A pull request runs the **fast**
-  tier: committed files only, no network, no data pool. The **realdata** tier
-  (tag `realdata`: the eight tests against JPL's SPICE through MICE and the
-  kernels in `<pool>/SPICE`, and one real download of the EOP series) and the
-  **speed** tier run only when started, `referenceSystemCiGate(Suite="realdata")`
-  or `Suite="speed"`, or the `tier` input of the CI workflow; a realdata test
-  skips when its data are absent.
+- **The tests run in two tiers**, through the one test entry point. A pull
+  request runs the **fast** tier, `runTest_referenceSystem()`: committed files
+  only, no network, no data folder. The **deep** tier,
+  `runTest_referenceSystem("deep", DataPool="E:\DATAPOOL")` or the `tier` input
+  of the CI workflow, adds the tests tagged `realdata` (the eight tests against
+  JPL's SPICE through MICE and the kernels in `<pool>/SPICE`, and one real
+  download of the EOP series) and `speed`; a realdata test skips, naming what
+  is missing, when its data are absent.
 
 ## Licence
 
@@ -269,5 +275,5 @@ the single test case in its own header.
 
 ---
 
-*referenceSystem v8.0*
+*referenceSystem v9.0*
 *Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)*

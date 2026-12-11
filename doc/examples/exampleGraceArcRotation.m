@@ -6,13 +6,13 @@
 % script; it is written with |%%| section breaks so that conversion is one
 % command and needs no editing.
 %
-% referenceSystem v8.0
+% referenceSystem v9.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 23:05 (CEST, UTC+02:00)
 
 %% Set up
 % Only the DISTRIBUTION folder goes on the path, never +referenceSystem.
-setupReferenceSystem;
+setup_referenceSystem;
 
 %% Read an Earth orientation series
 % Units are converted once, here. Nothing downstream sees arcseconds.

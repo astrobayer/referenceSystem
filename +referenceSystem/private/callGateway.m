@@ -64,7 +64,7 @@ function varargout = callGateway(gatewayCall, functionName, need)
 % See also BUILDMEX, MEXINFO.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v8.0
+% referenceSystem v9.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-12-04 16:00 (CET, UTC+01:00)
 % -------------------------------------------------------------------------

@@ -234,7 +234,7 @@ Do not edit it: edit the help block and build again.</p>
 See also IERSCONSTANTS, ELLIPSOIDPARAMETERS.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-24 11:05 (CEST, UTC+02:00)
 Revised: 2026-08-09 10:15 (CEST, UTC+02:00)
@@ -243,93 +243,71 @@ Revised: 2026-08-09 10:15 (CEST, UTC+02:00)
 </div>
 <div class="fcn" id="datapool">
 <h3>referenceSystem.dataPool</h3>
-<p class="h1">Get or set the root of the data pool the toolbox downloads into.</p>
+<p class="h1">Optional helper: the absolute root of a data pool and its folders.</p>
 <h4>SYNTAX</h4>
-<pre>folder = dataPool() returns the ROOT OF THE DATA POOL: the one folder,
-  shared by every astrobayer toolbox, under which downloaded data is kept by
-  product. SPICE kernels live in &lt;pool&gt;/SPICE and Earth orientation series
-  in &lt;pool&gt;/EOP. Nothing downloaded is ever kept in the toolbox folder, and
-  there is no default inside it: without a configured pool this function
-  REFUSES rather than invent one.
+<pre>folder = dataPool(DataPool = path) checks path - absolute, an existing
+  folder - and returns it as the ROOT OF THE DATA POOL: one folder under
+  which downloaded data is kept by product, SPICE kernels in &lt;pool&gt;/SPICE
+  and Earth orientation series in &lt;pool&gt;/EOP.
 
-  [folder, location] = dataPool() also returns where each product of this
+  folder = dataPool() returns the folder the environment variable DATAPOOL
+  names, for those who keep one pool per machine. Without the variable it
+  REFUSES rather than invent a folder.
+
+  [folder, location] = dataPool(...) also returns where each product of this
   toolbox lives under that root, and which rule chose the root.
 
-  folder = dataPool(newFolder) stores newFolder as the pool root and
-  returns the root the rules below then resolve to: newFolder, unless the
-  environment variable DATAPOOL is set, which outranks it. It is stored in
-  the SHARED preference astrobayer/dataPool, which every astrobayer setup
-  given DataPool writes and every toolbox reads, so it is made once for all
-  of them and PERSISTS ACROSS SESSIONS; no startup.m is needed.
-
-  folder = dataPool("reset") discards the stored choice - the shared
-  astrobayer/dataPool, which other toolboxes read too - and returns the
-  root the remaining rules resolve to now, or "" when none does. A reset is
-  a successful act, so it does not raise when the pool is then unset.
-
-  folder = dataPool(DataPool = path) uses path as the root FOR THIS CALL
-  ONLY and stores nothing. It is the explicit first rule below, and what an
-  installer that was told where the pool is passes on.</pre>
+  NO FUNCTION OF THE TOOLBOX CALLS THIS ONE FOR YOU (since 9.0, docs/
+  DATA_POOL.md section 1). The readers take the absolute path of a file,
+  downloadData takes the absolute folder to fill, and nothing is stored: you
+  call this helper yourself and pass its result on.</pre>
 <h4>INPUT ARGUMENTS</h4>
-<pre>Name                     Size   Type     Units  Description
-  ----                     ----   ----     -----  -----------
-  newFolder                1x1    string   -      Pool root to store, the
-                                                  literal "reset" to discard
-                                                  the stored choice, or
-                                                  omitted to query.
-                                                  Default "".</pre>
+<pre>(none) Everything is a name-value option.</pre>
 <h4>OPTIONAL NAME-VALUE ARGUMENTS</h4>
 <pre>Name                     Size   Type     Default  Description
   ----                     ----   ----     -------  -----------
-  DataPool                 1x1    string   ""       Pool root for this call,
-                                                    stored nowhere. Wins over
-                                                    every other rule. "" means
-                                                    not given.</pre>
+  DataPool                 1x1    string   ""       ABSOLUTE path of the pool
+                                                    root, an existing folder.
+                                                    It is checked and returned,
+                                                    stored nowhere. "" means
+                                                    not given: DATAPOOL then
+                                                    decides.</pre>
 <h4>OUTPUT ARGUMENTS</h4>
 <pre>Name                     Size   Type     Units  Description
   ----                     ----   ----     -----  -----------
   folder                   1x1    string   -      ABSOLUTE path of the pool
-                                                  root, which exists on
-                                                  return; "" only after a
-                                                  "reset" that leaves no rule
-                                                  standing.
+                                                  root, an existing folder.
   location                 1x1    struct   -      Fields listed below.
   .root                    1x1    string   -      The same path as folder.
   .source                  1x1    string   -      The rule that chose it:
-                                                  "argument", "DATAPOOL",
-                                                  "preference" (the shared
-                                                  astrobayer/dataPool); ""
-                                                  when none did.
+                                                  "argument" or "DATAPOOL".
   .SPICE                   1x1    string   -      &lt;root&gt;/SPICE, where
                                                   downloadData writes kernels.
   .EOP                     1x1    string   -      &lt;root&gt;/EOP, where
                                                   downloadData writes EOP.</pre>
 <h4>METHOD</h4>
-<pre>THE POOL ROOT IS RESOLVED IN THE ORGANISATION'S ONE ORDER (docs/
-  DATA_POOL.md section 1, approved by the owner on 2026-11-28), the same in
-  every astrobayer toolbox:
+<pre>THE ROOT COMES FROM THE CALLER, OR FROM ONE VARIABLE (docs/DATA_POOL.md
+  section 1, revised by the owner on 2026-12-11), the same in every
+  astrobayer toolbox:
     1. the DataPool argument of this call;
     2. getenv("DATAPOOL");
-    3. the shared preference getpref('astrobayer', 'dataPool'), which
-       dataPool(path) and every setup given DataPool write;
-    4. otherwise referenceSystem:dataPool:noDataPool. NOTHING IS WRITTEN
-       INTO THE TOOLBOX FOLDER AS A FALLBACK, because a download that lands
-       in a git checkout makes the checkout dirty and is a second copy of a
-       product another toolbox already holds.
-  An environment variable holding only blanks counts as unset.
+    3. otherwise referenceSystem:dataPool:noDataPool.
+  An environment variable holding only blanks counts as unset. A candidate
+  that is set decides: one that is relative, a file or no folder is refused
+  and is not passed over for the next rule.
 
-  THE ONE-RELEASE FALLBACKS ARE GONE (since 5.0). 3.1 and 4.0 still read
-  the retired preference referenceSystem/dataFolder and READING_DATA_POOL,
-  each with a warning naming its replacement; from 5.0 neither is read,
-  written or removed, so a leftover of either is inert and the pool comes
-  only from the three rules above.
+  NOTHING IS STORED AND NOTHING IS CREATED (since 9.0). Through 8.x
+  dataPool(newFolder) wrote the shared preference astrobayer/dataPool,
+  dataPool("reset") discarded it, the preference was the third rule, and a
+  root that did not exist was created on query. All four are gone: a stored
+  location is invisible in a script, which is what the rule "every function
+  takes absolute paths" removes, and a setup or a query that creates a
+  folder decides where data live without being asked. A leftover preference
+  is inert: it is not read, written or removed.
 
-  THE ENVIRONMENT VARIABLE OUTRANKS EVERY PREFERENCE (since 3.1). Before,
-  the stored preference came second and DATAPOOL third, so a preference
-  left by an older installation silently outranked the data pool every
-  other toolbox followed (seen 2026-11-09 on the CI runner).
-  With DATAPOOL above the preferences that override cannot happen, and the
-  warning that reported it, preferenceOverridesPool, is retired with it.
+  A RELATIVE ROOT IS REFUSED, NOT RESOLVED. It would name a different
+  folder after every cd; through 8.x it was resolved against the current
+  folder. "." and ".." segments of an absolute root are folded away.
 
   THE LAYOUT IS BY PRODUCT AND SHARED. One copy of each product, whichever
   toolbox fetched it, so NonGravForces and this toolbox read one de440s.bsp.
@@ -338,75 +316,48 @@ Revised: 2026-08-09 10:15 (CEST, UTC+02:00)
   folders. The product folders are NOT created on query: the downloader
   that writes into one creates it, and a reader that finds none reports it.
 
-  ONE AUTHORITY FOR THE LOCATION, AND THIS IS IT. downloadData,
-  setupReferenceSystem, the test suite and its report all
-  resolve through this function and read the fields of location; none of
-  them composes a path of its own. The preference name is spelled here and
-  nowhere else in the package.
-
-  THE ROOT IS CREATED ON QUERY, WHICH IS A SIDE EFFECT AND IS INTENDED.
-  Every caller is about to read or write under it, and returning a path that
-  does not exist moves the mkdir into each of them. It is the pool, never
-  the toolbox, that is created.
-
-  A STORED PREFERENCE OR AN ENVIRONMENT VARIABLE IS INVISIBLE IN A SCRIPT,
-  which is the cost of configuration and is stated here rather than
-  discovered. Where that matters - a test, a published result, a CI run -
-  pass the folder explicitly: DataPool here or to downloadData, which no
-  rule above touches.</pre>
+  ONE AUTHORITY FOR THE LAYOUT, AND THIS IS IT. downloadData,
+  setup_referenceSystem, the test suite and its report all take the fields
+  of location; none of them composes a product path of its own. Only the
+  test suite and the CI job call this function without DataPool, which is
+  how DATAPOOL reaches them and nothing else.</pre>
 <h4>ACCURACY</h4>
 <pre>Not applicable; the function resolves a path and computes no numerical
   quantity.</pre>
 <h4>ERRORS</h4>
 <pre>referenceSystem:dataPool:noDataPool
-      No rule named a pool root: no DataPool argument, DATAPOOL unset and
-      no stored preference. Set DATAPOOL (Windows:
-      setx DATAPOOL E:\DATAPOOL), call
-      referenceSystem.dataPool(newFolder) once, or pass DataPool to any
-      one astrobayer setup. Nothing is written
-      anywhere before this is raised.
+      No DataPool argument and DATAPOOL unset. Pass DataPool, or set
+      DATAPOOL (Windows: setx DATAPOOL E:\DATAPOOL, then restart MATLAB).
+  referenceSystem:dataPool:pathNotAbsolute
+      The root that decided is a relative path.
   referenceSystem:dataPool:pathIsAFile
-      The resolved root is an existing FILE, so no folder can be made there.
-      Raised before anything is written, because mkdir would otherwise fail
-      later inside a transfer and report a kernel when the defect is in the
-      configuration.
-  referenceSystem:dataPool:notCreated
-      The root does not exist and could not be created; the message carries
-      the reason the file system gave.</pre>
-<h4>WARNINGS</h4>
-<pre>Once per session and folder, so a CI log shows it and a loop does not
-  repeat it.
-  referenceSystem:dataPool:oldLayout
-      A stored preference names a folder holding kernels or EOP series FLAT,
-      the per-toolbox layout before 3.0. Nothing reads files there, so the
-      preference is almost certainly a 2.x leftover: point it at the pool or
-      reset it, and move the files into &lt;pool&gt;/SPICE and &lt;pool&gt;/EOP.</pre>
+      The root that decided is an existing FILE.
+  referenceSystem:dataPool:noSuchFolder
+      The root that decided does not exist. Nothing creates it (since 9.0):
+      create the folder yourself.</pre>
 <h4>REFERENCES</h4>
-<pre>docs/DATA_POOL.md, the organisation's data-pool convention (sections 1-5
-  identical in every astrobayer repository). Handover section C.10.</pre>
+<pre>docs/DATA_POOL.md, the organisation's convention for setup, tests and data
+  (sections 1-5 identical in every astrobayer repository). Handover section
+  C.10.</pre>
 <h4>EXAMPLE</h4>
-<pre>% Where would downloaded data go? DataPool applies to this call only, so
-  % this runs anywhere and stores nothing.
+<pre>% Where would downloaded data go below a folder? Nothing is stored.
   [folder, location] = referenceSystem.dataPool(DataPool = tempdir);
   disp(location.SPICE)
 
-  % NOT RUN here, because each line has a lasting effect: the first stores
-  % the SHARED preference astrobayer/dataPool for every astrobayer toolbox,
-  % the second downloads about 830 MB of kernels, the third discards the
-  % preference.
-  %   referenceSystem.dataPool("E:\DATAPOOL");
-  %   referenceSystem.downloadData("SPICE");    % to E:\DATAPOOL\SPICE
-  %   referenceSystem.dataPool("reset");</pre>
+  % NOT RUN here: the first line needs DATAPOOL, the second downloads about
+  % 830 MB of kernels into the folder named.
+  %   pool = referenceSystem.dataPool();
+  %   referenceSystem.downloadData("SPICE", DataPool = pool);</pre>
 <h4>KEYWORDS</h4>
-<pre>data pool, DATAPOOL, pool root, preference, cache, installation, kernels
+<pre>data pool, DATAPOOL, pool root, absolute path, installation, kernels
 
-See also DOWNLOADDATA, DATACATALOGUE, SETUPREFERENCESYSTEM
+See also DOWNLOADDATA, DATACATALOGUE, SETUP_REFERENCESYSTEM
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-08-21 18:05 (CEST, UTC+02:00)
-Revised: 2026-11-30 23:00 (CET, UTC+01:00)
+Revised: 2026-12-11 15:10 (CET, UTC+01:00)
 -------------------------------------------------------------------------</pre>
 <p class="top"><a href="#contents">back to contents</a></p>
 </div>
@@ -423,7 +374,7 @@ Revised: 2026-11-30 23:00 (CET, UTC+01:00)
   downloads nothing and needs no data pool.
 
   This table is the SINGLE AUTHORITY for those facts, as the organisation's
-  data-pool convention requires. setupReferenceSystem prints it with
+  data-pool convention requires. setup_referenceSystem prints it with
   [ok]/[missing] per file, referenceSystem.downloadData acts on it, and
   section 6 of docs/DATA_POOL.md is the same table, kept in step by a test.</pre>
 <h4>INPUT ARGUMENTS</h4>
@@ -516,10 +467,10 @@ Revised: 2026-11-30 23:00 (CET, UTC+01:00)
 <h4>KEYWORDS</h4>
 <pre>catalogue, data pool, EOP, SPICE, kernel, NAIF, IERS, provenance, SHA-256
 
-See also DOWNLOADDATA, DATAPOOL, SETUPREFERENCESYSTEM, READEOP, READEPHEMERIS.
+See also DOWNLOADDATA, DATAPOOL, SETUP_REFERENCESYSTEM, READEOP, READEPHEMERIS.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-11-30 20:30 (CET, UTC+01:00)
 -------------------------------------------------------------------------</pre>
@@ -657,7 +608,7 @@ Created: 2026-11-30 20:30 (CET, UTC+01:00)
 See also TOOLBOXVERSION, ELLIPSOIDPARAMETERS.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-24 11:05 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -749,7 +700,7 @@ Created: 2026-07-24 11:05 (CEST, UTC+02:00)
 See also IERSCONSTANTS, TOOLBOXVERSION.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-24 11:05 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -831,7 +782,7 @@ Created: 2026-07-24 11:05 (CEST, UTC+02:00)
 See also NORMALIZEEPOCH, CONVERTTIMESCALE.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-24 19:20 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -946,7 +897,7 @@ Created: 2026-07-24 19:20 (CEST, UTC+02:00)
 See also TIMESCALE, LEAPSECONDTABLE, DAYSECONDTOEPOCH, EPOCHTO, CONVERTTIMESCALE.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-24 19:20 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -1010,7 +961,7 @@ Created: 2026-07-24 19:20 (CEST, UTC+02:00)
 See also DAYSECONDTOEPOCH, DATETIMETOEPOCH, EPOCHTO, NORMALIZEEPOCH.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-24 19:20 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -1080,7 +1031,7 @@ Created: 2026-07-24 19:20 (CEST, UTC+02:00)
 See also MJDTOEPOCH, EPOCHTO, NORMALIZEEPOCH.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-24 19:20 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -1148,7 +1099,7 @@ Created: 2026-07-24 19:20 (CEST, UTC+02:00)
 See also MJDTOEPOCH, DAYSECONDTOEPOCH, EPOCHTO.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-24 19:20 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -1221,7 +1172,7 @@ Created: 2026-07-24 19:20 (CEST, UTC+02:00)
 See also MJDTOEPOCH, EPOCHTO, CONVERTTIMESCALE.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-24 19:20 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -1298,7 +1249,7 @@ Created: 2026-07-24 19:20 (CEST, UTC+02:00)
 See also MJDTOEPOCH, DAYSECONDTOEPOCH, EPOCHTO, J2000NANOSECONDSTOEPOCH.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-24 19:20 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -1394,7 +1345,7 @@ Created: 2026-07-24 19:20 (CEST, UTC+02:00)
 See also EPOCHTO, GPSWEEKTOEPOCH, J2000SECONDSTOEPOCH, CONVERTTIMESCALE.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-09-21 16:25 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -1498,7 +1449,7 @@ See also MJDTOEPOCH, DAYSECONDTOEPOCH, DATETIMETOEPOCH, GPSWEEKTOEPOCH,
   J2000SECONDSTOEPOCH, J2000NANOSECONDSTOEPOCH.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-24 19:20 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -1575,7 +1526,7 @@ Created: 2026-07-24 19:20 (CEST, UTC+02:00)
 See also SECONDSBETWEEN, NORMALIZEEPOCH, CONVERTTIMESCALE.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-24 19:20 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -1647,7 +1598,7 @@ Created: 2026-07-24 19:20 (CEST, UTC+02:00)
 See also ADDSECONDS, NORMALIZEEPOCH, CONVERTTIMESCALE.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-24 19:20 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -1799,7 +1750,7 @@ Created: 2026-07-24 19:20 (CEST, UTC+02:00)
 See also CONVERTTIMESCALE, NORMALIZEEPOCH, MEXINFO.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-24 19:40 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -1989,7 +1940,7 @@ Created: 2026-07-24 19:40 (CEST, UTC+02:00)
 See also TIMESCALE, LEAPSECONDTABLE, NORMALIZEEPOCH, EPOCHTO.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-24 19:55 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -2165,7 +2116,7 @@ Created: 2026-07-24 19:55 (CEST, UTC+02:00)
 See also CONVERTTIMESCALE, NORMALIZEEPOCH, TIMESCALE.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-24 20:10 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -2187,10 +2138,10 @@ Created: 2026-07-24 20:10 (CEST, UTC+02:00)
 <h4>INPUT ARGUMENTS</h4>
 <pre>Name    Size   Type            Units  Description
   ----    ----   ----            -----  -----------
-  file    1x1    string | char   -      Path to the series file, absolute or
-                                         relative to the current folder. The
-                                         MATLAB path and the data pool are
-                                         not searched; see EXAMPLE for the
+  file    1x1    string | char   -      ABSOLUTE path to the series file.
+                                         Nothing is searched: not the
+                                         current folder, the MATLAB path or
+                                         a data pool; see EXAMPLE for the
                                          committed copy in data/.</pre>
 <h4>OPTIONAL NAME-VALUE ARGUMENTS</h4>
 <pre>Name       Size  Type    Default   Description
@@ -2367,7 +2318,9 @@ Created: 2026-07-24 20:10 (CEST, UTC+02:00)
   against earlier ITRF realizations than meta.itrf names. For work at the
   millimetre level use a C04 series, which is a consistent reprocessing.</pre>
 <h4>ERRORS</h4>
-<pre>referenceSystem:readEop:fileNotFound
+<pre>referenceSystem:readEop:pathNotAbsolute
+      file is a relative path (refused since 9.0).
+  referenceSystem:readEop:fileNotFound
   referenceSystem:readEop:unreadableFile
       The file exists but cannot be opened for reading.
   referenceSystem:readEop:unknownFormat
@@ -2385,7 +2338,7 @@ Created: 2026-07-24 20:10 (CEST, UTC+02:00)
   IERS EOP Product Centre, C04 series description,
     https://hpiers.obspm.fr/eoppc/eop/eopc04/</pre>
 <h4>EXAMPLE</h4>
-<pre>file = fullfile(fileparts(which("setupReferenceSystem")), "data", "eopc04.1962-now");
+<pre>file = fullfile(fileparts(which("setup_referenceSystem")), "data", "eopc04.1962-now");
   eop = referenceSystem.readEop(file);
   fprintf('%s, %s, %d rows\n', eop.meta.series, eop.meta.cipModel, eop.meta.nRows);</pre>
 <h4>KEYWORDS</h4>
@@ -2394,9 +2347,10 @@ Created: 2026-07-24 20:10 (CEST, UTC+02:00)
 See also INTERPOLATEEOP, DOWNLOADDATA, SUBDAILYEOPCORRECTION.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-25 11:20 (CEST, UTC+02:00)
+Revised: 2026-12-11 15:10 (CET, UTC+01:00)
 -------------------------------------------------------------------------</pre>
 <p class="top"><a href="#contents">back to contents</a></p>
 </div>
@@ -2654,7 +2608,7 @@ Created: 2026-07-25 11:20 (CEST, UTC+02:00)
   IERS EOP Product Centre, interp.f (LAGINT), the reference interpolation
     utility.</pre>
 <h4>EXAMPLE</h4>
-<pre>file = fullfile(fileparts(which("setupReferenceSystem")), "data", "eopc04.1962-now");
+<pre>file = fullfile(fileparts(which("setup_referenceSystem")), "data", "eopc04.1962-now");
   eop = referenceSystem.readEop(file);
   % Expected: every call warns preUtcRowsIgnored once with this bundled series.
   % Its rows before 1972 are not UTC as this toolbox models it and are skipped.
@@ -2667,7 +2621,7 @@ Created: 2026-07-25 11:20 (CEST, UTC+02:00)
 See also READEOP, SUBDAILYEOPCORRECTION, ZONALTIDEEOPCORRECTION, LEAPSECONDTABLE.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-25 11:55 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -2789,7 +2743,7 @@ Created: 2026-07-25 11:55 (CEST, UTC+02:00)
   Brzezinski, A., 2001, and Brzezinski and Capitaine, 2003 (libration).
   IERS Conventions software ORTHO_EOP.F, PMSDNUT2.F, UTLIBR.F.</pre>
 <h4>EXAMPLE</h4>
-<pre>file = fullfile(fileparts(which("setupReferenceSystem")), "data", "eopc04.1962-now");
+<pre>file = fullfile(fileparts(which("setup_referenceSystem")), "data", "eopc04.1962-now");
   eop = referenceSystem.readEop(file);
   % Expected: interpolateEop warns preUtcRowsIgnored with this bundled series.
   % Its rows before 1972 are not UTC as this toolbox models it and are skipped.
@@ -2802,7 +2756,7 @@ Created: 2026-07-25 11:55 (CEST, UTC+02:00)
 See also INTERPOLATEEOP, ZONALTIDEEOPCORRECTION, READEOP.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-25 12:15 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -2909,7 +2863,7 @@ Created: 2026-07-25 12:15 (CEST, UTC+02:00)
   Kantha, L. H., Stewart, J. S., Desai, S. D., 1998, J. Geophys. Res. 103, 12639.
   IERS Conventions software RG_ZONT2.F, published test case.</pre>
 <h4>EXAMPLE</h4>
-<pre>file = fullfile(fileparts(which("setupReferenceSystem")), "data", "eopc04.1962-now");
+<pre>file = fullfile(fileparts(which("setup_referenceSystem")), "data", "eopc04.1962-now");
   eop = referenceSystem.readEop(file);
   % Expected: interpolateEop warns preUtcRowsIgnored with this bundled series.
   % Its rows before 1972 are not UTC as this toolbox models it and are skipped.
@@ -2925,7 +2879,7 @@ Created: 2026-07-25 12:15 (CEST, UTC+02:00)
 See also INTERPOLATEEOP, SUBDAILYEOPCORRECTION, READEOP.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-25 12:30 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -3079,7 +3033,7 @@ See also ROTATIONGCRSTOCIRS, ROTATIONITRSTOGCRS, INTERPOLATEEOP, READEOP,
   EVALUATEINTERPOLANT.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-25 21:40 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -3283,7 +3237,7 @@ Created: 2026-07-25 21:40 (CEST, UTC+02:00)
 <h4>REFERENCES</h4>
 <pre>IERS Conventions (2010), IERS Technical Note 36, chapter 5.</pre>
 <h4>EXAMPLE</h4>
-<pre>file = fullfile(fileparts(which("setupReferenceSystem")), "data", "eopc04.1962-now");
+<pre>file = fullfile(fileparts(which("setup_referenceSystem")), "data", "eopc04.1962-now");
   eop = referenceSystem.readEop(file);
   % Expected warning interpolateEop:preUtcRowsIgnored: this bundled series
   % begins in 1962, and rows before 1972 are not UTC and are skipped.
@@ -3299,7 +3253,7 @@ See also ROTATIONITRSTOGCRS, CIPCOORDINATES, INTERPOLATEEOP, READEOP,
   EVALUATEINTERPOLANT, WRITEINTERPOLANT.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-27 10:20 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -3445,7 +3399,7 @@ Created: 2026-07-27 10:20 (CEST, UTC+02:00)
 <h4>REFERENCES</h4>
 <pre>IERS Conventions (2010), IERS Technical Note 36, chapter 5.</pre>
 <h4>EXAMPLE</h4>
-<pre>file = fullfile(fileparts(which("setupReferenceSystem")), "data", "eopc04.1962-now");
+<pre>file = fullfile(fileparts(which("setup_referenceSystem")), "data", "eopc04.1962-now");
   eop = referenceSystem.readEop(file);
   % Expected warning interpolateEop:preUtcRowsIgnored: this bundled series
   % begins in 1962, and rows before 1972 are not UTC and are skipped.
@@ -3460,7 +3414,7 @@ See also ROTATIONITRSTOGCRSPARTIALS, ROTATIONITRSTOGCRS,
   EARTHROTATIONANGLERATE, INTERPOLATEEOP.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-27 20:10 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -3662,7 +3616,7 @@ Created: 2026-07-27 20:10 (CEST, UTC+02:00)
 <pre>IERS Conventions (2010), IERS Technical Note 36, Ch. 5.
   IAU SOFA release 20231011, iauPom00, iauC2ixys, iauEra00, iauSp00.</pre>
 <h4>EXAMPLE</h4>
-<pre>file = fullfile(fileparts(which("setupReferenceSystem")), "data", "eopc04.1962-now");
+<pre>file = fullfile(fileparts(which("setup_referenceSystem")), "data", "eopc04.1962-now");
   eop = referenceSystem.readEop(file);
   % Expected warning interpolateEop:preUtcRowsIgnored: this bundled series
   % begins in 1962, and rows before 1972 are not UTC and are skipped.
@@ -3677,7 +3631,7 @@ See also ROTATIONITRSTOGCRS, EOPPARTIALSCONSTANTAXIS, INTERPOLATEEOP,
   IERSCONSTANTS.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-08-05 09:30 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -3740,7 +3694,7 @@ Created: 2026-08-05 09:30 (CEST, UTC+02:00)
 <h4>REFERENCES</h4>
 <pre>mex/rsApi.h and mex/rsCheb.h for the same evaluation on the C side.</pre>
 <h4>EXAMPLE</h4>
-<pre>file = fullfile(fileparts(which("setupReferenceSystem")), "data", "eopc04.1962-now");
+<pre>file = fullfile(fileparts(which("setup_referenceSystem")), "data", "eopc04.1962-now");
   eop = referenceSystem.readEop(file);
   % Expected warning interpolateEop:preUtcRowsIgnored: this bundled series
   % begins in 1962, and rows before 1972 are not UTC and are skipped.
@@ -3753,7 +3707,7 @@ Created: 2026-08-05 09:30 (CEST, UTC+02:00)
 See also EARTHORIENTATIONINTERPOLANT, ROTATIONITRSTOGCRS, READINTERPOLANT.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-27 10:40 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -3772,7 +3726,7 @@ Created: 2026-07-27 10:40 (CEST, UTC+02:00)
 <pre>Name          Size   Type     Units  Description
   ----          ----   ----     -----  -----------
   interpolant   1x1    struct   -      Output of earthOrientationInterpolant.
-  file          1x1    string   -      Destination path.</pre>
+  file          1x1    string   -      ABSOLUTE destination path.</pre>
 <h4>OUTPUT ARGUMENTS</h4>
 <pre>Name   Size   Type     Units  Description
   ----   ----   ----     -----  -----------
@@ -3802,12 +3756,14 @@ Created: 2026-07-27 10:40 (CEST, UTC+02:00)
 <pre>Exact. Every coefficient survives the round trip bit for bit, and the test
   asserts it with AbsTol 0 rather than a tolerance.</pre>
 <h4>ERRORS</h4>
-<pre>referenceSystem:writeInterpolant:badInterpolant
+<pre>referenceSystem:writeInterpolant:pathNotAbsolute
+      file is a relative path (refused since 9.0).
+  referenceSystem:writeInterpolant:badInterpolant
   referenceSystem:writeInterpolant:cannotOpen</pre>
 <h4>REFERENCES</h4>
 <pre>mex/rsApi.h for the same layout on the C side.</pre>
 <h4>EXAMPLE</h4>
-<pre>file = fullfile(fileparts(which("setupReferenceSystem")), "data", "eopc04.1962-now");
+<pre>file = fullfile(fileparts(which("setup_referenceSystem")), "data", "eopc04.1962-now");
   eop = referenceSystem.readEop(file);
   % Expected warning interpolateEop:preUtcRowsIgnored: this bundled series
   % begins in 1962, and rows before 1972 are not UTC and are skipped.
@@ -3820,9 +3776,10 @@ Created: 2026-07-27 10:40 (CEST, UTC+02:00)
 See also EARTHORIENTATIONINTERPOLANT, READINTERPOLANT, EVALUATEINTERPOLANT.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-27 21:10 (CEST, UTC+02:00)
+Revised: 2026-12-11 15:10 (CET, UTC+01:00)
 -------------------------------------------------------------------------</pre>
 <p class="top"><a href="#contents">back to contents</a></p>
 </div>
@@ -3838,7 +3795,7 @@ Created: 2026-07-27 21:10 (CEST, UTC+02:00)
 <h4>INPUT ARGUMENTS</h4>
 <pre>Name   Size   Type     Units  Description
   ----   ----   ----     -----  -----------
-  file   1x1    string   -      Path written by writeInterpolant.</pre>
+  file   1x1    string   -      ABSOLUTE path written by writeInterpolant.</pre>
 <h4>OUTPUT ARGUMENTS</h4>
 <pre>Name          Size   Type     Units  Description
   ----          ----   ----     -----  -----------
@@ -3867,12 +3824,14 @@ Created: 2026-07-27 21:10 (CEST, UTC+02:00)
 <h4>ACCURACY</h4>
 <pre>Exact. Every coefficient is recovered bit for bit from the %.17g written.</pre>
 <h4>ERRORS</h4>
-<pre>referenceSystem:readInterpolant:fileNotFound
+<pre>referenceSystem:readInterpolant:pathNotAbsolute
+      file is a relative path (refused since 9.0).
+  referenceSystem:readInterpolant:fileNotFound
   referenceSystem:readInterpolant:badFormat</pre>
 <h4>REFERENCES</h4>
 <pre>mex/rsApi.h for the same layout on the C side.</pre>
 <h4>EXAMPLE</h4>
-<pre>root = fileparts(which("setupReferenceSystem"));
+<pre>root = fileparts(which("setup_referenceSystem"));
   ip = referenceSystem.readInterpolant(fullfile(root, "test", "fixtures", "arc.eopi"));
   value = referenceSystem.evaluateInterpolant(ip, ip.panelStartMjd(1) + 0.5, 1);</pre>
 <h4>KEYWORDS</h4>
@@ -3881,9 +3840,10 @@ Created: 2026-07-27 21:10 (CEST, UTC+02:00)
 See also WRITEINTERPOLANT, EARTHORIENTATIONINTERPOLANT, EVALUATEINTERPOLANT.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-27 21:10 (CEST, UTC+02:00)
+Revised: 2026-12-11 15:10 (CET, UTC+01:00)
 -------------------------------------------------------------------------</pre>
 <p class="top"><a href="#contents">back to contents</a></p>
 </div>
@@ -3956,7 +3916,7 @@ Created: 2026-07-27 21:10 (CEST, UTC+02:00)
 See also EARTHROTATIONANGLE, IERSCONSTANTS, ROTATIONITRSTOGCRS.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-25 22:00 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -4064,7 +4024,7 @@ Created: 2026-07-25 22:00 (CEST, UTC+02:00)
 See also GREENWICHSIDEREALTIME, ROTATIONITRSTOGCRS, INTERPOLATEEOP.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-25 21:55 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -4162,7 +4122,7 @@ See also EARTHROTATIONANGLE, ROTATIONGCRSTOTRUEOFDATE, ROTATIONITRSTOGCRS,
   CONVERTTIMESCALE.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-25 22:05 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -4256,7 +4216,7 @@ Created: 2026-07-25 22:05 (CEST, UTC+02:00)
 See also ROTATIONGCRSTOCIRS, GREENWICHSIDEREALTIME, ROTATIONITRSTOGCRS.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-25 23:00 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -4341,7 +4301,7 @@ See also CIPCOORDINATES, ROTATIONGCRSTOTRUEOFDATE, ROTATIONTIRSTOITRS,
   ROTATIONITRSTOGCRS, APPLYROTATION.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-25 22:10 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -4443,7 +4403,7 @@ Created: 2026-07-25 22:10 (CEST, UTC+02:00)
 See also ROTATIONGCRSTOCIRS, ROTATIONITRSTOGCRS, INTERPOLATEEOP, APPLYROTATION.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-25 22:15 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -4734,7 +4694,7 @@ Created: 2026-07-25 22:15 (CEST, UTC+02:00)
   SOFA Tools for Earth Attitude, sofa_pn_c.pdf, section 5.5.
   Montenbruck, O. and Gill, E., 2000, Satellite Orbits, Sec. 5.3.</pre>
 <h4>EXAMPLE</h4>
-<pre>file = fullfile(fileparts(which("setupReferenceSystem")), "data", "eopc04.1962-now");
+<pre>file = fullfile(fileparts(which("setup_referenceSystem")), "data", "eopc04.1962-now");
   eop = referenceSystem.readEop(file);
   % Expected warning interpolateEop:preUtcRowsIgnored: this bundled series
   % begins in 1962, and rows before 1972 are not UTC and are skipped.
@@ -4752,7 +4712,7 @@ See also CIPCOORDINATES, APPLYROTATION, INVERTROTATION, EARTHROTATIONANGLE,
   INTERPOLATEEOP, READEOP, EARTHORIENTATIONINTERPOLANT.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-25 22:50 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -4857,7 +4817,7 @@ Created: 2026-07-25 22:50 (CEST, UTC+02:00)
 <pre>IERS Conventions (2010), IERS Technical Note 36, Ch. 5.1.
   Montenbruck, O. and Gill, E., 2000, Satellite Orbits, Sec. 5.3.</pre>
 <h4>EXAMPLE</h4>
-<pre>file = fullfile(fileparts(which("setupReferenceSystem")), "data", "eopc04.1962-now");
+<pre>file = fullfile(fileparts(which("setup_referenceSystem")), "data", "eopc04.1962-now");
   eop = referenceSystem.readEop(file);
   % Expected warning interpolateEop:preUtcRowsIgnored: this bundled series
   % begins in 1962, and rows before 1972 are not UTC and are skipped.
@@ -4875,7 +4835,7 @@ Created: 2026-07-25 22:50 (CEST, UTC+02:00)
 See also ROTATIONITRSTOGCRS, INVERTROTATION, ROTATIONGCRSTOCIRS.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-25 22:25 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -4973,7 +4933,7 @@ Created: 2026-07-25 22:25 (CEST, UTC+02:00)
 <h4>REFERENCES</h4>
 <pre>IERS Conventions (2010), IERS Technical Note 36, Ch. 5.1.</pre>
 <h4>EXAMPLE</h4>
-<pre>file = fullfile(fileparts(which("setupReferenceSystem")), "data", "eopc04.1962-now");
+<pre>file = fullfile(fileparts(which("setup_referenceSystem")), "data", "eopc04.1962-now");
   eop = referenceSystem.readEop(file);
   % Expected warning interpolateEop:preUtcRowsIgnored: this bundled series
   % begins in 1962, and rows before 1972 are not UTC and are skipped.
@@ -4987,7 +4947,7 @@ Created: 2026-07-25 22:25 (CEST, UTC+02:00)
 See also APPLYROTATION, ROTATIONITRSTOGCRS, ROTATIONGCRSTOCIRS.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-25 22:35 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -5111,7 +5071,7 @@ Created: 2026-07-25 22:35 (CEST, UTC+02:00)
 See also CONVERTITRF, APPLYHELMERT7, ELLIPSOIDPARAMETERS.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 05:40 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -5248,7 +5208,7 @@ Created: 2026-07-26 05:40 (CEST, UTC+02:00)
 See also ITRFPARAMETERS, APPLYHELMERT7, CARTESIANTOGEODETIC.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 06:00 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -5384,7 +5344,7 @@ Created: 2026-07-26 06:00 (CEST, UTC+02:00)
 See also CONVERTITRF, ITRFPARAMETERS, APPLYMOLODENSKY.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 06:20 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -5518,7 +5478,7 @@ Created: 2026-07-26 06:20 (CEST, UTC+02:00)
 See also APPLYHELMERT7, GEODETICTOCARTESIAN, CARTESIANTOGEODETIC.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 06:35 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -5627,7 +5587,7 @@ Created: 2026-07-26 06:35 (CEST, UTC+02:00)
 See also CARTESIANTOGEODETIC, ELLIPSOIDPARAMETERS, CARTESIANTOENU.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 04:20 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -5737,7 +5697,7 @@ Created: 2026-07-26 04:20 (CEST, UTC+02:00)
 See also GEODETICTOCARTESIAN, CARTESIANTOSPHERICAL, ELLIPSOIDPARAMETERS.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 04:35 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -5846,7 +5806,7 @@ Created: 2026-07-26 04:35 (CEST, UTC+02:00)
 See also ENUTOCARTESIAN, ROTATIONITRSTOENU, ENUTOAZIMUTHELEVATION.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 05:05 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -5924,7 +5884,7 @@ Created: 2026-07-26 05:05 (CEST, UTC+02:00)
 See also CARTESIANTOENU, ROTATIONITRSTOENU, AZIMUTHELEVATIONTOENU.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 05:10 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -5978,7 +5938,7 @@ Created: 2026-07-26 05:10 (CEST, UTC+02:00)
 See also NEDTOENU, ROTATIONITRSTONED, CARTESIANTOENU.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 05:15 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -6020,7 +5980,7 @@ Created: 2026-07-26 05:15 (CEST, UTC+02:00)
 See also ENUTONED, ROTATIONITRSTOENU, ROTATIONITRSTONED.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 05:16 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -6108,7 +6068,7 @@ See also ROTATIONITRSTONED, CARTESIANTOENU, APPLYROTATION, ROTATIONX,
   ROTATIONZ.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 04:50 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -6184,7 +6144,7 @@ Created: 2026-07-26 04:50 (CEST, UTC+02:00)
 See also ROTATIONITRSTOENU, ENUTONED, APPLYROTATION, ROTATIONY, ROTATIONZ.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 04:55 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -6268,7 +6228,7 @@ Created: 2026-07-26 04:55 (CEST, UTC+02:00)
 See also AZIMUTHELEVATIONTOENU, CARTESIANTOENU, ENUTONED.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 05:20 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -6333,7 +6293,7 @@ Created: 2026-07-26 05:20 (CEST, UTC+02:00)
 See also ENUTOAZIMUTHELEVATION, ENUTOCARTESIAN, CARTESIANTOENU.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 05:22 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -6407,7 +6367,7 @@ Created: 2026-07-26 05:22 (CEST, UTC+02:00)
 See also SPHERICALTOCARTESIAN, CARTESIANTOGEODETIC, GEODETICTOCARTESIAN.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 05:26 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -6466,7 +6426,7 @@ Created: 2026-07-26 05:26 (CEST, UTC+02:00)
 See also CARTESIANTOSPHERICAL, GEODETICTOCARTESIAN, CARTESIANTOGEODETIC.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 05:28 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -6611,7 +6571,7 @@ Created: 2026-07-26 05:28 (CEST, UTC+02:00)
 See also UTMTOGEODETIC, GEODETICTOCARTESIAN, ELLIPSOIDPARAMETERS.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 07:00 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -6720,7 +6680,7 @@ Created: 2026-07-26 07:00 (CEST, UTC+02:00)
 See also GEODETICTOUTM, CARTESIANTOGEODETIC, ELLIPSOIDPARAMETERS.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 07:15 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -6842,7 +6802,7 @@ Created: 2026-07-26 07:15 (CEST, UTC+02:00)
 See also ELLIPSOIDALTOORTHOMETRIC, ORTHOMETRICTOELLIPSOIDAL, CARTESIANTOGEODETIC.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 07:40 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -6924,7 +6884,7 @@ Created: 2026-07-26 07:40 (CEST, UTC+02:00)
 See also ORTHOMETRICTOELLIPSOIDAL, GEOIDUNDULATION, CARTESIANTOGEODETIC.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 07:25 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -6995,7 +6955,7 @@ Created: 2026-07-26 07:25 (CEST, UTC+02:00)
 See also ELLIPSOIDALTOORTHOMETRIC, GEOIDUNDULATION, GEODETICTOCARTESIAN.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 07:28 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -7118,7 +7078,7 @@ Created: 2026-07-26 07:28 (CEST, UTC+02:00)
 See also QUATERNIONFROMROTATION, ROTATIONFROMEULERSEQUENCE, MULTIPLYQUATERNIONS.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 02:05 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -7195,7 +7155,7 @@ Created: 2026-07-26 02:05 (CEST, UTC+02:00)
 See also ROTATIONFROMEULERSEQUENCE, ATTITUDECONVENTION, APPLYROTATION.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 02:10 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -7272,7 +7232,7 @@ Created: 2026-07-26 02:10 (CEST, UTC+02:00)
 See also ROTATIONFROMEULERSEQUENCE, ATTITUDECONVENTION, APPLYROTATION.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 02:10 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -7350,7 +7310,7 @@ Created: 2026-07-26 02:10 (CEST, UTC+02:00)
 See also ROTATIONFROMEULERSEQUENCE, ATTITUDECONVENTION, APPLYROTATION.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 02:10 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -7455,7 +7415,7 @@ Created: 2026-07-26 02:10 (CEST, UTC+02:00)
 See also EULERSEQUENCEFROMROTATION, ROTATIONFROMROLLPITCHYAW, ATTITUDECONVENTION.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 02:20 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -7603,7 +7563,7 @@ Created: 2026-07-26 02:20 (CEST, UTC+02:00)
 See also ROTATIONFROMEULERSEQUENCE, ROLLPITCHYAWFROMROTATION, ATTITUDECONVENTION.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 02:30 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -7685,7 +7645,7 @@ Created: 2026-07-26 02:30 (CEST, UTC+02:00)
 See also ROLLPITCHYAWFROMROTATION, ROTATIONFROMEULERSEQUENCE, ATTITUDECONVENTION.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 02:40 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -7772,7 +7732,7 @@ Created: 2026-07-26 02:40 (CEST, UTC+02:00)
 See also ROTATIONFROMROLLPITCHYAW, EULERSEQUENCEFROMROTATION, ATTITUDECONVENTION.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 02:45 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -7853,7 +7813,7 @@ Created: 2026-07-26 02:45 (CEST, UTC+02:00)
 See also QUATERNIONFROMROTATION, MULTIPLYQUATERNIONS, ATTITUDECONVENTION.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 03:05 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -7943,7 +7903,7 @@ Created: 2026-07-26 03:05 (CEST, UTC+02:00)
 See also ROTATIONFROMQUATERNION, NORMALIZEQUATERNION, ATTITUDECONVENTION.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 02:55 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -8034,7 +7994,7 @@ Created: 2026-07-26 02:55 (CEST, UTC+02:00)
 See also AXISANGLEFROMROTATION, ROTATIONFROMQUATERNION, ATTITUDECONVENTION.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 03:35 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -8119,7 +8079,7 @@ Created: 2026-07-26 03:35 (CEST, UTC+02:00)
 See also ROTATIONFROMAXISANGLE, QUATERNIONFROMROTATION, EULERSEQUENCEFROMROTATION.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 03:45 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -8197,7 +8157,7 @@ Created: 2026-07-26 03:45 (CEST, UTC+02:00)
 See also EULERSEQUENCEFROMQUATERNION, ROTATIONFROMEULERSEQUENCE, MULTIPLYQUATERNIONS.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 03:55 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -8277,7 +8237,7 @@ Created: 2026-07-26 03:55 (CEST, UTC+02:00)
 See also QUATERNIONFROMEULERSEQUENCE, EULERSEQUENCEFROMROTATION, ROTATIONFROMQUATERNION.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 04:00 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -8394,7 +8354,7 @@ Created: 2026-07-26 04:00 (CEST, UTC+02:00)
 See also INVERTQUATERNION, NORMALIZEQUATERNION, ATTITUDECONVENTION.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 03:25 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -8460,7 +8420,7 @@ Created: 2026-07-26 03:25 (CEST, UTC+02:00)
 See also MULTIPLYQUATERNIONS, NORMALIZEQUATERNION, INVERTROTATION.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 03:15 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -8538,7 +8498,7 @@ Created: 2026-07-26 03:15 (CEST, UTC+02:00)
 See also QUATERNIONFROMROTATION, INVERTQUATERNION, MULTIPLYQUATERNIONS.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 03:10 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -8681,7 +8641,7 @@ Created: 2026-07-26 03:10 (CEST, UTC+02:00)
 See also APPLYROTATION, INVERTROTATION, ROTATIONITRSTOGCRS, INTERPOLATEQUATERNIONS.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 21:10 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -8855,7 +8815,7 @@ See also ROTATIONGCRSTOORBITFRAME, GEOCENTRICBODYSTATE, CIPCOORDINATES,
   ROTATIONGCRSTOCIRS, CONVERTTIMESCALE.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-09-21 17:05 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -9044,7 +9004,7 @@ Created: 2026-09-21 17:05 (CEST, UTC+02:00)
 See also NORMALIZEQUATERNION, MULTIPLYQUATERNIONS, INVERTQUATERNION, SECONDSBETWEEN.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 21:35 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -9151,7 +9111,7 @@ See also ROTATIONFROMROLLPITCHYAW, ROTATIONITRSTONED, ROTATIONITRSTOENU,
   ROTATIONRATEFROMANGULARVELOCITY.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 22:30 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -9275,7 +9235,7 @@ Created: 2026-07-26 22:30 (CEST, UTC+02:00)
 See also ANGULARVELOCITYFROMROTATIONRATE, INTEGRATEATTITUDE, ROTATIONNAVIGATIONTOBODY.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 22:15 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -9384,7 +9344,7 @@ Created: 2026-07-26 22:15 (CEST, UTC+02:00)
 See also ROTATIONRATEFROMANGULARVELOCITY, INTEGRATEATTITUDE, INVERTROTATION.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 22:20 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -9580,7 +9540,7 @@ Created: 2026-07-26 22:20 (CEST, UTC+02:00)
 See also ROTATIONRATEFROMANGULARVELOCITY, INTERPOLATEQUATERNIONS, ROTATIONNAVIGATIONTOBODY.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 22:25 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -9758,7 +9718,7 @@ Created: 2026-07-26 22:25 (CEST, UTC+02:00)
   Savage, P. G. (1998), Strapdown inertial navigation integration algorithm
   design, part 1, J. Guidance Control Dyn. 21(1), 19-28.</pre>
 <h4>EXAMPLE</h4>
-<pre>root = fileparts(which("setupReferenceSystem"));
+<pre>root = fileparts(which("setup_referenceSystem"));
   fileName = fullfile(root, "test", "fixtures", "imu1bGraceC.txt");
   imu = referenceSystem.readImu1b(fileName);
   [deltaTheta, epoch] = referenceSystem.graceFoImuIncrements(imu);
@@ -9770,7 +9730,7 @@ Created: 2026-07-26 22:25 (CEST, UTC+02:00)
 See also INTEGRATEATTITUDE, GRACEFOIMUINCREMENTS, ATTITUDECONVENTION.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-28 00:20 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -9993,7 +9953,7 @@ See also ROTATIONITRSTOENU, ROTATIONITRSTONED, ROTATIONNAVIGATIONTOBODY,
   INTEGRATEATTITUDE, IERSCONSTANTS.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 22:40 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -10014,7 +9974,8 @@ Created: 2026-07-26 22:40 (CEST, UTC+02:00)
 <h4>INPUT ARGUMENTS</h4>
 <pre>Name       Size   Type            Units  Description
   ----       ----   ----            -----  -----------
-  fileName   1x1    string | char   -      Path to an IMU1B ASCII file.</pre>
+  fileName   1x1    string | char   -      ABSOLUTE path to an IMU1B ASCII
+                                            file.</pre>
 <h4>OUTPUT ARGUMENTS</h4>
 <pre>Name                Size   Type     Units  Description
   ----                ----   ----     -----  -----------
@@ -10090,7 +10051,10 @@ Created: 2026-07-26 22:40 (CEST, UTC+02:00)
   days and seconds of day. The only rounding is that of the seconds of day
   to a double, at most 7.3e-12 s.</pre>
 <h4>ERRORS</h4>
-<pre>referenceSystem:readImu1b:fileNotFound
+<pre>referenceSystem:readImu1b:pathNotAbsolute
+      fileName is a relative path (refused since 9.0; through 8.x a bare
+      name was also searched on the MATLAB path).
+  referenceSystem:readImu1b:fileNotFound
   referenceSystem:readImu1b:headerNotTerminated
   referenceSystem:readImu1b:unexpectedLayout
   referenceSystem:readImu1b:wrongTimeReference
@@ -10101,7 +10065,7 @@ Created: 2026-07-26 22:40 (CEST, UTC+02:00)
 <pre>Wen, H. Y., et al. (2019), GRACE-FO Level-1 Data Product User Handbook,
   JPL D-56935, sections 3.4.2, 3.4.3 and 4.2.10.</pre>
 <h4>EXAMPLE</h4>
-<pre>root = fileparts(which("setupReferenceSystem"));
+<pre>root = fileparts(which("setup_referenceSystem"));
   fileName = fullfile(root, "test", "fixtures", "imu1bGraceC.txt");
   [imu, info] = referenceSystem.readImu1b(fileName);
   disp(info.recordsPerGyro);</pre>
@@ -10112,9 +10076,10 @@ See also GRACEFOIMUINCREMENTS, GRACEFOIMUALIGNMENT, J2000NANOSECONDSTOEPOCH,
          READEOP.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-27 21:20 (CEST, UTC+02:00)
+Revised: 2026-12-11 15:10 (CET, UTC+01:00)
 -------------------------------------------------------------------------</pre>
 <p class="top"><a href="#contents">back to contents</a></p>
 </div>
@@ -10217,7 +10182,7 @@ Created: 2026-07-27 21:20 (CEST, UTC+02:00)
 See also GRACEFOIMUINCREMENTS, READIMU1B, INTEGRATEATTITUDE.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-27 21:05 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -10437,7 +10402,7 @@ Created: 2026-07-27 21:05 (CEST, UTC+02:00)
   design, part 1, J. Guidance Control Dyn. 21(1), for the increment-versus-
   rate argument. Its coning error terms assume unfiltered increments.</pre>
 <h4>EXAMPLE</h4>
-<pre>root = fileparts(which("setupReferenceSystem"));
+<pre>root = fileparts(which("setup_referenceSystem"));
   fileName = fullfile(root, "test", "fixtures", "imu1bGraceC.txt");
   imu = referenceSystem.readImu1b(fileName);
   [deltaTheta, epoch, info] = referenceSystem.graceFoImuIncrements(imu);
@@ -10449,7 +10414,7 @@ See also READIMU1B, GRACEFOIMUALIGNMENT, INTEGRATEATTITUDEINCREMENTS,
          INTEGRATEATTITUDE.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-27 21:40 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -10549,7 +10514,7 @@ Created: 2026-07-27 21:40 (CEST, UTC+02:00)
   The accelerometer noise floor is about 1e-10 m/s2/sqrt(Hz). The SOFA
   provider sits ON that floor and is supplied so that the toolbox works with
   no kernel download - it needs only the MEX gateway that
-  setupReferenceSystem builds - and for coarse, simulation and geometry
+  setup_referenceSystem builds - and for coarse, simulation and geometry
   work. Use the furnished kernels (Ephemeris = readEphemeris(...)) for
   anything that will be compared against real observations.</pre>
 <h4>ERRORS</h4>
@@ -10574,7 +10539,7 @@ Created: 2026-07-27 21:40 (CEST, UTC+02:00)
 See also BARYCENTRICBODYSTATE, GEOCENTRICBODYSTATE, READEPHEMERIS.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-28 10:05 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -10712,7 +10677,7 @@ Created: 2026-07-28 10:05 (CEST, UTC+02:00)
 See also GEOCENTRICBODYSTATE, EPHEMERISBODIES, READEPHEMERIS, CONVERTTIMESCALE.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-28 10:25 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -10829,7 +10794,7 @@ Created: 2026-07-28 10:25 (CEST, UTC+02:00)
 See also BARYCENTRICBODYSTATE, EPHEMERISBODIES, READEPHEMERIS.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-28 10:50 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -10851,7 +10816,8 @@ Created: 2026-07-28 10:50 (CEST, UTC+02:00)
 <h4>INPUT ARGUMENTS</h4>
 <pre>Name         Size   Type              Units  Description
   ----         ----   ----              -----  -----------
-  kernelFile   1xK    string | char     -      Kernel paths, in load order.</pre>
+  kernelFile   1xK    string | char     -      ABSOLUTE kernel paths, in load
+                                                 order.</pre>
 <h4>OPTIONAL NAME-VALUE ARGUMENTS</h4>
 <pre>Name              Size   Type      Default  Description
   ----              ----   ----      -------  -----------
@@ -10963,7 +10929,9 @@ Created: 2026-07-28 10:50 (CEST, UTC+02:00)
   VelocityError columns of meta.bodies, and of ephemerisBodies for this set,
   are NaN.</pre>
 <h4>ERRORS</h4>
-<pre>referenceSystem:readEphemeris:miceUnavailable
+<pre>referenceSystem:readEphemeris:pathNotAbsolute
+      A kernel path is relative (refused since 9.0).
+  referenceSystem:readEphemeris:miceUnavailable
   referenceSystem:readEphemeris:fileNotFound
   referenceSystem:readEphemeris:leapSecondKernelRefused
   referenceSystem:readEphemeris:mismatchedGeneration
@@ -10999,9 +10967,10 @@ See also BARYCENTRICBODYSTATE, GEOCENTRICBODYSTATE, EPHEMERISBODIES,
          DOWNLOADDATA.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-28 11:10 (CEST, UTC+02:00)
+Revised: 2026-12-11 15:10 (CET, UTC+01:00)
 -------------------------------------------------------------------------</pre>
 <p class="top"><a href="#contents">back to contents</a></p>
 </div>
@@ -11164,7 +11133,7 @@ Created: 2026-07-28 11:10 (CEST, UTC+02:00)
 See also BCRSTOGCRS, BARYCENTRICBODYSTATE, GEOCENTRICBODYSTATE, IERSCONSTANTS.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-28 15:35 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -11284,7 +11253,7 @@ Created: 2026-07-28 15:35 (CEST, UTC+02:00)
 See also GCRSTOBCRS, BARYCENTRICBODYSTATE, GEOCENTRICBODYSTATE, IERSCONSTANTS.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-28 15:45 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -11479,7 +11448,7 @@ Created: 2026-07-28 15:45 (CEST, UTC+02:00)
 See also ROTATIONICRFTOBODYFIXED, BARYCENTRICBODYSTATE, ROTATIONITRSTOGCRS.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-30 20:15 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -11605,7 +11574,7 @@ Created: 2026-07-30 20:15 (CEST, UTC+02:00)
 See also BODYROTATIONELEMENTS, ROTATIONITRSTOGCRS, APPLYROTATION.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-30 21:40 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -11882,7 +11851,7 @@ Created: 2026-07-30 21:40 (CEST, UTC+02:00)
 See also CARTESIANTOGEODETIC, CONVERTITRF, ROTATIONITRSTOGCRS, APPLYROTATION.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 22:55 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -11983,7 +11952,7 @@ Created: 2026-07-26 22:55 (CEST, UTC+02:00)
 See also RUNTESTSUITE, TOOLBOXVERSION, MEXTHREADS.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-24 12:20 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -12059,7 +12028,7 @@ Created: 2026-07-24 12:20 (CEST, UTC+02:00)
 See also MEXINFO, BUILDMEX.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-12-04 07:45 (CET, UTC+01:00)
 -------------------------------------------------------------------------</pre>
@@ -12071,8 +12040,8 @@ Created: 2026-12-04 07:45 (CET, UTC+01:00)
 <h4>SYNTAX</h4>
 <pre>digest = mexSourceDigest() returns a checksum (not a hash) that changes
   when any byte of any .c or .h file under mex/ of this toolbox changes, and
-  when such a file is added or removed. It is what setupReferenceSystem uses to decide whether the
-  compiled gateway is stale.
+  when such a file is added or removed. It is what setup_referenceSystem
+  uses to decide whether the compiled gateway is stale.
 
   digest = mexSourceDigest(toolboxRoot) digests the mex/ folder of another
   distribution folder instead.
@@ -12138,10 +12107,10 @@ Created: 2026-12-04 07:45 (CET, UTC+01:00)
 <h4>KEYWORDS</h4>
 <pre>build, staleness, digest, checksum, MEX
 
-See also BUILDMEX, SETUPREFERENCESYSTEM, MEXINFO.
+See also BUILDMEX, SETUP_REFERENCESYSTEM, MEXINFO.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-27 18:30 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -12158,7 +12127,7 @@ Created: 2026-07-27 18:30 (CEST, UTC+02:00)
   mex/sofa/ and mex/iers/ into one MEX file in +referenceSystem/private/,
   where it is callable from inside the package and from nowhere else. Run it
   once after unpacking the toolbox, and again whenever the C sources change.
-  setupReferenceSystem runs it for you when the gateway is missing or stale.</pre>
+  setup_referenceSystem runs it for you when the gateway is missing or stale.</pre>
 <h4>INPUT ARGUMENTS</h4>
 <pre>(none) The sources, the output folder and the SOFA release are all fixed by
   the layout of the distribution; nothing about the build is a caller's
@@ -12213,9 +12182,9 @@ Created: 2026-07-27 18:30 (CEST, UTC+02:00)
   compiler log of the gateway build is returned in .compilerLog, and a
   failed build carries mex's own message, which holds the compiler errors,
   in buildFailed. The printing rule of the toolbox (handover section B.1,
-  principle 10): the installer summary of setupReferenceSystem,
+  principle 10): the installer summary of setup_referenceSystem,
   downloadData's plan and progress lines under Verbose, runTestSuite's opt-in framework output and
-  the root-level CI gate referenceSystemCiGate may print; nothing else.
+  the root-level CI gate runTest_referenceSystem may print; nothing else.
 
   The result is verified by asking mexInfo, which queries the gateway itself,
   so a build that produced a file the process cannot load is a failure here
@@ -12245,7 +12214,7 @@ Created: 2026-07-27 18:30 (CEST, UTC+02:00)
 <h4>WARNINGS</h4>
 <pre>referenceSystem:buildMex:manifestNotWritten
       The gateway was built but private/mexGateway.sources could not be
-      written. setupReferenceSystem then has no digest to compare and falls
+      written. setup_referenceSystem then has no digest to compare and falls
       back to timestamps, so the next setup may rebuild or miss a change.</pre>
 <h4>REFERENCES</h4>
 <pre>Handover sections B.1 (printing), C.4 (MEX rules), C.5 (namespace rules),
@@ -12260,7 +12229,7 @@ Created: 2026-07-27 18:30 (CEST, UTC+02:00)
 See also MEXINFO, LEAPSECONDTABLE.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-24 20:20 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -12279,7 +12248,7 @@ Created: 2026-07-24 20:20 (CEST, UTC+02:00)
 
   This is the single point of access for building documentation, beside
   buildMex for the gateway. Those two are the build steps the toolbox has,
-  and setupReferenceSystem drives both; runTestSuite runs the suite and is
+  and setup_referenceSystem drives both; runTestSuite runs the suite and is
   not a build step.</pre>
 <h4>INPUT ARGUMENTS</h4>
 <pre>Name   Size   Type   Units  Description
@@ -12368,7 +12337,7 @@ Created: 2026-07-24 20:20 (CEST, UTC+02:00)
 See also BUILDMEX, RUNTESTSUITE, MEXINFO.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-27 09:40 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -12511,9 +12480,9 @@ Created: 2026-07-27 09:40 (CEST, UTC+02:00)
   progress output). The progress lines the hot-path profiler of the
   Instruments section writes are captured, not printed. The toolbox's
   printing rule (handover section B.1, principle 10): the installer summary
-  of setupReferenceSystem, downloadData's plan and progress lines under
+  of setup_referenceSystem, downloadData's plan and progress lines under
   Verbose, this opt-in framework output and the root-level CI gate
-  referenceSystemCiGate may print; nothing else. The second output exists
+  runTest_referenceSystem may print; nothing else. The second output exists
   because the location of the report would otherwise be undiscoverable
   whenever the default is used.</pre>
 <h4>ACCURACY</h4>
@@ -12552,7 +12521,7 @@ Created: 2026-07-27 09:40 (CEST, UTC+02:00)
 See also MEXINFO, TOOLBOXVERSION.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-24 12:20 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -12569,7 +12538,7 @@ Created: 2026-07-24 12:20 (CEST, UTC+02:00)
   holding it.
 
   status = teardownReferenceSystem('Save', true) also calls savepath, so the
-  removal survives the MATLAB session. setupReferenceSystem saves the path
+  removal survives the MATLAB session. setup_referenceSystem saves the path
   by default and this function does not: after a default setup, pass
   Save=true here to make the removal permanent, or the root is back on the
   path at the next start of MATLAB.</pre>
@@ -12692,7 +12661,7 @@ Created: 2026-07-24 12:20 (CEST, UTC+02:00)
   Restarting MATLAB releases all of them, which is worth saying plainly: this
   function exists so that a restart is not needed, not to claim it never is.
 
-  WHY THIS LIVES INSIDE THE NAMESPACE AND setupReferenceSystem DOES NOT. Setup
+  WHY THIS LIVES INSIDE THE NAMESPACE AND setup_referenceSystem DOES NOT. Setup
   has to be callable before the toolbox root is on the path, so it sits at the
   root as a plain function. Teardown can only be wanted after setup has run,
   which is exactly when referenceSystem.* resolves, so it belongs with the
@@ -12726,10 +12695,10 @@ Created: 2026-07-24 12:20 (CEST, UTC+02:00)
 <h4>KEYWORDS</h4>
 <pre>teardown, uninstall, unload, MEX, DLL, file lock, Windows, path, cleanup
 
-See also SETUPREFERENCESYSTEM, BUILDMEX, MEXINFO.
+See also SETUP_REFERENCESYSTEM, BUILDMEX, MEXINFO.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 12:30 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -12739,19 +12708,20 @@ Created: 2026-07-26 12:30 (CEST, UTC+02:00)
 <h3>referenceSystem.downloadData</h3>
 <p class="h1">Download referenceSystem's data products into the data pool.</p>
 <h4>SYNTAX</h4>
-<pre>manifest = downloadData()
-  manifest = downloadData(products)
-  manifest = downloadData(products, Name = Value)
+<pre>manifest = downloadData(DataPool = folder)
+  manifest = downloadData(products, DataPool = folder)
+  manifest = downloadData(products, DataPool = folder, Name = Value)
 
   THE ONE FUNCTION OF THE TOOLBOX THAT USES THE NETWORK, as the
-  organisation's data-pool convention requires. With no argument it
-  downloads every default product of referenceSystem.dataCatalogue - the
+  organisation's data-pool convention requires. It runs only when YOU call
+  it, with the absolute folder to fill (DataPool, required). Without
+  products it downloads every default product of referenceSystem.dataCatalogue - the
   two IERS Earth orientation series and the full SPICE kernel set, about
   840 MB on a first run - into the data pool, states the size before the
   first transfer, and skips every file already there. downloadData(["EOP", "SPICE"]) names the
   products; downloadData("EOP") takes the two EOP series alone.
 
-  Nothing in the toolbox calls it: not setupReferenceSystem, not a test of
+  Nothing in the toolbox calls it: not setup_referenceSystem, not a test of
   the fast tier, not a workflow on a pull request. The setup prints what is
   missing and names this function; the user decides when bytes move.</pre>
 <h4>INPUT ARGUMENTS</h4>
@@ -12783,12 +12753,14 @@ Created: 2026-07-26 12:30 (CEST, UTC+02:00)
                                                 "EOP 20 C04" and
                                                 "finals2000A". Needs "EOP"
                                                 among the products.
-  DataPool    1x1   string            ""        Data pool root for this
-                                                call, as the DataPool option
-                                                of referenceSystem.dataPool.
-                                                "" means the data pool
-                                                referenceSystem.dataPool
-                                                resolves.
+  DataPool    1x1   string            ""        ABSOLUTE path of the folder
+                                                to fill, an existing folder:
+                                                the files go to its product
+                                                folders EOP and SPICE.
+                                                REQUIRED (since 9.0 it is not
+                                                looked up). To use the folder
+                                                DATAPOOL names, pass
+                                                referenceSystem.dataPool().
   Overwrite   1x1   logical           false     Download a file again even
                                                 when it is present.
   MaxAge      1x1   duration          days(7)   An EOP series younger than
@@ -12836,10 +12808,11 @@ Created: 2026-07-26 12:30 (CEST, UTC+02:00)
   renamed, unpacked or moved after the transfer, and a Catalogue row whose
   File differs from that name is refused before any transfer.
 
-  THE POOL IS RESOLVED FIRST, AND WITHOUT ONE THE CALL REFUSES. Files go to
-  &lt;pool&gt;/EOP and &lt;pool&gt;/SPICE, spelled by referenceSystem.dataPool alone;
-  without a data pool referenceSystem.dataPool raises noDataPool before any
-  transfer. There is no fallback inside the toolbox folder.
+  THE FOLDER TO FILL IS THE CALLER'S, AND WITHOUT ONE THE CALL REFUSES.
+  DataPool is required and is not looked up; referenceSystem.dataPool
+  checks it (absolute, an existing folder) before any transfer. Files go to
+  &lt;DataPool&gt;/EOP and &lt;DataPool&gt;/SPICE, spelled by referenceSystem.dataPool
+  alone. There is no fallback inside the toolbox folder.
 
   A KERNEL IS SKIPPED WHEN IT IS PRESENT WITH THE RECORDED DIGEST. One that
   is present with ANOTHER digest is left untouched and reported as FAILED:
@@ -12865,9 +12838,9 @@ Created: 2026-07-26 12:30 (CEST, UTC+02:00)
   THIS FUNCTION PRINTS ITS PLAN AND PROGRESS UNDER Verbose, which defaults
   to true here, an exception to the rule that Verbose defaults to false.
   The toolbox's printing rule (handover section B.1, principle 10): the
-  installer summary of setupReferenceSystem, these plan and progress lines
+  installer summary of setup_referenceSystem, these plan and progress lines
   of downloadData under Verbose, the opt-in framework output of runTestSuite and the
-  root-level CI gate referenceSystemCiGate may print; nothing else does.
+  root-level CI gate runTest_referenceSystem may print; nothing else does.
   The size has to be stated before anything moves, and a 646 MB transfer
   that shows nothing is indistinguishable from a hang. Verbose = false
   silences it.</pre>
@@ -12895,8 +12868,13 @@ Created: 2026-07-26 12:30 (CEST, UTC+02:00)
   referenceSystem:downloadData:folderNotWritable
       A product folder below the pool could not be created. Raised before
       any transfer.
-  referenceSystem:dataPool:noDataPool
-      No data pool is configured and DataPool is "". Raised by
+  referenceSystem:downloadData:dataPoolRequired
+      DataPool was not given. The folder to fill is not looked up (since
+      9.0): no environment variable and no preference is read.
+  referenceSystem:dataPool:pathNotAbsolute
+  referenceSystem:dataPool:pathIsAFile
+  referenceSystem:dataPool:noSuchFolder
+      DataPool is relative, a file, or does not exist. Raised by
       referenceSystem.dataPool before any transfer; see there.
   referenceSystem:downloadData:nothingWritten
       Raised for one entry when the Downloader returned without writing
@@ -12914,22 +12892,26 @@ Created: 2026-07-26 12:30 (CEST, UTC+02:00)
 <pre>docs/DATA_POOL.md sections 5 and 6; handover sections B.1 and C.10.</pre>
 <h4>EXAMPLE</h4>
 <pre>catalogue = referenceSystem.dataCatalogue();     % what would come, offline
-  eopManifest = referenceSystem.downloadData("EOP");  % the two series, ~9 MB
-  eop = referenceSystem.readEop(eopManifest.Path(1));
-  kernelManifest = referenceSystem.downloadData("SPICE", ...
-      Set = "orientation", Span = "short");   % kernels for body-fixed frames</pre>
+  % NOT RUN here: these lines use the network and write into the folder
+  % named (your own pool in place of E:\DATAPOOL).
+  %   pool = "E:\DATAPOOL";
+  %   eopManifest = referenceSystem.downloadData("EOP", DataPool = pool);
+  %   eop = referenceSystem.readEop(eopManifest.Path(1));
+  %   kernelManifest = referenceSystem.downloadData("SPICE", ...
+  %       DataPool = pool, Set = "orientation", Span = "short");</pre>
 <h4>KEYWORDS</h4>
 <pre>download, data pool, EOP, C04, finals2000A, SPICE, kernel, NAIF, IERS
 
-See also DATACATALOGUE, DATAPOOL, SETUPREFERENCESYSTEM, READEOP, READEPHEMERIS.
+See also DATACATALOGUE, DATAPOOL, SETUP_REFERENCESYSTEM, READEOP, READEPHEMERIS.
 
 -------------------------------------------------------------------------
-referenceSystem v8.0
+referenceSystem v9.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-11-30 20:45 (CET, UTC+01:00)
+Revised: 2026-12-11 15:10 (CET, UTC+01:00)
 -------------------------------------------------------------------------</pre>
 <p class="top"><a href="#contents">back to contents</a></p>
 </div>
-<p class="foot">referenceSystem v8.0.4 &mdash; generated from the
+<p class="foot">referenceSystem v9.0.0 &mdash; generated from the
 package help blocks. See the handover document for the design.</p>
 </body></html>

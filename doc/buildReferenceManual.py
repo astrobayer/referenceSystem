@@ -450,7 +450,7 @@ def chapterInstall(story, st, info):
     story.append(Preformatted(
         '>> cd <folder containing referenceSystem>\n'
         '>> addpath referenceSystem\n'
-        '>> status = setupReferenceSystem(\'Verbose\', true)\n\n'
+        '>> status = setup_referenceSystem(\'Verbose\', true)\n\n'
         '   ... path set, MEX built, documentation registered ...\n'
         '   %s %s is ready.\n'
         % (info['name'], info['version']), st['code']))

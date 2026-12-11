@@ -28,7 +28,7 @@ classdef TestEop < matlab.unittest.TestCase
 %   explicitly; it must never import the package.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v8.0
+% referenceSystem v9.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-25 13:10 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -73,6 +73,26 @@ classdef TestEop < matlab.unittest.TestCase
             absent = fullfile(tempname(), "absent_eop.txt");
             testCase.verifyError(@() referenceSystem.readEop(absent), ...
                 'referenceSystem:readEop:fileNotFound');
+        end
+
+        function readEop_contract_refusesARelativePath(testCase)
+            % 9.0, docs/DATA_POOL.md section 1: a relative name is refused as
+            % relative, not resolved against the current folder. The current
+            % folder is made the one that HOLDS the committed series, so a
+            % reader that still resolved the bare name would read it and this
+            % test would fail. Fails on 8.x, which read the file.
+            folder = fullfile(fileparts(fileparts(mfilename('fullpath'))), 'data');
+            name = "eopc04.1962-now";
+            testCase.assertTrue(isfile(fullfile(folder, name)));
+            previousFolder = pwd;
+            restoreFolder = onCleanup(@() cd(previousFolder));
+            cd(folder);
+            testCase.verifyError(@() referenceSystem.readEop(name), ...
+                'referenceSystem:readEop:pathNotAbsolute');
+            testCase.verifyError(@() referenceSystem.readEop("./" + name), ...
+                'referenceSystem:readEop:pathNotAbsolute');
+            eop = referenceSystem.readEop(fullfile(folder, name));
+            testCase.verifyNotEmpty(eop.mjd, 'The same file by absolute path must be read.');
         end
 
         function readEop_contract_refusesAnUnreadableFile(testCase)
@@ -1269,6 +1289,7 @@ classdef TestEop < matlab.unittest.TestCase
             % daily and no digest can be recorded for them.
             pool = string(tempname);
             cleanupPool = onCleanup(@() rmdir(pool, 's'));
+            mkdir(pool);
             write = @(url, target, ~) writelines(string(url), target);
             refuse = @(url, ~, ~) error('TestEop:unexpectedDownload', ...
                 'A download of %s was attempted.', url);

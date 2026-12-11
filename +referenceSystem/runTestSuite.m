@@ -138,9 +138,9 @@ function [results, reportFile, summary] = runTestSuite(options)
 %   progress output). The progress lines the hot-path profiler of the
 %   Instruments section writes are captured, not printed. The toolbox's
 %   printing rule (handover section B.1, principle 10): the installer summary
-%   of setupReferenceSystem, downloadData's plan and progress lines under
+%   of setup_referenceSystem, downloadData's plan and progress lines under
 %   Verbose, this opt-in framework output and the root-level CI gate
-%   referenceSystemCiGate may print; nothing else. The second output exists
+%   runTest_referenceSystem may print; nothing else. The second output exists
 %   because the location of the report would otherwise be undiscoverable
 %   whenever the default is used.
 %
@@ -185,7 +185,7 @@ function [results, reportFile, summary] = runTestSuite(options)
 % See also MEXINFO, TOOLBOXVERSION.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v8.0
+% referenceSystem v9.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 12:20 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -334,7 +334,7 @@ function [results, reportFile, summary] = runTestSuite(options)
         warningPlugin.WarningRecord, runFailure, instrument);
 
     % THE CLASSIFICATION THE REPORT PRINTS, RETURNED RATHER THAN REPRINTED.
-    % referenceSystemCiGate has to distinguish a skip that D116 foresaw from one that nobody
+    % runTest_referenceSystem has to distinguish a skip that D116 foresaw from one that nobody
     % did, and the allow-list that makes the distinction lives in this file.
     % A copy in the caller is the defect auditPackage.py's own header names -
     % two instruments disagreeing after one of them is edited - so the counts
@@ -418,7 +418,7 @@ function requireResolvablePackage(toolboxRoot)
         'A namespace resolves through its PARENT folder being on the path, ', ...
         'never through the +referenceSystem folder itself. Fix it with:\n\n', ...
         '    cd(''%s'')\n', ...
-        '    setupReferenceSystem\n', ...
+        '    setup_referenceSystem\n', ...
         '    referenceSystem.runTestSuite\n\n', ...
         'If runTestSuite was started from inside the +referenceSystem folder ', ...
         'or by running the file directly, that alone is the cause: the ', ...
@@ -660,7 +660,7 @@ function catalogue = intendedFilterCatalogue()
     % The partial-fetch test LEFT THIS LIST AT REV. 1.233 and the network at
     % D135: its failed transfer is an injected Downloader that raises.
     name = [ ...
-        "TestDispatch/setupReferenceSystem_contract_removesThePackageFolderFromPath"; ...
+        "TestDispatch/setup_referenceSystem_contract_removesThePackageFolderFromPath"; ...
         miceName];
 
     reason = [ ...

@@ -10,7 +10,7 @@ function interpolant = readInterpolant(file)
 % INPUT ARGUMENTS
 %   Name   Size   Type     Units  Description
 %   ----   ----   ----     -----  -----------
-%   file   1x1    string   -      Path written by writeInterpolant.
+%   file   1x1    string   -      ABSOLUTE path written by writeInterpolant.
 %
 % OUTPUT ARGUMENTS
 %   Name          Size   Type     Units  Description
@@ -43,6 +43,8 @@ function interpolant = readInterpolant(file)
 %   Exact. Every coefficient is recovered bit for bit from the %.17g written.
 %
 % ERRORS
+%   referenceSystem:readInterpolant:pathNotAbsolute
+%       file is a relative path (refused since 9.0).
 %   referenceSystem:readInterpolant:fileNotFound
 %   referenceSystem:readInterpolant:badFormat
 %
@@ -50,7 +52,7 @@ function interpolant = readInterpolant(file)
 %   mex/rsApi.h for the same layout on the C side.
 %
 % EXAMPLE
-%   root = fileparts(which("setupReferenceSystem"));
+%   root = fileparts(which("setup_referenceSystem"));
 %   ip = referenceSystem.readInterpolant(fullfile(root, "test", "fixtures", "arc.eopi"));
 %   value = referenceSystem.evaluateInterpolant(ip, ip.panelStartMjd(1) + 0.5, 1);
 %
@@ -60,20 +62,21 @@ function interpolant = readInterpolant(file)
 % See also WRITEINTERPOLANT, EARTHORIENTATIONINTERPOLANT, EVALUATEINTERPOLANT.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v8.0
+% referenceSystem v9.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-27 21:10 (CEST, UTC+02:00)
+% Revised: 2026-12-11 15:10 (CET, UTC+01:00)
 % -------------------------------------------------------------------------
 
     arguments
         file (1,1) string
     end
 
+    requireAbsolutePath(file, "readInterpolant", "file");
     if ~isfile(file)
         error('referenceSystem:readInterpolant:fileNotFound', ...
-            ['No interpolant file "%s". The path is taken as given, ', ...
-            'absolute or relative to the current folder; the MATLAB path ', ...
-            'is not searched.'], file);
+            ['No interpolant file "%s". The path is taken as given; the ', ...
+            'current folder and the MATLAB path are not searched.'], file);
     end
     fileLine = string(splitlines(strtrim(fileread(file))));
 

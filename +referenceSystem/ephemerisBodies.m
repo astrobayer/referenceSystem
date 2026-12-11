@@ -95,7 +95,7 @@ function bodies = ephemerisBodies(options)
 %   The accelerometer noise floor is about 1e-10 m/s2/sqrt(Hz). The SOFA
 %   provider sits ON that floor and is supplied so that the toolbox works with
 %   no kernel download - it needs only the MEX gateway that
-%   setupReferenceSystem builds - and for coarse, simulation and geometry
+%   setup_referenceSystem builds - and for coarse, simulation and geometry
 %   work. Use the furnished kernels (Ephemeris = readEphemeris(...)) for
 %   anything that will be compared against real observations.
 %
@@ -124,7 +124,7 @@ function bodies = ephemerisBodies(options)
 % See also BARYCENTRICBODYSTATE, GEOCENTRICBODYSTATE, READEPHEMERIS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v8.0
+% referenceSystem v9.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-28 10:05 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------

@@ -13,7 +13,8 @@ function [imu, info] = readImu1b(fileName)
 % INPUT ARGUMENTS
 %   Name       Size   Type            Units  Description
 %   ----       ----   ----            -----  -----------
-%   fileName   1x1    string | char   -      Path to an IMU1B ASCII file.
+%   fileName   1x1    string | char   -      ABSOLUTE path to an IMU1B ASCII
+%                                             file.
 %
 % OUTPUT ARGUMENTS
 %   Name                Size   Type     Units  Description
@@ -93,6 +94,9 @@ function [imu, info] = readImu1b(fileName)
 %   to a double, at most 7.3e-12 s.
 %
 % ERRORS
+%   referenceSystem:readImu1b:pathNotAbsolute
+%       fileName is a relative path (refused since 9.0; through 8.x a bare
+%       name was also searched on the MATLAB path).
 %   referenceSystem:readImu1b:fileNotFound
 %   referenceSystem:readImu1b:headerNotTerminated
 %   referenceSystem:readImu1b:unexpectedLayout
@@ -106,7 +110,7 @@ function [imu, info] = readImu1b(fileName)
 %   JPL D-56935, sections 3.4.2, 3.4.3 and 4.2.10.
 %
 % EXAMPLE
-%   root = fileparts(which("setupReferenceSystem"));
+%   root = fileparts(which("setup_referenceSystem"));
 %   fileName = fullfile(root, "test", "fixtures", "imu1bGraceC.txt");
 %   [imu, info] = referenceSystem.readImu1b(fileName);
 %   disp(info.recordsPerGyro);
@@ -118,9 +122,10 @@ function [imu, info] = readImu1b(fileName)
 %          READEOP.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v8.0
+% referenceSystem v9.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-27 21:20 (CEST, UTC+02:00)
+% Revised: 2026-12-11 15:10 (CET, UTC+01:00)
 % -------------------------------------------------------------------------
 
     arguments
@@ -199,18 +204,15 @@ end
 
 % -------------------------------------------------------------------------
 function resolved = localResolveFile(fileName)
-%LOCALRESOLVEFILE Full path of the file to read, or fileNotFound.
-    % Report the path that was actually looked for, not the one supplied, so a
-    % relative name that missed says where it was resolved to.
-    found = which(fileName);
-    if isempty(found)
-        resolved = char(fileName);
-    else
-        resolved = found;
-    end
+%LOCALRESOLVEFILE The absolute path of the file to read, or a refusal.
+    % The path is taken as given. Through 8.x a bare name was looked up with
+    % which(), so the file read depended on the MATLAB path and on the
+    % current folder; a relative name is refused instead (9.0).
+    requireAbsolutePath(fileName, "readImu1b", "fileName");
+    resolved = char(fileName);
     if exist(resolved, 'file') ~= 2
         error('referenceSystem:readImu1b:fileNotFound', ...
-            'No file "%s". Resolved from "%s".', resolved, fileName);
+            'No file "%s".', resolved);
     end
 end
 

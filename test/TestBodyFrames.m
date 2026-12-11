@@ -19,7 +19,7 @@ classdef TestBodyFrames < matlab.unittest.TestCase
 %   fourteen unbalanced ends.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v8.0
+% referenceSystem v9.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-30 22:10 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -80,15 +80,17 @@ classdef TestBodyFrames < matlab.unittest.TestCase
                         rethrow(failure);
                     end
                     testCase.assumeFail(['No data pool is configured (DATAPOOL ', ...
-                        'unset), so no kernels can be found; set DATAPOOL and run ', ...
-                        'referenceSystem.downloadData("SPICE").']);
+                        'unset), so no kernels can be found; fetch them with ', ...
+                        'referenceSystem.downloadData("SPICE", DataPool = folder) and ', ...
+                    'run runTest_referenceSystem("deep", DataPool = folder).']);
                 end
                 folder = location.SPICE;
             end
             kernel = fullfile(folder, 'pck00011.tpc');
             testCase.assumeTrue(isfile(kernel), ...
                 "pck00011.tpc is not in " + folder + ...
-                "; run referenceSystem.downloadData(""SPICE"").");
+                "; fetch it with referenceSystem.downloadData(""SPICE"", " + ...
+                "DataPool = folder), keeping it as downloaded.");
             ephemeris = referenceSystem.readEphemeris(string(kernel));
         end
 

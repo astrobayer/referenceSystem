@@ -1,6 +1,6 @@
 # referenceSystem v2.0 - build artefacts and local state.
 #
-# EVERYTHING LISTED HERE IS PRODUCED BY setupReferenceSystem AND MUST NOT BE
+# EVERYTHING LISTED HERE IS PRODUCED BY setup_referenceSystem AND MUST NOT BE
 # COMMITTED. The MEX gateway is platform-specific, so a committed binary is
 # wrong for most of the people who clone the repository and, worse, is wrong
 # SILENTLY on the platform it was built for once the C sources move on. Setup

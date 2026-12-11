@@ -105,7 +105,7 @@ function correction = zonalTideEopCorrection(epoch)
 %   IERS Conventions software RG_ZONT2.F, published test case.
 %
 % EXAMPLE
-%   file = fullfile(fileparts(which("setupReferenceSystem")), "data", "eopc04.1962-now");
+%   file = fullfile(fileparts(which("setup_referenceSystem")), "data", "eopc04.1962-now");
 %   eop = referenceSystem.readEop(file);
 %   % Expected: interpolateEop warns preUtcRowsIgnored with this bundled series.
 %   % Its rows before 1972 are not UTC as this toolbox models it and are skipped.
@@ -122,7 +122,7 @@ function correction = zonalTideEopCorrection(epoch)
 % See also INTERPOLATEEOP, SUBDAILYEOPCORRECTION, READEOP.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v8.0
+% referenceSystem v9.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-25 12:30 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------

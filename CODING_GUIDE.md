@@ -323,11 +323,11 @@ between a correct licence and a correct-looking one.
 **No printing from library code, with four named exceptions.** A diagnostic is a
 warning with an identifier or a field of a returned struct, never a line on the
 console. Four functions may print, and each says so in its help:
-`setupReferenceSystem` (the installer summary, `Verbose`, default true),
+`setup_referenceSystem` (the installer summary, `Verbose`, default true),
 `downloadData` (plan and progress, `Verbose`, default true, because a download of
 hundreds of megabytes that says nothing looks hung), `runTestSuite` (the test
 framework's own output, `Verbose`, default false) and the root-level CI gate
-`referenceSystemCiGate` (always, it is a CI log). The list is recorded in handover
+`runTest_referenceSystem` (always, it is a CI log). The list is recorded in handover
 section B.1, principle 10; anything else that prints is a defect.
 
 **A warning fires once per call, not once per element.** Assert that with a
