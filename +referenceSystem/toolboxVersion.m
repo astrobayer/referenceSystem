@@ -50,7 +50,7 @@ function versionInfo = toolboxVersion()
 %   release the patch WAS the handover revision, so an archived copy could be
 %   tied to the log entry that explains it. That link was load bearing and is
 %   not given up: handoverRevision carries the number instead, a test and
-%   auditPackage.py still read the top row of the revision log and refuse a
+%   tools/auditPackage.py still read the top row of the revision log and refuse a
 %   disagreement, and the test report still prints both. What changed is that
 %   the revision stopped being a component of a version whose other two
 %   components make a compatibility promise - one field, one meaning.
@@ -106,12 +106,12 @@ function versionInfo = toolboxVersion()
     % D132: A SEMANTIC PATCH COUNTER. It rises for fixes and resets when the
     % minor rises; it is not a revision counter and nothing edits it because a
     % document changed. 2.3.0 is the first version chosen under that rule.
-    patchVersion = "0";
+    patchVersion = "1";
     % D132: THE HANDOVER REVISION, WHICH IS NO LONGER PART OF THE VERSION.
     % Bump this in the same edit that writes the revision log entry; the two
-    % are checked against each other by a test and by auditPackage.py.
-    handoverRevision = "282";
-    buildDate = "2026-12-11";
+    % are checked against each other by a test and by tools/auditPackage.py.
+    handoverRevision = "283";
+    buildDate = "2026-12-12";
     toolboxAuthor = "Matthias Weigelt";
     generatorModel = "Claude Opus 5 (Anthropic)";
     toolboxName = "referenceSystem";

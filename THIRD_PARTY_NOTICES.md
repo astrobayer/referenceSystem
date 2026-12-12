@@ -11,12 +11,12 @@ grants any right in them.
 | IAU SOFA, release 2023-10-11 | `mex/sofa/` | SOFA Software Licence, reproduced in full in every source file | **No** — intact, unchanged copies |
 | IERS Conventions (2010) software | `mex/iers/` | IERS Conventions Software Licence, `mex/iers/IERS_CONVENTIONS_LICENSE.txt` | **Yes** — transcribed from the published Fortran to C, renamed with an `iers` prefix as clause 3(c) requires |
 | IGN Helmert transformation parameters | `+referenceSystem/itrfParameters.m` | Published parameter tables, transcribed and verified row by row | Transcribed values only |
-| IERS EOP series (C04, `finals2000A`) | `test/fixtures/*.txt` | IERS data products, Paris Observatory / IERS Earth Orientation Centre | Truncated to a test-sized span |
-| JPL HORIZONS state vectors | `test/fixtures/horizonsVectors.txt` | JPL Solar System Dynamics, generated output retained as a reference fixture | Reformatted for the test harness |
-| GRACE-FO IMU1B excerpt | `test/fixtures/imu1bGraceC.txt` | NASA/JPL GRACE Follow-On Science Data System, distributed via PO.DAAC | Excerpt only |
+| IERS EOP series (C04, `finals2000A`) | `tests/data/*.txt` | IERS data products, Paris Observatory / IERS Earth Orientation Centre | Truncated to a test-sized span |
+| JPL HORIZONS state vectors | `tests/data/horizonsVectors.txt` | JPL Solar System Dynamics, generated output retained as a reference fixture | Reformatted for the test harness |
+| GRACE-FO IMU1B excerpt | `tests/data/imu1bGraceC.txt` | NASA/JPL GRACE Follow-On Science Data System, distributed via PO.DAAC | Excerpt only |
 
-| NAIF `pck00011.tpc` | `test/fixtures/spice/pck00011.tpc` | NASA/JPL NAIF, distributed without restriction | **No** — byte-identical copy |
-| JPL `de440s.bsp` and `sb441-n16.bsp` | `test/fixtures/spice/*.bsp` | NASA/JPL (NAIF; Solar System Dynamics), distributed without restriction | **Excerpts** — whole Chebyshev records of a few days, comment areas unchanged (`test/fixtures/spice/README.md`) |
+| NAIF `pck00011.tpc` | `tests/data/spice/pck00011.tpc` | NASA/JPL NAIF, distributed without restriction | **No** — byte-identical copy |
+| JPL `de440s.bsp` and `sb441-n16.bsp` | `tests/data/spice/*.bsp` | NASA/JPL (NAIF; Solar System Dynamics), distributed without restriction | **Excerpts** — whole Chebyshev records of a few days, comment areas unchanged (`tests/data/spice/README.md`) |
 
 The full JPL ephemeris kernels and the NAIF SPICE/MICE toolkit are **not**
 distributed with this toolbox. The user fetches them, and they remain subject
@@ -80,5 +80,5 @@ software under that licence and are renamed with an `iers` prefix, as its
 clause 3(c) requires; the licence text is reproduced in
 `mex/iers/IERS_CONVENTIONS_LICENSE.txt`. Each transcription is validated by
 differencing against the compiled original over 2001 epochs spanning 1960–2100,
-and the residuals are recorded in `HANDOVER_referenceSystem.md`. The IERS
+and the residuals are recorded in `HANDOVER.md`. The IERS
 Conventions Center has neither reviewed nor endorsed this toolbox.

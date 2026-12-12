@@ -2,7 +2,7 @@
 #
 # WHAT IT DOES HERE
 #   mode: file. +referenceSystem/Contents.m states the version, and
-#   auditPackage.py checks it against toolboxVersion's two literals, the
+#   tools/auditPackage.py checks it against toolboxVersion's two literals, the
 #   handover header, the generated reference page and the manual. So nothing
 #   in this workflow decides a number: the bump happens INSIDE the pull
 #   request that earns it, where the audit verifies the whole chain, and the
@@ -12,7 +12,7 @@
 #   the bump rule below is what keeps that from happening.
 #
 # EVERY PULL REQUEST RAISES THE VERSION, SO EVERY MERGE RELEASES
-#   auditPackage.py fails version/notBumped on a pull request whose
+#   tools/auditPackage.py fails version/notBumped on a pull request whose
 #   Contents.m is not strictly above both the newest vX.Y.Z tag and the base
 #   branch. Which field rises follows the owner's ruling of 2026-09-21 (MAJOR
 #   breaks a caller, MINOR adds, PATCH fixes); the handover revision is a

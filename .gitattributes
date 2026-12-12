@@ -10,12 +10,12 @@
 # damaged - it has no CRLF - only every Windows working copy of it.
 *.pdf   binary
 
-# POSIX sh refuses a CRLF script, and test/c/runStandaloneTests.sh is edited on
+# POSIX sh refuses a CRLF script, and tests/c/runStandaloneTests.sh is edited on
 # Windows and run by CI on Linux.
 *.sh    text eol=lf
 
 # THE SPICE KERNELS OF THE FAST TIER ARE BYTES, NOT TEXT (D141). pck00011.tpc is a
 # text kernel; a CRLF checkout of it would change its SHA-256, which
 # spiceFixtures_contract_digestsAreTheRecordedOnes holds to the recorded one.
-test/fixtures/spice/*.bsp  binary
-test/fixtures/spice/*.tpc  binary
+tests/data/spice/*.bsp  binary
+tests/data/spice/*.tpc  binary

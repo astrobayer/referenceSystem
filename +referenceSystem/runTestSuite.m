@@ -212,7 +212,7 @@ function [results, reportFile, summary] = runTestSuite(options)
     mustBeMember(options.ExcludeTags, knownTags());
 
     toolboxRoot = fileparts(fileparts(mfilename('fullpath')));
-    testFolder = fullfile(toolboxRoot, 'test');
+    testFolder = fullfile(toolboxRoot, 'tests');
     if ~isfolder(testFolder)
         error('referenceSystem:runTestSuite:testFolderMissing', ...
             ['The test folder %s does not exist. The test classes must sit next ', ...
@@ -336,7 +336,7 @@ function [results, reportFile, summary] = runTestSuite(options)
     % THE CLASSIFICATION THE REPORT PRINTS, RETURNED RATHER THAN REPRINTED.
     % runTest_referenceSystem has to distinguish a skip that D116 foresaw from one that nobody
     % did, and the allow-list that makes the distinction lives in this file.
-    % A copy in the caller is the defect auditPackage.py's own header names -
+    % A copy in the caller is the defect tools/auditPackage.py's own header names -
     % two instruments disagreeing after one of them is edited - so the counts
     % are computed HERE, from intendedFilterMask, and handed out.
     summary = runSummary(results);
@@ -634,7 +634,7 @@ function catalogue = intendedFilterCatalogue()
     % text kernel. It was missing until 7.3.0 and filtered as unexpected the
     % first time A8 ran without MICE (run of d7f9876).
     % D141: the nine fast twins read the committed kernels of
-    % test/fixtures/spice and need MICE alone; the realdata check of those
+    % tests/data/spice and need MICE alone; the realdata check of those
     % excerpts needs both pool kernels. bodyRotationElements_contract_
     % kernelPathShapeAndSource had no row since D135 made it realdata.
     pck = "pool:SPICE/pck00011.tpc";

@@ -21,22 +21,22 @@
 # measured 2026-11-06: committed 109793179, built 1949710850).
 +referenceSystem/private/mexGateway.sources
 
-# Standalone C test binaries, built by test/c/runStandaloneTests.sh. The same
+# Standalone C test binaries, built by tests/c/runStandaloneTests.sh. The same
 # rule as the gateway for the same reason: they are platform-specific ELF or
 # PE executables, wrong for most machines and SILENTLY stale on the one that
 # built them once the C sources move on. Rev. 1.183's archive shipped five of
 # them - 2.2 MB of Linux binaries in a two-megabyte toolbox - against this
 # file's own opening paragraph (finding C-4 of the rev. 1.184 review). The
 # runner rebuilds them from source in seconds; nothing reads them from disk.
-test/c/build/
+tests/c/build/
 
 # Help browser search database, rebuilt by referenceSystem.buildDocumentation
-doc/helpsearch*/
+html/helpsearch*/
 
 # Test output. The report is a deliverable of a RUN, not of the repository:
 # committing one invites reading a stale result as a current one.
 referenceSystem_testReport.txt
-test/*_testReport.txt
+tests/*_testReport.txt
 
 # Earth orientation and leap-second files a session may download. These are
 # measured data that the IERS reissues; pin a copy deliberately if a result
@@ -75,3 +75,6 @@ pp*.json
 pr*.md
 body*.md
 *.payload.json
+
+# Python bytecode of the tools
+__pycache__/

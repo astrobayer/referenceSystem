@@ -174,7 +174,7 @@ function interpolant = earthOrientationInterpolant(epoch, options)
 %     CIP X, Y, s              better than 1e-4 uas
 %     pole xp, yp              better than 1e-3 uas
 %     UT1 - UTC                better than 1e-4 us
-%   Measured on six spans of test/fixtures/eop20c04.txt between MJD 57655 and
+%   Measured on six spans of tests/data/eop20c04.txt between MJD 57655 and
 %   57853: the worst readings were 6.8e-5 uas (Y), 4.9e-7 uas (xp) and
 %   3.2e-8 us (dut1).
 %   These are fit errors only. They do not improve on the EOP series itself,
