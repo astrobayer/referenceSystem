@@ -259,9 +259,9 @@ CI gate, not pool products; see `data/README.md`.
 
 The fast tier, `runTest_referenceSystem()`, reads only files committed to the
 repository: the two EOP tables in `data/` (pinned copies, see `data/README.md`) and the
-fixtures in `test/fixtures/`, among them the JPL HORIZONS state vectors with the request
+fixtures in `tests/data/`, among them the JPL HORIZONS state vectors with the request
 URL of each body in the file's header and the SPICE kernel excerpts in
-`test/fixtures/spice`.
+`tests/data/spice`.
 
 The deep tier, `runTest_referenceSystem("deep", DataPool="E:\DATAPOOL")`, adds the tests
 tagged `realdata` and `speed`. Of the realdata tests, eight compare against JPL's SPICE

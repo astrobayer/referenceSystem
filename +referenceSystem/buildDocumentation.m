@@ -25,7 +25,7 @@ function report = buildDocumentation(options)
 %                                                       "" means the folder
 %                                                       this file belongs to.
 %   Output        1x1    string    ""                   Reference page path;
-%                                                       "" means <root>/doc/
+%                                                       "" means <root>/html/
 %                                                       referenceSystem_
 %                                                       functionReference.html.
 %   Steps         1xM    string    ["reference",        Steps to run, any of
@@ -124,14 +124,14 @@ function report = buildDocumentation(options)
 
     toolboxRoot = localToolboxRoot(options.ToolboxRoot);
     packageFolder = fullfile(toolboxRoot, '+referenceSystem');
-    docFolder = fullfile(toolboxRoot, 'doc');
+    docFolder = fullfile(toolboxRoot, 'html');
     if ~isfolder(packageFolder)
         error('referenceSystem:buildDocumentation:packageNotFound', ...
             'No +referenceSystem folder under %s.', toolboxRoot);
     end
     if ~isfolder(docFolder)
         error('referenceSystem:buildDocumentation:docFolderNotFound', ...
-            'No doc folder under %s.', toolboxRoot);
+            'No html folder under %s.', toolboxRoot);
     end
 
     if options.Output == ""

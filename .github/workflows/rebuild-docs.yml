@@ -1,9 +1,9 @@
 # Rebuild the two GENERATED documents on the runner, on request.
 #
 # WHY THIS EXISTS
-#   doc/referenceSystem_functionReference.html is written by
+#   html/referenceSystem_functionReference.html is written by
 #   referenceSystem.buildDocumentation, which needs MATLAB, and
-#   auditPackage.py fails the build when the page's bodies no longer match
+#   tools/auditPackage.py fails the build when the page's bodies no longer match
 #   the help blocks they were generated from. So any change that touches a
 #   help block - a wording fix, a new ERRORS row, a version bump, which
 #   rewrites the provenance footer of every file - cannot be finished by a
@@ -26,7 +26,7 @@
 #   artefacts to the hosted job "commit", which pushes.
 #
 # THE MANUAL IS BUILT ON UBUNTU, NOT ON THE MATLAB RUNNER
-#   doc/buildReferenceManual.py is pure Python and reportlab. Building it
+#   tools/buildReferenceManual.py is pure Python and reportlab. Building it
 #   where the version is PINNED makes the PDF reproducible; building it on
 #   whatever reportlab happens to sit on the Windows runner does not. The
 #   first run after this lands will therefore rewrite the PDF once, because
@@ -63,12 +63,12 @@ jobs:
       # day it was built, which is the same defect as an unpinned action.
       - run: python3 -m pip install --upgrade pip reportlab==5.0.1
 
-      - run: python3 doc/buildReferenceManual.py
+      - run: python3 tools/buildReferenceManual.py
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: referenceManual
-          path: doc/referenceSystem_manual.pdf
+          path: docs/referenceSystem_manual.pdf
           if-no-files-found: error
 
   # The page on the local machine through the organisation's shared workflow
@@ -82,8 +82,8 @@ jobs:
       dispatch-only: true
       timeout-minutes: 30
       artifact-name: referencePage
-      artifacts: doc/referenceSystem_functionReference.html
-      # Steps="reference" only: the search database lands in doc/helpsearch*,
+      artifacts: html/referenceSystem_functionReference.html
+      # Steps="reference" only: the search database lands in html/helpsearch*,
       # which .gitignore excludes, so building it here would produce nothing
       # to commit and one more way to fail.
       command: |
@@ -118,12 +118,12 @@ jobs:
         run: |
           git config user.name  'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add doc/referenceSystem_functionReference.html doc/referenceSystem_manual.pdf
+          git add html/referenceSystem_functionReference.html docs/referenceSystem_manual.pdf
           if git diff --cached --quiet; then
             echo 'Both documents already match the sources. Nothing to commit.'
             exit 0
           fi
           git diff --cached --stat
-          git commit -m "docs: regenerate the function reference and the manual" -m "Written by referenceSystem.buildDocumentation and doc/buildReferenceManual.py, from .github/workflows/rebuild-docs.yml. Generated files are never edited by hand."
+          git commit -m "docs: regenerate the function reference and the manual" -m "Written by referenceSystem.buildDocumentation and tools/buildReferenceManual.py, from .github/workflows/rebuild-docs.yml. Generated files are never edited by hand."
           git push origin "HEAD:$BRANCH"
           echo "Pushed the regenerated documents to $BRANCH."

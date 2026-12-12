@@ -69,11 +69,11 @@ function results = runTest_referenceSystem(tier, options)
 %   THE ALLOW-LIST IS NOT COPIED HERE. runTestSuite owns the catalogue of
 %   tests whose assumption is expected not to hold and returns the
 %   classification in its third output. Keeping a second copy in this file is
-%   the defect auditPackage.py's own header calls out - two instruments
+%   the defect tools/auditPackage.py's own header calls out - two instruments
 %   disagreeing after one of them is edited - so the count is read from the
 %   authority and never recomputed.
 %
-%   COVERAGE IS EVIDENCE, NOT AN ASSUMPTION. Every test/Test*.m on disk must
+%   COVERAGE IS EVIDENCE, NOT AN ASSUMPTION. Every tests/Test*.m on disk must
 %   appear in the results. runTestSuite already refuses a class that parsed
 %   but contributed no tests; this check also catches a class that the folder
 %   scan never reached, which is the failure mode that looks like a smaller
@@ -208,13 +208,13 @@ function results = runTest_referenceSystem(tier, options)
             join(summary.unexpectedFilterName, ', '));
     end
 
-    onDisk = erase(string({dir(fullfile(toolboxRoot, 'test', 'Test*.m')).name}), ".m");
+    onDisk = erase(string({dir(fullfile(toolboxRoot, 'tests', 'Test*.m')).name}), ".m");
     ranClass = unique(testClassName(string({results.Name})));
     % A class with no test in the chosen tags is expected to be absent: in a
     % fast run that is a class of speed or realdata tests only, in an optional
     % tier every class without one of its tag. The parse check (a class contributing NO test at
     % all) is runTestSuite's and runs before the selection, so it holds.
-    fullSuite = matlab.unittest.TestSuite.fromFolder(char(fullfile(toolboxRoot, 'test')));
+    fullSuite = matlab.unittest.TestSuite.fromFolder(char(fullfile(toolboxRoot, 'tests')));
     inScope = arrayfun(@(t) (selected == "all" || ...
         any(ismember(string(t.Tags), selected))) && ...
         ~any(ismember(string(t.Tags), excluded)), fullSuite);

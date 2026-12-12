@@ -1,5 +1,5 @@
 % referenceSystem — Time systems, Earth orientation and coordinate transformations
-% Version 9.1.0  11-Dec-2026
+% Version 9.1.1  12-Dec-2026
 %
 %   Reference and time system transformations for satellite geodesy, built on
 %   the IERS Conventions (2010) and the IAU SOFA library. All functions live in
@@ -139,7 +139,7 @@
 %   downloadData         - Download referenceSystem's data products into the data pool.
 %
 %   See README.md for installation and a quick start, and
-%   HANDOVER_referenceSystem.md for the design, the workflow and the rules
+%   HANDOVER.md for the design, the workflow and the rules
 %   that govern every function in this package.
 %
 % -------------------------------------------------------------------------

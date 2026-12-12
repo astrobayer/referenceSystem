@@ -7,7 +7,7 @@ SCOPE OF THIS LICENCE
 The MIT licence below covers the code and documentation written for this
 toolbox: the MATLAB package `+referenceSystem/`, the C sources at the top of
 `mex/` (`rsCore.c`, `rsApi.c`, `mexGateway.c` and their headers), the test
-suite under `test/`, the build and audit scripts, and the written
+suite under `tests/`, the build and audit scripts, and the written
 documentation.
 
 IT DOES NOT COVER THE THIRD-PARTY SOFTWARE AND DATA DISTRIBUTED WITH IT.
@@ -46,7 +46,7 @@ A NOTE ON ACCURACY, WHICH THE WARRANTY DISCLAIMER ABOVE DOES NOT REPLACE
 
 This toolbox is used for satellite geodesy, where a wrong answer is smooth,
 plausible and orthogonal to nothing. The accuracy claims it makes are stated
-with their evidence in `doc/referenceSystem_accuracy.html` and in each
+with their evidence in `html/referenceSystem_accuracy.html` and in each
 function's own ACCURACY block, and the boundaries of what has been validated
-are recorded in `HANDOVER_referenceSystem.md`. Read those before relying on a
+are recorded in `HANDOVER.md`. Read those before relying on a
 figure; they say what was measured, against which authority, and what was not.

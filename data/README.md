@@ -78,6 +78,6 @@ carries the information is small and textual:
 - `cspice_dafec` on the kernel's comment area — it names the planetary
   ephemeris the file expects, which is D15's pairing check;
 - `cspice_spkobj` — the body identifiers and their coverage intervals;
-- the HORIZONS fixture `test/fixtures/horizonsVectors.txt`, whose header records
+- the HORIZONS fixture `tests/data/horizonsVectors.txt`, whose header records
   every request;
 - the measured DE440−DE441 residual required by §H.7.5.

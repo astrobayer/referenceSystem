@@ -3,7 +3,7 @@
 # private; a pull request costs no GitHub-hosted minute (8.0.2).
 #
 # THREE GATES, CHEAPEST FIRST, in that one job; the first two need no MATLAB:
-#   audit    auditPackage.py, stdlib only, seconds. Exits 1 on findings.
+#   audit    tools/auditPackage.py, stdlib only, seconds. Exits 1 on findings.
 #   csuites  the five standalone C suites built with plain gcc. Handover
 #            section C.4 requires rsCore.c to stay buildable without MATLAB;
 #            this is where that requirement stops being a promise. It covers
@@ -75,12 +75,12 @@ jobs:
       artifact-name: referenceSystemTestReport
       artifacts: |
         referenceSystem_testReport.txt
-        test/fixtures/fundargIers.csv
-      # auditPackage.py imports os, re, sys and collections and nothing else.
+        tests/data/fundargIers.csv
+      # tools/auditPackage.py imports os, re, sys and collections and nothing else.
       script: |
-        python3 auditPackage.py
-        python3 auditPackage.py --selftest-network   # D135: the network check fires on injected defects
-        python3 auditPackage.py --selftest-tiers     # D141: the representative check fires on injected defects
+        python3 tools/auditPackage.py
+        python3 tools/auditPackage.py --selftest-network   # D135: the network check fires on injected defects
+        python3 tools/auditPackage.py --selftest-tiers     # D141: the representative check fires on injected defects
         if [ -z "${CC:-}" ]; then
           for c in cc gcc; do if command -v "$c" >/dev/null 2>&1; then CC="$c"; break; fi; done
         fi
@@ -94,7 +94,7 @@ jobs:
         if [ -z "${CC:-}" ]; then echo "::error::no C compiler: no cc or gcc on PATH, no MinGW support package"; exit 1; fi
         export CC
         echo "CC=$CC"
-        sh test/c/runStandaloneTests.sh
+        sh tests/c/runStandaloneTests.sh
       command: |
         setenv('REFERENCESYSTEM_CI', '1');   % read by runTest_referenceSystem; the ONE CI policy switch
         addpath(pwd);
