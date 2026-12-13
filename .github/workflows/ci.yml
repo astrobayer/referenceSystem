@@ -1,6 +1,19 @@
-# referenceSystem CI - one job, `local`, on the organisation's local runner
-# (A8) through astrobayer/ci-actions matlab-local v2.1.2. The repository is
-# private; a pull request costs no GitHub-hosted minute (8.0.2).
+# referenceSystem CI - the job `local` on the organisation's local runner
+# (A8) through astrobayer/ci-actions matlab-local v2.1.2, and the job
+# `hosted` on GitHub's machines for the developers (matlab-hosted v3.0.1).
+#
+# WHO RUNS WHERE (CI_GUIDE D-29, 2026-12-13; the repository goes public)
+#   the owner's pull request     `local` on A8; `hosted` is skipped, so it
+#                                costs no GitHub-hosted minute (8.0.2).
+#   a developer's pull request   from a fork, author a member of the
+#                                organisation: `hosted`, the fast tier on
+#                                Ubuntu and Windows; `local` is skipped (a
+#                                fork never reaches A8).
+#   anybody else                 nothing runs, also after an approval.
+#   Both admissions live in the shared workflows, not here: this file
+#   cannot widen them. `hosted` is NOT a required check (a skipped matrix
+#   job never reports its expanded names): the owner reads its result on a
+#   developer's pull request before merging.
 #
 # THREE GATES, CHEAPEST FIRST, in that one job; the first two need no MATLAB:
 #   audit    tools/auditPackage.py, stdlib only, seconds. Exits 1 on findings.
@@ -30,6 +43,13 @@ on:
         type: choice
         options: [fast, deep]
         default: fast
+      hosted:
+        description: >-
+          Also run the fast tier on GitHub's machines (Ubuntu and Windows),
+          e.g. for a Linux run of this branch. Free of charge while the
+          repository is public; the owner only (matlab-hosted's admission).
+        type: boolean
+        default: false
   pull_request:        # ONE run per dev push, on the merge-preview commit.
                        # push-on-all-branches PLUS pull_request runs
                        # everything twice once a PR exists; lsqvce paid for
@@ -122,3 +142,25 @@ jobs:
         disp("Code Analyzer: clean");
         % Renamed from ciGate at rev. 1.229: a sibling project's ciGate.m won on the path.
         runTest_referenceSystem(tier)
+
+  # The fast tier on GitHub's machines, for the developers (D-29). Called on
+  # every pull request and skipped inside the shared workflow unless the pull
+  # request comes from a member's fork; by hand only with `hosted` ticked.
+  #
+  # What it runs: the Code Analyzer gate and runTest_referenceSystem('fast'),
+  # as `local` does, with DATAPOOL pointing at an empty folder (the fast tier
+  # reads committed data only). setup_referenceSystem builds the MEX gateway
+  # with the image's C compiler (gcc on Ubuntu; MSVC or MinGW on Windows).
+  # What it does NOT run: tools/auditPackage.py and the standalone C suites
+  # (the shared hosted workflow has no script step); they run on A8 when the
+  # owner pushes the developer's commits to a branch of this repository.
+  # 30 min: the gateway is compiled from 250 C files on a 4-core machine
+  # before the suite starts; the measured time replaces this bound.
+  hosted:
+    if: github.event_name == 'pull_request' || inputs.hosted
+    uses: astrobayer/ci-actions/.github/workflows/matlab-hosted.yml@v3.0.1
+    with:
+      timeout-minutes: 30
+      artifacts: referenceSystem_testReport.txt
+      shards: |
+        [{"name": "fast", "command": "setenv('REFERENCESYSTEM_CI', '1'); addpath(pwd); pool = string(fullfile(tempdir, 'emptyDatapool')); if isfolder(pool), rmdir(pool, 's'); end; mkdir(pool); setenv('DATAPOOL', pool); issues = codeIssues(pwd); if ~isempty(issues.Issues), disp(issues.Issues(:, [\"Location\" \"Severity\" \"CheckID\" \"Description\"])); error('codeAnalyzer:findings', '%d Code Analyzer finding(s).', height(issues.Issues)); end; disp('Code Analyzer: clean'); runTest_referenceSystem('fast')"}]
