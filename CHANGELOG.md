@@ -3,6 +3,32 @@
 What changed per version, newest first. Versions before 9.1.1 are recorded in the
 revision log of `HANDOVER.md` (one row per revision, with the version it shipped).
 
+## 9.1.2 — 2026-12-14
+
+PATCH: the CI job `hosted` for the developers (ci-admin `docs/CI_GUIDE.md` D-29), and
+the two build fixes its first run on GitHub's machines called for. No function,
+option or error identifier changes.
+
+### Fixed
+
+- **Linux and macOS builds gave results that differed from Windows in the last bits.**
+  `buildMex` now passes `-ffp-contract=off` to GCC and clang, so a multiply and an add
+  are no longer fused into one FMA instruction. Measured on Linux before the fix:
+  SOFA's fundamental arguments `l` and `F` differed by up to 5.8e-13 rad in 217 and 62
+  of 799 epochs. The next `setup_referenceSystem` rebuilds the gateway by itself.
+- **A gateway built with Microsoft Visual C++ had no OpenMP.** `rsDeltaAt` in
+  `mex/rsCore.c` used `min` and `max` reduction clauses (OpenMP 3.1), which Visual C++
+  cannot build; the build then fell back to the serial one without saying so in the
+  setup summary. The two worst status codes are now found by a serial pass after the
+  parallel loop. Results are identical (checked against the previous source on 200000
+  epochs, serial and with OpenMP).
+
+### Changed
+
+- `.github/workflows/ci.yml` runs the fast tier on GitHub's machines (Ubuntu and
+  Windows) for a pull request from the fork of a member of the organisation, and by
+  hand with the input `hosted`. The owner's pull requests run on A8 as before.
+
 ## 9.1.1 — 2026-12-12
 
 PATCH: the file layout every astrobayer toolbox shares (ci-admin `docs/REPO_LAYOUT.md`).

@@ -1120,6 +1120,104 @@ classdef TestDispatch < matlab.unittest.TestCase
                 'records an OpenMP fallback reason.']);
         end
 
+        function buildMex_contract_gccBuildsForbidFloatingPointContraction(testCase)
+            % 9.1.2. The first run of the suite on Linux (GitHub
+            % ubuntu-latest, R2026a, referenceSystem CI run 49210346037,
+            % 2026-12-14) failed fundamentalArguments_reference_
+            % agreesWithPortedFundarg: l in 217 and F in 62 of 799 epochs, by
+            % up to 5.8e-13 rad against 1e-15. Reproduced without MATLAB with
+            % gcc 13.3 on mex/sofa and the committed fixture: -O2 gives 0
+            % epochs over the tolerance, -O2 -mfma exactly 217 and 62, and
+            % -O2 -mfma -ffp-contract=off 0 again. GCC fuses a multiply and
+            % an add into one FMA instruction wherever the target has one, so
+            % the build forbids it.
+            %
+            % THE BEHAVIOUR IS HELD BY THAT TEST, on every platform the suite
+            % runs on: it compares SOFA's arguments bit for bit with a fixture
+            % written on another platform. This one is the static half, for
+            % the reason given in the test above - the flags are assembled in
+            % local functions of buildMex. What can be checked exactly is that
+            % NO compile call is left without the flag: the OpenMP build and
+            % the serial fallback both pass through localWithCFlag.
+            source = string(fileread(which('referenceSystem.buildMex')));
+
+            testCase.verifyTrue(contains(source, ...
+                "flag = ""-ffp-contract=off"";"), ...
+                'localContractionFlag must return -ffp-contract=off for GCC.');
+            testCase.verifyEqual(count(source, ...
+                "localWithCFlag(variant.flag, contractionFlag)"), 1, ...
+                'The OpenMP build must carry the contraction flag.');
+            testCase.verifyEqual(count(source, ...
+                "localWithCFlag({}, contractionFlag)"), 1, ...
+                'The serial fallback build must carry the contraction flag.');
+            testCase.verifyFalse(contains(source, ...
+                "localCompile(baseArgument)"), ...
+                'A compile call without the contraction flag is back.');
+            testCase.verifyFalse(contains(source, ...
+                "localCompile([variant.flag, baseArgument])"), ...
+                'The OpenMP compile call lost the contraction flag.');
+            testCase.verifyEqual(count(source, "localCompile(["), 2, ...
+                ['buildMex compiles the gateway in exactly two places; a ', ...
+                'third one must be given the contraction flag and this ', ...
+                'test updated.']);
+        end
+
+        function buildMex_contract_theSourcesNeedNoOpenMpNewerThanVersionTwo(testCase)
+            % 9.1.2. In the first run on GitHub's windows-latest image the
+            % gateway built by Microsoft Visual C++ 2026 reported "OpenMP:
+            % no", and mexThreads_precision_theThreadCountDoesNotChangeABit
+            % was filtered. MEASURED CAUSE (referenceSystem CI run
+            % 49214286901): mex/rsCore.c carried reduction(min:...) and
+            % reduction(max:...), which are OpenMP 3.1. The classic /openmp of
+            % Visual C++ is OpenMP 2.0, and /openmp:llvm stopped on that very
+            % pragma with an internal compiler error (C1001), so buildMex
+            % fell back to the serial build. rsDeltaAt now finds its two
+            % worst status codes by a serial pass after the parallel loop.
+            %
+            % A static check over every C source the gateway is built from
+            % except the unmodified SOFA release: a clause Visual C++ cannot
+            % build must not come back unnoticed on a machine that builds
+            % with GCC, where it compiles and the loss shows only elsewhere.
+            % The list is the OpenMP 3.0 to 5.x vocabulary a numerical loop
+            % is likely to reach for; it is not the whole standard.
+            toolboxRoot = testCase.toolboxRoot();
+            entry = [dir(fullfile(toolboxRoot, 'mex', '*.c')); ...
+                dir(fullfile(toolboxRoot, 'mex', '*.h')); ...
+                dir(fullfile(toolboxRoot, 'mex', 'iers', '*.c'))];
+            testCase.assertNotEmpty(entry, ...
+                'No C source found under mex/; this test is stale.');
+
+            tooNew = ["reduction(min", "reduction(max", "collapse(", ...
+                "omp simd", "omp task", "omp declare", "omp atomic read", ...
+                "omp atomic write", "omp atomic update", "omp cancel", ...
+                "schedule(auto"];
+            pragmaCount = 0;
+            for k = 1:numel(entry)
+                source = string(fileread(fullfile(entry(k).folder, ...
+                    entry(k).name)));
+                % A pragma may continue over several lines (a backslash,
+                % char(92), before the line break); join them first.
+                source = replace(source, char([92 13 10]), " ");
+                source = replace(source, char([92 10]), " ");
+                line = splitlines(source);
+                pragma = line(contains(line, "#pragma omp"));
+                pragmaCount = pragmaCount + numel(pragma);
+                for j = 1:numel(pragma)
+                    compact = replace(pragma(j), " ", "");
+                    for t = 1:numel(tooNew)
+                        testCase.verifyFalse(contains(compact, ...
+                            replace(tooNew(t), " ", "")), sprintf( ...
+                            ['%s uses "%s", which is newer than OpenMP 2.0 ', ...
+                            'and does not build with Microsoft Visual C++: %s'], ...
+                            entry(k).name, tooNew(t), strtrim(pragma(j))));
+                    end
+                end
+            end
+            testCase.verifyGreaterThan(pragmaCount, 0, ...
+                ['No OpenMP pragma was found in mex/; the sources moved or ', ...
+                'this test no longer reads them.']);
+        end
+
         function setup_referenceSystem_contract_rebuildDecisionDoesNotLoadTheGateway(testCase)
             % Setup decided whether to rebuild by reading mexInfo().built, and
             % mexInfo answers by calling the gateway. MEASURED on R2026a with

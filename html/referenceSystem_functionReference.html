@@ -12188,7 +12188,18 @@ Created: 2026-07-27 18:30 (CEST, UTC+02:00)
 
   OpenMP is attempted and its absence is not an error. Apple clang ships
   without it, so on macOS the serial build is used directly rather than after
-  a failed attempt, and the reason is reported rather than printed.
+  a failed attempt, and the reason is reported rather than printed. The C
+  sources use OpenMP 2.0 constructs only (9.1.2), which is all the /openmp
+  of Microsoft Visual C++ implements.
+
+  A GCC or clang build forbids floating-point contraction
+  (-ffp-contract=off, 9.1.2). Without it the compiler may fuse a multiply
+  and an add into one FMA instruction where the processor has one, which
+  rounds once instead of twice: MEASURED on Linux (GitHub ubuntu-latest,
+  R2026a, 2026-12-14), SOFA's fundamental arguments l and F then differed
+  from the Windows build by up to 5.8e-13 rad in 217 and 62 of 799 epochs,
+  and with the flag they agree bit for bit again. Microsoft Visual C++ is
+  left at its default (/fp:precise), under which the same comparison holds.
 
   NOTHING IN THIS FUNCTION PRINTS. Every mex call runs inside evalc: the
   compiler log of the gateway build is returned in .compilerLog, and a
@@ -12208,7 +12219,9 @@ Created: 2026-07-27 18:30 (CEST, UTC+02:00)
 <h4>ACCURACY</h4>
 <pre>Not applicable; the function compiles code and computes no numerical
   quantity. The numerical accuracy of what it produces is that of the
-  unmodified SOFA release named in .sofaRelease.</pre>
+  unmodified SOFA release named in .sofaRelease. The build keeps the
+  results of that release the same on every platform by forbidding
+  floating-point contraction (METHOD).</pre>
 <h4>ERRORS</h4>
 <pre>referenceSystem:buildMex:packageFolderOnPath
   referenceSystem:buildMex:missingSource
@@ -12244,6 +12257,7 @@ See also MEXINFO, LEAPSECONDTABLE.
 referenceSystem v9.1
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-24 20:20 (CEST, UTC+02:00)
+Revised: 2026-12-14 05:40 (CET, UTC+01:00)
 -------------------------------------------------------------------------</pre>
 <p class="top"><a href="#contents">back to contents</a></p>
 </div>
@@ -12924,6 +12938,6 @@ Revised: 2026-12-11 15:10 (CET, UTC+01:00)
 -------------------------------------------------------------------------</pre>
 <p class="top"><a href="#contents">back to contents</a></p>
 </div>
-<p class="foot">referenceSystem v9.1.1 &mdash; generated from the
+<p class="foot">referenceSystem v9.1.2 &mdash; generated from the
 package help blocks. See the handover document for the design.</p>
 </body></html>
