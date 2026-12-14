@@ -1120,6 +1120,71 @@ classdef TestDispatch < matlab.unittest.TestCase
                 'records an OpenMP fallback reason.']);
         end
 
+        function buildMex_contract_gccBuildsForbidFloatingPointContraction(testCase)
+            % 9.1.2. The first run of the suite on Linux (GitHub
+            % ubuntu-latest, R2026a, referenceSystem CI run 49210346037,
+            % 2026-12-14) failed fundamentalArguments_reference_
+            % agreesWithPortedFundarg: l in 217 and F in 62 of 799 epochs, by
+            % up to 5.8e-13 rad against 1e-15. Reproduced without MATLAB with
+            % gcc 13.3 on mex/sofa and the committed fixture: -O2 gives 0
+            % epochs over the tolerance, -O2 -mfma exactly 217 and 62, and
+            % -O2 -mfma -ffp-contract=off 0 again. GCC fuses a multiply and
+            % an add into one FMA instruction wherever the target has one, so
+            % the build forbids it.
+            %
+            % THE BEHAVIOUR IS HELD BY THAT TEST, on every platform the suite
+            % runs on: it compares SOFA's arguments bit for bit with a fixture
+            % written on another platform. This one is the static half, for
+            % the reason given in the test above - the flags are assembled in
+            % local functions of buildMex. What can be checked exactly is that
+            % NO compile call is left without the flag: the OpenMP build and
+            % the serial fallback both pass through localWithCFlag.
+            source = string(fileread(which('referenceSystem.buildMex')));
+
+            testCase.verifyTrue(contains(source, ...
+                "flag = ""-ffp-contract=off"";"), ...
+                'localContractionFlag must return -ffp-contract=off for GCC.');
+            testCase.verifyEqual(count(source, ...
+                "localWithCFlag(variant.flag, contractionFlag)"), 1, ...
+                'The OpenMP build must carry the contraction flag.');
+            testCase.verifyEqual(count(source, ...
+                "localWithCFlag({}, contractionFlag)"), 1, ...
+                'The serial fallback build must carry the contraction flag.');
+            testCase.verifyFalse(contains(source, ...
+                "localCompile(baseArgument)"), ...
+                'A compile call without the contraction flag is back.');
+            testCase.verifyFalse(contains(source, ...
+                "localCompile([variant.flag, baseArgument])"), ...
+                'The OpenMP compile call lost the contraction flag.');
+            testCase.verifyEqual(count(source, "localCompile(["), 2, ...
+                ['buildMex compiles the gateway in exactly two places; a ', ...
+                'third one must be given the contraction flag and this ', ...
+                'test updated.']);
+        end
+
+        function buildMex_contract_msvcProbesTheLlvmOpenMpRuntimeFirst(testCase)
+            % 9.1.2. In the same run the gateway of GitHub's windows-latest
+            % image, built with Microsoft Visual C++ 2026, reported "OpenMP:
+            % no": /openmp is OpenMP 2.0 and has no min and max reduction,
+            % which mex/rsCore.c uses, so the probe accepted the flag and the
+            % full build failed with it. /openmp:llvm implements them and is
+            % probed first; the classic spelling stays the next candidate for
+            % a compiler that does not know the new one.
+            %
+            % A static check of the ORDER, which is the property: localBuild
+            % builds with the first candidate the probe accepts and with no
+            % other.
+            source = string(fileread(which('referenceSystem.buildMex')));
+
+            testCase.verifyTrue(contains(source, ...
+                "'COMPFLAGS=""$COMPFLAGS /openmp:llvm""'"), ...
+                'The /openmp:llvm candidate is missing.');
+            testCase.verifyTrue(contains(source, ...
+                "variant = [msvcLlvm, msvc, gccWindowsNames, gccUnixNames];"), ...
+                ['With Microsoft Visual C++ the LLVM runtime must be probed ', ...
+                'before the classic one.']);
+        end
+
         function setup_referenceSystem_contract_rebuildDecisionDoesNotLoadTheGateway(testCase)
             % Setup decided whether to rebuild by reading mexInfo().built, and
             % mexInfo answers by calling the gateway. MEASURED on R2026a with

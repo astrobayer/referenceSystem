@@ -3,10 +3,23 @@
 What changed per version, newest first. Versions before 9.1.1 are recorded in the
 revision log of `HANDOVER.md` (one row per revision, with the version it shipped).
 
-## 9.1.2 — 2026-12-13
+## 9.1.2 — 2026-12-14
 
-PATCH: the CI job `hosted` for the developers (ci-admin `docs/CI_GUIDE.md` D-29).
-No function, option, error identifier or source file changes.
+PATCH: the CI job `hosted` for the developers (ci-admin `docs/CI_GUIDE.md` D-29), and
+the two build fixes its first run on GitHub's machines called for. No function,
+option or error identifier changes.
+
+### Fixed
+
+- **Linux and macOS builds gave results that differed from Windows in the last bits.**
+  `buildMex` now passes `-ffp-contract=off` to GCC and clang, so a multiply and an add
+  are no longer fused into one FMA instruction. Measured on Linux before the fix:
+  SOFA's fundamental arguments `l` and `F` differed by up to 5.8e-13 rad in 217 and 62
+  of 799 epochs. A gateway built before 9.1.2 is not rebuilt by itself; run
+  `setup_referenceSystem(Build="always")` once.
+- **A gateway built with Microsoft Visual C++ had no OpenMP.** `buildMex` now probes
+  `/openmp:llvm` before `/openmp`, whose OpenMP 2.0 refuses the `min` and `max`
+  reductions of `mex/rsCore.c`.
 
 ### Changed
 

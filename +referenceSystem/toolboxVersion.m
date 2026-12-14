@@ -111,7 +111,7 @@ function versionInfo = toolboxVersion()
     % Bump this in the same edit that writes the revision log entry; the two
     % are checked against each other by a test and by tools/auditPackage.py.
     handoverRevision = "284";
-    buildDate = "2026-12-13";
+    buildDate = "2026-12-14";
     toolboxAuthor = "Matthias Weigelt";
     generatorModel = "Claude Opus 5 (Anthropic)";
     toolboxName = "referenceSystem";

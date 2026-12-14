@@ -61,7 +61,19 @@ function buildReport = buildMex(options)
 %
 %   OpenMP is attempted and its absence is not an error. Apple clang ships
 %   without it, so on macOS the serial build is used directly rather than after
-%   a failed attempt, and the reason is reported rather than printed.
+%   a failed attempt, and the reason is reported rather than printed. With
+%   Microsoft Visual C++ the LLVM OpenMP runtime (/openmp:llvm) is probed
+%   before the classic one (/openmp), which implements OpenMP 2.0 and refuses
+%   the min and max reductions of mex/rsCore.c (9.1.2).
+%
+%   A GCC or clang build forbids floating-point contraction
+%   (-ffp-contract=off, 9.1.2). Without it the compiler may fuse a multiply
+%   and an add into one FMA instruction where the processor has one, which
+%   rounds once instead of twice: MEASURED on Linux (GitHub ubuntu-latest,
+%   R2026a, 2026-12-14), SOFA's fundamental arguments l and F then differed
+%   from the Windows build by up to 5.8e-13 rad in 217 and 62 of 799 epochs,
+%   and with the flag they agree bit for bit again. Microsoft Visual C++ is
+%   left at its default (/fp:precise), under which the same comparison holds.
 %
 %   NOTHING IN THIS FUNCTION PRINTS. Every mex call runs inside evalc: the
 %   compiler log of the gateway build is returned in .compilerLog, and a
@@ -82,7 +94,9 @@ function buildReport = buildMex(options)
 % ACCURACY
 %   Not applicable; the function compiles code and computes no numerical
 %   quantity. The numerical accuracy of what it produces is that of the
-%   unmodified SOFA release named in .sofaRelease.
+%   unmodified SOFA release named in .sofaRelease. The build keeps the
+%   results of that release the same on every platform by forbidding
+%   floating-point contraction (METHOD).
 %
 % ERRORS
 %   referenceSystem:buildMex:packageFolderOnPath
@@ -123,6 +137,7 @@ function buildReport = buildMex(options)
 % referenceSystem v9.1
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 20:20 (CEST, UTC+02:00)
+% Revised: 2026-12-14 05:40 (CET, UTC+01:00)
 % -------------------------------------------------------------------------
 
     arguments
@@ -297,6 +312,12 @@ function [fallbackReason, flagName, compilerLog] = localBuild(baseArgument, ...
     fallbackReason = "";
     flagName = "";
 
+    % 9.1.2: every build of a GCC or clang toolchain forbids floating-point
+    % contraction, the OpenMP one and the serial one alike (see
+    % localContractionFlag). It rides in the CFLAGS assignment the build makes
+    % anyway, never in a second assignment of the same variable.
+    contractionFlag = localContractionFlag();
+
     if ~tryOpenMp
         fallbackReason = "OpenMp was set false by the caller";
     elseif ismac
@@ -305,7 +326,9 @@ function [fallbackReason, flagName, compilerLog] = localBuild(baseArgument, ...
         [variant, rejected] = localDetectOpenMpFlags();
         if ~isempty(variant)
             try
-                compilerLog = localCompile([variant.flag, baseArgument]);
+                compilerLog = localCompile([ ...
+                    localWithCFlag(variant.flag, contractionFlag), ...
+                    baseArgument]);
                 flagName = variant.name;
                 return
             catch cause
@@ -329,13 +352,94 @@ function [fallbackReason, flagName, compilerLog] = localBuild(baseArgument, ...
     end
 
     try
-        compilerLog = localCompile(baseArgument);
+        compilerLog = localCompile([ ...
+            localWithCFlag({}, contractionFlag), baseArgument]);
     catch cause
         if localIsLockedOutput(cause.message)
             localRaiseLocked(cause.message);
         end
         error('referenceSystem:buildMex:buildFailed', ...
             'The MEX build failed: %s', cause.message);
+    end
+end
+
+function flag = localContractionFlag()
+%LOCALCONTRACTIONFLAG The compiler flag that forbids floating-point contraction.
+%   "-ffp-contract=off" for a GCC or clang toolchain (Linux, macOS, MinGW on
+%   Windows) and "" for Microsoft Visual C++.
+%
+%   WHY. C lets a compiler evaluate a*b + c as one fused multiply-add where
+%   the processor has the instruction, rounding once instead of twice. GCC
+%   does so by default (-ffp-contract=fast) as soon as the target has FMA,
+%   and MATLAB's Linux build of a MEX file evidently targets it: MEASURED
+%   on GitHub's ubuntu-latest image with R2026a (referenceSystem CI run
+%   49210346037, 2026-12-14), iauFal03 and iauFaf03 differed from the Windows
+%   build in 217 and 62 of the 799 epochs of tests/data/fundargIers.csv, by
+%   up to 5.8e-13 rad against a tolerance of 1e-15. REPRODUCED WITHOUT MATLAB
+%   with gcc 13.3 on the same sources and fixture: -O2 gives 0 epochs over
+%   the tolerance, -O2 -mfma gives exactly 217 and 62, and
+%   -O2 -mfma -ffp-contract=off gives 0 again. The polynomial of the mean
+%   anomaly reaches 1.7e9 arcseconds per century, so one differently rounded
+%   product is 2.4e-7 arcsec, which is the 1.2e-12 rad step seen.
+%
+%   The toolbox promises the results of the unmodified SOFA release, the same
+%   on every platform, and several tests compare bit for bit. So contraction
+%   is switched off rather than a tolerance widened per platform.
+%
+%   Microsoft Visual C++ is left alone: its default /fp:precise passed the
+%   same comparison in the same run, and it has no -ffp-contract spelling.
+
+    flag = "";
+    if ispc && ~localSelectedCompilerIsMinGw()
+        return
+    end
+    flag = "-ffp-contract=off";
+end
+
+function assignment = localWithCFlag(assignment, extraFlag)
+%LOCALWITHCFLAG Add one compiler flag to the CFLAGS assignment of a mex call.
+%   assignment is a cell row of mex variable assignments such as
+%   {'CFLAGS="$CFLAGS -fopenmp"', 'LDFLAGS="$LDFLAGS -fopenmp"'}, or {}.
+%   extraFlag is a string scalar; "" returns assignment unchanged.
+%
+%   THE FLAG JOINS THE EXISTING CFLAGS ASSIGNMENT WHEN THERE IS ONE, and a
+%   new 'CFLAGS="$CFLAGS <flag>"' is appended only when there is none. Two
+%   assignments of the same variable in one mex call are not relied on: which
+%   of them $CFLAGS then expands from is not documented. CFLAGS is the name
+%   mex honours for GCC on Unix and, measured on R2026a, for MinGW64 too
+%   (localBuild); the OpenMP probe proves the same assignment took effect
+%   whenever OpenMP is built.
+
+    if extraFlag == ""
+        return
+    end
+
+    isCFlags = startsWith(string(assignment), "CFLAGS=");
+    if any(isCFlags)
+        k = find(isCFlags, 1);
+        existing = string(assignment{k});
+        % The assignment ends with its closing quote; the flag goes before it.
+        assignment{k} = char(insertBefore(existing, strlength(existing), ...
+            " " + extraFlag));
+    else
+        assignment = [assignment, ...
+            {char("CFLAGS=""$CFLAGS " + extraFlag + """")}];
+    end
+end
+
+function tf = localSelectedCompilerIsMinGw()
+%LOCALSELECTEDCOMPILERISMINGW Whether the selected C compiler is MinGW.
+%   false when no compiler is selected or the configuration cannot be read;
+%   the callers then treat a Windows machine as a Microsoft toolchain, and
+%   every flag spelling is still proved by a probe or by the build itself.
+
+    tf = false;
+    try
+        configuration = mex.getCompilerConfigurations('C', 'Selected');
+        tf = ~isempty(configuration) && ...
+            contains(configuration(1).Name, "MinGW", 'IgnoreCase', true);
+    catch
+        % No selected compiler to interrogate.
     end
 end
 
@@ -460,14 +564,8 @@ function variant = localOpenMpFlagVariants()
 %   The selected compiler decides the order only. Every candidate is proved by
 %   the probe before it is used, so a wrong guess costs about a second.
 
-    isMinGw = false;
-    try
-        configuration = mex.getCompilerConfigurations('C', 'Selected');
-        isMinGw = ~isempty(configuration) && ...
-            contains(configuration(1).Name, "MinGW", 'IgnoreCase', true);
-    catch
-        % No selected compiler to interrogate; the probe still decides.
-    end
+    % No selected compiler to interrogate gives false; the probe still decides.
+    isMinGw = localSelectedCompilerIsMinGw();
 
     gccUnixNames = struct('name', "CFLAGS/LDFLAGS -fopenmp", ...
         'flag', {{'CFLAGS="$CFLAGS -fopenmp"', 'LDFLAGS="$LDFLAGS -fopenmp"'}});
@@ -476,6 +574,15 @@ function variant = localOpenMpFlagVariants()
                   'LINKFLAGS="$LINKFLAGS -fopenmp"'}});
     msvc = struct('name', "COMPFLAGS /openmp", ...
         'flag', {{'COMPFLAGS="$COMPFLAGS /openmp"'}});
+    % 9.1.2: THE LLVM RUNTIME BEFORE THE CLASSIC ONE. /openmp is Microsoft's
+    % OpenMP 2.0, which has no min and max reduction; mex/rsCore.c uses both,
+    % so the probe accepted /openmp, the full build failed with it and the
+    % gateway came out serial (GitHub windows-latest, Microsoft Visual C++
+    % 2026, run 49210346037: "OpenMP: no"). /openmp:llvm implements the newer
+    % clauses. A compiler too old to know it rejects the probe, and the classic
+    % spelling is tried next as before.
+    msvcLlvm = struct('name', "COMPFLAGS /openmp:llvm", ...
+        'flag', {{'COMPFLAGS="$COMPFLAGS /openmp:llvm"'}});
 
     if ~ispc
         variant = gccUnixNames;
@@ -484,6 +591,6 @@ function variant = localOpenMpFlagVariants()
         % honours, despite the platform.
         variant = [gccUnixNames, gccWindowsNames, msvc];
     else
-        variant = [msvc, gccWindowsNames, gccUnixNames];
+        variant = [msvcLlvm, msvc, gccWindowsNames, gccUnixNames];
     end
 end
