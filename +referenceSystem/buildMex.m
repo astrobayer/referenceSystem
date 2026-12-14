@@ -61,10 +61,9 @@ function buildReport = buildMex(options)
 %
 %   OpenMP is attempted and its absence is not an error. Apple clang ships
 %   without it, so on macOS the serial build is used directly rather than after
-%   a failed attempt, and the reason is reported rather than printed. With
-%   Microsoft Visual C++ the LLVM OpenMP runtime (/openmp:llvm) is probed
-%   before the classic one (/openmp), which implements OpenMP 2.0 and refuses
-%   the min and max reductions of mex/rsCore.c (9.1.2).
+%   a failed attempt, and the reason is reported rather than printed. The C
+%   sources use OpenMP 2.0 constructs only (9.1.2), which is all the /openmp
+%   of Microsoft Visual C++ implements.
 %
 %   A GCC or clang build forbids floating-point contraction
 %   (-ffp-contract=off, 9.1.2). Without it the compiler may fuse a multiply
@@ -574,15 +573,13 @@ function variant = localOpenMpFlagVariants()
                   'LINKFLAGS="$LINKFLAGS -fopenmp"'}});
     msvc = struct('name', "COMPFLAGS /openmp", ...
         'flag', {{'COMPFLAGS="$COMPFLAGS /openmp"'}});
-    % 9.1.2: THE LLVM RUNTIME BEFORE THE CLASSIC ONE. /openmp is Microsoft's
-    % OpenMP 2.0, which has no min and max reduction; mex/rsCore.c uses both,
-    % so the probe accepted /openmp, the full build failed with it and the
-    % gateway came out serial (GitHub windows-latest, Microsoft Visual C++
-    % 2026, run 49210346037: "OpenMP: no"). /openmp:llvm implements the newer
-    % clauses. A compiler too old to know it rejects the probe, and the classic
-    % spelling is tried next as before.
-    msvcLlvm = struct('name', "COMPFLAGS /openmp:llvm", ...
-        'flag', {{'COMPFLAGS="$COMPFLAGS /openmp:llvm"'}});
+    % 9.1.2: /openmp IS MICROSOFT'S OpenMP 2.0, AND IT STAYS THE ONLY
+    % MICROSOFT CANDIDATE. /openmp:llvm was tried first for one revision of
+    % the pull request, because mex/rsCore.c used min and max reductions:
+    % Visual C++ 2026 stopped on that pragma with an internal compiler error
+    % (C1001; GitHub windows-latest, referenceSystem CI run 49214286901). The
+    % sources were brought down to OpenMP 2.0 instead, which every candidate
+    % here builds.
 
     if ~ispc
         variant = gccUnixNames;
@@ -591,6 +588,6 @@ function variant = localOpenMpFlagVariants()
         % honours, despite the platform.
         variant = [gccUnixNames, gccWindowsNames, msvc];
     else
-        variant = [msvcLlvm, msvc, gccWindowsNames, gccUnixNames];
+        variant = [msvc, gccWindowsNames, gccUnixNames];
     end
 end

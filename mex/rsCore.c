@@ -117,9 +117,15 @@ int rsDeltaAt(int n, const double *day, const double *secOfDay,
     int worstPositive = 0;
     int k;
 
+    /* 9.1.2: NO min/max REDUCTION CLAUSE. Those are OpenMP 3.1, and Microsoft
+     * Visual C++ cannot build them: its classic /openmp is OpenMP 2.0, and
+     * /openmp:llvm stopped with an internal compiler error (C1001) on exactly
+     * this pragma (Visual C++ 2026, GitHub windows-latest, 2026-12-14), so the
+     * gateway came out serial there. Every status[k] is stored by the loop
+     * anyway, so the worst codes are found by a serial pass over status after
+     * it: the same two integers, in OpenMP 2.0. */
 #ifdef _OPENMP
     #pragma omp parallel for schedule(static) num_threads(rsGetMaxThreads()) \
-        reduction(min:worstNegative) reduction(max:worstPositive) \
         if (n > RS_PARALLEL_THRESHOLD)
 #endif
     for (k = 0; k < n; k++) {
@@ -152,6 +158,9 @@ int rsDeltaAt(int n, const double *day, const double *secOfDay,
                 deltaAt[k] = value;
             }
         }
+    }
+
+    for (k = 0; k < n; k++) {
         if (status[k] < worstNegative) {
             worstNegative = status[k];
         }

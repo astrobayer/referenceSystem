@@ -15,11 +15,13 @@ option or error identifier changes.
   `buildMex` now passes `-ffp-contract=off` to GCC and clang, so a multiply and an add
   are no longer fused into one FMA instruction. Measured on Linux before the fix:
   SOFA's fundamental arguments `l` and `F` differed by up to 5.8e-13 rad in 217 and 62
-  of 799 epochs. A gateway built before 9.1.2 is not rebuilt by itself; run
-  `setup_referenceSystem(Build="always")` once.
-- **A gateway built with Microsoft Visual C++ had no OpenMP.** `buildMex` now probes
-  `/openmp:llvm` before `/openmp`, whose OpenMP 2.0 refuses the `min` and `max`
-  reductions of `mex/rsCore.c`.
+  of 799 epochs. The next `setup_referenceSystem` rebuilds the gateway by itself.
+- **A gateway built with Microsoft Visual C++ had no OpenMP.** `rsDeltaAt` in
+  `mex/rsCore.c` used `min` and `max` reduction clauses (OpenMP 3.1), which Visual C++
+  cannot build; the build then fell back to the serial one without saying so in the
+  setup summary. The two worst status codes are now found by a serial pass after the
+  parallel loop. Results are identical (checked against the previous source on 200000
+  epochs, serial and with OpenMP).
 
 ### Changed
 
