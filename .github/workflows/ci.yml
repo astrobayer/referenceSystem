@@ -154,13 +154,14 @@ jobs:
   # What it does NOT run: tools/auditPackage.py and the standalone C suites
   # (the shared hosted workflow has no script step); they run on A8 when the
   # owner pushes the developer's commits to a branch of this repository.
-  # 30 min: the gateway is compiled from 250 C files on a 4-core machine
-  # before the suite starts; the measured time replaces this bound.
+  # 15 min: MEASURED on 2026-12-14 (runs 49210346037 to 49216015374), the
+  # whole job took 3:16 to 3:51 on ubuntu-latest and 4:36 to 7:35 on
+  # windows-latest, the gateway compiled from 250 C files included.
   hosted:
     if: github.event_name == 'pull_request' || inputs.hosted
     uses: astrobayer/ci-actions/.github/workflows/matlab-hosted.yml@v3.0.1
     with:
-      timeout-minutes: 30
+      timeout-minutes: 15
       artifacts: referenceSystem_testReport.txt
       shards: |
         [{"name": "fast", "command": "setenv('REFERENCESYSTEM_CI', '1'); addpath(pwd); pool = string(fullfile(tempdir, 'emptyDatapool')); if isfolder(pool), rmdir(pool, 's'); end; mkdir(pool); setenv('DATAPOOL', pool); issues = codeIssues(pwd); if ~isempty(issues.Issues), disp(issues.Issues(:, [\"Location\" \"Severity\" \"CheckID\" \"Description\"])); error('codeAnalyzer:findings', '%d Code Analyzer finding(s).', height(issues.Issues)); end; disp('Code Analyzer: clean'); runTest_referenceSystem('fast')"}]
