@@ -12188,10 +12188,9 @@ Created: 2026-07-27 18:30 (CEST, UTC+02:00)
 
   OpenMP is attempted and its absence is not an error. Apple clang ships
   without it, so on macOS the serial build is used directly rather than after
-  a failed attempt, and the reason is reported rather than printed. With
-  Microsoft Visual C++ the LLVM OpenMP runtime (/openmp:llvm) is probed
-  before the classic one (/openmp), which implements OpenMP 2.0 and refuses
-  the min and max reductions of mex/rsCore.c (9.1.2).
+  a failed attempt, and the reason is reported rather than printed. The C
+  sources use OpenMP 2.0 constructs only (9.1.2), which is all the /openmp
+  of Microsoft Visual C++ implements.
 
   A GCC or clang build forbids floating-point contraction
   (-ffp-contract=off, 9.1.2). Without it the compiler may fuse a multiply
