@@ -246,8 +246,8 @@ function [deltaTheta, epoch, info] = graceFoImuIncrements(imu, varargin)
     [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
         "graceFoImuIncrements", ["Epoch" "Alignment"], varargin);
     data = dataArguments(dataPairs{:});
-    for name = string(fieldnames(data))'
-        options.(name) = data.(name);
+    for dataName = string(fieldnames(data))'
+        options.(dataName) = data.(dataName);
     end
     triad = [1, 2, 3];
 

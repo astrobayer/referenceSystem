@@ -233,8 +233,8 @@ function [dRdXp, dRdYp, dRdDut1, info, dRdotdXp, dRdotdYp, ...
     [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
         "rotationItrsToGcrsPartials", ["Eop"], varargin);
     data = dataArguments(dataPairs{:});
-    for name = string(fieldnames(data))'
-        options.(name) = data.(name);
+    for dataName = string(fieldnames(data))'
+        options.(dataName) = data.(dataName);
     end
     if isempty(options.Eop)
         error('referenceSystem:rotationItrsToGcrsPartials:eopRequired', ...

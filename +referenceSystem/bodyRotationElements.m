@@ -210,8 +210,8 @@ function [rightAscension, declination, primeMeridian, info] = bodyRotationElemen
     [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
         "bodyRotationElements", ["Ephemeris"], varargin);
     data = dataArguments(dataPairs{:});
-    for name = string(fieldnames(data))'
-        options.(name) = data.(name);
+    for dataName = string(fieldnames(data))'
+        options.(dataName) = data.(dataName);
     end
     usePck = resolveEphemeris(options.Ephemeris, "iau", ...
         "bodyRotationElements") == "kernels";

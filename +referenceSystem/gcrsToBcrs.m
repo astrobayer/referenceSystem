@@ -182,8 +182,8 @@ function [rGeocentricBcrs, vGeocentricBcrs, info] = gcrsToBcrs(rGcrs, vGcrs, epo
     [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
         "gcrsToBcrs", ["Ephemeris"], varargin);
     data = dataArguments(dataPairs{:});
-    for name = string(fieldnames(data))'
-        options.(name) = data.(name);
+    for dataName = string(fieldnames(data))'
+        options.(dataName) = data.(dataName);
     end
     if ~isempty(vGcrs) && size(vGcrs, 1) ~= 3
         error('referenceSystem:gcrsToBcrs:sizeMismatch', ...
