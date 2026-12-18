@@ -235,7 +235,7 @@ function convention = resolveConvention(options, conventionFirst, ...
     convention = referenceSystem.attitudeConvention();
     stated = {};
     sourceName = strings(1, 0);
-    if isfield(options, 'Convention')
+    if ~isempty(options.Convention)
         stated{end+1} = referenceSystem.attitudeConvention(options.Convention);
         sourceName(end+1) = "the 'Convention' option";
     end
