@@ -158,13 +158,11 @@ function [eastingNorthing, zone, hemisphere, latitudeBand] = geodeticToUtm(geode
     arguments (Repeating)
         varargin
     end
-    [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
-        "geodeticToUtm", ["Ellipsoid"], varargin);
-    data = dataArguments(dataPairs{:});
+    options = referenceSystem.internal.optionsEntry("geodeticToUtm", string.empty, varargin);
     geodetic = checkPointArray(geodetic, [2 3], 'geodetic', ...
         'one point per row as [lat lon] or [lat lon h]', 'geodeticToUtm');
 
-    ellipsoid = resolveEllipsoid(data.Ellipsoid, {'a', 'e2', 'n'}, ...
+    ellipsoid = resolveEllipsoid(options.Ellipsoid, {'a', 'e2', 'n'}, ...
         "geodeticToUtm");
 
     latitude = geodetic(:, 1);
@@ -294,11 +292,4 @@ function band = mgrsBand(latitude)
     % reshape first: A(I) with A and I both vectors takes A's orientation,
     % which would make this a row and the assignment a size error.
     band(inRange) = string(reshape(letter(index(inRange)), [], 1));
-end
-
-function data = dataArguments(data)
-% The data this function takes by name: what is no option (options standard, section 2).
-arguments
-    data.Ellipsoid = "GRS80"
-end
 end

@@ -1,0 +1,33 @@
+{
+ "barycentricBodyState": {
+  "Ephemeris": "data"
+ },
+ "bcrsToGcrs": {
+  "Ephemeris": "data"
+ },
+ "bodyRotationElements": {
+  "Ephemeris": "data"
+ },
+ "ephemerisBodies": {
+  "Ephemeris": "data"
+ },
+ "gcrsToBcrs": {
+  "Ephemeris": "data"
+ },
+ "geocentricBodyState": {
+  "Ephemeris": "data"
+ },
+ "graceFoImuIncrements": {
+  "Alignment": "data",
+  "Epoch": "data"
+ },
+ "orbitSunGeometry": {
+  "Ephemeris": "data"
+ },
+ "rotationIcrfToBodyFixed": {
+  "Ephemeris": "data"
+ },
+ "rotationItrsToGcrs": {
+  "Interpolant": "data"
+ }
+}

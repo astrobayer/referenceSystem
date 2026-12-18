@@ -136,10 +136,9 @@ function [Rdot, qdot, convention] = rotationRateFromAngularVelocity(R, omega, va
     arguments (Repeating)
         varargin
     end
-    [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
-        "rotationRateFromAngularVelocity", ["Convention"], varargin);
-    data = dataArguments(dataPairs{:});
-    convention = referenceSystem.attitudeConvention(data.Convention);
+    options = referenceSystem.internal.optionsEntry( ...
+        "rotationRateFromAngularVelocity", string.empty, varargin);
+    convention = referenceSystem.attitudeConvention(options.Convention);
 
     if ndims(R) > 3 || size(R, 1) ~= 3 || size(R, 2) ~= 3
         error('referenceSystem:rotationRateFromAngularVelocity:wrongRotationSize', ...
@@ -240,11 +239,4 @@ function qdot = navigationResolvedRate(q, omega)
     vectorPart = q(2:4, :);
     qdot = 0.5*[-sum(omega.*vectorPart, 1); ...
         scalarPart.*omega - cross(vectorPart, omega, 1)];
-end
-
-function data = dataArguments(data)
-% The data this function takes by name: what is no option (options standard, section 2).
-arguments
-    data.Convention = "geodetic"
-end
 end

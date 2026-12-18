@@ -103,10 +103,9 @@ function [q, convention] = quaternionFromRotation(R, varargin)
     arguments (Repeating)
         varargin
     end
-    [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
-        "quaternionFromRotation", ["Convention"], varargin);
-    data = dataArguments(dataPairs{:});
-    convention = referenceSystem.attitudeConvention(data.Convention);
+    options = referenceSystem.internal.optionsEntry( ...
+        "quaternionFromRotation", string.empty, varargin);
+    convention = referenceSystem.attitudeConvention(options.Convention);
 
     if size(R, 1) ~= 3 || size(R, 2) ~= 3 || ndims(R) > 3
         error('referenceSystem:quaternionFromRotation:wrongMatrixSize', ...
@@ -182,11 +181,4 @@ function [q, convention] = quaternionFromRotation(R, varargin)
     if strcmp(convention.quaternionOrder, "scalarLast")
         q = q([2 3 4 1], :);
     end
-end
-
-function data = dataArguments(data)
-% The data this function takes by name: what is no option (options standard, section 2).
-arguments
-    data.Convention = "geodetic"
-end
 end

@@ -94,10 +94,9 @@ function [angles, info] = eulerSequenceFromQuaternion(q, varargin)
     arguments (Repeating)
         varargin
     end
-    [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
-        "eulerSequenceFromQuaternion", ["Convention"], varargin);
-    data = dataArguments(dataPairs{:});
-    convention = referenceSystem.attitudeConvention(data.Convention);
+    options = referenceSystem.internal.optionsEntry( ...
+        "eulerSequenceFromQuaternion", string.empty, varargin);
+    convention = referenceSystem.attitudeConvention(options.Convention);
 
     if size(q, 1) ~= 4 || ~ismatrix(q)
         error('referenceSystem:eulerSequenceFromQuaternion:wrongQuaternionSize', ...
@@ -114,11 +113,4 @@ function [angles, info] = eulerSequenceFromQuaternion(q, varargin)
     [angles, info] = referenceSystem.eulerSequenceFromRotation(R, ...
         'AngleUnit', options.AngleUnit, 'Convention', convention, ...
         'LockTolerance', options.LockTolerance);
-end
-
-function data = dataArguments(data)
-% The data this function takes by name: what is no option (options standard, section 2).
-arguments
-    data.Convention = "geodetic"
-end
 end

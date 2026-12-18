@@ -105,10 +105,9 @@ function [R, convention] = rotationFromAxisAngle(rotationAxis, rotationAngle, va
     arguments (Repeating)
         varargin
     end
-    [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
-        "rotationFromAxisAngle", ["Convention"], varargin);
-    data = dataArguments(dataPairs{:});
-    convention = referenceSystem.attitudeConvention(data.Convention);
+    options = referenceSystem.internal.optionsEntry( ...
+        "rotationFromAxisAngle", string.empty, varargin);
+    convention = referenceSystem.attitudeConvention(options.Convention);
 
     if size(rotationAxis, 1) ~= 3 || ~ismatrix(rotationAxis)
         error('referenceSystem:rotationFromAxisAngle:wrongAxisSize', ...
@@ -168,11 +167,4 @@ function [R, convention] = rotationFromAxisAngle(rotationAxis, rotationAngle, va
     if strcmp(convention.sense, "vector")
         R = pagetranspose(R);
     end
-end
-
-function data = dataArguments(data)
-% The data this function takes by name: what is no option (options standard, section 2).
-arguments
-    data.Convention = "geodetic"
-end
 end

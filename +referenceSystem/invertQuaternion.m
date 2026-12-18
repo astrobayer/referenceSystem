@@ -79,10 +79,8 @@ function [q, convention] = invertQuaternion(q, varargin)
     arguments (Repeating)
         varargin
     end
-    [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
-        "invertQuaternion", ["Convention"], varargin);
-    data = dataArguments(dataPairs{:});
-    convention = referenceSystem.attitudeConvention(data.Convention);
+    options = referenceSystem.internal.optionsEntry("invertQuaternion", string.empty, varargin);
+    convention = referenceSystem.attitudeConvention(options.Convention);
 
     if size(q, 1) ~= 4 || ~ismatrix(q)
         error('referenceSystem:invertQuaternion:wrongQuaternionSize', ...
@@ -110,11 +108,4 @@ function [q, convention] = invertQuaternion(q, varargin)
     q = q./norms;
     q(vectorRow, :) = -q(vectorRow, :);
     q = referenceSystem.normalizeQuaternion(q, 'Convention', convention);
-end
-
-function data = dataArguments(data)
-% The data this function takes by name: what is no option (options standard, section 2).
-arguments
-    data.Convention = "geodetic"
-end
 end

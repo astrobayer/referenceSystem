@@ -92,12 +92,7 @@ function cartesian = enuToCartesian(enu, origin, varargin)
     arguments (Repeating)
         varargin
     end
-    [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
-        "enuToCartesian", ["Ellipsoid"], varargin);
-    data = dataArguments(dataPairs{:});
-    for name = string(fieldnames(data))'
-        options.(name) = data.(name);
-    end
+    options = referenceSystem.internal.optionsEntry("enuToCartesian", string.empty, varargin);
     enu = checkPointArray(enu, 3, 'enu', ...
         'one point per row as [east north up]', 'enuToCartesian');
     nPoint = size(enu, 1);
@@ -111,11 +106,4 @@ function cartesian = enuToCartesian(enu, origin, varargin)
         rotated = pagemtimes(pagetranspose(R), reshape(enu.', 3, 1, nPoint));
         cartesian = originCartesian + reshape(rotated, 3, nPoint).';
     end
-end
-
-function data = dataArguments(data)
-% The data this function takes by name: what is no option (options standard, section 2).
-arguments
-    data.Ellipsoid = "GRS80"
-end
 end

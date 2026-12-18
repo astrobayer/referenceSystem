@@ -118,11 +118,10 @@ function [R, info] = rotationNavigationToBody(rollPitchYaw, varargin)
     arguments (Repeating)
         varargin
     end
-    [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
-        "rotationNavigationToBody", ["Convention"], varargin);
-    data = dataArguments(dataPairs{:});
-    if (isstring(data.Convention) || ischar(data.Convention)) && ...
-            all(strlength(string(data.Convention)) == 0)
+    options = referenceSystem.internal.optionsEntry( ...
+        "rotationNavigationToBody", string.empty, varargin);
+    if (isstring(options.Convention) || ischar(options.Convention)) && ...
+            all(strlength(string(options.Convention)) == 0)
         error('referenceSystem:rotationNavigationToBody:conventionRequired', ...
             ['Convention must be supplied. The ENU and NED local frames give ', ...
             'the same three angles two different meanings - under ENU the ', ...
@@ -132,7 +131,7 @@ function [R, info] = rotationNavigationToBody(rollPitchYaw, varargin)
             'attitudeConvention("aerospace") for NED.']);
     end
 
-    convention = referenceSystem.attitudeConvention(data.Convention);
+    convention = referenceSystem.attitudeConvention(options.Convention);
 
     if strcmp(convention.localFrame, "none")
         error('referenceSystem:rotationNavigationToBody:localFrameRequired', ...
@@ -160,11 +159,4 @@ function [R, info] = rotationNavigationToBody(rollPitchYaw, varargin)
         'localFrame', convention.localFrame, ...
         'angleOrder', ["roll", "pitch", "yaw"], ...
         'convention', convention);
-end
-
-function data = dataArguments(data)
-% The data this function takes by name: what is no option (options standard, section 2).
-arguments
-    data.Convention = ""
-end
 end

@@ -121,10 +121,9 @@ function [omega, info, convention] = angularVelocityFromRotationRate(R, Rdot, va
     arguments (Repeating)
         varargin
     end
-    [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
-        "angularVelocityFromRotationRate", ["Convention"], varargin);
-    data = dataArguments(dataPairs{:});
-    convention = referenceSystem.attitudeConvention(data.Convention);
+    options = referenceSystem.internal.optionsEntry( ...
+        "angularVelocityFromRotationRate", string.empty, varargin);
+    convention = referenceSystem.attitudeConvention(options.Convention);
 
     if ndims(R) > 3 || size(R, 1) ~= 3 || size(R, 2) ~= 3
         error('referenceSystem:angularVelocityFromRotationRate:wrongRotationSize', ...
@@ -181,11 +180,4 @@ function [omega, info, convention] = angularVelocityFromRotationRate(R, Rdot, va
         'symmetricResidual', reshape(sqrt(sum(symmetricPart.^2, [1 2])), 1, nPage), ...
         'orthogonalityResidual', reshape(max(abs(orthogonality), [], [1 2]), ...
         1, nPage));
-end
-
-function data = dataArguments(data)
-% The data this function takes by name: what is no option (options standard, section 2).
-arguments
-    data.Convention = "geodetic"
-end
 end

@@ -135,12 +135,7 @@ function [q, convention] = multiplyQuaternions(first, second, varargin)
     arguments (Repeating)
         varargin
     end
-    [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
-        "multiplyQuaternions", ["Convention"], varargin);
-    data = dataArguments(dataPairs{:});
-    for name = string(fieldnames(data))'
-        options.(name) = data.(name);
-    end
+    options = referenceSystem.internal.optionsEntry("multiplyQuaternions", string.empty, varargin);
     [qFirst, conventionFirst, taggedFirst] = unpackOperand(first, "first");
     [qSecond, conventionSecond, taggedSecond] = unpackOperand(second, "second");
     convention = resolveConvention(options, conventionFirst, taggedFirst, ...
@@ -279,11 +274,4 @@ function requireAgreement(reference, referenceName, candidate, candidateName)
                 candidate.(field));
         end
     end
-end
-
-function data = dataArguments(data)
-% The data this function takes by name: what is no option (options standard, section 2).
-arguments
-    data.Convention
-end
 end

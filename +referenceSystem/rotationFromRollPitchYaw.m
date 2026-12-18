@@ -95,10 +95,9 @@ function [R, convention] = rotationFromRollPitchYaw(rollPitchYaw, varargin)
     arguments (Repeating)
         varargin
     end
-    [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
-        "rotationFromRollPitchYaw", ["Convention"], varargin);
-    data = dataArguments(dataPairs{:});
-    convention = referenceSystem.attitudeConvention(data.Convention);
+    options = referenceSystem.internal.optionsEntry( ...
+        "rotationFromRollPitchYaw", string.empty, varargin);
+    convention = referenceSystem.attitudeConvention(options.Convention);
 
     if size(rollPitchYaw, 1) ~= 3 || ~ismatrix(rollPitchYaw)
         error('referenceSystem:rotationFromRollPitchYaw:wrongAngleSize', ...
@@ -120,11 +119,4 @@ function [R, convention] = rotationFromRollPitchYaw(rollPitchYaw, varargin)
     [R, convention] = referenceSystem.rotationFromEulerSequence( ...
         rollPitchYaw(3:-1:1, :), 'AngleUnit', options.AngleUnit, ...
         'Convention', convention);
-end
-
-function data = dataArguments(data)
-% The data this function takes by name: what is no option (options standard, section 2).
-arguments
-    data.Convention = "geodetic"
-end
 end

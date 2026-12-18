@@ -25,6 +25,8 @@ names are exact, and a wrong option raises `referenceSystem:options:<kind>`.
   wrong option is `referenceSystem:options:unknownName`, `badType`, `badSize`,
   `badRange`, `notAllowed` or `badValue` instead of MATLAB's validator identifiers.
 
+- `Convention`, `Ellipsoid` and `SourceEllipsoid` are options (`string | struct`) and part of the stamp; a number for them is `referenceSystem:options:badType`. `Ephemeris`, EOP structs and interpolants are data, passed as before.
+
 ## 9.1.2 — 2026-12-14
 
 PATCH: the CI job `hosted` for the developers (ci-admin `docs/CI_GUIDE.md` D-29), and

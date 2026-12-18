@@ -91,14 +91,12 @@ function [R, convention] = rotationZ(angle, varargin)
     arguments (Repeating)
         varargin
     end
-    [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
-        "rotationZ", ["Convention"], varargin);
-    data = dataArguments(dataPairs{:});
+    options = referenceSystem.internal.optionsEntry("rotationZ", string.empty, varargin);
     if ~isempty(angle) && ~isvector(angle)
         error('referenceSystem:rotationZ:wrongAngleSize', ...
             'angle must be a vector of N angles; it is %s.', mat2str(size(angle)));
     end
-    convention = referenceSystem.attitudeConvention(data.Convention);
+    convention = referenceSystem.attitudeConvention(options.Convention);
 
     angle = reshape(angle, 1, []);
     if strcmp(options.AngleUnit, "deg")
@@ -119,11 +117,4 @@ function [R, convention] = rotationZ(angle, varargin)
     if strcmp(convention.sense, "vector")
         R = pagetranspose(R);
     end
-end
-
-function data = dataArguments(data)
-% The data this function takes by name: what is no option (options standard, section 2).
-arguments
-    data.Convention = "geodetic"
-end
 end

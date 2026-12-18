@@ -204,10 +204,9 @@ function [q, info, convention] = integrateAttitudeIncrements(initialQuaternion, 
     arguments (Repeating)
         varargin
     end
-    [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
-        "integrateAttitudeIncrements", ["Convention"], varargin);
-    data = dataArguments(dataPairs{:});
-    convention = referenceSystem.attitudeConvention(data.Convention);
+    options = referenceSystem.internal.optionsEntry( ...
+        "integrateAttitudeIncrements", string.empty, varargin);
+    convention = referenceSystem.attitudeConvention(options.Convention);
 
     if ~isequal(size(initialQuaternion), [4 1])
         error('referenceSystem:integrateAttitudeIncrements:wrongQuaternionSize', ...
@@ -269,11 +268,4 @@ function [q, info, convention] = integrateAttitudeIncrements(initialQuaternion, 
         'coningCorrection', options.ConingCorrection, ...
         'firstIntervalUncorrected', options.ConingCorrection, ...
         'renormalizeEvery', options.RenormalizeEvery);
-end
-
-function data = dataArguments(data)
-% The data this function takes by name: what is no option (options standard, section 2).
-arguments
-    data.Convention = "geodetic"
-end
 end

@@ -123,13 +123,11 @@ function geodetic = cartesianToGeodetic(cartesian, varargin)
     arguments (Repeating)
         varargin
     end
-    [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
-        "cartesianToGeodetic", ["Ellipsoid"], varargin);
-    data = dataArguments(dataPairs{:});
+    options = referenceSystem.internal.optionsEntry("cartesianToGeodetic", string.empty, varargin);
     cartesian = checkPointArray(cartesian, 3, 'cartesian', ...
         'one point per row as [X Y Z]', 'cartesianToGeodetic');
 
-    ellipsoid = resolveEllipsoid(data.Ellipsoid, {'a', 'e2'}, ...
+    ellipsoid = resolveEllipsoid(options.Ellipsoid, {'a', 'e2'}, ...
         "cartesianToGeodetic");
     a = ellipsoid.a;
     e2 = ellipsoid.e2;
@@ -173,11 +171,4 @@ function geodetic = cartesianToGeodetic(cartesian, varargin)
         longitude = rad2deg(longitude);
     end
     geodetic = [latitude, longitude, height];
-end
-
-function data = dataArguments(data)
-% The data this function takes by name: what is no option (options standard, section 2).
-arguments
-    data.Ellipsoid = "GRS80"
-end
 end

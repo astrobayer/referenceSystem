@@ -124,9 +124,7 @@ function geodetic = utmToGeodetic(eastingNorthing, zone, hemisphere, varargin)
     arguments (Repeating)
         varargin
     end
-    [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
-        "utmToGeodetic", ["Ellipsoid"], varargin);
-    data = dataArguments(dataPairs{:});
+    options = referenceSystem.internal.optionsEntry("utmToGeodetic", string.empty, varargin);
     eastingNorthing = checkPointArray(eastingNorthing, 2, 'eastingNorthing', ...
         'one point per row as [easting northing]', 'utmToGeodetic');
     nPoint = size(eastingNorthing, 1);
@@ -163,7 +161,7 @@ function geodetic = utmToGeodetic(eastingNorthing, zone, hemisphere, varargin)
         hemisphere = repmat(hemisphere, nPoint, 1);
     end
 
-    ellipsoid = resolveEllipsoid(data.Ellipsoid, {'a', 'n'}, ...
+    ellipsoid = resolveEllipsoid(options.Ellipsoid, {'a', 'n'}, ...
         "utmToGeodetic");
 
     n = ellipsoid.n;
@@ -212,11 +210,4 @@ function geodetic = utmToGeodetic(eastingNorthing, zone, hemisphere, varargin)
         longitude = rad2deg(longitude);
     end
     geodetic = [latitude, longitude];
-end
-
-function data = dataArguments(data)
-% The data this function takes by name: what is no option (options standard, section 2).
-arguments
-    data.Ellipsoid = "GRS80"
-end
 end

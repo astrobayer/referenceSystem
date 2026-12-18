@@ -92,10 +92,9 @@ function [q, convention] = quaternionFromEulerSequence(angles, varargin)
     arguments (Repeating)
         varargin
     end
-    [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
-        "quaternionFromEulerSequence", ["Convention"], varargin);
-    data = dataArguments(dataPairs{:});
-    convention = referenceSystem.attitudeConvention(data.Convention);
+    options = referenceSystem.internal.optionsEntry( ...
+        "quaternionFromEulerSequence", string.empty, varargin);
+    convention = referenceSystem.attitudeConvention(options.Convention);
 
     if size(angles, 1) ~= 3 || ~ismatrix(angles)
         error('referenceSystem:quaternionFromEulerSequence:wrongAngleSize', ...
@@ -150,11 +149,4 @@ function q = elementaryQuaternion(axisLetter, rotationAngle, convention)
     if strcmp(convention.quaternionOrder, "scalarLast")
         q = q([2 3 4 1], :);
     end
-end
-
-function data = dataArguments(data)
-% The data this function takes by name: what is no option (options standard, section 2).
-arguments
-    data.Convention = "geodetic"
-end
 end

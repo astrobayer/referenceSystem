@@ -162,10 +162,9 @@ function [angles, info] = eulerSequenceFromRotation(R, varargin)
     arguments (Repeating)
         varargin
     end
-    [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
-        "eulerSequenceFromRotation", ["Convention"], varargin);
-    data = dataArguments(dataPairs{:});
-    convention = referenceSystem.attitudeConvention(data.Convention);
+    options = referenceSystem.internal.optionsEntry( ...
+        "eulerSequenceFromRotation", string.empty, varargin);
+    convention = referenceSystem.attitudeConvention(options.Convention);
 
     if size(R, 1) ~= 3 || size(R, 2) ~= 3 || ndims(R) > 3
         error('referenceSystem:eulerSequenceFromRotation:wrongMatrixSize', ...
@@ -308,11 +307,4 @@ function [angles, atLock] = extractExtrinsic(R, sequence, lockTolerance)
             reshape(R(jAxis, jAxis, degenerate), 1, []));
         angles(3, degenerate) = 0;
     end
-end
-
-function data = dataArguments(data)
-% The data this function takes by name: what is no option (options standard, section 2).
-arguments
-    data.Convention = "geodetic"
-end
 end

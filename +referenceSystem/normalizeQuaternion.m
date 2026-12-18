@@ -91,10 +91,8 @@ function [q, convention] = normalizeQuaternion(q, varargin)
     arguments (Repeating)
         varargin
     end
-    [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
-        "normalizeQuaternion", ["Convention"], varargin);
-    data = dataArguments(dataPairs{:});
-    convention = referenceSystem.attitudeConvention(data.Convention);
+    options = referenceSystem.internal.optionsEntry("normalizeQuaternion", string.empty, varargin);
+    convention = referenceSystem.attitudeConvention(options.Convention);
 
     if size(q, 1) ~= 4 || ~ismatrix(q)
         error('referenceSystem:normalizeQuaternion:wrongQuaternionSize', ...
@@ -124,11 +122,4 @@ function [q, convention] = normalizeQuaternion(q, varargin)
     end
 
     q = applyQuaternionSignRule(q, scalarRow, vectorRow);
-end
-
-function data = dataArguments(data)
-% The data this function takes by name: what is no option (options standard, section 2).
-arguments
-    data.Convention = "geodetic"
-end
 end

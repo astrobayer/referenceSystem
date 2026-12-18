@@ -203,10 +203,9 @@ function [q, info, convention] = interpolateQuaternions(nodeQuaternion, nodeEpoc
     arguments (Repeating)
         varargin
     end
-    [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
-        "interpolateQuaternions", ["Convention"], varargin);
-    data = dataArguments(dataPairs{:});
-    convention = referenceSystem.attitudeConvention(data.Convention);
+    options = referenceSystem.internal.optionsEntry( ...
+        "interpolateQuaternions", string.empty, varargin);
+    convention = referenceSystem.attitudeConvention(options.Convention);
     internalConvention = referenceSystem.attitudeConvention();
 
     if size(nodeQuaternion, 1) ~= 4 || ~ismatrix(nodeQuaternion)
@@ -383,11 +382,4 @@ function q = quaternionExponential(tangent)
     turning = tangentNorm > 1e-14;
     scale(turning) = sin(tangentNorm(turning))./tangentNorm(turning);
     q = [cos(tangentNorm); tangent.*scale];
-end
-
-function data = dataArguments(data)
-% The data this function takes by name: what is no option (options standard, section 2).
-arguments
-    data.Convention = "geodetic"
-end
 end

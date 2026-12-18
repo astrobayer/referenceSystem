@@ -148,16 +148,14 @@ function geodetic = applyMolodensky(geodetic, shift, varargin)
     arguments (Repeating)
         varargin
     end
-    [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
-        "applyMolodensky", ["SourceEllipsoid"], varargin);
-    data = dataArguments(dataPairs{:});
+    options = referenceSystem.internal.optionsEntry("applyMolodensky", string.empty, varargin);
     geodetic = checkPointArray(geodetic, 3, 'geodetic', ...
         'one point per row as [lat lon h]', 'applyMolodensky');
     requireShiftField(shift, "translation");
     requireShiftField(shift, "deltaSemiMajorAxis");
     requireShiftField(shift, "deltaFlattening");
 
-    ellipsoid = resolveEllipsoid(data.SourceEllipsoid, {'a', 'f', 'e2'}, ...
+    ellipsoid = resolveEllipsoid(options.SourceEllipsoid, {'a', 'f', 'e2'}, ...
         "applyMolodensky");
 
     latitude = geodetic(:, 1);
@@ -225,11 +223,4 @@ function requireShiftField(shift, name)
         error('referenceSystem:applyMolodensky:missingParameter', ...
             'shift has no field "%s".', name);
     end
-end
-
-function data = dataArguments(data)
-% The data this function takes by name: what is no option (options standard, section 2).
-arguments
-    data.SourceEllipsoid = "GRS80"
-end
 end

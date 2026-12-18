@@ -209,10 +209,8 @@ function [q, info, convention] = integrateAttitude(initialQuaternion, omega, epo
     arguments (Repeating)
         varargin
     end
-    [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
-        "integrateAttitude", ["Convention"], varargin);
-    data = dataArguments(dataPairs{:});
-    convention = referenceSystem.attitudeConvention(data.Convention);
+    options = referenceSystem.internal.optionsEntry("integrateAttitude", string.empty, varargin);
+    convention = referenceSystem.attitudeConvention(options.Convention);
 
     if ~isequal(size(initialQuaternion), [4 1])
         error('referenceSystem:integrateAttitude:wrongQuaternionSize', ...
@@ -322,11 +320,4 @@ function qdot = quaternionDerivative(q, omega)
 %   local for the same reason: it is not a rotation product.
 
     qdot = 0.5*[-q(2:4).'*omega; q(1)*omega + cross(q(2:4), omega)];
-end
-
-function data = dataArguments(data)
-% The data this function takes by name: what is no option (options standard, section 2).
-arguments
-    data.Convention = "geodetic"
-end
 end

@@ -118,10 +118,9 @@ function [R, convention] = rotationFromEulerSequence(angles, varargin)
     arguments (Repeating)
         varargin
     end
-    [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
-        "rotationFromEulerSequence", ["Convention"], varargin);
-    data = dataArguments(dataPairs{:});
-    convention = referenceSystem.attitudeConvention(data.Convention);
+    options = referenceSystem.internal.optionsEntry( ...
+        "rotationFromEulerSequence", string.empty, varargin);
+    convention = referenceSystem.attitudeConvention(options.Convention);
 
     if size(angles, 1) ~= 3 || ~ismatrix(angles)
         error('referenceSystem:rotationFromEulerSequence:wrongAngleSize', ...
@@ -191,11 +190,4 @@ function A = elementary(axisLetter, rotationAngle)
         A(2, 2, :) = cosAngle;
         A(3, 3, :) = 1;
     end
-end
-
-function data = dataArguments(data)
-% The data this function takes by name: what is no option (options standard, section 2).
-arguments
-    data.Convention = "geodetic"
-end
 end

@@ -289,13 +289,9 @@ function [y, info] = convertCoordinates(x, varargin)
     arguments (Repeating)
         varargin
     end
-    [options, dataPairs, leading] = referenceSystem.internal.optionsEntry( ...
-        "convertCoordinates", ["Ellipsoid"], varargin, 2);
+    [options, ~, leading] = referenceSystem.internal.optionsEntry( ...
+        "convertCoordinates", string.empty, varargin, 2);
     [fromFrame, toFrame] = leadingArguments(leading{:});
-    data = dataArguments(dataPairs{:});
-    for name = string(fieldnames(data))'
-        options.(name) = data.(name);
-    end
     adjacency = buildGraph();
 
     if (isstring(x) || ischar(x)) && strcmp(string(x), "graph")
@@ -785,12 +781,5 @@ function [fromFrame, toFrame] = leadingArguments(fromFrame, toFrame)
 arguments
     fromFrame (1,1) string = ""
     toFrame (1,1) string = ""
-end
-end
-
-function data = dataArguments(data)
-% The data this function takes by name: what is no option (options standard, section 2).
-arguments
-    data.Ellipsoid = ""
 end
 end

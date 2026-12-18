@@ -94,10 +94,9 @@ function [R, convention] = rotationFromQuaternion(q, varargin)
     arguments (Repeating)
         varargin
     end
-    [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
-        "rotationFromQuaternion", ["Convention"], varargin);
-    data = dataArguments(dataPairs{:});
-    convention = referenceSystem.attitudeConvention(data.Convention);
+    options = referenceSystem.internal.optionsEntry( ...
+        "rotationFromQuaternion", string.empty, varargin);
+    convention = referenceSystem.attitudeConvention(options.Convention);
 
     if size(q, 1) ~= 4 || ~ismatrix(q)
         error('referenceSystem:rotationFromQuaternion:wrongQuaternionSize', ...
@@ -142,11 +141,4 @@ function [R, convention] = rotationFromQuaternion(q, varargin)
     if strcmp(convention.sense, "vector")
         R = pagetranspose(R);
     end
-end
-
-function data = dataArguments(data)
-% The data this function takes by name: what is no option (options standard, section 2).
-arguments
-    data.Convention = "geodetic"
-end
 end
