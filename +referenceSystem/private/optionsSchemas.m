@@ -37,7 +37,7 @@ function registry = optionsSchemas()
 %
 %   See also referenceSystem.optionSet.
 %
-%   Generated 2026-12-18 21:31 UTC by Claude Opus 5.5 (Anthropic); convertToEngine.py.
+%   Generated 2026-12-18 21:48 UTC by Claude Opus 5.5 (Anthropic); convertToEngine.py.
 registry = struct();
     registry.angularVelocityFromRotationRate = @iTarget_angularVelocityFromRotationRate;
     registry.applyHelmert7 = @iTarget_applyHelmert7;

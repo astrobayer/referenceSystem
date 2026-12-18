@@ -221,15 +221,18 @@ function manifest = downloadData(varargin)
         "downloadData", ["MaxAge" "Downloader" "Catalogue"], varargin, 1);
     products = leadingArguments(leading{:});
     data = dataArguments(dataPairs{:});
-    isBuiltInDownloader = isempty(data.Downloader);
-    if isBuiltInDownloader
-        data.Downloader = @localWebsave;
+    for name = string(fieldnames(data))'
+        options.(name) = data.(name);
     end
-    if ~isa(data.Downloader, 'function_handle') || ~isscalar(data.Downloader)
+    isBuiltInDownloader = isempty(options.Downloader);
+    if isBuiltInDownloader
+        options.Downloader = @localWebsave;
+    end
+    if ~isa(options.Downloader, 'function_handle') || ~isscalar(options.Downloader)
         error('referenceSystem:downloadData:badDownloader', ...
             ['Downloader must be a function handle called as ', ...
             'Downloader(url, target, timeout), or [] for the built-in ', ...
-            'websave transfer; it is a %s.'], class(data.Downloader));
+            'websave transfer; it is a %s.'], class(options.Downloader));
     end
 
     rows = localSelectRows(products, options);

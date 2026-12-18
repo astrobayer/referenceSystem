@@ -246,10 +246,13 @@ function [deltaTheta, epoch, info] = graceFoImuIncrements(imu, varargin)
     [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
         "graceFoImuIncrements", ["Epoch" "Alignment"], varargin);
     data = dataArguments(dataPairs{:});
+    for name = string(fieldnames(data))'
+        options.(name) = data.(name);
+    end
     triad = [1, 2, 3];
 
     localCheckReading(imu);
-    alignment = localAlignment(imu, data.Alignment);
+    alignment = localAlignment(imu, options.Alignment);
 
     % All time arithmetic is relative to the first record, so the two-part
     % epoch is never collapsed into an absolute second count, which would

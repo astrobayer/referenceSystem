@@ -154,6 +154,9 @@ function [position, velocity, info] = barycentricBodyState(body, epoch, varargin
     [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
         "barycentricBodyState", ["Ephemeris"], varargin);
     data = dataArguments(dataPairs{:});
+    for name = string(fieldnames(data))'
+        options.(name) = data.(name);
+    end
     [position, velocity, info] = bodyState(body, epoch, options, ...
         "barycentre", "barycentricBodyState");
 end

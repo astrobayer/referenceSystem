@@ -133,6 +133,9 @@ function [position, velocity, info] = geocentricBodyState(body, epoch, varargin)
     [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
         "geocentricBodyState", ["Ephemeris"], varargin);
     data = dataArguments(dataPairs{:});
+    for name = string(fieldnames(data))'
+        options.(name) = data.(name);
+    end
     [position, velocity, info] = bodyState(body, epoch, options, ...
         "geocentre", "geocentricBodyState");
 end

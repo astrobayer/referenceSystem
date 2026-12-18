@@ -324,11 +324,14 @@ function [R, Rdot, Rddot, info] = rotationItrsToGcrs(epoch, varargin)
     [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
         "rotationItrsToGcrs", ["Eop" "Interpolant"], varargin);
     data = dataArguments(dataPairs{:});
+    for name = string(fieldnames(data))'
+        options.(name) = data.(name);
+    end
     if options.CipModel ~= "auto"
         localCipModelNumber(options.CipModel);
     end
 
-    useInterpolant = ~isempty(data.Interpolant);
+    useInterpolant = ~isempty(options.Interpolant);
     if useInterpolant
         localCheckInterpolant(options);
     end
@@ -381,9 +384,9 @@ function [R, Rdot, Rddot, info] = rotationItrsToGcrs(epoch, varargin)
 
     if useInterpolant
         [cipSampleX, cipSampleY, cipSampleS, sampled] = localSampleInterpolant( ...
-            data.Interpolant, sampleUtc, repmat(epochUtc.day, sampleCount, 1), ...
+            options.Interpolant, sampleUtc, repmat(epochUtc.day, sampleCount, 1), ...
             repmat(epochUtc.sec, sampleCount, 1));
-        cipModelName = string(data.Interpolant.meta.cipModel);
+        cipModelName = string(options.Interpolant.meta.cipModel);
     else
         centreUtc = referenceSystem.daySecondToEpoch( ...
             [repmat(epochUtc.day, sampleCount, 1), ...

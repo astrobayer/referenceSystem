@@ -126,6 +126,9 @@ function enu = cartesianToEnu(cartesian, origin, varargin)
     [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
         "cartesianToEnu", ["Ellipsoid"], varargin);
     data = dataArguments(dataPairs{:});
+    for name = string(fieldnames(data))'
+        options.(name) = data.(name);
+    end
     cartesian = checkPointArray(cartesian, 3, 'cartesian', ...
         'one point per row as [X Y Z]', 'cartesianToEnu');
     nPoint = size(cartesian, 1);

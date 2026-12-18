@@ -210,7 +210,10 @@ function [rightAscension, declination, primeMeridian, info] = bodyRotationElemen
     [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
         "bodyRotationElements", ["Ephemeris"], varargin);
     data = dataArguments(dataPairs{:});
-    usePck = resolveEphemeris(data.Ephemeris, "iau", ...
+    for name = string(fieldnames(data))'
+        options.(name) = data.(name);
+    end
+    usePck = resolveEphemeris(options.Ephemeris, "iau", ...
         "bodyRotationElements") == "kernels";
     if usePck
         localRefuseAmbiguousFrame(lower(body), options.SpiceFrame);
@@ -229,7 +232,7 @@ function [rightAscension, declination, primeMeridian, info] = bodyRotationElemen
 
     if usePck
         [~, rightAscension, declination, primeMeridian] = bodyFrameFromPck( ...
-            body, tdb, options.SpiceFrame, data.Ephemeris, ...
+            body, tdb, options.SpiceFrame, options.Ephemeris, ...
             "bodyRotationElements");
         info = localPckInfo(body, options, tdb);
         return

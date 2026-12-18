@@ -293,6 +293,9 @@ function [y, info] = convertCoordinates(x, varargin)
         "convertCoordinates", ["Ellipsoid"], varargin, 2);
     [fromFrame, toFrame] = leadingArguments(leading{:});
     data = dataArguments(dataPairs{:});
+    for name = string(fieldnames(data))'
+        options.(name) = data.(name);
+    end
     adjacency = buildGraph();
 
     if (isstring(x) || ischar(x)) && strcmp(string(x), "graph")
@@ -304,13 +307,13 @@ function [y, info] = convertCoordinates(x, varargin)
 
     % RESOLVED ONCE, under this function's name, for every field any leg
     % reads; the legs receive the struct and resolve nothing further.
-    ellipsoidSupplied = ~(isstring(data.Ellipsoid) && ...
-        isscalar(data.Ellipsoid) && strcmp(data.Ellipsoid, ""));
+    ellipsoidSupplied = ~(isstring(options.Ellipsoid) && ...
+        isscalar(options.Ellipsoid) && strcmp(options.Ellipsoid, ""));
     if ellipsoidSupplied
-        data.Ellipsoid = resolveEllipsoid(data.Ellipsoid, ...
+        options.Ellipsoid = resolveEllipsoid(options.Ellipsoid, ...
             {'a', 'e2', 'n'}, "convertCoordinates");
     else
-        data.Ellipsoid = resolveEllipsoid("GRS80", {'a', 'e2', 'n'}, ...
+        options.Ellipsoid = resolveEllipsoid("GRS80", {'a', 'e2', 'n'}, ...
             "convertCoordinates");
     end
 

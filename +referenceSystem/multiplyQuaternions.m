@@ -138,6 +138,9 @@ function [q, convention] = multiplyQuaternions(first, second, varargin)
     [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
         "multiplyQuaternions", ["Convention"], varargin);
     data = dataArguments(dataPairs{:});
+    for name = string(fieldnames(data))'
+        options.(name) = data.(name);
+    end
     [qFirst, conventionFirst, taggedFirst] = unpackOperand(first, "first");
     [qSecond, conventionSecond, taggedSecond] = unpackOperand(second, "second");
     convention = resolveConvention(options, conventionFirst, taggedFirst, ...
