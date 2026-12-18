@@ -1,4 +1,4 @@
-function [omega, info, convention] = angularVelocityFromRotationRate(R, Rdot, options)
+function [omega, info, convention] = angularVelocityFromRotationRate(R, Rdot, varargin)
 %ANGULARVELOCITYFROMROTATIONRATE Body-relative-to-navigation angular velocity from a rotation rate.
 %
 %   omega = angularVelocityFromRotationRate(R, Rdot) returns the angular
@@ -109,7 +109,7 @@ function [omega, info, convention] = angularVelocityFromRotationRate(R, Rdot, op
 % See also ROTATIONRATEFROMANGULARVELOCITY, INTEGRATEATTITUDE, INVERTROTATION.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 22:20 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -117,12 +117,14 @@ function [omega, info, convention] = angularVelocityFromRotationRate(R, Rdot, op
     arguments
         R double {mustBeReal, mustBeFinite}
         Rdot double {mustBeReal, mustBeFinite}
-        options.Resolution (1,1) string {mustBeMember(options.Resolution, ...
-            ["body", "navigation"])} = "body"
-        options.Convention = "geodetic"
     end
-
-    convention = referenceSystem.attitudeConvention(options.Convention);
+    arguments (Repeating)
+        varargin
+    end
+    [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
+        "angularVelocityFromRotationRate", ["Convention"], varargin);
+    data = dataArguments(dataPairs{:});
+    convention = referenceSystem.attitudeConvention(data.Convention);
 
     if ndims(R) > 3 || size(R, 1) ~= 3 || size(R, 2) ~= 3
         error('referenceSystem:angularVelocityFromRotationRate:wrongRotationSize', ...
@@ -179,4 +181,11 @@ function [omega, info, convention] = angularVelocityFromRotationRate(R, Rdot, op
         'symmetricResidual', reshape(sqrt(sum(symmetricPart.^2, [1 2])), 1, nPage), ...
         'orthogonalityResidual', reshape(max(abs(orthogonality), [], [1 2]), ...
         1, nPage));
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Convention = "geodetic"
+end
 end

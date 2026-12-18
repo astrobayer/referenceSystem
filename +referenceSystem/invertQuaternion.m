@@ -1,4 +1,4 @@
-function [q, convention] = invertQuaternion(q, options)
+function [q, convention] = invertQuaternion(q, varargin)
 %INVERTQUATERNION Inverse of a unit quaternion, its conjugate.
 %
 %   q = invertQuaternion(q) returns the inverse of each of the 4xN quaternions,
@@ -66,7 +66,7 @@ function [q, convention] = invertQuaternion(q, options)
 % See also MULTIPLYQUATERNIONS, NORMALIZEQUATERNION, INVERTROTATION.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 03:15 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -75,10 +75,14 @@ function [q, convention] = invertQuaternion(q, options)
 
     arguments
         q double {mustBeReal, mustBeFinite}
-        options.Convention = "geodetic"
     end
-
-    convention = referenceSystem.attitudeConvention(options.Convention);
+    arguments (Repeating)
+        varargin
+    end
+    [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
+        "invertQuaternion", ["Convention"], varargin);
+    data = dataArguments(dataPairs{:});
+    convention = referenceSystem.attitudeConvention(data.Convention);
 
     if size(q, 1) ~= 4 || ~ismatrix(q)
         error('referenceSystem:invertQuaternion:wrongQuaternionSize', ...
@@ -106,4 +110,11 @@ function [q, convention] = invertQuaternion(q, options)
     q = q./norms;
     q(vectorRow, :) = -q(vectorRow, :);
     q = referenceSystem.normalizeQuaternion(q, 'Convention', convention);
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Convention = "geodetic"
+end
 end

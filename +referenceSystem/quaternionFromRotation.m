@@ -1,4 +1,4 @@
-function [q, convention] = quaternionFromRotation(R, options)
+function [q, convention] = quaternionFromRotation(R, varargin)
 %QUATERNIONFROMROTATION Unit quaternion of a rotation, by Shepperd's method.
 %
 %   q = quaternionFromRotation(R) returns the 4xN unit quaternions of the 3x3xN
@@ -90,7 +90,7 @@ function [q, convention] = quaternionFromRotation(R, options)
 % See also ROTATIONFROMQUATERNION, NORMALIZEQUATERNION, ATTITUDECONVENTION.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 02:55 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -99,10 +99,14 @@ function [q, convention] = quaternionFromRotation(R, options)
 
     arguments
         R double {mustBeReal, mustBeFinite}
-        options.Convention = "geodetic"
     end
-
-    convention = referenceSystem.attitudeConvention(options.Convention);
+    arguments (Repeating)
+        varargin
+    end
+    [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
+        "quaternionFromRotation", ["Convention"], varargin);
+    data = dataArguments(dataPairs{:});
+    convention = referenceSystem.attitudeConvention(data.Convention);
 
     if size(R, 1) ~= 3 || size(R, 2) ~= 3 || ndims(R) > 3
         error('referenceSystem:quaternionFromRotation:wrongMatrixSize', ...
@@ -178,4 +182,11 @@ function [q, convention] = quaternionFromRotation(R, options)
     if strcmp(convention.quaternionOrder, "scalarLast")
         q = q([2 3 4 1], :);
     end
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Convention = "geodetic"
+end
 end

@@ -1,4 +1,4 @@
-function [X, Y, s] = cipCoordinates(epoch, options)
+function [X, Y, s] = cipCoordinates(epoch, varargin)
 %CIPCOORDINATES CIP coordinates and CIO locator, IAU 2006/2000A.
 %
 %   [X, Y, s] = cipCoordinates(epoch)
@@ -153,19 +153,20 @@ function [X, Y, s] = cipCoordinates(epoch, options)
 %   EVALUATEINTERPOLANT.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-25 21:40 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
     arguments
         epoch (1,1) struct
-        options.EopAtEpoch struct = struct([])
-        options.DX (:,1) double = 0
-        options.DY (:,1) double = 0
-        options.CipModel (1,1) string = "auto"
     end
-
+    arguments (Repeating)
+        varargin
+    end
+    [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
+        "cipCoordinates", ["EopAtEpoch"], varargin);
+    data = dataArguments(dataPairs{:});
     epoch = referenceSystem.normalizeEpoch(epoch);
     if epoch.scale ~= "TT"
         error('referenceSystem:cipCoordinates:wrongScale', ...
@@ -258,4 +259,11 @@ function value = localBroadcast(value, epochCount, name)
             '%s must be scalar or hold %d values; it holds %d.', ...
             name, epochCount, numel(value));
     end
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.EopAtEpoch struct = struct([])
+end
 end

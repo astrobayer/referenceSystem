@@ -1,4 +1,4 @@
-function [results, reportFile, summary] = runTestSuite(options)
+function [results, reportFile, summary] = runTestSuite(varargin)
 %RUNTESTSUITE Run the referenceSystem test suite and write one plain-text report.
 %
 %   results = runTestSuite() runs every test in the test folder of this toolbox and
@@ -185,21 +185,15 @@ function [results, reportFile, summary] = runTestSuite(options)
 % See also MEXINFO, TOOLBOXVERSION.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 12:20 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
-    arguments
-        options.Tags (1,:) string = "all"
-        options.ExcludeTags (1,:) string = strings(1, 0)
-        options.Output (1,1) string {mustBeNonzeroLengthText} = ...
-            "referenceSystem_testReport.txt"
-        options.Verbose (1,1) logical = false
-        options.Instruments (1,1) logical = true
-        options.ScratchDir (1,1) string = ""
+    arguments (Repeating)
+        varargin
     end
-
+    options = referenceSystem.internal.optionsEntry("runTestSuite", string.empty, varargin);
     import matlab.unittest.TestSuite
     import matlab.unittest.TestRunner
     import matlab.unittest.Verbosity

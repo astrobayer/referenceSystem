@@ -28,7 +28,7 @@ classdef TestEop < matlab.unittest.TestCase
 %   explicitly; it must never import the package.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-25 13:10 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------

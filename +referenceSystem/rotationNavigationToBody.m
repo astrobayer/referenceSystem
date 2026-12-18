@@ -1,4 +1,4 @@
-function [R, info] = rotationNavigationToBody(rollPitchYaw, options)
+function [R, info] = rotationNavigationToBody(rollPitchYaw, varargin)
 %ROTATIONNAVIGATIONTOBODY Navigation-frame to body-frame rotation from roll, pitch and yaw.
 %
 %   R = rotationNavigationToBody(rollPitchYaw, 'Convention', convention)
@@ -107,22 +107,22 @@ function [R, info] = rotationNavigationToBody(rollPitchYaw, options)
 %   ROTATIONRATEFROMANGULARVELOCITY.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 22:30 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
     arguments
         rollPitchYaw double {mustBeReal, mustBeFinite}
-        options.Convention = ""
-        options.AngleUnit (1,1) string {mustBeMember(options.AngleUnit, ...
-            ["rad", "deg"])} = "rad"
     end
-
-    % The sentinel is the empty name, which no preset is. Same pattern as the
-    % required 'HelmertConvention' and 'ParameterUnits' of applyHelmert7.
-    if (isstring(options.Convention) || ischar(options.Convention)) && ...
-            all(strlength(string(options.Convention)) == 0)
+    arguments (Repeating)
+        varargin
+    end
+    [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
+        "rotationNavigationToBody", ["Convention"], varargin);
+    data = dataArguments(dataPairs{:});
+    if (isstring(data.Convention) || ischar(data.Convention)) && ...
+            all(strlength(string(data.Convention)) == 0)
         error('referenceSystem:rotationNavigationToBody:conventionRequired', ...
             ['Convention must be supplied. The ENU and NED local frames give ', ...
             'the same three angles two different meanings - under ENU the ', ...
@@ -132,7 +132,7 @@ function [R, info] = rotationNavigationToBody(rollPitchYaw, options)
             'attitudeConvention("aerospace") for NED.']);
     end
 
-    convention = referenceSystem.attitudeConvention(options.Convention);
+    convention = referenceSystem.attitudeConvention(data.Convention);
 
     if strcmp(convention.localFrame, "none")
         error('referenceSystem:rotationNavigationToBody:localFrameRequired', ...
@@ -160,4 +160,11 @@ function [R, info] = rotationNavigationToBody(rollPitchYaw, options)
         'localFrame', convention.localFrame, ...
         'angleOrder', ["roll", "pitch", "yaw"], ...
         'convention', convention);
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Convention = ""
+end
 end

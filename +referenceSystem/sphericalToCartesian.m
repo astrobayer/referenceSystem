@@ -1,4 +1,4 @@
-function cartesian = sphericalToCartesian(spherical, options)
+function cartesian = sphericalToCartesian(spherical, varargin)
 %SPHERICALTOCARTESIAN Geocentric spherical to Cartesian coordinates.
 %
 %   cartesian = sphericalToCartesian(spherical) converts the Nx3 spherical
@@ -59,7 +59,7 @@ function cartesian = sphericalToCartesian(spherical, options)
 % See also CARTESIANTOSPHERICAL, GEODETICTOCARTESIAN, CARTESIANTOGEODETIC.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 05:28 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -68,10 +68,11 @@ function cartesian = sphericalToCartesian(spherical, options)
 
     arguments
         spherical double {mustBeReal, mustBeFinite}
-        options.AngleUnit (1,1) string {mustBeMember(options.AngleUnit, ...
-            ["rad", "deg"])} = "rad"
     end
-
+    arguments (Repeating)
+        varargin
+    end
+    options = referenceSystem.internal.optionsEntry("sphericalToCartesian", string.empty, varargin);
     spherical = checkPointArray(spherical, 3, 'spherical', ...
         'one point per row as [latitude longitude radius]', 'sphericalToCartesian');
 

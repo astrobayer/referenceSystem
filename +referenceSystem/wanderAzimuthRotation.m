@@ -1,4 +1,4 @@
-function [R, rates, info] = wanderAzimuthRotation(origin, wanderAngle, options)
+function [R, rates, info] = wanderAzimuthRotation(origin, wanderAngle, varargin)
 %WANDERAZIMUTHROTATION Wander-azimuth local-level mechanisation, free of the polar singularity.
 %
 %   R = wanderAzimuthRotation(origin, wanderAngle) returns the 3x3xN rotation
@@ -223,7 +223,7 @@ function [R, rates, info] = wanderAzimuthRotation(origin, wanderAngle, options)
 %   INTEGRATEATTITUDE, IERSCONSTANTS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 22:40 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -231,14 +231,14 @@ function [R, rates, info] = wanderAzimuthRotation(origin, wanderAngle, options)
     arguments
         origin double {mustBeReal, mustBeFinite}
         wanderAngle double {mustBeReal, mustBeFinite}
-        options.GroundVelocity double {mustBeReal, mustBeFinite} = zeros(0, 2)
-        options.Ellipsoid = "GRS80"
-        options.AngleUnit (1,1) string {mustBeMember(options.AngleUnit, ...
-            ["rad", "deg"])} = "rad"
-        options.Convention = "geodetic"
     end
-
-    convention = referenceSystem.attitudeConvention(options.Convention);
+    arguments (Repeating)
+        varargin
+    end
+    [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
+        "wanderAzimuthRotation", ["Ellipsoid" "Convention"], varargin);
+    data = dataArguments(dataPairs{:});
+    convention = referenceSystem.attitudeConvention(data.Convention);
     if strcmp(convention.localFrame, "none")
         error('referenceSystem:wanderAzimuthRotation:localFrameRequired', ...
             ['The convention names no local frame. The wander frame is a ', ...
@@ -260,7 +260,7 @@ function [R, rates, info] = wanderAzimuthRotation(origin, wanderAngle, options)
         height = origin(:, 3);
     end
 
-    ellipsoid = resolveEllipsoid(options.Ellipsoid, {'a', 'e2'}, ...
+    ellipsoid = resolveEllipsoid(data.Ellipsoid, {'a', 'e2'}, ...
         "wanderAzimuthRotation");
     a = ellipsoid.a;
     e2 = ellipsoid.e2;
@@ -424,4 +424,12 @@ function [earthLocal, transportLocal, northSlavedVertical] = localLevelRates( ..
         transportLocal = [-northVelocity./meridianRadius, ...
             eastVelocity./primeVerticalRadius, zeros(nOrigin, 1)].';
     end
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Ellipsoid = "GRS80"
+    data.Convention = "geodetic"
+end
 end

@@ -1,5 +1,4 @@
-function [q, info, convention] = integrateAttitude(initialQuaternion, omega, ...
-        epoch, options)
+function [q, info, convention] = integrateAttitude(initialQuaternion, omega, epoch, varargin)
 %INTEGRATEATTITUDE Propagate attitude over a gyro rate series, body-resolved rate.
 %
 %   q = integrateAttitude(initialQuaternion, omega, epoch) propagates the
@@ -197,7 +196,7 @@ function [q, info, convention] = integrateAttitude(initialQuaternion, omega, ...
 % See also ROTATIONRATEFROMANGULARVELOCITY, INTERPOLATEQUATERNIONS, ROTATIONNAVIGATIONTOBODY.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 22:25 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -206,15 +205,14 @@ function [q, info, convention] = integrateAttitude(initialQuaternion, omega, ...
         initialQuaternion double {mustBeReal, mustBeFinite}
         omega double {mustBeReal, mustBeFinite}
         epoch (1,1) struct
-        options.Method (1,1) string {mustBeMember(options.Method, ...
-            ["rotationVector", "rungeKutta4"])} = "rotationVector"
-        options.Convention = "geodetic"
-        options.ConingCorrection (1,1) logical = true
-        options.RenormalizeEvery (1,1) double {mustBeInteger, ...
-            mustBeGreaterThanOrEqual(options.RenormalizeEvery, 1)} = 1
     end
-
-    convention = referenceSystem.attitudeConvention(options.Convention);
+    arguments (Repeating)
+        varargin
+    end
+    [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
+        "integrateAttitude", ["Convention"], varargin);
+    data = dataArguments(dataPairs{:});
+    convention = referenceSystem.attitudeConvention(data.Convention);
 
     if ~isequal(size(initialQuaternion), [4 1])
         error('referenceSystem:integrateAttitude:wrongQuaternionSize', ...
@@ -324,4 +322,11 @@ function qdot = quaternionDerivative(q, omega)
 %   local for the same reason: it is not a rotation product.
 
     qdot = 0.5*[-q(2:4).'*omega; q(1)*omega + cross(q(2:4), omega)];
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Convention = "geodetic"
+end
 end

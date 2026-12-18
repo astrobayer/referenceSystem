@@ -3,6 +3,28 @@
 What changed per version, newest first. Versions before 9.1.1 are recorded in the
 revision log of `HANDOVER.md` (one row per revision, with the version it shipped).
 
+
+## [10.0.0] - 2026-12-18
+
+Every name-value option goes through the common options engine of the astrobayer
+toolboxes (ci-admin `docs/OPTIONS_STANDARD.md`; HANDOVER rev. 1.285). Breaking: option
+names are exact, and a wrong option raises `referenceSystem:options:<kind>`.
+
+### Added
+
+- `referenceSystem.optionSet(target, ...)`: the options of any function as one complete,
+  checked, stamped struct; `"-doc"` prints them. Every function with options takes
+  name-value pairs, that struct, or both (pairs win).
+- The carried files `+referenceSystem/private/optionsEngine.m`,
+  `+referenceSystem/+internal/optionsEntry.m`, `tests/tOptionsEngine.m`,
+  `tests/tOptionsConformance.m`.
+
+### Changed
+
+- 70 functions take their options through the engine. Option names are matched exactly; a
+  wrong option is `referenceSystem:options:unknownName`, `badType`, `badSize`,
+  `badRange`, `notAllowed` or `badValue` instead of MATLAB's validator identifiers.
+
 ## 9.1.2 — 2026-12-14
 
 PATCH: the CI job `hosted` for the developers (ci-admin `docs/CI_GUIDE.md` D-29), and

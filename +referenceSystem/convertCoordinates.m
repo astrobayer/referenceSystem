@@ -1,4 +1,4 @@
-function [y, info] = convertCoordinates(x, fromFrame, toFrame, options)
+function [y, info] = convertCoordinates(x, varargin)
 %CONVERTCOORDINATES Convert coordinates between frames and representations by routing.
 %
 %   y = convertCoordinates(x, fromFrame, toFrame) routes the Nx3 coordinates
@@ -276,28 +276,23 @@ function [y, info] = convertCoordinates(x, fromFrame, toFrame, options)
 % See also CARTESIANTOGEODETIC, CONVERTITRF, ROTATIONITRSTOGCRS, APPLYROTATION.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 22:55 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
     arguments
         x
-        fromFrame (1,1) string = ""
-        toFrame (1,1) string = ""
-        options.DecimalYear double {mustBeReal} = []
-        options.Origin double {mustBeReal} = []
-        options.Zone double {mustBeReal} = []
-        options.Hemisphere double {mustBeReal} = []
         % "" stands for "not supplied", so that a supplied ellipsoid can be
         % told apart and refused on a path that reads none; it means GRS80.
-        options.Ellipsoid = ""
-        options.AngleUnit (1,1) string {mustBeMember(options.AngleUnit, ...
-            ["rad", "deg"])} = "rad"
-        options.Velocity double {mustBeReal} = zeros(0, 3)
-        options.IncludeEdgeRecords (1,1) logical = false
     end
-
+    arguments (Repeating)
+        varargin
+    end
+    [options, dataPairs, leading] = referenceSystem.internal.optionsEntry( ...
+        "convertCoordinates", ["Ellipsoid"], varargin, 2);
+    [fromFrame, toFrame] = leadingArguments(leading{:});
+    data = dataArguments(dataPairs{:});
     adjacency = buildGraph();
 
     if (isstring(x) || ischar(x)) && strcmp(string(x), "graph")
@@ -309,13 +304,13 @@ function [y, info] = convertCoordinates(x, fromFrame, toFrame, options)
 
     % RESOLVED ONCE, under this function's name, for every field any leg
     % reads; the legs receive the struct and resolve nothing further.
-    ellipsoidSupplied = ~(isstring(options.Ellipsoid) && ...
-        isscalar(options.Ellipsoid) && strcmp(options.Ellipsoid, ""));
+    ellipsoidSupplied = ~(isstring(data.Ellipsoid) && ...
+        isscalar(data.Ellipsoid) && strcmp(data.Ellipsoid, ""));
     if ellipsoidSupplied
-        options.Ellipsoid = resolveEllipsoid(options.Ellipsoid, ...
+        data.Ellipsoid = resolveEllipsoid(data.Ellipsoid, ...
             {'a', 'e2', 'n'}, "convertCoordinates");
     else
-        options.Ellipsoid = resolveEllipsoid("GRS80", {'a', 'e2', 'n'}, ...
+        data.Ellipsoid = resolveEllipsoid("GRS80", {'a', 'e2', 'n'}, ...
             "convertCoordinates");
     end
 
@@ -780,4 +775,19 @@ function frameName = rswFrameName(requested)
     if strcmp(requested, "RTN")
         frameName = "RSW";
     end
+end
+
+function [fromFrame, toFrame] = leadingArguments(fromFrame, toFrame)
+% The optional positional arguments, as the arguments block declared them.
+arguments
+    fromFrame (1,1) string = ""
+    toFrame (1,1) string = ""
+end
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Ellipsoid = ""
+end
 end

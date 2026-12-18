@@ -1,4 +1,4 @@
-function [rGeocentricBcrs, vGeocentricBcrs, info] = gcrsToBcrs(rGcrs, vGcrs, epoch, options)
+function [rGeocentricBcrs, vGeocentricBcrs, info] = gcrsToBcrs(rGcrs, vGcrs, epoch, varargin)
 %GCRSTOBCRS Express a geocentric vector in barycentric (BCRS) coordinates.
 %
 %   rGeocentricBcrs = gcrsToBcrs(rGcrs, [], epoch, CoordinateScale = "tdbCompatible")
@@ -166,7 +166,7 @@ function [rGeocentricBcrs, vGeocentricBcrs, info] = gcrsToBcrs(rGcrs, vGcrs, epo
 % See also BCRSTOGCRS, BARYCENTRICBODYSTATE, GEOCENTRICBODYSTATE, IERSCONSTANTS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-28 15:35 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -175,14 +175,13 @@ function [rGeocentricBcrs, vGeocentricBcrs, info] = gcrsToBcrs(rGcrs, vGcrs, epo
         rGcrs (3,:) double {mustBeReal, mustBeFinite}
         vGcrs (:,:) double {mustBeReal, mustBeFinite}
         epoch (1,1) struct
-        options.CoordinateScale (1,1) string = ""
-        options.Ephemeris = "sofa"
     end
-
-    % vGcrs IS REQUIRED AND ITS SIZE IS CHECKED HERE. It cannot have a
-    % default, because MATLAB forbids a required argument (epoch) after an
-    % optional one; it accepts [] for position only, which a (3,:) size
-    % constraint in the arguments block would reject as 0-by-0.
+    arguments (Repeating)
+        varargin
+    end
+    [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
+        "gcrsToBcrs", ["Ephemeris"], varargin);
+    data = dataArguments(dataPairs{:});
     if ~isempty(vGcrs) && size(vGcrs, 1) ~= 3
         error('referenceSystem:gcrsToBcrs:sizeMismatch', ...
             'vGcrs must have three rows or be empty; it has %d.', ...
@@ -209,4 +208,11 @@ function [rGeocentricBcrs, vGeocentricBcrs, info] = gcrsToBcrs(rGcrs, vGcrs, epo
     end
 
     [rGeocentricBcrs, vGeocentricBcrs] = applyGcrsToBcrs(ingredient, rGcrs, vGcrs);
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Ephemeris = "sofa"
+end
 end

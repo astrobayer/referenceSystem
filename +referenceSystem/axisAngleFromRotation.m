@@ -1,4 +1,4 @@
-function [rotationAxis, rotationAngle, convention] = axisAngleFromRotation(R, options)
+function [rotationAxis, rotationAngle, convention] = axisAngleFromRotation(R, varargin)
 %AXISANGLEFROMROTATION Rotation axis and angle of a rotation matrix.
 %
 %   [rotationAxis, rotationAngle] = axisAngleFromRotation(R) returns the 3xN
@@ -85,7 +85,7 @@ function [rotationAxis, rotationAngle, convention] = axisAngleFromRotation(R, op
 % See also ROTATIONFROMAXISANGLE, QUATERNIONFROMROTATION, EULERSEQUENCEFROMROTATION.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 03:45 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -94,12 +94,14 @@ function [rotationAxis, rotationAngle, convention] = axisAngleFromRotation(R, op
 
     arguments
         R double {mustBeReal, mustBeFinite}
-        options.AngleUnit (1,1) string {mustBeMember(options.AngleUnit, ...
-            ["rad", "deg"])} = "rad"
-        options.Convention = "geodetic"
     end
-
-    convention = referenceSystem.attitudeConvention(options.Convention);
+    arguments (Repeating)
+        varargin
+    end
+    [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
+        "axisAngleFromRotation", ["Convention"], varargin);
+    data = dataArguments(dataPairs{:});
+    convention = referenceSystem.attitudeConvention(data.Convention);
 
     if size(R, 1) ~= 3 || size(R, 2) ~= 3 || ndims(R) > 3
         error('referenceSystem:axisAngleFromRotation:wrongMatrixSize', ...
@@ -128,4 +130,11 @@ function [rotationAxis, rotationAngle, convention] = axisAngleFromRotation(R, op
     if strcmp(options.AngleUnit, "deg")
         rotationAngle = rad2deg(rotationAngle);
     end
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Convention = "geodetic"
+end
 end

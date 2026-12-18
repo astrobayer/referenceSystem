@@ -1,4 +1,4 @@
-function bodies = ephemerisBodies(options)
+function bodies = ephemerisBodies(varargin)
 %EPHEMERISBODIES Bodies an ephemeris provider can supply, with their accuracy.
 %
 %   bodies = ephemerisBodies() lists the bodies of the bundled SOFA provider.
@@ -124,21 +124,21 @@ function bodies = ephemerisBodies(options)
 % See also BARYCENTRICBODYSTATE, GEOCENTRICBODYSTATE, READEPHEMERIS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-28 10:05 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
-    arguments
-        options.Ephemeris = "sofa"
+    arguments (Repeating)
+        varargin
     end
-
-    % A name selects the bundled models, a readEphemeris struct the kernels;
-    % anything else is refused there under this function's name.
-    if resolveEphemeris(options.Ephemeris, "sofa", "ephemerisBodies") == "sofa"
+    [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
+        "ephemerisBodies", ["Ephemeris"], varargin);
+    data = dataArguments(dataPairs{:});
+    if resolveEphemeris(data.Ephemeris, "sofa", "ephemerisBodies") == "sofa"
         bodies = localSofaRegistry();
     else
-        bodies = localKernelRegistry(options.Ephemeris);
+        bodies = localKernelRegistry(data.Ephemeris);
     end
 end
 
@@ -190,4 +190,11 @@ function bodies = localKernelRegistry(ephemeris)
 %   readEphemeris struct.
 
     bodies = ephemeris.meta.bodies;
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Ephemeris = "sofa"
+end
 end

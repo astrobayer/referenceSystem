@@ -1,5 +1,5 @@
-function [q, info, convention] = integrateAttitudeIncrements(initialQuaternion, ...
-        deltaTheta, epoch, options)
+function [q, info, convention] = integrateAttitudeIncrements(initialQuaternion, deltaTheta, ...
+        epoch, varargin)
 %INTEGRATEATTITUDEINCREMENTS Propagate attitude over integrated angle increments.
 %
 %   q = integrateAttitudeIncrements(initialQuaternion, deltaTheta, epoch)
@@ -191,7 +191,7 @@ function [q, info, convention] = integrateAttitudeIncrements(initialQuaternion, 
 % See also INTEGRATEATTITUDE, GRACEFOIMUINCREMENTS, ATTITUDECONVENTION.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-28 00:20 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -200,13 +200,14 @@ function [q, info, convention] = integrateAttitudeIncrements(initialQuaternion, 
         initialQuaternion double {mustBeReal, mustBeFinite}
         deltaTheta double {mustBeReal, mustBeFinite}
         epoch (1,1) struct
-        options.Convention = "geodetic"
-        options.ConingCorrection (1,1) logical = true
-        options.RenormalizeEvery (1,1) double {mustBeInteger, ...
-            mustBeGreaterThanOrEqual(options.RenormalizeEvery, 1)} = 1
     end
-
-    convention = referenceSystem.attitudeConvention(options.Convention);
+    arguments (Repeating)
+        varargin
+    end
+    [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
+        "integrateAttitudeIncrements", ["Convention"], varargin);
+    data = dataArguments(dataPairs{:});
+    convention = referenceSystem.attitudeConvention(data.Convention);
 
     if ~isequal(size(initialQuaternion), [4 1])
         error('referenceSystem:integrateAttitudeIncrements:wrongQuaternionSize', ...
@@ -268,4 +269,11 @@ function [q, info, convention] = integrateAttitudeIncrements(initialQuaternion, 
         'coningCorrection', options.ConingCorrection, ...
         'firstIntervalUncorrected', options.ConingCorrection, ...
         'renormalizeEvery', options.RenormalizeEvery);
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Convention = "geodetic"
+end
 end

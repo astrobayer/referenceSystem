@@ -1,4 +1,4 @@
-function [Rdot, qdot, convention] = rotationRateFromAngularVelocity(R, omega, options)
+function [Rdot, qdot, convention] = rotationRateFromAngularVelocity(R, omega, varargin)
 %ROTATIONRATEFROMANGULARVELOCITY Rotation rate from a body-relative-to-navigation angular velocity.
 %
 %   Rdot = rotationRateFromAngularVelocity(R, omega) returns the time derivative
@@ -124,7 +124,7 @@ function [Rdot, qdot, convention] = rotationRateFromAngularVelocity(R, omega, op
 % See also ANGULARVELOCITYFROMROTATIONRATE, INTEGRATEATTITUDE, ROTATIONNAVIGATIONTOBODY.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 22:15 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -132,12 +132,14 @@ function [Rdot, qdot, convention] = rotationRateFromAngularVelocity(R, omega, op
     arguments
         R double {mustBeReal, mustBeFinite}
         omega double {mustBeReal, mustBeFinite}
-        options.Resolution (1,1) string {mustBeMember(options.Resolution, ...
-            ["body", "navigation"])} = "body"
-        options.Convention = "geodetic"
     end
-
-    convention = referenceSystem.attitudeConvention(options.Convention);
+    arguments (Repeating)
+        varargin
+    end
+    [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
+        "rotationRateFromAngularVelocity", ["Convention"], varargin);
+    data = dataArguments(dataPairs{:});
+    convention = referenceSystem.attitudeConvention(data.Convention);
 
     if ndims(R) > 3 || size(R, 1) ~= 3 || size(R, 2) ~= 3
         error('referenceSystem:rotationRateFromAngularVelocity:wrongRotationSize', ...
@@ -238,4 +240,11 @@ function qdot = navigationResolvedRate(q, omega)
     vectorPart = q(2:4, :);
     qdot = 0.5*[-sum(omega.*vectorPart, 1); ...
         scalarPart.*omega - cross(vectorPart, omega, 1)];
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Convention = "geodetic"
+end
 end

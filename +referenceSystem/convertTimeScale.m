@@ -1,4 +1,4 @@
-function epochOut = convertTimeScale(epochIn, scaleOut, options)
+function epochOut = convertTimeScale(epochIn, scaleOut, varargin)
 %CONVERTTIMESCALE Convert an epoch between any two supported time scales.
 %
 %   epochOut = convertTimeScale(epochIn, scaleOut)
@@ -191,7 +191,7 @@ function epochOut = convertTimeScale(epochIn, scaleOut, options)
 % See also TIMESCALE, LEAPSECONDTABLE, NORMALIZEEPOCH, EPOCHTO.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 19:55 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -202,10 +202,11 @@ function epochOut = convertTimeScale(epochIn, scaleOut, options)
         % zeros(0, 1) and not []: a (:,1) constraint rejects a 0-by-0 empty
         % (an earlier defect), and the empty default is what lets an
         % OMITTED Dut1 be told apart from an explicit zero below.
-        options.Dut1 (:,1) double {mustBeReal, mustBeFinite} = zeros(0, 1)
-        options.Observer (3,:) double {mustBeReal, mustBeFinite} = [0; 0; 0]
     end
-
+    arguments (Repeating)
+        varargin
+    end
+    options = referenceSystem.internal.optionsEntry("convertTimeScale", string.empty, varargin);
     epoch = referenceSystem.normalizeEpoch(epochIn);
     targetScale = referenceSystem.timeScale(scaleOut).name;
     sourceScale = epoch.scale;

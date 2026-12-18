@@ -1,4 +1,4 @@
-function azimuthElevationRange = enuToAzimuthElevation(enu, options)
+function azimuthElevationRange = enuToAzimuthElevation(enu, varargin)
 %ENUTOAZIMUTHELEVATION Local East-North-Up to azimuth, elevation and range.
 %
 %   azimuthElevationRange = enuToAzimuthElevation(enu) converts the Nx3 local
@@ -84,7 +84,7 @@ function azimuthElevationRange = enuToAzimuthElevation(enu, options)
 % See also AZIMUTHELEVATIONTOENU, CARTESIANTOENU, ENUTONED.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 05:20 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -93,10 +93,12 @@ function azimuthElevationRange = enuToAzimuthElevation(enu, options)
 
     arguments
         enu double {mustBeReal, mustBeFinite}
-        options.AngleUnit (1,1) string {mustBeMember(options.AngleUnit, ...
-            ["rad", "deg"])} = "rad"
     end
-
+    arguments (Repeating)
+        varargin
+    end
+    options = referenceSystem.internal.optionsEntry( ...
+        "enuToAzimuthElevation", string.empty, varargin);
     enu = checkPointArray(enu, 3, 'enu', ...
         'one point per row as [east north up]', 'enuToAzimuthElevation');
 

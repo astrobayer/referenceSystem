@@ -1,4 +1,4 @@
-function ephemeris = readEphemeris(kernelFile, options)
+function ephemeris = readEphemeris(kernelFile, varargin)
 %READEPHEMERIS Furnish NAIF kernels into the SPICE pool and record what was furnished.
 %
 %   ephemeris = readEphemeris(kernelFile)
@@ -177,7 +177,7 @@ function ephemeris = readEphemeris(kernelFile, options)
 %          DOWNLOADDATA.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-28 11:10 (CEST, UTC+02:00)
 % Revised: 2026-12-11 15:10 (CET, UTC+01:00)
@@ -185,14 +185,11 @@ function ephemeris = readEphemeris(kernelFile, options)
 
     arguments
         kernelFile (1,:) string {mustBeNonempty}
-        options.ExpectedEphemeris (1,1) string = ""
-        options.AllowGenerations (1,:) string = string.empty
-        options.Digest (1,1) logical = true
     end
-
-    % THE REFUSALS COME FIRST, BEFORE MICE IS EVEN LOOKED FOR. A .tls must be
-    % refused on a machine without MICE too, or the guard would only hold where
-    % it is least likely to be tested.
+    arguments (Repeating)
+        varargin
+    end
+    options = referenceSystem.internal.optionsEntry("readEphemeris", string.empty, varargin);
     localRefuseLeapSecondKernel(kernelFile);
     kernelFile = reshape(resolveFilePath(kernelFile, "readEphemeris", ...
         "kernelFile"), 1, []);

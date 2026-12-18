@@ -1,4 +1,4 @@
-function eopAtEpoch = interpolateEop(eop, epoch, options)
+function eopAtEpoch = interpolateEop(eop, epoch, varargin)
 %INTERPOLATEEOP Interpolate an EOP series to a vector of epochs.
 %
 %   eopAtEpoch = interpolateEop(eop, epoch)
@@ -274,7 +274,7 @@ function eopAtEpoch = interpolateEop(eop, epoch, options)
 % See also READEOP, SUBDAILYEOPCORRECTION, ZONALTIDEEOPCORRECTION, LEAPSECONDTABLE.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-25 11:55 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -282,19 +282,13 @@ function eopAtEpoch = interpolateEop(eop, epoch, options)
     arguments
         eop (1,1) struct
         epoch (1,1) struct
-        options.InterpolationMethod (1,1) string {mustBeMember( ...
-            options.InterpolationMethod, ["lagrange", "linear", "spline"])} = "lagrange"
-        options.ZonalTides (1,1) string {mustBeMember(options.ZonalTides, ...
-            ["restore", "interpolate"])} = "restore"
-        options.ExtrapolationPolicy (1,1) string ...
-            {mustBeMember(options.ExtrapolationPolicy, ...
-            ["error", "hold", "nan"])} = "error"
-        options.Sigma (1,1) logical = false
-        options.Correction struct = struct([])
-        options.Regularize (1,1) logical = false
-        options.StencilEpoch struct = struct([])
     end
-
+    arguments (Repeating)
+        varargin
+    end
+    [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
+        "interpolateEop", ["Correction" "StencilEpoch"], varargin);
+    data = dataArguments(dataPairs{:});
     if ~isfield(eop, 'meta') || ~isfield(eop.meta, 'series')
         error('referenceSystem:interpolateEop:missingMeta', ...
             ['The eop struct has no meta substruct. Metadata travels with ', ...
@@ -353,8 +347,8 @@ function eopAtEpoch = interpolateEop(eop, epoch, options)
     % query is, so a difference shoulder reads its centre's cubic.
     stencilMjd = queryMjd;
     abscissaMjd = queryMjd;
-    if ~isempty(options.StencilEpoch)
-        [stencilMjd, stencilEpoch] = localStencilMjd(options.StencilEpoch, ...
+    if ~isempty(data.StencilEpoch)
+        [stencilMjd, stencilEpoch] = localStencilMjd(data.StencilEpoch, ...
             numel(queryMjd), tableMjd, secondsPerDay);
         % A query read on its stencil epoch's cubic across a leap second is
         % placed in that day's convention, which counts the inserted second
@@ -434,7 +428,7 @@ function eopAtEpoch = interpolateEop(eop, epoch, options)
     end
 
     [eopAtEpoch, correctionSource, regularized] = localApplyCorrections( ...
-        eopAtEpoch, options.Correction, options.Regularize, eop.meta.series, ...
+        eopAtEpoch, data.Correction, options.Regularize, eop.meta.series, ...
         numel(queryMjd));
 
     nPredicted = localWarnPredicted(unclampedMjd, isOutside, eop.meta);
@@ -861,4 +855,12 @@ function [target, present] = localTargetField(name, item)
     map = struct('dxp', 'xp', 'dyp', 'yp', 'dUt1', 'dut1', 'dlod', 'lod');
     target = map.(name);
     present = isfield(item, name);
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Correction struct = struct([])
+    data.StencilEpoch struct = struct([])
+end
 end

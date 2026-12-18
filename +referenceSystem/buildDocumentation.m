@@ -1,4 +1,4 @@
-function report = buildDocumentation(options)
+function report = buildDocumentation(varargin)
 %BUILDDOCUMENTATION Generate the function reference and the help search database.
 %
 %   report = buildDocumentation() regenerates the function reference page from
@@ -109,19 +109,15 @@ function report = buildDocumentation(options)
 % See also BUILDMEX, RUNTESTSUITE, MEXINFO.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-27 09:40 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
-    arguments
-        options.ToolboxRoot (1,1) string = ""
-        options.Output (1,1) string = ""
-        options.Steps (1,:) string {mustBeMember(options.Steps, ...
-            ["reference", "search"])} = ["reference", "search"]
-        options.Force (1,1) logical = false
+    arguments (Repeating)
+        varargin
     end
-
+    options = referenceSystem.internal.optionsEntry("buildDocumentation", string.empty, varargin);
     toolboxRoot = localToolboxRoot(options.ToolboxRoot);
     packageFolder = fullfile(toolboxRoot, '+referenceSystem');
     docFolder = fullfile(toolboxRoot, 'html');

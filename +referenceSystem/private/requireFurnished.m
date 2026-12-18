@@ -45,7 +45,7 @@ function requireFurnished(ephemeris, functionName)
 % See also READEPHEMERIS, BARYCENTRICBODYSTATE, ROTATIONICRFTOBODYFIXED.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-09-15 22:30 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------

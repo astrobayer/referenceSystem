@@ -1,5 +1,4 @@
-function [cartesian, velocity] = convertItrf(cartesian, fromFrame, toFrame, ...
-        decimalYear, options)
+function [cartesian, velocity] = convertItrf(cartesian, fromFrame, toFrame, decimalYear, varargin)
 %CONVERTITRF Convert positions and velocities between ITRF realizations.
 %
 %   cartesian = convertItrf(cartesian, fromFrame, toFrame, decimalYear) converts
@@ -138,7 +137,7 @@ function [cartesian, velocity] = convertItrf(cartesian, fromFrame, toFrame, ...
 % See also ITRFPARAMETERS, APPLYHELMERT7, CARTESIANTOGEODETIC.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 06:00 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -148,9 +147,11 @@ function [cartesian, velocity] = convertItrf(cartesian, fromFrame, toFrame, ...
         fromFrame (1,1) string
         toFrame (1,1) string
         decimalYear double {mustBeReal, mustBeFinite}
-        options.Velocity double {mustBeReal} = zeros(0, 3)
     end
-
+    arguments (Repeating)
+        varargin
+    end
+    options = referenceSystem.internal.optionsEntry("convertItrf", string.empty, varargin);
     cartesian = checkPointArray(cartesian, 3, 'cartesian', ...
         'one point per row as [X Y Z]', 'convertItrf');
     nPoint = size(cartesian, 1);

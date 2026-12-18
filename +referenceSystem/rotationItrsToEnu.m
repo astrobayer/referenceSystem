@@ -1,4 +1,4 @@
-function R = rotationItrsToEnu(origin, options)
+function R = rotationItrsToEnu(origin, varargin)
 %ROTATIONITRSTOENU ITRS (ECEF) to local East-North-Up rotation.
 %
 %   R = rotationItrsToEnu(origin) returns the 3x3xN rotation from the ITRS,
@@ -88,7 +88,7 @@ function R = rotationItrsToEnu(origin, options)
 %   ROTATIONZ.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 04:50 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -97,10 +97,11 @@ function R = rotationItrsToEnu(origin, options)
 
     arguments
         origin double {mustBeReal, mustBeFinite}
-        options.AngleUnit (1,1) string {mustBeMember(options.AngleUnit, ...
-            ["rad", "deg"])} = "rad"
     end
-
+    arguments (Repeating)
+        varargin
+    end
+    options = referenceSystem.internal.optionsEntry("rotationItrsToEnu", string.empty, varargin);
     origin = checkPointArray(origin, [2 3], 'origin', ...
         'one origin per row as [lat lon] or [lat lon h]', 'rotationItrsToEnu', ...
         'wrongOriginSize');

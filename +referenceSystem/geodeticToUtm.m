@@ -1,5 +1,4 @@
-function [eastingNorthing, zone, hemisphere, latitudeBand] = ...
-        geodeticToUtm(geodetic, options)
+function [eastingNorthing, zone, hemisphere, latitudeBand] = geodeticToUtm(geodetic, varargin)
 %GEODETICTOUTM Geodetic coordinates to Universal Transverse Mercator.
 %
 %   eastingNorthing = geodeticToUtm(geodetic) projects the Nx2 or Nx3 geodetic
@@ -146,7 +145,7 @@ function [eastingNorthing, zone, hemisphere, latitudeBand] = ...
 % See also UTMTOGEODETIC, GEODETICTOCARTESIAN, ELLIPSOIDPARAMETERS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 07:00 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -155,18 +154,17 @@ function [eastingNorthing, zone, hemisphere, latitudeBand] = ...
 
     arguments
         geodetic double {mustBeReal, mustBeFinite}
-        options.Ellipsoid = "GRS80"
-        options.AngleUnit (1,1) string {mustBeMember(options.AngleUnit, ...
-            ["rad", "deg"])} = "rad"
-        options.Zone double {mustBeReal} = []
-        options.ZoneException (1,1) string {mustBeMember( ...
-            options.ZoneException, ["none", "norway"])} = "none"
     end
-
+    arguments (Repeating)
+        varargin
+    end
+    [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
+        "geodeticToUtm", ["Ellipsoid"], varargin);
+    data = dataArguments(dataPairs{:});
     geodetic = checkPointArray(geodetic, [2 3], 'geodetic', ...
         'one point per row as [lat lon] or [lat lon h]', 'geodeticToUtm');
 
-    ellipsoid = resolveEllipsoid(options.Ellipsoid, {'a', 'e2', 'n'}, ...
+    ellipsoid = resolveEllipsoid(data.Ellipsoid, {'a', 'e2', 'n'}, ...
         "geodeticToUtm");
 
     latitude = geodetic(:, 1);
@@ -296,4 +294,11 @@ function band = mgrsBand(latitude)
     % reshape first: A(I) with A and I both vectors takes A's orientation,
     % which would make this a row and the assignment a size error.
     band(inRange) = string(reshape(letter(index(inRange)), [], 1));
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Ellipsoid = "GRS80"
+end
 end

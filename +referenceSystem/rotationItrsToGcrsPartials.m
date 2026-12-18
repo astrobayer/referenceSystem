@@ -1,5 +1,5 @@
 function [dRdXp, dRdYp, dRdDut1, info, dRdotdXp, dRdotdYp, ...
-        dRdotdDut1] = rotationItrsToGcrsPartials(epoch, options)
+        dRdotdDut1] = rotationItrsToGcrsPartials(epoch, varargin)
 %ROTATIONITRSTOGCRSPARTIALS Exact analytic EOP partials of the ITRS-to-GCRS rotation and rate.
 %
 %   [dRdXp, dRdYp, dRdDut1] = rotationItrsToGcrsPartials(epoch, 'Eop', eop)
@@ -219,22 +219,21 @@ function [dRdXp, dRdYp, dRdDut1, info, dRdotdXp, dRdotdYp, ...
 %   IERSCONSTANTS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-08-05 09:30 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
     arguments
         epoch (1,1) struct
-        options.Eop struct = struct([])
-        options.CipModel (1,1) string = "auto"
-        options.DifferenceStep (1,1) double {mustBePositive} = 200
-        options.ApplySubdailyCorrection (1,1) logical = true
-        options.InterpolationMethod (1,1) string {mustBeMember( ...
-            options.InterpolationMethod, ["", "lagrange", "linear", "spline"])} = ""
     end
-
-    if isempty(options.Eop)
+    arguments (Repeating)
+        varargin
+    end
+    [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
+        "rotationItrsToGcrsPartials", ["Eop"], varargin);
+    data = dataArguments(dataPairs{:});
+    if isempty(data.Eop)
         error('referenceSystem:rotationItrsToGcrsPartials:eopRequired', ...
             ['An Earth orientation series is required: pass Eop with the ', ...
             'output of readEop. There is no built-in default and no zero ', ...
@@ -411,4 +410,11 @@ function m = localPageRotationXDerivative(angle)
     s = reshape(sin(angle), 1, 1, n);
     o = zeros(1, 1, n);
     m = [o, o, o; o, -s, c; o, -c, -s];
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Eop struct = struct([])
+end
 end
