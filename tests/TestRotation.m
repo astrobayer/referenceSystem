@@ -349,7 +349,7 @@ classdef TestRotation < matlab.unittest.TestCase
             testCase.verifyError( ...
                 @() referenceSystem.rotationItrsToGcrsPartials(epoch, ...
                 'Eop', eop, 'InterpolationMethod', "cubic"), ...
-                'MATLAB:validators:mustBeMember');
+                'referenceSystem:options:notAllowed');
         end
 
         function eopPartialsConstantAxis_contract_forwardsChainOptions(testCase)
@@ -614,7 +614,7 @@ classdef TestRotation < matlab.unittest.TestCase
             utc = referenceSystem.daySecondToEpoch([57754 0], "UTC");
             testCase.verifyError(@() referenceSystem.rotationItrsToGcrs(utc, ...
                 'Eop', struct('mjd', 57754), 'Derivatives', -1), ...
-                'MATLAB:validators:mustBeMember');
+                'referenceSystem:options:notAllowed');
         end
 
         function rotationItrsToGcrs_contract_rejectsANonInterpolantStruct(testCase)

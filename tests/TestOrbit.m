@@ -761,7 +761,7 @@ classdef TestOrbit < matlab.unittest.TestCase
             [r, v] = TestOrbit.circularState(89, 30, 0);
             testCase.verifyError(@() referenceSystem.orbitSunGeometry( ...
                 r, v, TestOrbit.j2000Epoch(1), 'Equator', "j2000"), ...
-                'MATLAB:validators:mustBeMember');
+                'referenceSystem:options:notAllowed');
         end
 
     end

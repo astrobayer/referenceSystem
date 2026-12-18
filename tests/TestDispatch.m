@@ -56,6 +56,20 @@ classdef TestDispatch < matlab.unittest.TestCase
     end
 
     methods (Test, TestTags = {'contract'})
+        function optionSet_contract_refusesAnUnknownTargetAndName(testCase)
+            % rev. 1.285: the front of the options standard. It lists the targets,
+            % refuses an unknown one and a misspelt option by the engine's
+            % identifiers, and completes the defaults of a target.
+            targets = referenceSystem.optionSet();
+            testCase.verifyTrue(any(targets == "rotationX"));
+            testCase.verifyError(@() referenceSystem.optionSet("noSuchTarget"), ...
+                'referenceSystem:options:unknownTarget');
+            testCase.verifyError(@() referenceSystem.optionSet("rotationX", ...
+                "Angleunit", "deg"), 'referenceSystem:options:unknownName');
+            o = referenceSystem.optionSet("rotationX");
+            testCase.verifyEqual(o.AngleUnit, "rad");
+        end
+
 
         function setup_referenceSystem_contract_staleCheckSeesTheTopOfMex(testCase)
             % The staleness check once read only 'mex/**/*.c', and the
@@ -565,10 +579,12 @@ classdef TestDispatch < matlab.unittest.TestCase
                     'The refusal must name the argument that names the pool.');
             end
 
+            % 10.0: the options come through the common options engine, which
+            % refuses a lone argument as no name-value pair (rev. 1.285).
             testCase.verifyError(@() referenceSystem.dataPool("reset"), ...
-                'MATLAB:TooManyInputs', 'dataPool("reset") is gone in 9.0.');
+                'referenceSystem:options:badCall', 'dataPool("reset") is gone in 9.0.');
             testCase.verifyError(@() referenceSystem.dataPool(string(tempdir)), ...
-                'MATLAB:TooManyInputs', 'dataPool(folder) is gone in 9.0.');
+                'referenceSystem:options:badCall', 'dataPool(folder) is gone in 9.0.');
             testCase.verifyEqual(TestDispatch.folderListing(committed), before, ...
                 'The refusal wrote into the toolbox data/ folder.');
         end
@@ -1685,10 +1701,11 @@ classdef TestDispatch < matlab.unittest.TestCase
 
             testCase.verifyTrue(caught, ...
                 'buildMex accepted a non-logical OpenMp option.');
-            testCase.verifyTrue(contains(identifier, "validation") || ...
-                contains(identifier, "validators"), ...
+            % 10.0 (rev. 1.285): the options are checked by the common options
+            % engine on entry, before the body, as the arguments block did.
+            testCase.verifyTrue(startsWith(identifier, "referenceSystem:options:"), ...
                 "The rejection came from " + identifier + ...
-                ", not from the arguments block; the body was entered.");
+                ", not from the options check; the body was entered.");
             % A COMPILE OF 255 SOURCES TAKES ABOUT A MINUTE ON EVERY HOST THIS
             % HAS RUN ON. One second is three orders inside that, so this
             % cannot fail on a slow machine and cannot pass on one that built.
@@ -3385,6 +3402,13 @@ classdef TestDispatch < matlab.unittest.TestCase
             %   exemption is worse than an over-generous count, because it
             %   licenses a gap permanently while the count merely misses one.
             exemption = struct('name', {}, 'exempt', {}, 'why', {});
+
+            exemption(end+1) = TestDispatch.exemption("optionSet", ...
+                ["reference" "precision"], ...
+                "The front of the options standard (rev. 1.285) completes a " + ...
+                "struct of choices: no external authority to check it against and " + ...
+                "no computed quantity; the common engine has its own suite, " + ...
+                "tOptionsEngine.");
 
             exemption(end+1) = TestDispatch.exemption("writeInterpolant", ...
                 "reference", ...

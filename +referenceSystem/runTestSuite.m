@@ -151,6 +151,8 @@ function [results, reportFile, summary] = runTestSuite(varargin)
 %   take a median over repetitions rather than a single timing.
 %
 % ERRORS
+%   referenceSystem:runTestSuite:unknownTag
+%       Tags or ExcludeTags names a tag that section D.1 does not define.
 %   referenceSystem:runTestSuite:testFolderMissing
 %       The test folder is not where the package expects it, next to the
 %       package folder. Reinstall the toolbox as one distribution folder.
@@ -200,10 +202,16 @@ function [results, reportFile, summary] = runTestSuite(varargin)
     import matlab.unittest.plugins.DiagnosticsRecordingPlugin
     import matlab.unittest.selectors.HasTag
 
-    % Checked here, not in the arguments block: a validator there may not call
-    % a local function, and knownTags is the one list of section D.1.
-    mustBeMember(options.Tags, ["all", knownTags()]);
-    mustBeMember(options.ExcludeTags, knownTags());
+    % Checked here, not in the schema: knownTags is the one list of section D.1,
+    % a local function the schema cannot call (rev. 1.285: an explicit refusal,
+    % because the options standard keeps MATLAB's validators off options).
+    unknown = [setdiff(options.Tags, ["all", knownTags()]), ...
+               setdiff(options.ExcludeTags, knownTags())];
+    if ~isempty(unknown)
+        error('referenceSystem:runTestSuite:unknownTag', ...
+            'Tags and ExcludeTags must be tags of section D.1 (%s); got %s.', ...
+            strjoin(knownTags(), ', '), strjoin(unknown, ', '));
+    end
 
     toolboxRoot = fileparts(fileparts(mfilename('fullpath')));
     testFolder = fullfile(toolboxRoot, 'tests');
