@@ -27,10 +27,11 @@
 #
 # THE MANUAL IS BUILT ON UBUNTU, NOT ON THE MATLAB RUNNER
 #   tools/buildReferenceManual.py is pure Python and reportlab. Building it
-#   where the version is PINNED makes the PDF reproducible; building it on
-#   whatever reportlab happens to sit on the Windows runner does not. The
-#   first run after this lands will therefore rewrite the PDF once, because
-#   the committed copy was built by an unrecorded version.
+#   where the version is PINNED (tools/docs-requirements.txt) makes the PDF
+#   reproducible; building it on whatever reportlab happens to sit on the
+#   Windows runner does not. Since 10.0.2 the PDF is also dated by buildDate
+#   (SOURCE_DATE_EPOCH), not by the clock: before, every run changed the
+#   dates and the /ID, and a "no-op" rebuild still committed.
 #
 # Created: 2026-09-20
 # Author:  Developed by Matthias Weigelt with the help of Anthropic
@@ -61,7 +62,7 @@ jobs:
 
       # PINNED. An unpinned generator makes the committed PDF depend on the
       # day it was built, which is the same defect as an unpinned action.
-      - run: python3 -m pip install --upgrade pip reportlab==5.0.1
+      - run: python3 -m pip install --upgrade pip -r tools/docs-requirements.txt
 
       - run: python3 tools/buildReferenceManual.py
 

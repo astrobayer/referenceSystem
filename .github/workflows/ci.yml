@@ -101,6 +101,13 @@ jobs:
         python3 tools/auditPackage.py
         python3 tools/auditPackage.py --selftest-network   # D135: the network check fires on injected defects
         python3 tools/auditPackage.py --selftest-tiers     # D141: the representative check fires on injected defects
+        # The reference manual is reproducible (10.0.2): dated by buildDate, built by the pinned
+        # reportlab. Its document is compared, not its bytes: the deflate bytes follow the
+        # runner's zlib (tools/pdfSame.py says why).
+        python3 -m venv "$RUNNER_TEMP/docs-venv"
+        "$RUNNER_TEMP/docs-venv/Scripts/python" -m pip install --quiet --disable-pip-version-check -r tools/docs-requirements.txt
+        "$RUNNER_TEMP/docs-venv/Scripts/python" tools/buildReferenceManual.py
+        "$RUNNER_TEMP/docs-venv/Scripts/python" tools/pdfSame.py docs/referenceSystem_manual.pdf --git docs/referenceSystem_manual.pdf
         if [ -z "${CC:-}" ]; then
           for c in cc gcc; do if command -v "$c" >/dev/null 2>&1; then CC="$c"; break; fi; done
         fi

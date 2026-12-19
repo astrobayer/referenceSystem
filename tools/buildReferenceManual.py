@@ -15,7 +15,7 @@ Writes docs/referenceSystem_manual.pdf.
 import os
 import re
 import sys
-from datetime import datetime
+from datetime import datetime, timezone
 
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_JUSTIFY
@@ -815,6 +815,14 @@ def chapterFurther(story, st, info):
 
 def main():
     info = readVersionInfo()
+    # REPRODUCIBLE BYTES (10.0.2). reportlab takes the PDF's creation date and
+    # its /ID from SOURCE_DATE_EPOCH; without it both are the build's clock,
+    # so every rebuild differed and rebuild-docs.yml committed a "changed"
+    # manual that had not changed. The date is buildDate of toolboxVersion.m,
+    # the date the sources were written; a caller's value wins.
+    os.environ.setdefault('SOURCE_DATE_EPOCH', str(int(
+        datetime.strptime(info['buildDate'], '%Y-%m-%d')
+        .replace(tzinfo=timezone.utc).timestamp())))
     layers = readLayers()
     st = buildStyles()
     target = os.path.join(ROOT, 'docs', 'referenceSystem_manual.pdf')
