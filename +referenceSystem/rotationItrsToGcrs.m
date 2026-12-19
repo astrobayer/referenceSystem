@@ -1,4 +1,4 @@
-function [R, Rdot, Rddot, info] = rotationItrsToGcrs(epoch, options)
+function [R, Rdot, Rddot, info] = rotationItrsToGcrs(epoch, varargin)
 %ROTATIONITRSTOGCRS Terrestrial-to-celestial rotation and its derivatives.
 %
 %   R = rotationItrsToGcrs(epoch, 'Eop', eop)
@@ -310,31 +310,23 @@ function [R, Rdot, Rddot, info] = rotationItrsToGcrs(epoch, options)
 %   INTERPOLATEEOP, READEOP, EARTHORIENTATIONINTERPOLANT.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-25 22:50 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
     arguments
         epoch (1,1) struct
-        options.Eop struct = struct([])
-        options.EopFile (1,1) string = ""
-        options.EopFormat (1,1) string = ""
-        options.ApplySubdailyCorrection (1,1) logical = true
-        options.CipModel (1,1) string = "auto"
-        options.Layout (1,1) string {mustBeMember(options.Layout, ...
-            ["pages", "rows"])} = "pages"
-        options.Derivatives (1,1) double {mustBeMember( ...
-            options.Derivatives, [0 1 2])}
-        options.DifferenceStep (1,1) double = 200
-        options.InterpolationMethod (1,1) string {mustBeMember( ...
-            options.InterpolationMethod, ["", "lagrange", "linear", "spline"])} = ""
-        options.Interpolant = []
     end
-
-    % An unknown CipModel is refused here, before anything is sampled, with
-    % the identifier the resolved model is checked with further down; only
-    % "auto" is left to the series or the interpolant to decide.
+    arguments (Repeating)
+        varargin
+    end
+    [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
+        "rotationItrsToGcrs", ["Eop" "Interpolant"], varargin);
+    data = dataArguments(dataPairs{:});
+    for dataName = string(fieldnames(data))'
+        options.(dataName) = data.(dataName);
+    end
     if options.CipModel ~= "auto"
         localCipModelNumber(options.CipModel);
     end
@@ -348,7 +340,7 @@ function [R, Rdot, Rddot, info] = rotationItrsToGcrs(epoch, options)
     % overrides it, because nargout cannot tell [R, ~, ~, info] from
     % [R, Rdot, Rddot, info]. The option has no default: its absence is the
     % signal, so no sentinel value exists that a caller could pass by mistake.
-    if isfield(options, "Derivatives")
+    if ~isempty(options.Derivatives)
         derivativeOrder = options.Derivatives;
     else
         derivativeOrder = max(0, min(2, nargout - 1));
@@ -863,4 +855,12 @@ function one = localNamedColumn(value, quantityName, name)
             strjoin(quantityName, ", "));
     end
     one = value(:, hit);
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Eop struct = struct([])
+    data.Interpolant = []
+end
 end

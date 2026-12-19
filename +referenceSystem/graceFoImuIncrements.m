@@ -1,4 +1,4 @@
-function [deltaTheta, epoch, info] = graceFoImuIncrements(imu, options)
+function [deltaTheta, epoch, info] = graceFoImuIncrements(imu, varargin)
 %GRACEFOIMUINCREMENTS Satellite-Frame angle increments from GRACE-FO IMU1B.
 %
 %   [deltaTheta, epoch] = graceFoImuIncrements(imu) turns the accumulated,
@@ -232,21 +232,23 @@ function [deltaTheta, epoch, info] = graceFoImuIncrements(imu, options)
 %          INTEGRATEATTITUDE.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-27 21:40 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
     arguments
         imu (1,1) struct
-        options.Method (1,1) string {mustBeMember(options.Method, ...
-            ["pchip", "spline", "linear"])} = "pchip"
-        options.Epoch = []
-        options.WrapThresholdDegrees (1,1) double {mustBeReal, mustBePositive} = 180
-        options.MaximumGap (1,1) double {mustBeReal, mustBePositive} = 1
-        options.Alignment = []
     end
-
+    arguments (Repeating)
+        varargin
+    end
+    [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
+        "graceFoImuIncrements", ["Epoch" "Alignment"], varargin);
+    data = dataArguments(dataPairs{:});
+    for dataName = string(fieldnames(data))'
+        options.(dataName) = data.(dataName);
+    end
     triad = [1, 2, 3];
 
     localCheckReading(imu);
@@ -542,4 +544,12 @@ function info = localDiagnostics(imu, alignment, options, solution)
         'wrap', wrap, ...
         'gyroFourResidual', residual, ...
         'triadConditionNumber', cond(axisMatrix));
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Epoch = []
+    data.Alignment = []
+end
 end

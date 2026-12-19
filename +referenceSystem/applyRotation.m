@@ -1,4 +1,4 @@
-function [r2, v2, a2] = applyRotation(R, second, third, fourth, fifth, sixth, options)
+function [r2, v2, a2] = applyRotation(R, second, varargin)
 %APPLYROTATION Apply a rotation and its derivatives to a state.
 %
 %   r2 = applyRotation(R, r)
@@ -123,7 +123,7 @@ function [r2, v2, a2] = applyRotation(R, second, third, fourth, fifth, sixth, op
 % See also ROTATIONITRSTOGCRS, INVERTROTATION, ROTATIONGCRSTOCIRS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-25 22:25 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -131,31 +131,13 @@ function [r2, v2, a2] = applyRotation(R, second, third, fourth, fifth, sixth, op
     arguments
         R {mustBeNumeric}
         second {mustBeNumeric}
-        third {mustBeNumeric} = zeros(3, 0)
-        fourth {mustBeNumeric} = zeros(3, 0)
-        fifth {mustBeNumeric} = zeros(3, 0)
-        sixth {mustBeNumeric} = zeros(3, 0)
-        options.Inverse (1,1) logical = false
     end
-
-    % THE DEPTH IS DETERMINED BY WHICH SLOTS WERE FILLED, NEVER BY nargin.
-    %
-    % nargin in a function that mixes optional positional arguments with
-    % name-value arguments counts the name and the value too, so
-    % applyRotation(R, r, 'Inverse', true) would read as four positional
-    % arguments and dispatch to the wrong shape. Reading the defaults is true
-    % under either counting rule.
-    %
-    % The declared class is mustBeNumeric and not double for the same reason.
-    % A double declaration CONVERTS rather than validates, so a stray
-    % 'Inverse' bound positionally would arrive as the 1x7 double of its
-    % characters and be indistinguishable from data. mustBeNumeric refuses it,
-    % which either pushes MATLAB to the name-value reading or produces a loud
-    % validation error naming the argument. Silence was the defect.
-    % The positional slots by call shape:
-    %   2 arguments: R, r
-    %   4 arguments: R, Rdot, r, v           (second..fourth)
-    %   6 arguments: R, Rdot, Rddot, r, v, a (second..sixth)
+    arguments (Repeating)
+        varargin
+    end
+    [options, ~, leading] = referenceSystem.internal.optionsEntry( ...
+        "applyRotation", string.empty, varargin, 4);
+    [third, fourth, fifth, sixth] = leadingArguments(leading{:});
     supplied = [~isempty(third), ~isempty(fourth), ~isempty(fifth), ...
         ~isempty(sixth)];
 
@@ -248,4 +230,14 @@ function vector = localCheckVector(vector, position)
             'which is what pagemtimes multiplies.'], ...
             position, mat2str(size(vector)));
     end
+end
+
+function [third, fourth, fifth, sixth] = leadingArguments(third, fourth, fifth, sixth)
+% The optional positional arguments, as the arguments block declared them.
+arguments
+    third {mustBeNumeric} = zeros(3, 0)
+    fourth {mustBeNumeric} = zeros(3, 0)
+    fifth {mustBeNumeric} = zeros(3, 0)
+    sixth {mustBeNumeric} = zeros(3, 0)
+end
 end

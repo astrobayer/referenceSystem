@@ -1,4 +1,4 @@
-function [results, reportFile, summary] = runTestSuite(options)
+function [results, reportFile, summary] = runTestSuite(varargin)
 %RUNTESTSUITE Run the referenceSystem test suite and write one plain-text report.
 %
 %   results = runTestSuite() runs every test in the test folder of this toolbox and
@@ -151,6 +151,8 @@ function [results, reportFile, summary] = runTestSuite(options)
 %   take a median over repetitions rather than a single timing.
 %
 % ERRORS
+%   referenceSystem:runTestSuite:unknownTag
+%       Tags or ExcludeTags names a tag that section D.1 does not define.
 %   referenceSystem:runTestSuite:testFolderMissing
 %       The test folder is not where the package expects it, next to the
 %       package folder. Reinstall the toolbox as one distribution folder.
@@ -185,31 +187,31 @@ function [results, reportFile, summary] = runTestSuite(options)
 % See also MEXINFO, TOOLBOXVERSION.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 12:20 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
-    arguments
-        options.Tags (1,:) string = "all"
-        options.ExcludeTags (1,:) string = strings(1, 0)
-        options.Output (1,1) string {mustBeNonzeroLengthText} = ...
-            "referenceSystem_testReport.txt"
-        options.Verbose (1,1) logical = false
-        options.Instruments (1,1) logical = true
-        options.ScratchDir (1,1) string = ""
+    arguments (Repeating)
+        varargin
     end
-
+    options = referenceSystem.internal.optionsEntry("runTestSuite", string.empty, varargin);
     import matlab.unittest.TestSuite
     import matlab.unittest.TestRunner
     import matlab.unittest.Verbosity
     import matlab.unittest.plugins.DiagnosticsRecordingPlugin
     import matlab.unittest.selectors.HasTag
 
-    % Checked here, not in the arguments block: a validator there may not call
-    % a local function, and knownTags is the one list of section D.1.
-    mustBeMember(options.Tags, ["all", knownTags()]);
-    mustBeMember(options.ExcludeTags, knownTags());
+    % Checked here, not in the schema: knownTags is the one list of section D.1,
+    % a local function the schema cannot call (rev. 1.285: an explicit refusal,
+    % because the options standard keeps MATLAB's validators off options).
+    unknown = [setdiff(options.Tags, ["all", knownTags()]), ...
+               setdiff(options.ExcludeTags, knownTags())];
+    if ~isempty(unknown)
+        error('referenceSystem:runTestSuite:unknownTag', ...
+            'Tags and ExcludeTags must be tags of section D.1 (%s); got %s.', ...
+            strjoin(knownTags(), ', '), strjoin(unknown, ', '));
+    end
 
     toolboxRoot = fileparts(fileparts(mfilename('fullpath')));
     testFolder = fullfile(toolboxRoot, 'tests');

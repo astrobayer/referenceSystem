@@ -1,4 +1,4 @@
-function [dRdXp, dRdYp, dRdDut1, info] = eopPartialsConstantAxis(epoch, options)
+function [dRdXp, dRdYp, dRdDut1, info] = eopPartialsConstantAxis(epoch, varargin)
 %EOPPARTIALSCONSTANTAXIS Approximate EOP partials of the ITRS-to-GCRS rotation, constant-axis.
 %
 %   [dRdXp, dRdYp, dRdDut1] = eopPartialsConstantAxis(epoch, 'Eop', eop)
@@ -161,30 +161,30 @@ function [dRdXp, dRdYp, dRdDut1, info] = eopPartialsConstantAxis(epoch, options)
 %   EARTHROTATIONANGLERATE, INTERPOLATEEOP.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-27 20:10 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
     arguments
         epoch (1,1) struct
-        options.Eop struct = struct([])
-        options.Interpolant = []
-        options.ApplySubdailyCorrection (1,1) logical = true
-        options.CipModel (1,1) string = "auto"
-        options.Rotation double = []
     end
-
+    arguments (Repeating)
+        varargin
+    end
+    [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
+        "eopPartialsConstantAxis", ["Eop" "Interpolant"], varargin);
+    data = dataArguments(dataPairs{:});
     if isempty(options.Rotation)
         % The two options are always passed on; their defaults are
         % rotationItrsToGcrs's own, so a call that omits them is unchanged.
         forwarded = {'ApplySubdailyCorrection', options.ApplySubdailyCorrection, ...
             'CipModel', options.CipModel};
-        if ~isempty(options.Eop)
-            forwarded = [forwarded, {'Eop', options.Eop}];
+        if ~isempty(data.Eop)
+            forwarded = [forwarded, {'Eop', data.Eop}];
         end
-        if ~isempty(options.Interpolant)
-            forwarded = [forwarded, {'Interpolant', options.Interpolant}];
+        if ~isempty(data.Interpolant)
+            forwarded = [forwarded, {'Interpolant', data.Interpolant}];
         end
         rotation = referenceSystem.rotationItrsToGcrs(epoch, forwarded{:});
         rotationSupplied = false;
@@ -237,4 +237,12 @@ function product = localApplyGenerator(rotation, generator)
             generator(3), 0, -generator(1); ...
             -generator(2), generator(1), 0];
     product = pagemtimes(rotation, skew);
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Eop struct = struct([])
+    data.Interpolant = []
+end
 end

@@ -1,4 +1,4 @@
-function [position, velocity, info] = barycentricBodyState(body, epoch, options)
+function [position, velocity, info] = barycentricBodyState(body, epoch, varargin)
 %BARYCENTRICBODYSTATE Position and velocity of a solar-system body in the BCRS.
 %
 %   position = barycentricBodyState(body, epoch)
@@ -139,7 +139,7 @@ function [position, velocity, info] = barycentricBodyState(body, epoch, options)
 % See also GEOCENTRICBODYSTATE, EPHEMERISBODIES, READEPHEMERIS, CONVERTTIMESCALE.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-28 10:25 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -147,15 +147,23 @@ function [position, velocity, info] = barycentricBodyState(body, epoch, options)
     arguments
         body (1,1) string
         epoch (1,1) struct
-        options.Ephemeris = "sofa"
     end
-
-    % The origin is the ONLY difference between this function and
-    % geocentricBodyState, and two copies differing in one integer is a
-    % pattern that went wrong three separate times in the C layer. The
-    % two public files stay apart because their ACCURACY blocks make genuinely
-    % different claims - a coordinate difference is not a barycentric state -
-    % but the arithmetic is shared through the package-private helper.
+    arguments (Repeating)
+        varargin
+    end
+    [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
+        "barycentricBodyState", "Ephemeris", varargin);
+    data = dataArguments(dataPairs{:});
+    for dataName = string(fieldnames(data))'
+        options.(dataName) = data.(dataName);
+    end
     [position, velocity, info] = bodyState(body, epoch, options, ...
         "barycentre", "barycentricBodyState");
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Ephemeris = "sofa"
+end
 end

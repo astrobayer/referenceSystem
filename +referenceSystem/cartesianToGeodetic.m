@@ -1,4 +1,4 @@
-function geodetic = cartesianToGeodetic(cartesian, options)
+function geodetic = cartesianToGeodetic(cartesian, varargin)
 %CARTESIANTOGEODETIC Cartesian coordinates to ellipsoidal geodetic coordinates.
 %
 %   geodetic = cartesianToGeodetic(cartesian) converts the Nx3 Cartesian
@@ -110,7 +110,7 @@ function geodetic = cartesianToGeodetic(cartesian, options)
 % See also GEODETICTOCARTESIAN, CARTESIANTOSPHERICAL, ELLIPSOIDPARAMETERS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 04:35 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -119,11 +119,11 @@ function geodetic = cartesianToGeodetic(cartesian, options)
 
     arguments
         cartesian double {mustBeReal, mustBeFinite}
-        options.Ellipsoid = "GRS80"
-        options.AngleUnit (1,1) string {mustBeMember(options.AngleUnit, ...
-            ["rad", "deg"])} = "rad"
     end
-
+    arguments (Repeating)
+        varargin
+    end
+    options = referenceSystem.internal.optionsEntry("cartesianToGeodetic", string.empty, varargin);
     cartesian = checkPointArray(cartesian, 3, 'cartesian', ...
         'one point per row as [X Y Z]', 'cartesianToGeodetic');
 

@@ -1,5 +1,5 @@
-function [rightAscension, declination, primeMeridian, info] = ...
-        bodyRotationElements(body, epoch, options)
+function [rightAscension, declination, primeMeridian, info] = bodyRotationElements(body, epoch, ...
+        varargin)
 %BODYROTATIONELEMENTS IAU WGCCRE rotational elements of the Sun and planets.
 %
 %   [rightAscension, declination, primeMeridian] = bodyRotationElements(body, epoch)
@@ -195,7 +195,7 @@ function [rightAscension, declination, primeMeridian, info] = ...
 % See also ROTATIONICRFTOBODYFIXED, BARYCENTRICBODYSTATE, ROTATIONITRSTOGCRS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-30 20:15 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -203,12 +203,16 @@ function [rightAscension, declination, primeMeridian, info] = ...
     arguments
         body (1,1) string
         epoch (1,1) struct
-        options.Ephemeris = "iau"
-        options.SpiceFrame (1,1) string = ""
     end
-
-    % A struct selects the furnished PCK, "iau" the bundled Table 1; anything
-    % else is refused there under this function's name.
+    arguments (Repeating)
+        varargin
+    end
+    [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
+        "bodyRotationElements", "Ephemeris", varargin);
+    data = dataArguments(dataPairs{:});
+    for dataName = string(fieldnames(data))'
+        options.(dataName) = data.(dataName);
+    end
     usePck = resolveEphemeris(options.Ephemeris, "iau", ...
         "bodyRotationElements") == "kernels";
     if usePck
@@ -497,4 +501,11 @@ function info = localPckInfo(body, options, tdb)
         'frame', frameName, ...
         'reference', "furnished SPICE PCK via cspice_pxform", ...
         'epochScale', "TDB");
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Ephemeris = "iau"
+end
 end

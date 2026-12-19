@@ -18,7 +18,7 @@ classdef TestEphemeris < matlab.unittest.TestCase
 %   explicitly and never imports the package.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-28 11:45 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------

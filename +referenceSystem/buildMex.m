@@ -1,4 +1,4 @@
-function buildReport = buildMex(options)
+function buildReport = buildMex(varargin)
 %BUILDMEX Compile the package-private MEX gateway against the bundled SOFA source.
 %
 %   buildReport = buildMex()
@@ -133,17 +133,16 @@ function buildReport = buildMex(options)
 % See also MEXINFO, LEAPSECONDTABLE.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 20:20 (CEST, UTC+02:00)
 % Revised: 2026-12-14 05:40 (CET, UTC+01:00)
 % -------------------------------------------------------------------------
 
-    arguments
-        options.OpenMp (1,1) logical = true
-        options.Debug (1,1) logical = false
+    arguments (Repeating)
+        varargin
     end
-
+    options = referenceSystem.internal.optionsEntry("buildMex", string.empty, varargin);
     startTime = tic;
     packageFolder = fileparts(mfilename('fullpath'));
     toolboxRoot = fileparts(packageFolder);

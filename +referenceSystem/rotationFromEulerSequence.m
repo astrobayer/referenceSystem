@@ -1,4 +1,4 @@
-function [R, convention] = rotationFromEulerSequence(angles, options)
+function [R, convention] = rotationFromEulerSequence(angles, varargin)
 %ROTATIONFROMEULERSEQUENCE Rotation matrix from an Euler angle sequence.
 %
 %   R = rotationFromEulerSequence(angles) builds the 3x3xN rotation from the
@@ -105,7 +105,7 @@ function [R, convention] = rotationFromEulerSequence(angles, options)
 % See also EULERSEQUENCEFROMROTATION, ROTATIONFROMROLLPITCHYAW, ATTITUDECONVENTION.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 02:20 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -114,11 +114,12 @@ function [R, convention] = rotationFromEulerSequence(angles, options)
 
     arguments
         angles double {mustBeReal, mustBeFinite}
-        options.AngleUnit (1,1) string {mustBeMember(options.AngleUnit, ...
-            ["rad", "deg"])} = "rad"
-        options.Convention = "geodetic"
     end
-
+    arguments (Repeating)
+        varargin
+    end
+    options = referenceSystem.internal.optionsEntry( ...
+        "rotationFromEulerSequence", string.empty, varargin);
     convention = referenceSystem.attitudeConvention(options.Convention);
 
     if size(angles, 1) ~= 3 || ~ismatrix(angles)

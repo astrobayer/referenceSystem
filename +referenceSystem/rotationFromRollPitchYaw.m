@@ -1,4 +1,4 @@
-function [R, convention] = rotationFromRollPitchYaw(rollPitchYaw, options)
+function [R, convention] = rotationFromRollPitchYaw(rollPitchYaw, varargin)
 %ROTATIONFROMROLLPITCHYAW Rotation matrix from roll, pitch and yaw.
 %
 %   R = rotationFromRollPitchYaw(rollPitchYaw) builds the 3x3xN rotation from
@@ -82,7 +82,7 @@ function [R, convention] = rotationFromRollPitchYaw(rollPitchYaw, options)
 % See also ROLLPITCHYAWFROMROTATION, ROTATIONFROMEULERSEQUENCE, ATTITUDECONVENTION.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 02:40 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -91,11 +91,12 @@ function [R, convention] = rotationFromRollPitchYaw(rollPitchYaw, options)
 
     arguments
         rollPitchYaw double {mustBeReal, mustBeFinite}
-        options.AngleUnit (1,1) string {mustBeMember(options.AngleUnit, ...
-            ["rad", "deg"])} = "rad"
-        options.Convention = "geodetic"
     end
-
+    arguments (Repeating)
+        varargin
+    end
+    options = referenceSystem.internal.optionsEntry( ...
+        "rotationFromRollPitchYaw", string.empty, varargin);
     convention = referenceSystem.attitudeConvention(options.Convention);
 
     if size(rollPitchYaw, 1) ~= 3 || ~ismatrix(rollPitchYaw)

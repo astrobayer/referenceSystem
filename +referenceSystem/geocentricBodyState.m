@@ -1,4 +1,4 @@
-function [position, velocity, info] = geocentricBodyState(body, epoch, options)
+function [position, velocity, info] = geocentricBodyState(body, epoch, varargin)
 %GEOCENTRICBODYSTATE Position and velocity of a solar-system body from the Earth.
 %
 %   position = geocentricBodyState(body, epoch)
@@ -118,7 +118,7 @@ function [position, velocity, info] = geocentricBodyState(body, epoch, options)
 % See also BARYCENTRICBODYSTATE, EPHEMERISBODIES, READEPHEMERIS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-28 10:50 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -126,9 +126,23 @@ function [position, velocity, info] = geocentricBodyState(body, epoch, options)
     arguments
         body (1,1) string
         epoch (1,1) struct
-        options.Ephemeris = "sofa"
     end
-
+    arguments (Repeating)
+        varargin
+    end
+    [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
+        "geocentricBodyState", "Ephemeris", varargin);
+    data = dataArguments(dataPairs{:});
+    for dataName = string(fieldnames(data))'
+        options.(dataName) = data.(dataName);
+    end
     [position, velocity, info] = bodyState(body, epoch, options, ...
         "geocentre", "geocentricBodyState");
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Ephemeris = "sofa"
+end
 end

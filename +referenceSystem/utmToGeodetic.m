@@ -1,4 +1,4 @@
-function geodetic = utmToGeodetic(eastingNorthing, zone, hemisphere, options)
+function geodetic = utmToGeodetic(eastingNorthing, zone, hemisphere, varargin)
 %UTMTOGEODETIC Universal Transverse Mercator to geodetic coordinates.
 %
 %   geodetic = utmToGeodetic(eastingNorthing, zone, hemisphere) converts the
@@ -109,7 +109,7 @@ function geodetic = utmToGeodetic(eastingNorthing, zone, hemisphere, options)
 % See also GEODETICTOUTM, CARTESIANTOGEODETIC, ELLIPSOIDPARAMETERS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 07:15 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -120,11 +120,11 @@ function geodetic = utmToGeodetic(eastingNorthing, zone, hemisphere, options)
         eastingNorthing double {mustBeReal, mustBeFinite}
         zone double {mustBeReal, mustBeFinite}
         hemisphere double {mustBeReal, mustBeFinite}
-        options.Ellipsoid = "GRS80"
-        options.AngleUnit (1,1) string {mustBeMember(options.AngleUnit, ...
-            ["rad", "deg"])} = "rad"
     end
-
+    arguments (Repeating)
+        varargin
+    end
+    options = referenceSystem.internal.optionsEntry("utmToGeodetic", string.empty, varargin);
     eastingNorthing = checkPointArray(eastingNorthing, 2, 'eastingNorthing', ...
         'one point per row as [easting northing]', 'utmToGeodetic');
     nPoint = size(eastingNorthing, 1);

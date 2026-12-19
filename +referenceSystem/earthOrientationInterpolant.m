@@ -1,4 +1,4 @@
-function interpolant = earthOrientationInterpolant(epoch, options)
+function interpolant = earthOrientationInterpolant(epoch, varargin)
 %EARTHORIENTATIONINTERPOLANT Chebyshev panels for the ITRS to GCRS chain.
 %
 %   interpolant = earthOrientationInterpolant(epoch, 'Eop', eop)
@@ -220,20 +220,23 @@ function interpolant = earthOrientationInterpolant(epoch, options)
 %   EVALUATEINTERPOLANT, WRITEINTERPOLANT.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-27 10:20 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
     arguments
         epoch (1,1) struct
-        options.Eop (1,1) struct
-        options.Degree (1,1) double {mustBeInteger, mustBePositive} = 20
-        options.PanelSpan (1,1) double {mustBePositive, mustBeFinite} = 1
-        options.Tolerance (1,1) double {mustBePositive, mustBeFinite} = 0.5
-        options.ApplySubdailyCorrection (1,1) logical = true
     end
-
+    arguments (Repeating)
+        varargin
+    end
+    [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
+        "earthOrientationInterpolant", "Eop", varargin);
+    data = dataArguments(dataPairs{:});
+    for dataName = string(fieldnames(data))'
+        options.(dataName) = data.(dataName);
+    end
     if ~isfield(options, 'Eop')
         error('referenceSystem:earthOrientationInterpolant:missingEop', ...
             ['An EOP series is required. The pole coordinates and UT1 are ', ...
@@ -514,4 +517,11 @@ function taiMinusUtc = localTaiMinusUtc(panelStartMjd)
         [panelStartMjd, zeros(numel(panelStartMjd), 1)], "UTC");
     tai = referenceSystem.convertTimeScale(utc, "TAI");
     taiMinusUtc = (tai.day - utc.day) * 86400 + (tai.sec - utc.sec);
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Eop (1,1) struct
+end
 end

@@ -1,4 +1,4 @@
-function [R, convention] = rotationZ(angle, options)
+function [R, convention] = rotationZ(angle, varargin)
 %ROTATIONZ Elementary rotation about the z axis.
 %
 %   R = rotationZ(angle) returns the 3x3xN frame rotation about the z axis
@@ -78,7 +78,7 @@ function [R, convention] = rotationZ(angle, options)
 % See also ROTATIONFROMEULERSEQUENCE, ATTITUDECONVENTION, APPLYROTATION.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 02:10 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -87,11 +87,11 @@ function [R, convention] = rotationZ(angle, options)
 
     arguments
         angle double {mustBeReal, mustBeFinite}
-        options.AngleUnit (1,1) string {mustBeMember(options.AngleUnit, ...
-            ["rad", "deg"])} = "rad"
-        options.Convention = "geodetic"
     end
-
+    arguments (Repeating)
+        varargin
+    end
+    options = referenceSystem.internal.optionsEntry("rotationZ", string.empty, varargin);
     if ~isempty(angle) && ~isvector(angle)
         error('referenceSystem:rotationZ:wrongAngleSize', ...
             'angle must be a vector of N angles; it is %s.', mat2str(size(angle)));

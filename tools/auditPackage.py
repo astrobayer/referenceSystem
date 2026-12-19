@@ -32,6 +32,11 @@ def _locateRoot():
 
 ROOT = _locateRoot()
 PACKAGE = os.path.join(ROOT, '+referenceSystem')
+# THE CARRIED FILES OF THE OPTIONS STANDARD (rev. 1.285): copied word for word from
+# ci-admin options/ and pinned there, so they follow the organisation's text and not
+# this toolbox's help, syntax and footer rules; tOptionsConformance checks they are the
+# pinned ones.
+CARRIED = {'optionsEngine.m', 'optionsEntry.m', 'tOptionsEngine.m', 'tOptionsConformance.m'}
 
 
 def _readHelpTag():
@@ -1423,7 +1428,7 @@ def main():
         if any(part in root for part in ('/.git', 'tests/c', '/html', '/examples')):
             continue
         for leaf in sorted(tree):
-            if not leaf.endswith('.m'):
+            if not leaf.endswith('.m') or leaf in CARRIED:
                 continue
             full = os.path.join(root, leaf)
             body = open(full, encoding='utf-8').read()
@@ -1441,7 +1446,8 @@ def main():
     # The private helpers are held to the same two help rules as the public
     # functions: their identifiers reach callers, and their help is read.
     private = os.path.join(PACKAGE, 'private')
-    for leaf in sorted(f for f in os.listdir(private) if f.endswith('.m')):
+    for leaf in sorted(f for f in os.listdir(private)
+                       if f.endswith('.m') and f not in CARRIED):
         text = open(os.path.join(private, leaf), encoding='utf-8').read()
         check_raised_identifiers_are_documented('private/' + leaf, text)
         check_help_carries_no_revision_history('private/' + leaf, text)

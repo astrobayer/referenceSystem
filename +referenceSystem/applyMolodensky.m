@@ -1,4 +1,4 @@
-function geodetic = applyMolodensky(geodetic, shift, options)
+function geodetic = applyMolodensky(geodetic, shift, varargin)
 %APPLYMOLODENSKY Molodensky datum transformation, a legacy compatibility path.
 %
 %   geodetic = applyMolodensky(geodetic, shift) converts the Nx3 geodetic
@@ -134,7 +134,7 @@ function geodetic = applyMolodensky(geodetic, shift, options)
 % See also APPLYHELMERT7, GEODETICTOCARTESIAN, CARTESIANTOGEODETIC.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 06:35 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -144,11 +144,11 @@ function geodetic = applyMolodensky(geodetic, shift, options)
     arguments
         geodetic double {mustBeReal, mustBeFinite}
         shift (1,1) struct
-        options.SourceEllipsoid = "GRS80"
-        options.AngleUnit (1,1) string {mustBeMember(options.AngleUnit, ...
-            ["rad", "deg"])} = "rad"
     end
-
+    arguments (Repeating)
+        varargin
+    end
+    options = referenceSystem.internal.optionsEntry("applyMolodensky", string.empty, varargin);
     geodetic = checkPointArray(geodetic, 3, 'geodetic', ...
         'one point per row as [lat lon h]', 'applyMolodensky');
     requireShiftField(shift, "translation");

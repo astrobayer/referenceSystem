@@ -1,4 +1,4 @@
-function [angles, info] = eulerSequenceFromRotation(R, options)
+function [angles, info] = eulerSequenceFromRotation(R, varargin)
 %EULERSEQUENCEFROMROTATION Euler angles of a rotation, all twelve sequences.
 %
 %   angles = eulerSequenceFromRotation(R) extracts the 3xN Euler angles of the
@@ -149,7 +149,7 @@ function [angles, info] = eulerSequenceFromRotation(R, options)
 % See also ROTATIONFROMEULERSEQUENCE, ROLLPITCHYAWFROMROTATION, ATTITUDECONVENTION.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 02:30 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -158,12 +158,12 @@ function [angles, info] = eulerSequenceFromRotation(R, options)
 
     arguments
         R double {mustBeReal, mustBeFinite}
-        options.AngleUnit (1,1) string {mustBeMember(options.AngleUnit, ...
-            ["rad", "deg"])} = "rad"
-        options.Convention = "geodetic"
-        options.LockTolerance (1,1) double {mustBePositive, mustBeFinite} = 1e-7
     end
-
+    arguments (Repeating)
+        varargin
+    end
+    options = referenceSystem.internal.optionsEntry( ...
+        "eulerSequenceFromRotation", string.empty, varargin);
     convention = referenceSystem.attitudeConvention(options.Convention);
 
     if size(R, 1) ~= 3 || size(R, 2) ~= 3 || ndims(R) > 3

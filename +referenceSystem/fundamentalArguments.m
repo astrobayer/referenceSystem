@@ -1,4 +1,4 @@
-function fa = fundamentalArguments(epoch, options)
+function fa = fundamentalArguments(epoch, varargin)
 %FUNDAMENTALARGUMENTS Delaunay, planetary and Doodson arguments of nutation and tides.
 %
 %   fa = fundamentalArguments(epoch)
@@ -176,16 +176,20 @@ function fa = fundamentalArguments(epoch, options)
 % See also CONVERTTIMESCALE, NORMALIZEEPOCH, TIMESCALE.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 20:10 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
     arguments
         epoch (1,1) struct
-        options.Ut1Epoch struct = struct([])
     end
-
+    arguments (Repeating)
+        varargin
+    end
+    [~, dataPairs] = referenceSystem.internal.optionsEntry( ...
+        "fundamentalArguments", "Ut1Epoch", varargin);
+    data = dataArguments(dataPairs{:});
     epoch = referenceSystem.normalizeEpoch(epoch);
     if epoch.scale ~= "TT"
         error('referenceSystem:fundamentalArguments:wrongScale', ...
@@ -195,12 +199,12 @@ function fa = fundamentalArguments(epoch, options)
     end
 
     epochCount = numel(epoch.day);
-    hasUt1 = ~isempty(options.Ut1Epoch);
+    hasUt1 = ~isempty(data.Ut1Epoch);
     ut1Day = 0;
     ut1Sec = 0;
 
     if hasUt1
-        ut1 = referenceSystem.normalizeEpoch(options.Ut1Epoch);
+        ut1 = referenceSystem.normalizeEpoch(data.Ut1Epoch);
         if ut1.scale ~= "UT1"
             error('referenceSystem:fundamentalArguments:wrongScale', ...
                 'Ut1Epoch must be a UT1 epoch; this one is %s.', ut1.scale);
@@ -230,4 +234,11 @@ function fa = fundamentalArguments(epoch, options)
         fa.(fieldName(k)) = block(:,k);
     end
     fa.scale = epoch.scale;
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Ut1Epoch struct = struct([])
+end
 end

@@ -1,4 +1,4 @@
-function enu = cartesianToEnu(cartesian, origin, options)
+function enu = cartesianToEnu(cartesian, origin, varargin)
 %CARTESIANTOENU Earth-fixed Cartesian to local East-North-Up coordinates.
 %
 %   enu = cartesianToEnu(cartesian, origin) converts the Nx3 earth-fixed
@@ -109,7 +109,7 @@ function enu = cartesianToEnu(cartesian, origin, options)
 % See also ENUTOCARTESIAN, ROTATIONITRSTOENU, ENUTOAZIMUTHELEVATION.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 05:05 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -119,13 +119,11 @@ function enu = cartesianToEnu(cartesian, origin, options)
     arguments
         cartesian double {mustBeReal, mustBeFinite}
         origin double {mustBeReal, mustBeFinite}
-        options.OriginFormat (1,1) string {mustBeMember( ...
-            options.OriginFormat, ["geodetic", "cartesian"])} = "geodetic"
-        options.Ellipsoid = "GRS80"
-        options.AngleUnit (1,1) string {mustBeMember(options.AngleUnit, ...
-            ["rad", "deg"])} = "rad"
     end
-
+    arguments (Repeating)
+        varargin
+    end
+    options = referenceSystem.internal.optionsEntry("cartesianToEnu", string.empty, varargin);
     cartesian = checkPointArray(cartesian, 3, 'cartesian', ...
         'one point per row as [X Y Z]', 'cartesianToEnu');
     nPoint = size(cartesian, 1);

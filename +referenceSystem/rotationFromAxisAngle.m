@@ -1,4 +1,4 @@
-function [R, convention] = rotationFromAxisAngle(rotationAxis, rotationAngle, options)
+function [R, convention] = rotationFromAxisAngle(rotationAxis, rotationAngle, varargin)
 %ROTATIONFROMAXISANGLE Rotation matrix from an axis and an angle, Rodrigues.
 %
 %   R = rotationFromAxisAngle(rotationAxis, rotationAngle) returns the 3x3xN
@@ -91,7 +91,7 @@ function [R, convention] = rotationFromAxisAngle(rotationAxis, rotationAngle, op
 % See also AXISANGLEFROMROTATION, ROTATIONFROMQUATERNION, ATTITUDECONVENTION.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 03:35 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -101,11 +101,12 @@ function [R, convention] = rotationFromAxisAngle(rotationAxis, rotationAngle, op
     arguments
         rotationAxis double {mustBeReal, mustBeFinite}
         rotationAngle double {mustBeReal, mustBeFinite}
-        options.AngleUnit (1,1) string {mustBeMember(options.AngleUnit, ...
-            ["rad", "deg"])} = "rad"
-        options.Convention = "geodetic"
     end
-
+    arguments (Repeating)
+        varargin
+    end
+    options = referenceSystem.internal.optionsEntry( ...
+        "rotationFromAxisAngle", string.empty, varargin);
     convention = referenceSystem.attitudeConvention(options.Convention);
 
     if size(rotationAxis, 1) ~= 3 || ~ismatrix(rotationAxis)

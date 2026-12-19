@@ -1,4 +1,4 @@
-function [folder, location] = dataPool(options)
+function [folder, location] = dataPool(varargin)
 %DATAPOOL Optional helper: the absolute root of a data pool and its folders.
 %
 %   folder = dataPool(DataPool = path) checks path - absolute, an existing
@@ -119,18 +119,16 @@ function [folder, location] = dataPool(options)
 % See also DOWNLOADDATA, DATACATALOGUE, SETUP_REFERENCESYSTEM
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-08-21 18:05 (CEST, UTC+02:00)
 % Revised: 2026-12-11 15:10 (CET, UTC+01:00)
 % -------------------------------------------------------------------------
 
-    arguments
-        options.DataPool (1,1) string = ""
+    arguments (Repeating)
+        varargin
     end
-
-    % THE ORDER OF DATA_POOL.md SECTION 1: THE CALLER'S FOLDER, ELSE THE ONE
-    % VARIABLE. No preference is read (9.0).
+    options = referenceSystem.internal.optionsEntry("dataPool", string.empty, varargin);
     folder = strtrim(options.DataPool);
     source = "argument";
     if strlength(folder) == 0

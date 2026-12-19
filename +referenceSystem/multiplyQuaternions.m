@@ -1,4 +1,4 @@
-function [q, convention] = multiplyQuaternions(first, second, options)
+function [q, convention] = multiplyQuaternions(first, second, varargin)
 %MULTIPLYQUATERNIONS Product of two quaternion series, conventions compared.
 %
 %   q = multiplyQuaternions(first, second) returns the 4xN quaternion product.
@@ -117,7 +117,7 @@ function [q, convention] = multiplyQuaternions(first, second, options)
 % See also INVERTQUATERNION, NORMALIZEQUATERNION, ATTITUDECONVENTION.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 03:25 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -131,9 +131,11 @@ function [q, convention] = multiplyQuaternions(first, second, options)
         % No default: an omitted 'Convention' is absent from options, which
         % is how "not supplied" is told apart from the default convention.
         % A preset name or a struct; attitudeConvention resolves either.
-        options.Convention
     end
-
+    arguments (Repeating)
+        varargin
+    end
+    options = referenceSystem.internal.optionsEntry("multiplyQuaternions", string.empty, varargin);
     [qFirst, conventionFirst, taggedFirst] = unpackOperand(first, "first");
     [qSecond, conventionSecond, taggedSecond] = unpackOperand(second, "second");
     convention = resolveConvention(options, conventionFirst, taggedFirst, ...
@@ -233,7 +235,7 @@ function convention = resolveConvention(options, conventionFirst, ...
     convention = referenceSystem.attitudeConvention();
     stated = {};
     sourceName = strings(1, 0);
-    if isfield(options, 'Convention')
+    if ~isempty(options.Convention)
         stated{end+1} = referenceSystem.attitudeConvention(options.Convention);
         sourceName(end+1) = "the 'Convention' option";
     end

@@ -1,4 +1,4 @@
-function undulation = geoidUndulation(geodetic, geoidGrid, options)
+function undulation = geoidUndulation(geodetic, geoidGrid, varargin)
 %GEOIDUNDULATION Interpolate the geoid undulation from a regular grid.
 %
 %   undulation = geoidUndulation(geodetic, geoidGrid) interpolates the geoid
@@ -122,7 +122,7 @@ function undulation = geoidUndulation(geodetic, geoidGrid, options)
 % See also ELLIPSOIDALTOORTHOMETRIC, ORTHOMETRICTOELLIPSOIDAL, CARTESIANTOGEODETIC.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 07:40 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -130,12 +130,11 @@ function undulation = geoidUndulation(geodetic, geoidGrid, options)
     arguments
         geodetic double {mustBeReal, mustBeFinite}
         geoidGrid (1,1) struct
-        options.Method (1,1) string {mustBeMember(options.Method, ...
-            ["linear", "spline", "cubic"])} = "linear"
-        options.AngleUnit (1,1) string {mustBeMember(options.AngleUnit, ...
-            ["rad", "deg"])} = "rad"
     end
-
+    arguments (Repeating)
+        varargin
+    end
+    options = referenceSystem.internal.optionsEntry("geoidUndulation", string.empty, varargin);
     geodetic = checkPointArray(geodetic, [2 3], 'geodetic', ...
         'one point per row as [lat lon]', 'geoidUndulation');
     for field = ["latitude", "longitude", "undulation"]

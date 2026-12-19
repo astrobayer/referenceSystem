@@ -17,7 +17,7 @@ classdef TestRotation < matlab.unittest.TestCase
 %   explicitly; it must never import the package.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 12:20 (CEST, UTC+02:00)
 % Populated: 2026-07-25 23:05 (CEST, UTC+02:00)
@@ -349,7 +349,7 @@ classdef TestRotation < matlab.unittest.TestCase
             testCase.verifyError( ...
                 @() referenceSystem.rotationItrsToGcrsPartials(epoch, ...
                 'Eop', eop, 'InterpolationMethod', "cubic"), ...
-                'MATLAB:validators:mustBeMember');
+                'referenceSystem:options:notAllowed');
         end
 
         function eopPartialsConstantAxis_contract_forwardsChainOptions(testCase)
@@ -614,7 +614,7 @@ classdef TestRotation < matlab.unittest.TestCase
             utc = referenceSystem.daySecondToEpoch([57754 0], "UTC");
             testCase.verifyError(@() referenceSystem.rotationItrsToGcrs(utc, ...
                 'Eop', struct('mjd', 57754), 'Derivatives', -1), ...
-                'MATLAB:validators:mustBeMember');
+                'referenceSystem:options:notAllowed');
         end
 
         function rotationItrsToGcrs_contract_rejectsANonInterpolantStruct(testCase)

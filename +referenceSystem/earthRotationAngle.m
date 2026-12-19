@@ -1,4 +1,4 @@
-function [era, eraRate] = earthRotationAngle(epochUt1, options)
+function [era, eraRate] = earthRotationAngle(epochUt1, varargin)
 %EARTHROTATIONANGLE Earth rotation angle and its rate of advance.
 %
 %   era = earthRotationAngle(epochUt1)
@@ -108,16 +108,18 @@ function [era, eraRate] = earthRotationAngle(epochUt1, options)
 % See also GREENWICHSIDEREALTIME, ROTATIONITRSTOGCRS, INTERPOLATEEOP.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-25 21:55 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
     arguments
         epochUt1 (1,1) struct
-        options.Lod (:,1) double = 0
     end
-
+    arguments (Repeating)
+        varargin
+    end
+    options = referenceSystem.internal.optionsEntry("earthRotationAngle", string.empty, varargin);
     epochUt1 = referenceSystem.normalizeEpoch(epochUt1);
     if epochUt1.scale ~= "UT1"
         error('referenceSystem:earthRotationAngle:wrongScale', ...

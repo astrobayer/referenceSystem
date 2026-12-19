@@ -1,4 +1,4 @@
-function [q, convention] = invertQuaternion(q, options)
+function [q, convention] = invertQuaternion(q, varargin)
 %INVERTQUATERNION Inverse of a unit quaternion, its conjugate.
 %
 %   q = invertQuaternion(q) returns the inverse of each of the 4xN quaternions,
@@ -66,7 +66,7 @@ function [q, convention] = invertQuaternion(q, options)
 % See also MULTIPLYQUATERNIONS, NORMALIZEQUATERNION, INVERTROTATION.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 03:15 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -75,9 +75,11 @@ function [q, convention] = invertQuaternion(q, options)
 
     arguments
         q double {mustBeReal, mustBeFinite}
-        options.Convention = "geodetic"
     end
-
+    arguments (Repeating)
+        varargin
+    end
+    options = referenceSystem.internal.optionsEntry("invertQuaternion", string.empty, varargin);
     convention = referenceSystem.attitudeConvention(options.Convention);
 
     if size(q, 1) ~= 4 || ~ismatrix(q)

@@ -1,4 +1,4 @@
-function R = rotationItrsToNed(origin, options)
+function R = rotationItrsToNed(origin, varargin)
 %ROTATIONITRSTONED ITRS (ECEF) to local North-East-Down rotation.
 %
 %   R = rotationItrsToNed(origin) returns the 3x3xN rotation from the ITRS,
@@ -76,7 +76,7 @@ function R = rotationItrsToNed(origin, options)
 % See also ROTATIONITRSTOENU, ENUTONED, APPLYROTATION, ROTATIONY, ROTATIONZ.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 04:55 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -85,10 +85,11 @@ function R = rotationItrsToNed(origin, options)
 
     arguments
         origin double {mustBeReal, mustBeFinite}
-        options.AngleUnit (1,1) string {mustBeMember(options.AngleUnit, ...
-            ["rad", "deg"])} = "rad"
     end
-
+    arguments (Repeating)
+        varargin
+    end
+    options = referenceSystem.internal.optionsEntry("rotationItrsToNed", string.empty, varargin);
     origin = checkPointArray(origin, [2 3], 'origin', ...
         'one origin per row as [lat lon] or [lat lon h]', 'rotationItrsToNed', ...
         'wrongOriginSize');

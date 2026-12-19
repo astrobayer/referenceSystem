@@ -1,4 +1,4 @@
-function [R, info] = rotationNavigationToBody(rollPitchYaw, options)
+function [R, info] = rotationNavigationToBody(rollPitchYaw, varargin)
 %ROTATIONNAVIGATIONTOBODY Navigation-frame to body-frame rotation from roll, pitch and yaw.
 %
 %   R = rotationNavigationToBody(rollPitchYaw, 'Convention', convention)
@@ -107,20 +107,19 @@ function [R, info] = rotationNavigationToBody(rollPitchYaw, options)
 %   ROTATIONRATEFROMANGULARVELOCITY.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 22:30 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
     arguments
         rollPitchYaw double {mustBeReal, mustBeFinite}
-        options.Convention = ""
-        options.AngleUnit (1,1) string {mustBeMember(options.AngleUnit, ...
-            ["rad", "deg"])} = "rad"
     end
-
-    % The sentinel is the empty name, which no preset is. Same pattern as the
-    % required 'HelmertConvention' and 'ParameterUnits' of applyHelmert7.
+    arguments (Repeating)
+        varargin
+    end
+    options = referenceSystem.internal.optionsEntry( ...
+        "rotationNavigationToBody", string.empty, varargin);
     if (isstring(options.Convention) || ischar(options.Convention)) && ...
             all(strlength(string(options.Convention)) == 0)
         error('referenceSystem:rotationNavigationToBody:conventionRequired', ...

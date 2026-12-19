@@ -1,4 +1,4 @@
-function status = teardownReferenceSystem(options)
+function status = teardownReferenceSystem(varargin)
 %TEARDOWNREFERENCESYSTEM Release the toolbox so its folder can be deleted.
 %
 %   status = teardownReferenceSystem() reports - and does not close - any file
@@ -177,15 +177,16 @@ function status = teardownReferenceSystem(options)
 % See also SETUP_REFERENCESYSTEM, BUILDMEX, MEXINFO.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 12:30 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
-    arguments
-        options.Save (1,1) logical = false
+    arguments (Repeating)
+        varargin
     end
-
+    options = referenceSystem.internal.optionsEntry( ...
+        "teardownReferenceSystem", string.empty, varargin);
     toolboxRoot = string(fileparts(fileparts(mfilename('fullpath'))));
     if ~isfolder(toolboxRoot)
         error('referenceSystem:teardownReferenceSystem:rootNotFound', ...

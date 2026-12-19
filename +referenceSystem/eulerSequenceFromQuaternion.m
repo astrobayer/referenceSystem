@@ -1,4 +1,4 @@
-function [angles, info] = eulerSequenceFromQuaternion(q, options)
+function [angles, info] = eulerSequenceFromQuaternion(q, varargin)
 %EULERSEQUENCEFROMQUATERNION Euler angles of a quaternion, all twelve sequences.
 %
 %   angles = eulerSequenceFromQuaternion(q) extracts the 3xN Euler angles of the
@@ -81,7 +81,7 @@ function [angles, info] = eulerSequenceFromQuaternion(q, options)
 % See also QUATERNIONFROMEULERSEQUENCE, EULERSEQUENCEFROMROTATION, ROTATIONFROMQUATERNION.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 04:00 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -90,12 +90,12 @@ function [angles, info] = eulerSequenceFromQuaternion(q, options)
 
     arguments
         q double {mustBeReal, mustBeFinite}
-        options.AngleUnit (1,1) string {mustBeMember(options.AngleUnit, ...
-            ["rad", "deg"])} = "rad"
-        options.Convention = "geodetic"
-        options.LockTolerance (1,1) double {mustBePositive, mustBeFinite} = 1e-7
     end
-
+    arguments (Repeating)
+        varargin
+    end
+    options = referenceSystem.internal.optionsEntry( ...
+        "eulerSequenceFromQuaternion", string.empty, varargin);
     convention = referenceSystem.attitudeConvention(options.Convention);
 
     if size(q, 1) ~= 4 || ~ismatrix(q)

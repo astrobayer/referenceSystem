@@ -1,4 +1,4 @@
-function [eop, info] = readEop(file, options)
+function [eop, info] = readEop(file, varargin)
 %READEOP Read an IERS Earth orientation parameter series into the eop struct.
 %
 %   eop = readEop(file)
@@ -234,7 +234,7 @@ function [eop, info] = readEop(file, options)
 % See also INTERPOLATEEOP, DOWNLOADDATA, SUBDAILYEOPCORRECTION.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-25 11:20 (CEST, UTC+02:00)
 % Revised: 2026-12-11 15:10 (CET, UTC+01:00)
@@ -242,15 +242,11 @@ function [eop, info] = readEop(file, options)
 
     arguments
         file (1,1) string
-        options.Format (1,1) string {mustBeMember(options.Format, ...
-            ["auto", "EOP 14 C04", "EOP 20 C04", "EOP 20 C04 dPsiDEpsilon", ...
-            "finals2000A"])} = "auto"
-        options.CipModel (1,1) string {mustBeMember(options.CipModel, ...
-            ["auto", "IAU2006/2000A", "IAU2000A"])} = "auto"
-        options.Bulletin (1,1) string {mustBeMember(options.Bulletin, ...
-            ["A", "B"])} = "A"
     end
-
+    arguments (Repeating)
+        varargin
+    end
+    options = referenceSystem.internal.optionsEntry("readEop", string.empty, varargin);
     startTime = tic;
     % Checked here rather than by mustBeFile, so that the refusal carries an
     % identifier of this function. Absolute first: a relative name is refused

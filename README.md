@@ -1,4 +1,4 @@
-# referenceSystem v9.1
+# referenceSystem v10.0
 
 Time systems, Earth orientation and coordinate transformations for satellite
 geodesy, in MATLAB with a C/MEX floor. Built on the **IERS Conventions (2010)**
@@ -307,5 +307,5 @@ UTM closes its round trip to 7.4e-4 m; SLERP tracks real GRACE-FO attitude to
 
 ---
 
-*referenceSystem v9.1*
+*referenceSystem v10.0*
 *Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)*

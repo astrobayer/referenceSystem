@@ -84,7 +84,7 @@ function Q = rotationGcrsToCirs(X, Y, s)
 %   ROTATIONITRSTOGCRS, APPLYROTATION.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-25 22:10 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------

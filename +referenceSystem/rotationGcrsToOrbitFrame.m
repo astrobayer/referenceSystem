@@ -1,4 +1,4 @@
-function [R, info] = rotationGcrsToOrbitFrame(r, v, options)
+function [R, info] = rotationGcrsToOrbitFrame(r, v, varargin)
 %ROTATIONGCRSTOORBITFRAME Inertial to orbit frame rotation from a satellite state.
 %
 %   R = rotationGcrsToOrbitFrame(r, v, 'Frame', "RSW") returns the 3x3xN
@@ -142,7 +142,7 @@ function [R, info] = rotationGcrsToOrbitFrame(r, v, options)
 % See also APPLYROTATION, INVERTROTATION, ROTATIONITRSTOGCRS, INTERPOLATEQUATERNIONS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 21:10 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -152,12 +152,12 @@ function [R, info] = rotationGcrsToOrbitFrame(r, v, options)
     arguments
         r double {mustBeReal, mustBeFinite}
         v double {mustBeReal, mustBeFinite}
-        options.Frame (1,1) string {mustBeMember(options.Frame, ...
-            ["RSW", "LVLH", "NTW", ""])} = ""
     end
-
-    % The sentinel is the empty name, which no frame is. Same pattern as the
-    % required 'HelmertConvention' of applyHelmert7.
+    arguments (Repeating)
+        varargin
+    end
+    options = referenceSystem.internal.optionsEntry( ...
+        "rotationGcrsToOrbitFrame", string.empty, varargin);
     if strcmp(options.Frame, "")
         error('referenceSystem:rotationGcrsToOrbitFrame:frameRequired', ...
             ['Frame must be named: "RSW" (radial, along-track, cross-track; ', ...

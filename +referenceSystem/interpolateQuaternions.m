@@ -1,5 +1,5 @@
-function [q, info, convention] = interpolateQuaternions(nodeQuaternion, ...
-        nodeEpoch, queryEpoch, options)
+function [q, info, convention] = interpolateQuaternions(nodeQuaternion, nodeEpoch, queryEpoch, ...
+        varargin)
 %INTERPOLATEQUATERNIONS Interpolate an attitude series to a vector of epochs.
 %
 %   q = interpolateQuaternions(nodeQuaternion, nodeEpoch, queryEpoch)
@@ -190,7 +190,7 @@ function [q, info, convention] = interpolateQuaternions(nodeQuaternion, ...
 % See also NORMALIZEQUATERNION, MULTIPLYQUATERNIONS, INVERTQUATERNION, SECONDSBETWEEN.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 21:35 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -199,11 +199,12 @@ function [q, info, convention] = interpolateQuaternions(nodeQuaternion, ...
         nodeQuaternion double {mustBeReal, mustBeFinite}
         nodeEpoch (1,1) struct
         queryEpoch (1,1) struct
-        options.Method (1,1) string {mustBeMember(options.Method, ...
-            ["slerp", "squad"])} = "slerp"
-        options.Convention = "geodetic"
     end
-
+    arguments (Repeating)
+        varargin
+    end
+    options = referenceSystem.internal.optionsEntry( ...
+        "interpolateQuaternions", string.empty, varargin);
     convention = referenceSystem.attitudeConvention(options.Convention);
     internalConvention = referenceSystem.attitudeConvention();
 

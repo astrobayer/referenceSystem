@@ -1,4 +1,4 @@
-function [Rinv, RdotInv, RddotInv] = invertRotation(R, Rdot, Rddot, options)
+function [Rinv, RdotInv, RddotInv] = invertRotation(R, varargin)
 %INVERTROTATION Inverse of a rotation and of its time derivatives.
 %
 %   Rinv = invertRotation(R)
@@ -112,18 +112,20 @@ function [Rinv, RdotInv, RddotInv] = invertRotation(R, Rdot, Rddot, options)
 % See also APPLYROTATION, ROTATIONITRSTOGCRS, ROTATIONGCRSTOCIRS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-25 22:35 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
 
     arguments
         R double
-        Rdot double = zeros(3, 3, 0)
-        Rddot double = zeros(3, 3, 0)
-        options.Verify (1,1) logical = false
     end
-
+    arguments (Repeating)
+        varargin
+    end
+    [options, ~, leading] = referenceSystem.internal.optionsEntry( ...
+        "invertRotation", string.empty, varargin, 2);
+    [Rdot, Rddot] = leadingArguments(leading{:});
     localCheck(R, "R");
     localCheckPages(Rdot, "Rdot", R);
     localCheckPages(Rddot, "Rddot", R);
@@ -178,4 +180,12 @@ function localCheck(matrix, name)
         error('referenceSystem:invertRotation:wrongMatrixSize', ...
             '%s must be 3x3 or 3x3xN; it is %s.', name, mat2str(size(matrix)));
     end
+end
+
+function [Rdot, Rddot] = leadingArguments(Rdot, Rddot)
+% The optional positional arguments, as the arguments block declared them.
+arguments
+    Rdot double = zeros(3, 3, 0)
+    Rddot double = zeros(3, 3, 0)
+end
 end

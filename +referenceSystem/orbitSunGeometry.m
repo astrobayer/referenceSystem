@@ -1,4 +1,4 @@
-function [beta, u, info] = orbitSunGeometry(r, v, epoch, options)
+function [beta, u, info] = orbitSunGeometry(r, v, epoch, varargin)
 %ORBITSUNGEOMETRY Solar beta angle and argument of latitude of a satellite.
 %
 %   [beta, u] = orbitSunGeometry(r, v, epoch) returns the solar beta angle and
@@ -175,7 +175,7 @@ function [beta, u, info] = orbitSunGeometry(r, v, epoch, options)
 %   ROTATIONGCRSTOCIRS, CONVERTTIMESCALE.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-09-21 17:05 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -184,11 +184,13 @@ function [beta, u, info] = orbitSunGeometry(r, v, epoch, options)
         r double {mustBeReal, mustBeFinite}
         v double {mustBeReal, mustBeFinite}
         epoch (1,1) struct
-        options.Equator (1,1) string {mustBeMember(options.Equator, ...
-            ["cip", "gcrs"])} = "cip"
-        options.Ephemeris = "sofa"
     end
-
+    arguments (Repeating)
+        varargin
+    end
+    [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
+        "orbitSunGeometry", "Ephemeris", varargin);
+    data = dataArguments(dataPairs{:});
     if size(r, 1) ~= 3 || ~ismatrix(r)
         error('referenceSystem:orbitSunGeometry:wrongStateSize', ...
             ['r must be 3xN, one state per column; it is %s. A 3x3 array ', ...
@@ -235,7 +237,7 @@ function [beta, u, info] = orbitSunGeometry(r, v, epoch, options)
     orbitNormal = permute(orbitRotation(3, :, :), [2 3 1]);
 
     sunPosition = referenceSystem.geocentricBodyState("sun", epoch, ...
-        'Ephemeris', options.Ephemeris);
+        'Ephemeris', data.Ephemeris);
     sunDirection = sunPosition./sqrt(sum(sunPosition.^2, 1));
 
     pole = localEquatorPole(options.Equator, epoch, nState);
@@ -305,4 +307,11 @@ function pole = localEquatorPole(equator, epoch, nState)
     poleX = reshape(poleX, 1, []);
     poleY = reshape(poleY, 1, []);
     pole = [poleX; poleY; sqrt(1 - poleX.^2 - poleY.^2)];
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Ephemeris = "sofa"
+end
 end

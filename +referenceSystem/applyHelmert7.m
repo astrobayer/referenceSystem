@@ -1,4 +1,4 @@
-function cartesian = applyHelmert7(cartesian, parameters, options)
+function cartesian = applyHelmert7(cartesian, parameters, varargin)
 %APPLYHELMERT7 Seven-parameter similarity transformation, exact in both directions.
 %
 %   cartesian = applyHelmert7(cartesian, parameters, 'HelmertConvention', c,
@@ -136,7 +136,7 @@ function cartesian = applyHelmert7(cartesian, parameters, options)
 % See also CONVERTITRF, ITRFPARAMETERS, APPLYMOLODENSKY.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 06:20 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -146,14 +146,11 @@ function cartesian = applyHelmert7(cartesian, parameters, options)
     arguments
         cartesian double {mustBeReal, mustBeFinite}
         parameters (1,1) struct
-        options.HelmertConvention (1,1) string {mustBeMember( ...
-            options.HelmertConvention, ...
-            ["positionVector", "coordinateFrame", ""])} = ""
-        options.ParameterUnits (1,1) string {mustBeMember( ...
-            options.ParameterUnits, ["si", "itrf", "datum", ""])} = ""
-        options.Inverse (1,1) logical = false
     end
-
+    arguments (Repeating)
+        varargin
+    end
+    options = referenceSystem.internal.optionsEntry("applyHelmert7", string.empty, varargin);
     cartesian = checkPointArray(cartesian, 3, 'cartesian', ...
         'one point per row as [X Y Z]', 'applyHelmert7');
     if strcmp(options.HelmertConvention, "")

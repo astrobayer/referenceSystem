@@ -1,4 +1,4 @@
-function [R, convention] = rotationFromQuaternion(q, options)
+function [R, convention] = rotationFromQuaternion(q, varargin)
 %ROTATIONFROMQUATERNION Rotation matrix of a unit quaternion.
 %
 %   R = rotationFromQuaternion(q) returns the 3x3xN rotation of the 4xN
@@ -81,7 +81,7 @@ function [R, convention] = rotationFromQuaternion(q, options)
 % See also QUATERNIONFROMROTATION, MULTIPLYQUATERNIONS, ATTITUDECONVENTION.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 03:05 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -90,9 +90,12 @@ function [R, convention] = rotationFromQuaternion(q, options)
 
     arguments
         q double {mustBeReal, mustBeFinite}
-        options.Convention = "geodetic"
     end
-
+    arguments (Repeating)
+        varargin
+    end
+    options = referenceSystem.internal.optionsEntry( ...
+        "rotationFromQuaternion", string.empty, varargin);
     convention = referenceSystem.attitudeConvention(options.Convention);
 
     if size(q, 1) ~= 4 || ~ismatrix(q)

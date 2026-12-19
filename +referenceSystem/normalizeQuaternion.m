@@ -1,4 +1,4 @@
-function [q, convention] = normalizeQuaternion(q, options)
+function [q, convention] = normalizeQuaternion(q, varargin)
 %NORMALIZEQUATERNION Unit norm and a consistent sign for a quaternion series.
 %
 %   q = normalizeQuaternion(q) scales each of the 4xN quaternions to unit norm
@@ -78,7 +78,7 @@ function [q, convention] = normalizeQuaternion(q, options)
 % See also QUATERNIONFROMROTATION, INVERTQUATERNION, MULTIPLYQUATERNIONS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 03:10 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -87,9 +87,11 @@ function [q, convention] = normalizeQuaternion(q, options)
 
     arguments
         q double {mustBeReal, mustBeFinite}
-        options.Convention = "geodetic"
     end
-
+    arguments (Repeating)
+        varargin
+    end
+    options = referenceSystem.internal.optionsEntry("normalizeQuaternion", string.empty, varargin);
     convention = referenceSystem.attitudeConvention(options.Convention);
 
     if size(q, 1) ~= 4 || ~ismatrix(q)

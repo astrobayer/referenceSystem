@@ -1,4 +1,4 @@
-function manifest = downloadData(products, options)
+function manifest = downloadData(varargin)
 %DOWNLOADDATA Download referenceSystem's data products into the data pool.
 %
 %   manifest = downloadData(DataPool = folder)
@@ -208,27 +208,22 @@ function manifest = downloadData(products, options)
 % See also DATACATALOGUE, DATAPOOL, SETUP_REFERENCESYSTEM, READEOP, READEPHEMERIS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-11-30 20:45 (CET, UTC+01:00)
 % Revised: 2026-12-11 15:10 (CET, UTC+01:00)
 % -------------------------------------------------------------------------
 
-    arguments
-        products (1,:) string {mustBeMember(products, ["EOP", "SPICE"])} = ...
-            ["EOP", "SPICE"]
-        options.Set (1,1) string = "all"
-        options.Span (1,1) string = "both"
-        options.Series (1,:) string = strings(1, 0)
-        options.DataPool (1,1) string = ""
-        options.Overwrite (1,1) logical = false
-        options.MaxAge (1,1) duration = days(7)
-        options.Timeout (1,1) double {mustBePositive} = 900
-        options.Verbose (1,1) logical = true
-        options.Downloader = []
-        options.Catalogue table = table()
+    arguments (Repeating)
+        varargin
     end
-
+    [options, dataPairs, leading] = referenceSystem.internal.optionsEntry( ...
+        "downloadData", ["MaxAge" "Downloader" "Catalogue"], varargin, 1);
+    products = leadingArguments(leading{:});
+    data = dataArguments(dataPairs{:});
+    for dataName = string(fieldnames(data))'
+        options.(dataName) = data.(dataName);
+    end
     isBuiltInDownloader = isempty(options.Downloader);
     if isBuiltInDownloader
         options.Downloader = @localWebsave;
@@ -562,4 +557,21 @@ function suggestion = localSuggestAlternatives(url, timeout)
     catch
         % Deliberately silent: see above.
     end
+end
+
+function products = leadingArguments(products)
+% The optional positional arguments, as the arguments block declared them.
+arguments
+    products (1,:) string {mustBeMember(products, ["EOP", "SPICE"])} = ...
+    ["EOP", "SPICE"]
+end
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.MaxAge (1,1) duration = days(7)
+    data.Downloader = []
+    data.Catalogue table = table()
+end
 end

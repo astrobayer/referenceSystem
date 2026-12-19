@@ -1,4 +1,4 @@
-function [R, rates, info] = wanderAzimuthRotation(origin, wanderAngle, options)
+function [R, rates, info] = wanderAzimuthRotation(origin, wanderAngle, varargin)
 %WANDERAZIMUTHROTATION Wander-azimuth local-level mechanisation, free of the polar singularity.
 %
 %   R = wanderAzimuthRotation(origin, wanderAngle) returns the 3x3xN rotation
@@ -223,7 +223,7 @@ function [R, rates, info] = wanderAzimuthRotation(origin, wanderAngle, options)
 %   INTEGRATEATTITUDE, IERSCONSTANTS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 22:40 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -231,13 +231,12 @@ function [R, rates, info] = wanderAzimuthRotation(origin, wanderAngle, options)
     arguments
         origin double {mustBeReal, mustBeFinite}
         wanderAngle double {mustBeReal, mustBeFinite}
-        options.GroundVelocity double {mustBeReal, mustBeFinite} = zeros(0, 2)
-        options.Ellipsoid = "GRS80"
-        options.AngleUnit (1,1) string {mustBeMember(options.AngleUnit, ...
-            ["rad", "deg"])} = "rad"
-        options.Convention = "geodetic"
     end
-
+    arguments (Repeating)
+        varargin
+    end
+    options = referenceSystem.internal.optionsEntry( ...
+        "wanderAzimuthRotation", string.empty, varargin);
     convention = referenceSystem.attitudeConvention(options.Convention);
     if strcmp(convention.localFrame, "none")
         error('referenceSystem:wanderAzimuthRotation:localFrameRequired', ...

@@ -1,4 +1,4 @@
-function gst = greenwichSiderealTime(epochUt1, epochTt, options)
+function gst = greenwichSiderealTime(epochUt1, epochTt, varargin)
 %GREENWICHSIDEREALTIME Greenwich mean or apparent sidereal time.
 %
 %   gmst = greenwichSiderealTime(epochUt1, epochTt)
@@ -98,7 +98,7 @@ function gst = greenwichSiderealTime(epochUt1, epochTt, options)
 %   CONVERTTIMESCALE.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-25 22:05 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -106,10 +106,12 @@ function gst = greenwichSiderealTime(epochUt1, epochTt, options)
     arguments
         epochUt1 (1,1) struct
         epochTt (1,1) struct
-        options.Type (1,1) string {mustBeMember(options.Type, ...
-            ["mean", "apparent"])} = "mean"
     end
-
+    arguments (Repeating)
+        varargin
+    end
+    options = referenceSystem.internal.optionsEntry( ...
+        "greenwichSiderealTime", string.empty, varargin);
     epochUt1 = referenceSystem.normalizeEpoch(epochUt1);
     epochTt = referenceSystem.normalizeEpoch(epochTt);
 

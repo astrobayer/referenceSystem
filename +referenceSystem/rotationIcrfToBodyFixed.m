@@ -1,4 +1,4 @@
-function [rotation, info] = rotationIcrfToBodyFixed(body, epoch, options)
+function [rotation, info] = rotationIcrfToBodyFixed(body, epoch, varargin)
 %ROTATIONICRFTOBODYFIXED Rotation from the ICRF to a body-fixed frame.
 %
 %   rotation = rotationIcrfToBodyFixed(body, epoch)
@@ -126,7 +126,7 @@ function [rotation, info] = rotationIcrfToBodyFixed(body, epoch, options)
 % See also BODYROTATIONELEMENTS, ROTATIONITRSTOGCRS, APPLYROTATION.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-30 21:40 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -134,24 +134,25 @@ function [rotation, info] = rotationIcrfToBodyFixed(body, epoch, options)
     arguments
         body (1,1) string
         epoch (1,1) struct
-        options.Ephemeris = "iau"
-        options.SpiceFrame (1,1) string = ""
     end
-
-    % bodyRotationElements validates Ephemeris, so past this call it is either
-    % "iau" or a readEphemeris struct.
+    arguments (Repeating)
+        varargin
+    end
+    [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
+        "rotationIcrfToBodyFixed", "Ephemeris", varargin);
+    data = dataArguments(dataPairs{:});
     [rightAscension, declination, primeMeridian, info] = ...
         referenceSystem.bodyRotationElements(body, epoch, ...
-        Ephemeris = options.Ephemeris, SpiceFrame = options.SpiceFrame);
+        Ephemeris = data.Ephemeris, SpiceFrame = options.SpiceFrame);
 
-    if isstruct(options.Ephemeris)
+    if isstruct(data.Ephemeris)
         % The kernel supplies the rotation directly; rebuilding it from the
         % derived angles would throw away the thing that was measured and
         % return a round trip through a decomposition instead.
         epoch = referenceSystem.convertTimeScale( ...
             referenceSystem.normalizeEpoch(epoch), "TDB");
         rotation = bodyFrameFromPck(body, epoch, options.SpiceFrame, ...
-            options.Ephemeris, "rotationIcrfToBodyFixed");
+            data.Ephemeris, "rotationIcrfToBodyFixed");
         info.composition = "cspice_pxform('J2000', '" + info.frame + "')";
         return
     end
@@ -162,4 +163,11 @@ function [rotation, info] = rotationIcrfToBodyFixed(body, epoch, options)
     rotation = pagemtimes(rotation, pageFrameRotation('z', pi/2 + rightAscension));
 
     info.composition = "Rz(W)*Rx(pi/2 - delta0)*Rz(pi/2 + alpha0)";
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Ephemeris = "iau"
+end
 end

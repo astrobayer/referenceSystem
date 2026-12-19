@@ -11,7 +11,7 @@ classdef TestOrbit < matlab.unittest.TestCase
 %   explicitly; it must never import the package.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v9.1
+% referenceSystem v10.0
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 23:05 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------
@@ -761,7 +761,7 @@ classdef TestOrbit < matlab.unittest.TestCase
             [r, v] = TestOrbit.circularState(89, 30, 0);
             testCase.verifyError(@() referenceSystem.orbitSunGeometry( ...
                 r, v, TestOrbit.j2000Epoch(1), 'Equator', "j2000"), ...
-                'MATLAB:validators:mustBeMember');
+                'referenceSystem:options:notAllowed');
         end
 
     end
