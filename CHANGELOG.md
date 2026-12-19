@@ -9,7 +9,8 @@ revision log of `HANDOVER.md` (one row per revision, with the version it shipped
 The reference manual `docs/referenceSystem_manual.pdf` is reproducible: it is dated by
 `buildDate` of `toolboxVersion.m` (`SOURCE_DATE_EPOCH`, which reportlab takes for the dates and
 the file identifier), and reportlab is pinned in `tools/docs-requirements.txt`. The CI script
-rebuilds it and compares it byte for byte with the committed one. No function changes
+rebuilds it and compares its document with the committed one (`tools/pdfSame.py`: the objects
+and their inflated streams; the deflate bytes follow the runner's zlib). No function changes
 (HANDOVER rev. 1.287).
 
 ## [10.0.1] - 2026-12-19
