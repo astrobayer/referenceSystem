@@ -180,7 +180,7 @@ function [rGeocentricBcrs, vGeocentricBcrs, info] = gcrsToBcrs(rGcrs, vGcrs, epo
         varargin
     end
     [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
-        "gcrsToBcrs", ["Ephemeris"], varargin);
+        "gcrsToBcrs", "Ephemeris", varargin);
     data = dataArguments(dataPairs{:});
     for dataName = string(fieldnames(data))'
         options.(dataName) = data.(dataName);

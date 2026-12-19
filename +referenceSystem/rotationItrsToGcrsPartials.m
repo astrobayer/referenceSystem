@@ -231,7 +231,7 @@ function [dRdXp, dRdYp, dRdDut1, info, dRdotdXp, dRdotdYp, ...
         varargin
     end
     [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
-        "rotationItrsToGcrsPartials", ["Eop"], varargin);
+        "rotationItrsToGcrsPartials", "Eop", varargin);
     data = dataArguments(dataPairs{:});
     for dataName = string(fieldnames(data))'
         options.(dataName) = data.(dataName);

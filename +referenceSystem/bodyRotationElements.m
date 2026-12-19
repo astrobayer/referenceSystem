@@ -208,7 +208,7 @@ function [rightAscension, declination, primeMeridian, info] = bodyRotationElemen
         varargin
     end
     [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
-        "bodyRotationElements", ["Ephemeris"], varargin);
+        "bodyRotationElements", "Ephemeris", varargin);
     data = dataArguments(dataPairs{:});
     for dataName = string(fieldnames(data))'
         options.(dataName) = data.(dataName);

@@ -232,7 +232,7 @@ function interpolant = earthOrientationInterpolant(epoch, varargin)
         varargin
     end
     [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
-        "earthOrientationInterpolant", ["Eop"], varargin);
+        "earthOrientationInterpolant", "Eop", varargin);
     data = dataArguments(dataPairs{:});
     for dataName = string(fieldnames(data))'
         options.(dataName) = data.(dataName);

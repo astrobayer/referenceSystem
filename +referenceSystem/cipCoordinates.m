@@ -165,7 +165,7 @@ function [X, Y, s] = cipCoordinates(epoch, varargin)
         varargin
     end
     [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
-        "cipCoordinates", ["EopAtEpoch"], varargin);
+        "cipCoordinates", "EopAtEpoch", varargin);
     data = dataArguments(dataPairs{:});
     for dataName = string(fieldnames(data))'
         options.(dataName) = data.(dataName);

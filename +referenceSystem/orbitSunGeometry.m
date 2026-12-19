@@ -189,7 +189,7 @@ function [beta, u, info] = orbitSunGeometry(r, v, epoch, varargin)
         varargin
     end
     [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
-        "orbitSunGeometry", ["Ephemeris"], varargin);
+        "orbitSunGeometry", "Ephemeris", varargin);
     data = dataArguments(dataPairs{:});
     if size(r, 1) ~= 3 || ~ismatrix(r)
         error('referenceSystem:orbitSunGeometry:wrongStateSize', ...

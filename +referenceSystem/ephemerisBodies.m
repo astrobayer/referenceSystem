@@ -132,8 +132,8 @@ function bodies = ephemerisBodies(varargin)
     arguments (Repeating)
         varargin
     end
-    [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
-        "ephemerisBodies", ["Ephemeris"], varargin);
+    [~, dataPairs] = referenceSystem.internal.optionsEntry( ...
+        "ephemerisBodies", "Ephemeris", varargin);
     data = dataArguments(dataPairs{:});
     if resolveEphemeris(data.Ephemeris, "sofa", "ephemerisBodies") == "sofa"
         bodies = localSofaRegistry();

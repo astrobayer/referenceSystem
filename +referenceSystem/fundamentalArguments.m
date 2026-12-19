@@ -187,8 +187,8 @@ function fa = fundamentalArguments(epoch, varargin)
     arguments (Repeating)
         varargin
     end
-    [options, dataPairs] = referenceSystem.internal.optionsEntry( ...
-        "fundamentalArguments", ["Ut1Epoch"], varargin);
+    [~, dataPairs] = referenceSystem.internal.optionsEntry( ...
+        "fundamentalArguments", "Ut1Epoch", varargin);
     data = dataArguments(dataPairs{:});
     epoch = referenceSystem.normalizeEpoch(epoch);
     if epoch.scale ~= "TT"
