@@ -4,6 +4,14 @@ What changed per version, newest first. Versions before 9.1.1 are recorded in th
 revision log of `HANDOVER.md` (one row per revision, with the version it shipped).
 
 
+## [10.0.2] - 2026-12-19
+
+The reference manual `docs/referenceSystem_manual.pdf` is reproducible: it is dated by
+`buildDate` of `toolboxVersion.m` (`SOURCE_DATE_EPOCH`, which reportlab takes for the dates and
+the file identifier), and reportlab is pinned in `tools/docs-requirements.txt`. The CI script
+rebuilds it and compares it byte for byte with the committed one. No function changes
+(HANDOVER rev. 1.287).
+
 ## [10.0.1] - 2026-12-19
 
 The common entry helper `optionsEntry` 1.3.0 (ci-admin #69): a call that gives only small

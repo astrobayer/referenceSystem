@@ -101,6 +101,12 @@ jobs:
         python3 tools/auditPackage.py
         python3 tools/auditPackage.py --selftest-network   # D135: the network check fires on injected defects
         python3 tools/auditPackage.py --selftest-tiers     # D141: the representative check fires on injected defects
+        # The reference manual is reproducible (10.0.2): dated by buildDate, built by the pinned
+        # reportlab, so a rebuild changes no byte unless its sources did.
+        python3 -m venv "$RUNNER_TEMP/docs-venv"
+        "$RUNNER_TEMP/docs-venv/Scripts/python" -m pip install --quiet --disable-pip-version-check -r tools/docs-requirements.txt
+        "$RUNNER_TEMP/docs-venv/Scripts/python" tools/buildReferenceManual.py
+        git diff --exit-code -- docs/referenceSystem_manual.pdf
         if [ -z "${CC:-}" ]; then
           for c in cc gcc; do if command -v "$c" >/dev/null 2>&1; then CC="$c"; break; fi; done
         fi
