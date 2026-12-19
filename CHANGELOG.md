@@ -4,6 +4,12 @@ What changed per version, newest first. Versions before 9.1.1 are recorded in th
 revision log of `HANDOVER.md` (one row per revision, with the version it shipped).
 
 
+## [10.0.1] - 2026-12-19
+
+The common entry helper `optionsEntry` 1.3.0 (ci-admin #69): a call that gives only small
+name-value pairs, or only a stamped options struct, is answered from a memo of what the
+engine returned for the same input. No result changes (HANDOVER rev. 1.286).
+
 ## [10.0.0] - 2026-12-18
 
 Every name-value option goes through the common options engine of the astrobayer
