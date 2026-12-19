@@ -11,6 +11,7 @@ Do not edit it: edit the help block and build again.</p>
 <p class="layer"><b>L0 - Time and constants</b></p>
 <ul class="index">
 <li><a href="#toolboxversion">toolboxVersion</a></li>
+<li><a href="#optionset">optionSet</a></li>
 <li><a href="#datapool">dataPool</a></li>
 <li><a href="#datacatalogue">dataCatalogue</a></li>
 <li><a href="#iersconstants">iersConstants</a></li>
@@ -234,10 +235,93 @@ Do not edit it: edit the help block and build again.</p>
 See also IERSCONSTANTS, ELLIPSOIDPARAMETERS.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-24 11:05 (CEST, UTC+02:00)
 Revised: 2026-08-09 10:15 (CEST, UTC+02:00)
+-------------------------------------------------------------------------</pre>
+<p class="top"><a href="#contents">back to contents</a></p>
+</div>
+<div class="fcn" id="optionset">
+<h3>referenceSystem.optionSet</h3>
+<p class="h1">Complete, check and stamp the options of a function.</p>
+<h4>SYNTAX</h4>
+<pre>targets = optionSet() lists the options targets: one per function that
+  takes name-value options, named after it.
+
+  opts = optionSet(target) returns every option of TARGET with its default,
+  checked against the target's schema and stamped (opts.meta).
+
+  opts = optionSet(target, partial, Name, Value, ...) completes a struct of
+  options given so far; name-value pairs win over the struct.
+
+  T = optionSet(target, "-doc") returns the table of the options; with no
+  output it is printed.
+
+  Every function of the toolbox completes and checks its options in the same
+  way on entry (the options standard, ci-admin docs/OPTIONS_STANDARD.md), so
+  this function is needed only to prepare, inspect, save or reuse them:
+      o = referenceSystem.optionSet("rotationX", "AngleUnit", "deg");
+      R = referenceSystem.rotationX(30, o);
+  What a function takes as data (an epoch struct, a convention struct, an
+  EOP struct) is no option and is not in opts.</pre>
+<h4>INPUT ARGUMENTS</h4>
+<pre>Name      Size   Type     Units  Description
+  ----      ----   ----     -----  -----------
+  target    1x1    string   -      A target; omitted: the list of targets.
+  partial   1x1    struct   -      Options given so far, possibly stamped.
+  Name      1x1    string   -      An option of the target, exact and
+                                   case-sensitive, or a flag: "-doc",
+                                   "-save" file, "-load" file, "-preset"
+                                   name, "-check" "static"|"resources".
+  Value     any    any      -      Its value.</pre>
+<h4>OUTPUT ARGUMENTS</h4>
+<pre>Name      Size   Type     Units  Description
+  ----      ----   ----     -----  -----------
+  opts      1x1    struct   -      Every option in the schema's order, and
+                                   .meta: target, schemaVersion, engine,
+                                   level, assumed (the options taken from
+                                   defaults), hash (SHA-256).
+  targets   1xn    string   -      The targets.
+  T         nx6    table    -      Name, Class, Size, Default, Kind,
+                                   Description.</pre>
+<h4>METHOD</h4>
+<pre>The common options engine of the astrobayer toolboxes
+  (private/optionsEngine.m, carried word for word; its version is in
+  opts.meta.engine) resolves, highest first: name-value pairs, the struct, a
+  preset, a derived default, the static default. It checks class, size,
+  range, admitted values and rules, and stamps the result with a SHA-256 of
+  its canonical text. A stamped struct passes unchecked.</pre>
+<h4>ACCURACY</h4>
+<pre>Not applicable: values are passed on unchanged; a number of another class
+  is converted only when the conversion is exact.</pre>
+<h4>ERRORS</h4>
+<pre>referenceSystem:options:unknownTarget
+  referenceSystem:options:unknownName
+  referenceSystem:options:badType
+  referenceSystem:options:badSize
+  referenceSystem:options:badRange
+  referenceSystem:options:notAllowed
+  referenceSystem:options:badValue
+  referenceSystem:options:badCall
+      The engine's kinds; several problems of one call are one error, each
+      a cause (ME.cause{k}).</pre>
+<h4>REFERENCES</h4>
+<pre>ci-admin docs/OPTIONS_STANDARD.md, the options standard of the astrobayer
+  toolboxes.</pre>
+<h4>EXAMPLE</h4>
+<pre>targets = referenceSystem.optionSet();
+  referenceSystem.optionSet("rotationX", "-doc")
+  o = referenceSystem.optionSet("rotationX", "AngleUnit", "deg");</pre>
+<h4>KEYWORDS</h4>
+<pre>options, name-value arguments, defaults, validation, schema
+
+See also ROTATIONX, CONVERTTIMESCALE.
+
+-------------------------------------------------------------------------
+referenceSystem v10.0
+Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
+Created: 2026-12-18 22:55 (CET, UTC+01:00), by Claude Opus 5.5 (Anthropic)
 -------------------------------------------------------------------------</pre>
 <p class="top"><a href="#contents">back to contents</a></p>
 </div>
@@ -354,7 +438,7 @@ Revised: 2026-08-09 10:15 (CEST, UTC+02:00)
 See also DOWNLOADDATA, DATACATALOGUE, SETUP_REFERENCESYSTEM
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-08-21 18:05 (CEST, UTC+02:00)
 Revised: 2026-12-11 15:10 (CET, UTC+01:00)
@@ -470,7 +554,7 @@ Revised: 2026-12-11 15:10 (CET, UTC+01:00)
 See also DOWNLOADDATA, DATAPOOL, SETUP_REFERENCESYSTEM, READEOP, READEPHEMERIS.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-11-30 20:30 (CET, UTC+01:00)
 -------------------------------------------------------------------------</pre>
@@ -608,7 +692,7 @@ Created: 2026-11-30 20:30 (CET, UTC+01:00)
 See also TOOLBOXVERSION, ELLIPSOIDPARAMETERS.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-24 11:05 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -700,7 +784,7 @@ Created: 2026-07-24 11:05 (CEST, UTC+02:00)
 See also IERSCONSTANTS, TOOLBOXVERSION.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-24 11:05 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -782,7 +866,7 @@ Created: 2026-07-24 11:05 (CEST, UTC+02:00)
 See also NORMALIZEEPOCH, CONVERTTIMESCALE.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-24 19:20 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -897,7 +981,7 @@ Created: 2026-07-24 19:20 (CEST, UTC+02:00)
 See also TIMESCALE, LEAPSECONDTABLE, DAYSECONDTOEPOCH, EPOCHTO, CONVERTTIMESCALE.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-24 19:20 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -961,7 +1045,7 @@ Created: 2026-07-24 19:20 (CEST, UTC+02:00)
 See also DAYSECONDTOEPOCH, DATETIMETOEPOCH, EPOCHTO, NORMALIZEEPOCH.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-24 19:20 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -1031,7 +1115,7 @@ Created: 2026-07-24 19:20 (CEST, UTC+02:00)
 See also MJDTOEPOCH, EPOCHTO, NORMALIZEEPOCH.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-24 19:20 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -1099,7 +1183,7 @@ Created: 2026-07-24 19:20 (CEST, UTC+02:00)
 See also MJDTOEPOCH, DAYSECONDTOEPOCH, EPOCHTO.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-24 19:20 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -1172,7 +1256,7 @@ Created: 2026-07-24 19:20 (CEST, UTC+02:00)
 See also MJDTOEPOCH, EPOCHTO, CONVERTTIMESCALE.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-24 19:20 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -1249,7 +1333,7 @@ Created: 2026-07-24 19:20 (CEST, UTC+02:00)
 See also MJDTOEPOCH, DAYSECONDTOEPOCH, EPOCHTO, J2000NANOSECONDSTOEPOCH.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-24 19:20 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -1345,7 +1429,7 @@ Created: 2026-07-24 19:20 (CEST, UTC+02:00)
 See also EPOCHTO, GPSWEEKTOEPOCH, J2000SECONDSTOEPOCH, CONVERTTIMESCALE.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-09-21 16:25 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -1449,7 +1533,7 @@ See also MJDTOEPOCH, DAYSECONDTOEPOCH, DATETIMETOEPOCH, GPSWEEKTOEPOCH,
   J2000SECONDSTOEPOCH, J2000NANOSECONDSTOEPOCH.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-24 19:20 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -1526,7 +1610,7 @@ Created: 2026-07-24 19:20 (CEST, UTC+02:00)
 See also SECONDSBETWEEN, NORMALIZEEPOCH, CONVERTTIMESCALE.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-24 19:20 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -1598,7 +1682,7 @@ Created: 2026-07-24 19:20 (CEST, UTC+02:00)
 See also ADDSECONDS, NORMALIZEEPOCH, CONVERTTIMESCALE.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-24 19:20 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -1750,7 +1834,7 @@ Created: 2026-07-24 19:20 (CEST, UTC+02:00)
 See also CONVERTTIMESCALE, NORMALIZEEPOCH, MEXINFO.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-24 19:40 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -1940,7 +2024,7 @@ Created: 2026-07-24 19:40 (CEST, UTC+02:00)
 See also TIMESCALE, LEAPSECONDTABLE, NORMALIZEEPOCH, EPOCHTO.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-24 19:55 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -2116,7 +2200,7 @@ Created: 2026-07-24 19:55 (CEST, UTC+02:00)
 See also CONVERTTIMESCALE, NORMALIZEEPOCH, TIMESCALE.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-24 20:10 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -2350,7 +2434,7 @@ Created: 2026-07-24 20:10 (CEST, UTC+02:00)
 See also INTERPOLATEEOP, DOWNLOADDATA, SUBDAILYEOPCORRECTION.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-25 11:20 (CEST, UTC+02:00)
 Revised: 2026-12-11 15:10 (CET, UTC+01:00)
@@ -2624,7 +2708,7 @@ Revised: 2026-12-11 15:10 (CET, UTC+01:00)
 See also READEOP, SUBDAILYEOPCORRECTION, ZONALTIDEEOPCORRECTION, LEAPSECONDTABLE.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-25 11:55 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -2759,7 +2843,7 @@ Created: 2026-07-25 11:55 (CEST, UTC+02:00)
 See also INTERPOLATEEOP, ZONALTIDEEOPCORRECTION, READEOP.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-25 12:15 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -2882,7 +2966,7 @@ Created: 2026-07-25 12:15 (CEST, UTC+02:00)
 See also INTERPOLATEEOP, SUBDAILYEOPCORRECTION, READEOP.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-25 12:30 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -3036,7 +3120,7 @@ See also ROTATIONGCRSTOCIRS, ROTATIONITRSTOGCRS, INTERPOLATEEOP, READEOP,
   EVALUATEINTERPOLANT.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-25 21:40 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -3256,7 +3340,7 @@ See also ROTATIONITRSTOGCRS, CIPCOORDINATES, INTERPOLATEEOP, READEOP,
   EVALUATEINTERPOLANT, WRITEINTERPOLANT.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-27 10:20 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -3417,7 +3501,7 @@ See also ROTATIONITRSTOGCRSPARTIALS, ROTATIONITRSTOGCRS,
   EARTHROTATIONANGLERATE, INTERPOLATEEOP.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-27 20:10 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -3634,7 +3718,7 @@ See also ROTATIONITRSTOGCRS, EOPPARTIALSCONSTANTAXIS, INTERPOLATEEOP,
   IERSCONSTANTS.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-08-05 09:30 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -3710,7 +3794,7 @@ Created: 2026-08-05 09:30 (CEST, UTC+02:00)
 See also EARTHORIENTATIONINTERPOLANT, ROTATIONITRSTOGCRS, READINTERPOLANT.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-27 10:40 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -3779,7 +3863,7 @@ Created: 2026-07-27 10:40 (CEST, UTC+02:00)
 See also EARTHORIENTATIONINTERPOLANT, READINTERPOLANT, EVALUATEINTERPOLANT.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-27 21:10 (CEST, UTC+02:00)
 Revised: 2026-12-11 15:10 (CET, UTC+01:00)
@@ -3846,7 +3930,7 @@ Revised: 2026-12-11 15:10 (CET, UTC+01:00)
 See also WRITEINTERPOLANT, EARTHORIENTATIONINTERPOLANT, EVALUATEINTERPOLANT.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-27 21:10 (CEST, UTC+02:00)
 Revised: 2026-12-11 15:10 (CET, UTC+01:00)
@@ -3922,7 +4006,7 @@ Revised: 2026-12-11 15:10 (CET, UTC+01:00)
 See also EARTHROTATIONANGLE, IERSCONSTANTS, ROTATIONITRSTOGCRS.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-25 22:00 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -4030,7 +4114,7 @@ Created: 2026-07-25 22:00 (CEST, UTC+02:00)
 See also GREENWICHSIDEREALTIME, ROTATIONITRSTOGCRS, INTERPOLATEEOP.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-25 21:55 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -4128,7 +4212,7 @@ See also EARTHROTATIONANGLE, ROTATIONGCRSTOTRUEOFDATE, ROTATIONITRSTOGCRS,
   CONVERTTIMESCALE.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-25 22:05 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -4222,7 +4306,7 @@ Created: 2026-07-25 22:05 (CEST, UTC+02:00)
 See also ROTATIONGCRSTOCIRS, GREENWICHSIDEREALTIME, ROTATIONITRSTOGCRS.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-25 23:00 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -4307,7 +4391,7 @@ See also CIPCOORDINATES, ROTATIONGCRSTOTRUEOFDATE, ROTATIONTIRSTOITRS,
   ROTATIONITRSTOGCRS, APPLYROTATION.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-25 22:10 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -4409,7 +4493,7 @@ Created: 2026-07-25 22:10 (CEST, UTC+02:00)
 See also ROTATIONGCRSTOCIRS, ROTATIONITRSTOGCRS, INTERPOLATEEOP, APPLYROTATION.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-25 22:15 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -4718,7 +4802,7 @@ See also CIPCOORDINATES, APPLYROTATION, INVERTROTATION, EARTHROTATIONANGLE,
   INTERPOLATEEOP, READEOP, EARTHORIENTATIONINTERPOLANT.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-25 22:50 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -4841,7 +4925,7 @@ Created: 2026-07-25 22:50 (CEST, UTC+02:00)
 See also ROTATIONITRSTOGCRS, INVERTROTATION, ROTATIONGCRSTOCIRS.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-25 22:25 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -4953,7 +5037,7 @@ Created: 2026-07-25 22:25 (CEST, UTC+02:00)
 See also APPLYROTATION, ROTATIONITRSTOGCRS, ROTATIONGCRSTOCIRS.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-25 22:35 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -5077,7 +5161,7 @@ Created: 2026-07-25 22:35 (CEST, UTC+02:00)
 See also CONVERTITRF, APPLYHELMERT7, ELLIPSOIDPARAMETERS.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 05:40 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -5214,7 +5298,7 @@ Created: 2026-07-26 05:40 (CEST, UTC+02:00)
 See also ITRFPARAMETERS, APPLYHELMERT7, CARTESIANTOGEODETIC.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 06:00 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -5350,7 +5434,7 @@ Created: 2026-07-26 06:00 (CEST, UTC+02:00)
 See also CONVERTITRF, ITRFPARAMETERS, APPLYMOLODENSKY.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 06:20 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -5484,7 +5568,7 @@ Created: 2026-07-26 06:20 (CEST, UTC+02:00)
 See also APPLYHELMERT7, GEODETICTOCARTESIAN, CARTESIANTOGEODETIC.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 06:35 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -5593,7 +5677,7 @@ Created: 2026-07-26 06:35 (CEST, UTC+02:00)
 See also CARTESIANTOGEODETIC, ELLIPSOIDPARAMETERS, CARTESIANTOENU.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 04:20 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -5703,7 +5787,7 @@ Created: 2026-07-26 04:20 (CEST, UTC+02:00)
 See also GEODETICTOCARTESIAN, CARTESIANTOSPHERICAL, ELLIPSOIDPARAMETERS.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 04:35 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -5812,7 +5896,7 @@ Created: 2026-07-26 04:35 (CEST, UTC+02:00)
 See also ENUTOCARTESIAN, ROTATIONITRSTOENU, ENUTOAZIMUTHELEVATION.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 05:05 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -5890,7 +5974,7 @@ Created: 2026-07-26 05:05 (CEST, UTC+02:00)
 See also CARTESIANTOENU, ROTATIONITRSTOENU, AZIMUTHELEVATIONTOENU.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 05:10 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -5944,7 +6028,7 @@ Created: 2026-07-26 05:10 (CEST, UTC+02:00)
 See also NEDTOENU, ROTATIONITRSTONED, CARTESIANTOENU.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 05:15 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -5986,7 +6070,7 @@ Created: 2026-07-26 05:15 (CEST, UTC+02:00)
 See also ENUTONED, ROTATIONITRSTOENU, ROTATIONITRSTONED.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 05:16 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -6074,7 +6158,7 @@ See also ROTATIONITRSTONED, CARTESIANTOENU, APPLYROTATION, ROTATIONX,
   ROTATIONZ.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 04:50 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -6150,7 +6234,7 @@ Created: 2026-07-26 04:50 (CEST, UTC+02:00)
 See also ROTATIONITRSTOENU, ENUTONED, APPLYROTATION, ROTATIONY, ROTATIONZ.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 04:55 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -6234,7 +6318,7 @@ Created: 2026-07-26 04:55 (CEST, UTC+02:00)
 See also AZIMUTHELEVATIONTOENU, CARTESIANTOENU, ENUTONED.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 05:20 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -6299,7 +6383,7 @@ Created: 2026-07-26 05:20 (CEST, UTC+02:00)
 See also ENUTOAZIMUTHELEVATION, ENUTOCARTESIAN, CARTESIANTOENU.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 05:22 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -6373,7 +6457,7 @@ Created: 2026-07-26 05:22 (CEST, UTC+02:00)
 See also SPHERICALTOCARTESIAN, CARTESIANTOGEODETIC, GEODETICTOCARTESIAN.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 05:26 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -6432,7 +6516,7 @@ Created: 2026-07-26 05:26 (CEST, UTC+02:00)
 See also CARTESIANTOSPHERICAL, GEODETICTOCARTESIAN, CARTESIANTOGEODETIC.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 05:28 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -6577,7 +6661,7 @@ Created: 2026-07-26 05:28 (CEST, UTC+02:00)
 See also UTMTOGEODETIC, GEODETICTOCARTESIAN, ELLIPSOIDPARAMETERS.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 07:00 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -6686,7 +6770,7 @@ Created: 2026-07-26 07:00 (CEST, UTC+02:00)
 See also GEODETICTOUTM, CARTESIANTOGEODETIC, ELLIPSOIDPARAMETERS.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 07:15 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -6808,7 +6892,7 @@ Created: 2026-07-26 07:15 (CEST, UTC+02:00)
 See also ELLIPSOIDALTOORTHOMETRIC, ORTHOMETRICTOELLIPSOIDAL, CARTESIANTOGEODETIC.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 07:40 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -6890,7 +6974,7 @@ Created: 2026-07-26 07:40 (CEST, UTC+02:00)
 See also ORTHOMETRICTOELLIPSOIDAL, GEOIDUNDULATION, CARTESIANTOGEODETIC.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 07:25 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -6961,7 +7045,7 @@ Created: 2026-07-26 07:25 (CEST, UTC+02:00)
 See also ELLIPSOIDALTOORTHOMETRIC, GEOIDUNDULATION, GEODETICTOCARTESIAN.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 07:28 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -7084,7 +7168,7 @@ Created: 2026-07-26 07:28 (CEST, UTC+02:00)
 See also QUATERNIONFROMROTATION, ROTATIONFROMEULERSEQUENCE, MULTIPLYQUATERNIONS.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 02:05 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -7161,7 +7245,7 @@ Created: 2026-07-26 02:05 (CEST, UTC+02:00)
 See also ROTATIONFROMEULERSEQUENCE, ATTITUDECONVENTION, APPLYROTATION.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 02:10 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -7238,7 +7322,7 @@ Created: 2026-07-26 02:10 (CEST, UTC+02:00)
 See also ROTATIONFROMEULERSEQUENCE, ATTITUDECONVENTION, APPLYROTATION.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 02:10 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -7316,7 +7400,7 @@ Created: 2026-07-26 02:10 (CEST, UTC+02:00)
 See also ROTATIONFROMEULERSEQUENCE, ATTITUDECONVENTION, APPLYROTATION.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 02:10 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -7421,7 +7505,7 @@ Created: 2026-07-26 02:10 (CEST, UTC+02:00)
 See also EULERSEQUENCEFROMROTATION, ROTATIONFROMROLLPITCHYAW, ATTITUDECONVENTION.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 02:20 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -7569,7 +7653,7 @@ Created: 2026-07-26 02:20 (CEST, UTC+02:00)
 See also ROTATIONFROMEULERSEQUENCE, ROLLPITCHYAWFROMROTATION, ATTITUDECONVENTION.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 02:30 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -7651,7 +7735,7 @@ Created: 2026-07-26 02:30 (CEST, UTC+02:00)
 See also ROLLPITCHYAWFROMROTATION, ROTATIONFROMEULERSEQUENCE, ATTITUDECONVENTION.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 02:40 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -7738,7 +7822,7 @@ Created: 2026-07-26 02:40 (CEST, UTC+02:00)
 See also ROTATIONFROMROLLPITCHYAW, EULERSEQUENCEFROMROTATION, ATTITUDECONVENTION.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 02:45 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -7819,7 +7903,7 @@ Created: 2026-07-26 02:45 (CEST, UTC+02:00)
 See also QUATERNIONFROMROTATION, MULTIPLYQUATERNIONS, ATTITUDECONVENTION.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 03:05 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -7909,7 +7993,7 @@ Created: 2026-07-26 03:05 (CEST, UTC+02:00)
 See also ROTATIONFROMQUATERNION, NORMALIZEQUATERNION, ATTITUDECONVENTION.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 02:55 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -8000,7 +8084,7 @@ Created: 2026-07-26 02:55 (CEST, UTC+02:00)
 See also AXISANGLEFROMROTATION, ROTATIONFROMQUATERNION, ATTITUDECONVENTION.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 03:35 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -8085,7 +8169,7 @@ Created: 2026-07-26 03:35 (CEST, UTC+02:00)
 See also ROTATIONFROMAXISANGLE, QUATERNIONFROMROTATION, EULERSEQUENCEFROMROTATION.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 03:45 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -8163,7 +8247,7 @@ Created: 2026-07-26 03:45 (CEST, UTC+02:00)
 See also EULERSEQUENCEFROMQUATERNION, ROTATIONFROMEULERSEQUENCE, MULTIPLYQUATERNIONS.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 03:55 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -8243,7 +8327,7 @@ Created: 2026-07-26 03:55 (CEST, UTC+02:00)
 See also QUATERNIONFROMEULERSEQUENCE, EULERSEQUENCEFROMROTATION, ROTATIONFROMQUATERNION.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 04:00 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -8360,7 +8444,7 @@ Created: 2026-07-26 04:00 (CEST, UTC+02:00)
 See also INVERTQUATERNION, NORMALIZEQUATERNION, ATTITUDECONVENTION.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 03:25 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -8426,7 +8510,7 @@ Created: 2026-07-26 03:25 (CEST, UTC+02:00)
 See also MULTIPLYQUATERNIONS, NORMALIZEQUATERNION, INVERTROTATION.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 03:15 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -8504,7 +8588,7 @@ Created: 2026-07-26 03:15 (CEST, UTC+02:00)
 See also QUATERNIONFROMROTATION, INVERTQUATERNION, MULTIPLYQUATERNIONS.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 03:10 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -8647,7 +8731,7 @@ Created: 2026-07-26 03:10 (CEST, UTC+02:00)
 See also APPLYROTATION, INVERTROTATION, ROTATIONITRSTOGCRS, INTERPOLATEQUATERNIONS.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 21:10 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -8821,7 +8905,7 @@ See also ROTATIONGCRSTOORBITFRAME, GEOCENTRICBODYSTATE, CIPCOORDINATES,
   ROTATIONGCRSTOCIRS, CONVERTTIMESCALE.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-09-21 17:05 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -9010,7 +9094,7 @@ Created: 2026-09-21 17:05 (CEST, UTC+02:00)
 See also NORMALIZEQUATERNION, MULTIPLYQUATERNIONS, INVERTQUATERNION, SECONDSBETWEEN.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 21:35 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -9117,7 +9201,7 @@ See also ROTATIONFROMROLLPITCHYAW, ROTATIONITRSTONED, ROTATIONITRSTOENU,
   ROTATIONRATEFROMANGULARVELOCITY.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 22:30 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -9241,7 +9325,7 @@ Created: 2026-07-26 22:30 (CEST, UTC+02:00)
 See also ANGULARVELOCITYFROMROTATIONRATE, INTEGRATEATTITUDE, ROTATIONNAVIGATIONTOBODY.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 22:15 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -9350,7 +9434,7 @@ Created: 2026-07-26 22:15 (CEST, UTC+02:00)
 See also ROTATIONRATEFROMANGULARVELOCITY, INTEGRATEATTITUDE, INVERTROTATION.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 22:20 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -9546,7 +9630,7 @@ Created: 2026-07-26 22:20 (CEST, UTC+02:00)
 See also ROTATIONRATEFROMANGULARVELOCITY, INTERPOLATEQUATERNIONS, ROTATIONNAVIGATIONTOBODY.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 22:25 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -9736,7 +9820,7 @@ Created: 2026-07-26 22:25 (CEST, UTC+02:00)
 See also INTEGRATEATTITUDE, GRACEFOIMUINCREMENTS, ATTITUDECONVENTION.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-28 00:20 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -9959,7 +10043,7 @@ See also ROTATIONITRSTOENU, ROTATIONITRSTONED, ROTATIONNAVIGATIONTOBODY,
   INTEGRATEATTITUDE, IERSCONSTANTS.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 22:40 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -10085,7 +10169,7 @@ See also GRACEFOIMUINCREMENTS, GRACEFOIMUALIGNMENT, J2000NANOSECONDSTOEPOCH,
          READEOP.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-27 21:20 (CEST, UTC+02:00)
 Revised: 2026-12-11 15:10 (CET, UTC+01:00)
@@ -10191,7 +10275,7 @@ Revised: 2026-12-11 15:10 (CET, UTC+01:00)
 See also GRACEFOIMUINCREMENTS, READIMU1B, INTEGRATEATTITUDE.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-27 21:05 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -10423,7 +10507,7 @@ See also READIMU1B, GRACEFOIMUALIGNMENT, INTEGRATEATTITUDEINCREMENTS,
          INTEGRATEATTITUDE.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-27 21:40 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -10548,7 +10632,7 @@ Created: 2026-07-27 21:40 (CEST, UTC+02:00)
 See also BARYCENTRICBODYSTATE, GEOCENTRICBODYSTATE, READEPHEMERIS.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-28 10:05 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -10686,7 +10770,7 @@ Created: 2026-07-28 10:05 (CEST, UTC+02:00)
 See also GEOCENTRICBODYSTATE, EPHEMERISBODIES, READEPHEMERIS, CONVERTTIMESCALE.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-28 10:25 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -10803,7 +10887,7 @@ Created: 2026-07-28 10:25 (CEST, UTC+02:00)
 See also BARYCENTRICBODYSTATE, EPHEMERISBODIES, READEPHEMERIS.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-28 10:50 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -10979,7 +11063,7 @@ See also BARYCENTRICBODYSTATE, GEOCENTRICBODYSTATE, EPHEMERISBODIES,
          DOWNLOADDATA.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-28 11:10 (CEST, UTC+02:00)
 Revised: 2026-12-11 15:10 (CET, UTC+01:00)
@@ -11145,7 +11229,7 @@ Revised: 2026-12-11 15:10 (CET, UTC+01:00)
 See also BCRSTOGCRS, BARYCENTRICBODYSTATE, GEOCENTRICBODYSTATE, IERSCONSTANTS.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-28 15:35 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -11265,7 +11349,7 @@ Created: 2026-07-28 15:35 (CEST, UTC+02:00)
 See also GCRSTOBCRS, BARYCENTRICBODYSTATE, GEOCENTRICBODYSTATE, IERSCONSTANTS.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-28 15:45 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -11460,7 +11544,7 @@ Created: 2026-07-28 15:45 (CEST, UTC+02:00)
 See also ROTATIONICRFTOBODYFIXED, BARYCENTRICBODYSTATE, ROTATIONITRSTOGCRS.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-30 20:15 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -11586,7 +11670,7 @@ Created: 2026-07-30 20:15 (CEST, UTC+02:00)
 See also BODYROTATIONELEMENTS, ROTATIONITRSTOGCRS, APPLYROTATION.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-30 21:40 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -11863,7 +11947,7 @@ Created: 2026-07-30 21:40 (CEST, UTC+02:00)
 See also CARTESIANTOGEODETIC, CONVERTITRF, ROTATIONITRSTOGCRS, APPLYROTATION.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 22:55 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -11964,7 +12048,7 @@ Created: 2026-07-26 22:55 (CEST, UTC+02:00)
 See also RUNTESTSUITE, TOOLBOXVERSION, MEXTHREADS.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-24 12:20 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -12040,7 +12124,7 @@ Created: 2026-07-24 12:20 (CEST, UTC+02:00)
 See also MEXINFO, BUILDMEX.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-12-04 07:45 (CET, UTC+01:00)
 -------------------------------------------------------------------------</pre>
@@ -12122,7 +12206,7 @@ Created: 2026-12-04 07:45 (CET, UTC+01:00)
 See also BUILDMEX, SETUP_REFERENCESYSTEM, MEXINFO.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-27 18:30 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -12254,7 +12338,7 @@ Created: 2026-07-27 18:30 (CEST, UTC+02:00)
 See also MEXINFO, LEAPSECONDTABLE.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-24 20:20 (CEST, UTC+02:00)
 Revised: 2026-12-14 05:40 (CET, UTC+01:00)
@@ -12363,7 +12447,7 @@ Revised: 2026-12-14 05:40 (CET, UTC+01:00)
 See also BUILDMEX, RUNTESTSUITE, MEXINFO.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-27 09:40 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -12517,7 +12601,9 @@ Created: 2026-07-27 09:40 (CEST, UTC+02:00)
   its resolution, typically a few microseconds, which is why the speed tests
   take a median over repetitions rather than a single timing.</pre>
 <h4>ERRORS</h4>
-<pre>referenceSystem:runTestSuite:testFolderMissing
+<pre>referenceSystem:runTestSuite:unknownTag
+      Tags or ExcludeTags names a tag that section D.1 does not define.
+  referenceSystem:runTestSuite:testFolderMissing
       The test folder is not where the package expects it, next to the
       package folder. Reinstall the toolbox as one distribution folder.
   referenceSystem:runTestSuite:cannotWriteReport
@@ -12547,7 +12633,7 @@ Created: 2026-07-27 09:40 (CEST, UTC+02:00)
 See also MEXINFO, TOOLBOXVERSION.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-24 12:20 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -12724,7 +12810,7 @@ Created: 2026-07-24 12:20 (CEST, UTC+02:00)
 See also SETUP_REFERENCESYSTEM, BUILDMEX, MEXINFO.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-07-26 12:30 (CEST, UTC+02:00)
 -------------------------------------------------------------------------</pre>
@@ -12931,13 +13017,13 @@ Created: 2026-07-26 12:30 (CEST, UTC+02:00)
 See also DATACATALOGUE, DATAPOOL, SETUP_REFERENCESYSTEM, READEOP, READEPHEMERIS.
 
 -------------------------------------------------------------------------
-referenceSystem v9.1
+referenceSystem v10.0
 Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 Created: 2026-11-30 20:45 (CET, UTC+01:00)
 Revised: 2026-12-11 15:10 (CET, UTC+01:00)
 -------------------------------------------------------------------------</pre>
 <p class="top"><a href="#contents">back to contents</a></p>
 </div>
-<p class="foot">referenceSystem v9.1.2 &mdash; generated from the
+<p class="foot">referenceSystem v10.0.0 &mdash; generated from the
 package help blocks. See the handover document for the design.</p>
 </body></html>
