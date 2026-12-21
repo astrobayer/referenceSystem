@@ -316,7 +316,7 @@ function status = setup_referenceSystem(options)
 % See also RUNTESTSUITE, MEXINFO, TOOLBOXVERSION, DOWNLOADDATA, DATACATALOGUE.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v10.0
+% referenceSystem v10.1
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 13:45 (CEST, UTC+02:00)
 % Revised: 2026-12-11 15:10 (CET, UTC+01:00)
