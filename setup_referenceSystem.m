@@ -70,6 +70,10 @@ function status = setup_referenceSystem(options)
 %                                           Setup DETECTS the NAIF MICE
 %                                           toolkit and reports it, but never
 %                                           installs it. See status.toolkit.
+%   FileID       1x1    double    -1        File identifier from fopen the
+%                                           summary also goes to; -1 none
+%                                           (R8, logbook).
+%   ShowOnScreen 1x1    logical   true      Print the summary on screen.
 %   Build        1x1    string    "auto"    Whether to build the MEX gateway
 %                                           and the documentation: "auto"
 %                                           (build when the sources differ
@@ -321,6 +325,8 @@ function status = setup_referenceSystem(options)
     arguments
         options.Save (1,1) logical = true
         options.Verbose (1,1) logical = true
+        options.FileID (1,1) double {mustBeInteger} = -1
+        options.ShowOnScreen (1,1) logical = true
         options.Build (1,1) string {mustBeMember(options.Build, ...
             ["auto", "always", "never"])} = "auto"
         options.DataPool (1,1) string = ""
@@ -381,7 +387,7 @@ function status = setup_referenceSystem(options)
     end
 
     if options.Verbose
-        printSummary(report);
+        printSummary(report, options);
     end
 
     % ASSIGNED ONLY WHEN ASKED FOR. Called as a statement, this function
@@ -909,20 +915,22 @@ function data = dataState(poolLocation)
         ["Product", "Series", "File", "Url", "Bytes", "Folder", "Path", "State"]);
 end
 
-function printData(status)
+function printData(status, options)
 %PRINTDATA The data block of docs/DATA_POOL.md section 5, and the next command.
 %   One line per file present; for a missing one also where it is published
 %   and the folder it goes in, so the user can fetch it by hand or with the
 %   downloadData call printed last.
 
+    say = @(varargin) referenceSystem.internal.logbook(sprintf(varargin{:}), ...
+        options.FileID, options.ShowOnScreen);                 % R8
     data = status.data;
     hasPool = strlength(status.dataPool.root) > 0;
-    fprintf(['Data. referenceSystem downloads nothing by itself and reads the ', ...
+    say(['Data. referenceSystem downloads nothing by itself and reads the ', ...
         'files you name by absolute path.\n']);
     if hasPool
-        fprintf('Report for the data folder %s\n', status.dataPool.root);
+        say('Report for the data folder %s\n', status.dataPool.root);
     else
-        fprintf(['<data folder> is any folder of your choice; pass its ', ...
+        say(['<data folder> is any folder of your choice; pass its ', ...
             'absolute path as DataPool for a report on what it holds.\n']);
     end
     for k = 1:height(data)
@@ -931,17 +939,17 @@ function printData(status)
             label = data.Series(k) + "   " + data.File(k);
         end
         if hasPool && data.State(k) == "present"
-            fprintf('  [ok]      %-6s %s\n', data.Product(k), label);
+            say('  [ok]      %-6s %s\n', data.Product(k), label);
             continue
         end
         mark = "[" + data.State(k) + "]";
         if ~hasPool
             mark = "[file]";
         end
-        fprintf('  %-9s %-6s %s\n', mark, data.Product(k), label);
-        fprintf('            from    %s\n', data.Url(k));
-        fprintf('            format  %s\n', fileFormat(data.File(k)));
-        fprintf('            to      %s%s\n', data.Folder(k), filesep);
+        say('  %-9s %-6s %s\n', mark, data.Product(k), label);
+        say('            from    %s\n', data.Url(k));
+        say('            format  %s\n', fileFormat(data.File(k)));
+        say('            to      %s%s\n', data.Folder(k), filesep);
     end
     wanted = ~hasPool | data.State ~= "present";
     if any(wanted)
@@ -950,11 +958,11 @@ function printData(status)
         if ~hasPool
             root = "<data folder>";
         end
-        fprintf(['  fetch the %d file(s), ~%.0f MB, with ', ...
+        say(['  fetch the %d file(s), ~%.0f MB, with ', ...
             'referenceSystem.downloadData(["%s"], DataPool = "%s")\n'], ...
             sum(wanted), sum(data.Bytes(wanted), 'omitnan')/1e6, ...
             strjoin(products, '", "'), root);
-        fprintf('  (it runs only when you call it; every file is kept as downloaded)\n');
+        say('  (it runs only when you call it; every file is kept as downloaded)\n');
     end
 end
 
@@ -1091,52 +1099,54 @@ function pathEntry = splitPath()
     pathEntry = pathEntry(strlength(pathEntry) > 0);
 end
 
-function printSummary(status)
+function printSummary(status, options)
 %PRINTSUMMARY The Verbose report; with downloadData's, the only printing here.
 
-    fprintf('referenceSystem %s is ready.\n', status.version);
-    fprintf('  root    : %s\n', status.toolboxRoot);
-    fprintf('  MATLAB  : %s\n', status.matlabRelease);
-    fprintf('  path    : %s%s\n', addedText(status.pathAdded), savedText(status.pathSaved));
+    say = @(varargin) referenceSystem.internal.logbook(sprintf(varargin{:}), ...
+        options.FileID, options.ShowOnScreen);                 % R8
+    say('referenceSystem %s is ready.\n', status.version);
+    say('  root    : %s\n', status.toolboxRoot);
+    say('  MATLAB  : %s\n', status.matlabRelease);
+    say('  path    : %s%s\n', addedText(status.pathAdded), savedText(status.pathSaved));
     for k = 1:numel(status.removedFromPath)
-        fprintf('  removed : %s\n', status.removedFromPath(k));
+        say('  removed : %s\n', status.removedFromPath(k));
     end
     for k = 1:numel(status.unlistedFiles)
-        fprintf('  unlisted: %s.m is in the package but not in Contents.m\n', ...
+        say('  unlisted: %s.m is in the package but not in Contents.m\n', ...
             status.unlistedFiles(k));
     end
-    fprintf('  MEX     : %s\n', status.mex.summary);
-    fprintf('  leapsec : %s\n', status.leapSecondsSummary);
+    say('  MEX     : %s\n', status.mex.summary);
+    say('  leapsec : %s\n', status.leapSecondsSummary);
     % "mex built (the gateway is not compiled on this machine)" read as a
     % contradiction in the first real install run: the parenthetical is the
     % reason the rebuild was TRIGGERED, rendered in the present tense as
     % though it were the state afterwards. It is now introduced as a cause.
     if status.build.mexAction == "built"
-        fprintf('  build   : mex rebuilt, because %s; reference %s, search %s\n', ...
+        say('  build   : mex rebuilt, because %s; reference %s, search %s\n', ...
             status.build.mexReason, status.build.documentationAction, ...
             status.build.searchAction);
     else
-        fprintf('  build   : mex %s (%s), reference %s, search %s\n', ...
+        say('  build   : mex %s (%s), reference %s, search %s\n', ...
             status.build.mexAction, status.build.mexReason, ...
             status.build.documentationAction, status.build.searchAction);
     end
     if status.documentation.registered
-        fprintf('  doc     : registered, %s\n', status.documentation.helpFolder);
+        say('  doc     : registered, %s\n', status.documentation.helpFolder);
     else
-        fprintf('  doc     : NOT registered - %s\n', status.documentation.reason);
+        say('  doc     : NOT registered - %s\n', status.documentation.reason);
     end
-    fprintf('  toolkit : %s\n', status.toolkit);
+    say('  toolkit : %s\n', status.toolkit);
     if isempty(status.eopSources)
-        fprintf('  EOP     : none found; fetch with referenceSystem.downloadData("EOP")\n');
+        say('  EOP     : none found; fetch with referenceSystem.downloadData("EOP")\n');
     else
         for k = 1:numel(status.eopSources)
-            fprintf('  EOP     : %s\n', status.eopSources(k));
+            say('  EOP     : %s\n', status.eopSources(k));
         end
     end
-    fprintf('  tests   : referenceSystem.runTestSuite()\n');
+    say('  tests   : referenceSystem.runTestSuite()\n');
     % D115/D119: SILENCE ABOUT AN EMPTY POOL WAS THE DEFECT, so the data block
     % always ends with the command that fills it (D135: downloadData).
-    printData(status);
+    printData(status, options);
 end
 
 function text = addedText(pathAdded)

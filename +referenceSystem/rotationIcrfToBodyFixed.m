@@ -126,7 +126,7 @@ function [rotation, info] = rotationIcrfToBodyFixed(body, epoch, varargin)
 % See also BODYROTATIONELEMENTS, ROTATIONITRSTOGCRS, APPLYROTATION.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v10.0
+% referenceSystem v10.1
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-30 21:40 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------

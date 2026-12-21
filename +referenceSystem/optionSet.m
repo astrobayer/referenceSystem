@@ -82,7 +82,7 @@ function varargout = optionSet(target, varargin)
 % See also ROTATIONX, CONVERTTIMESCALE.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v10.0
+% referenceSystem v10.1
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-12-18 22:55 (CET, UTC+01:00), by Claude Opus 5.5 (Anthropic)
 % -------------------------------------------------------------------------
@@ -95,7 +95,7 @@ function varargout = optionSet(target, varargin)
     end
     out = optionsEngine(optionsSchemas(), "referenceSystem", target, varargin{:});
     if nargout == 0 && istable(out)
-        disp(out);
+        referenceSystem.internal.logbook(formattedDisplayText(out));   % R8
     else
         varargout{1} = out;
     end

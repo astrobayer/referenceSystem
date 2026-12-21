@@ -4,6 +4,19 @@ What changed per version, newest first. Versions before 9.1.1 are recorded in th
 revision log of `HANDOVER.md` (one row per revision, with the version it shipped).
 
 
+## [10.1.0] - 2026-12-21
+
+Messaging (ci-admin `docs/OPTIONS_STANDARD.md` R8; the owner, 2026-12-21: "Adopt for all
+messaging in all repos the attached function for messaging. fileID and showOnScreen become
+Options in every function that prints messages on the screen"). Every message goes through
+`referenceSystem.internal.logbook`, carried word for word from ci-admin `options/`: on screen
+when `ShowOnScreen` (default true) and into the file `FileID` (default -1, none) names.
+`downloadData` takes the two options through its schema, `setup_referenceSystem` and
+`runTest_referenceSystem` through their arguments blocks; `optionSet(target, "-doc")` prints its
+table through logbook. Nothing changes for a caller who gives neither. New carried files
+`+referenceSystem/+internal/logbook.m`, `tests/tLogbook.m`; `tests/tOptionsConformance.m` 1.3.0
+(R8). HANDOVER rev. 1.288.
+
 ## [10.0.2] - 2026-12-19
 
 The reference manual `docs/referenceSystem_manual.pdf` is reproducible: it is dated by

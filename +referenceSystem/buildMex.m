@@ -133,7 +133,7 @@ function buildReport = buildMex(varargin)
 % See also MEXINFO, LEAPSECONDTABLE.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v10.0
+% referenceSystem v10.1
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 20:20 (CEST, UTC+02:00)
 % Revised: 2026-12-14 05:40 (CET, UTC+01:00)

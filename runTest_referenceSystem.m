@@ -53,6 +53,10 @@ function results = runTest_referenceSystem(tier, options)
 %                                      (red) instead of returning or raising.
 %                                      For -batch runs only: it closes an
 %                                      interactive session.
+%   FileID    1x1   double    -1       File identifier from fopen the
+%                                      messages also go to; -1 none (R8,
+%                                      logbook).
+%   ShowOnScreen 1x1 logical  true     Print the messages on screen.
 %
 % OUTPUT ARGUMENTS
 %   Name      Size  Type                        Units  Description
@@ -125,7 +129,11 @@ function results = runTest_referenceSystem(tier, options)
         tier (1,1) string {mustBeMember(tier, ["fast", "deep"])} = "fast"
         options.DataPool (1,1) string = ""
         options.Exit (1,1) logical = false
+        options.FileID (1,1) double {mustBeInteger} = -1
+        options.ShowOnScreen (1,1) logical = true
     end
+    say = @(varargin) referenceSystem.internal.logbook(sprintf(varargin{:}), ...
+        options.FileID, options.ShowOnScreen);                 % R8
 
     toolboxRoot = string(fileparts(mfilename('fullpath')));
 
@@ -231,18 +239,18 @@ function results = runTest_referenceSystem(tier, options)
     end
 
     % --- verdict ---------------------------------------------------------
-    fprintf('\nrunTest_referenceSystem: tier %s (tags %s; excluded: %s)\n', ...
+    say('\nrunTest_referenceSystem: tier %s (tags %s; excluded: %s)\n', ...
         tier, join(selected, ", "), strjoin([excluded, ""], " "));
-    fprintf(['\nrunTest_referenceSystem: %d tests, %d passed, %d failed, %d skipped by ', ...
+    say(['\nrunTest_referenceSystem: %d tests, %d passed, %d failed, %d skipped by ', ...
         'design, %d unexpected filters\n'], numel(results), ...
         sum([results.Passed]), failedCount, summary.intendedSkip, ...
         summary.unexpectedFilter);
-    fprintf('runTest_referenceSystem: report at %s\n', reportFile);
-    echoBenchmarks(reportFile);
+    say('runTest_referenceSystem: report at %s\n', reportFile);
+    echoBenchmarks(reportFile, options);
 
     if ~isempty(reason)
         if options.Exit
-            fprintf(2, 'runTest_referenceSystem RED:\n  %s\n', ...
+            say('runTest_referenceSystem RED:\n  %s\n', ...
                 join(reason, sprintf('\n  ')));
             exit(1);
         end
@@ -250,7 +258,7 @@ function results = runTest_referenceSystem(tier, options)
             'runTest_referenceSystem RED:\n  %s', join(reason, sprintf('\n  ')));
     end
 
-    fprintf('runTest_referenceSystem: GREEN\n');
+    say('runTest_referenceSystem: GREEN\n');
     if options.Exit
         exit(0);
     end
@@ -295,7 +303,7 @@ function className = testClassName(testName)
         '[\[\(][^\]\)]*[\]\)]', '');
 end
 
-function echoBenchmarks(reportFile)
+function echoBenchmarks(reportFile, options)
 %ECHOBENCHMARKS Copy the report's BENCHMARKS table to the console.
 %
 %   WHY THIS EXISTS: A BENCHMARK NOBODY CAN READ IS A BENCHMARK NOBODY
@@ -324,6 +332,8 @@ function echoBenchmarks(reportFile)
 %
 %   reportFile   1x1   string   path written by runTestSuite
 
+    say = @(varargin) referenceSystem.internal.logbook(sprintf(varargin{:}), ...
+        options.FileID, options.ShowOnScreen);                 % R8
     if ~isfile(reportFile)
         return
     end
@@ -348,6 +358,6 @@ function echoBenchmarks(reportFile)
         last = numel(reportLine);
     end
 
-    fprintf('\nrunTest_referenceSystem: benchmarks as recorded in the report\n');
-    fprintf('%s\n', reportLine(first:last));
+    say('\nrunTest_referenceSystem: benchmarks as recorded in the report\n');
+    say('%s\n', reportLine(first:last));
 end

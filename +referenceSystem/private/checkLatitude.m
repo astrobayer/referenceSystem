@@ -45,7 +45,7 @@ function checkLatitude(latitude, functionName, itemName, hint)
 % See also CHECKPOINTARRAY, WRAPLONGITUDE.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v10.0
+% referenceSystem v10.1
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-12-04 10:05 (CET, UTC+01:00)
 % -------------------------------------------------------------------------

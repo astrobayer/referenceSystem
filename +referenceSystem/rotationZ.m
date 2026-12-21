@@ -78,7 +78,7 @@ function [R, convention] = rotationZ(angle, varargin)
 % See also ROTATIONFROMEULERSEQUENCE, ATTITUDECONVENTION, APPLYROTATION.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v10.0
+% referenceSystem v10.1
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 02:10 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------

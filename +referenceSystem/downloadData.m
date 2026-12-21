@@ -64,6 +64,10 @@ function manifest = downloadData(varargin)
 %   Timeout     1x1   double            900       Seconds per transfer.
 %   Verbose     1x1   logical           true      Print the plan and each
 %                                                 transfer (see METHOD).
+%   FileID      1x1   double            -1        File identifier from fopen
+%                                                 the messages also go to; -1
+%                                                 none (R8, logbook).
+%   ShowOnScreen 1x1  logical           true      Print the messages on screen.
 %   Downloader  1x1   function_handle   []        Called as Downloader(url,
 %                                                 target, timeout); it must
 %                                                 write target or raise. []
@@ -208,7 +212,7 @@ function manifest = downloadData(varargin)
 % See also DATACATALOGUE, DATAPOOL, SETUP_REFERENCESYSTEM, READEOP, READEPHEMERIS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v10.0
+% referenceSystem v10.1
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-11-30 20:45 (CET, UTC+01:00)
 % Revised: 2026-12-11 15:10 (CET, UTC+01:00)
@@ -264,14 +268,14 @@ function manifest = downloadData(varargin)
     manifest = localMarkPresent(manifest, options);
     pending = find(strlength(manifest.State) == 0);
     if options.Verbose
-        localAnnouncePlan(manifest, pending, count, location.root);
+        localAnnouncePlan(manifest, pending, count, location.root, options);
     end
 
     manifest = localFetchPending(manifest, pending, options, isBuiltInDownloader);
 
     failed = startsWith(manifest.State, "FAILED");
     if options.Verbose
-        localAnnounceOutcome(manifest, failed);
+        localAnnounceOutcome(manifest, failed, options);
     end
     if any(failed)
         warning('referenceSystem:downloadData:incompleteFetch', ...
@@ -357,7 +361,7 @@ function manifest = localFetchPending(manifest, pending, options, isBuiltInDownl
         k = pending(n);
         if options.Verbose
             localAnnounceTransfer(n, numel(pending), manifest.File(k), ...
-                manifest.Bytes(k));
+                manifest.Bytes(k), options);
         end
         try
             localFetch(manifest(k, :), options.Downloader, options.Timeout);
@@ -374,25 +378,31 @@ function manifest = localFetchPending(manifest, pending, options, isBuiltInDownl
     end
 end
 
-function localAnnouncePlan(manifest, pending, count, poolRoot)
+function localAnnouncePlan(manifest, pending, count, poolRoot, options)
 %LOCALANNOUNCEPLAN The size stated before anything moves (Verbose only, D135).
 
-    fprintf(['referenceSystem.downloadData: %d of %d file(s) to fetch, ', ...
+    say = @(varargin) referenceSystem.internal.logbook(sprintf(varargin{:}), ...
+        options.FileID, options.ShowOnScreen);                 % R8
+    say(['referenceSystem.downloadData: %d of %d file(s) to fetch, ', ...
         '~%.0f MB, into %s; %d already present.\n'], numel(pending), count, ...
         sum(manifest.Bytes(pending), 'omitnan')/1e6, poolRoot, ...
         sum(manifest.State == "present"));
 end
 
-function localAnnounceTransfer(n, pendingCount, file, bytes)
+function localAnnounceTransfer(n, pendingCount, file, bytes, options)
 %LOCALANNOUNCETRANSFER One progress line per transfer (Verbose only).
 
-    fprintf('  fetching %d/%d  %-34s ~%.0f MB\n', n, pendingCount, file, bytes/1e6);
+    say = @(varargin) referenceSystem.internal.logbook(sprintf(varargin{:}), ...
+        options.FileID, options.ShowOnScreen);                 % R8
+    say('  fetching %d/%d  %-34s ~%.0f MB\n', n, pendingCount, file, bytes/1e6);
 end
 
-function localAnnounceOutcome(manifest, failed)
+function localAnnounceOutcome(manifest, failed, options)
 %LOCALANNOUNCEOUTCOME The closing count line (Verbose only).
 
-    fprintf('referenceSystem.downloadData: %d fetched, %d present, %d failed.\n', ...
+    say = @(varargin) referenceSystem.internal.logbook(sprintf(varargin{:}), ...
+        options.FileID, options.ShowOnScreen);                 % R8
+    say('referenceSystem.downloadData: %d fetched, %d present, %d failed.\n', ...
         sum(manifest.State == "fetched"), sum(manifest.State == "present"), ...
         sum(failed));
 end
