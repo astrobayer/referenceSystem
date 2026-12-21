@@ -110,7 +110,7 @@ function versionInfo = toolboxVersion()
     % D132: THE HANDOVER REVISION, WHICH IS NO LONGER PART OF THE VERSION.
     % Bump this in the same edit that writes the revision log entry; the two
     % are checked against each other by a test and by tools/auditPackage.py.
-    handoverRevision = "287";
+    handoverRevision = "288";
     buildDate = "2026-12-19";
     toolboxAuthor = "Matthias Weigelt";
     generatorModel = "Claude Opus 5 (Anthropic)";
