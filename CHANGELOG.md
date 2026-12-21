@@ -15,7 +15,13 @@ when `ShowOnScreen` (default true) and into the file `FileID` (default -1, none)
 `runTest_referenceSystem` through their arguments blocks; `optionSet(target, "-doc")` prints its
 table through logbook. Nothing changes for a caller who gives neither. New carried files
 `+referenceSystem/+internal/logbook.m`, `tests/tLogbook.m`; `tests/tOptionsConformance.m` 1.3.0
-(R8). HANDOVER rev. 1.288.
+(R8). HANDOVER rev. 1.289.
+
+## [10.0.3] - 2026-12-21
+
+CI only: the pull-request job runs on ci-actions v3.1.0 with `records-only: CHANGELOG.md`.
+A commit that changes only `CHANGELOG.md` since MATLAB last ran green on the pull request runs
+the static script and skips MATLAB. No function changes (HANDOVER rev. 1.288).
 
 ## [10.0.2] - 2026-12-19
 

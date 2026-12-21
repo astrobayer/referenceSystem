@@ -88,8 +88,17 @@ jobs:
   # leak from one job into another; DATAPOOL reaches the tests and nothing
   # else. CI never saves the MATLAB path (Save=false).
   local:
-    uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v2.1.2
+    uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v3.1.0
+    # actions: read for records-only (ci-actions v3.1.0): which earlier commit ran MATLAB green
+    permissions:
+      contents: read
+      actions: read
     with:
+      # A commit that changes only these files since MATLAB last ran green on this
+      # pull request runs the static script and skips MATLAB (ci-actions v3.1.0).
+      # Only files no MATLAB test reads; what the script checks stays checked.
+      records-only: |
+        CHANGELOG.md
       timeout-minutes: ${{ inputs.tier == 'deep' && 45 || 8 }}
       fetch-depth: 0
       artifact-name: referenceSystemTestReport
