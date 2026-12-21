@@ -368,71 +368,6 @@ classdef TestDispatch < matlab.unittest.TestCase
                 'Remove it and add the parent folder instead.']);
         end
 
-        function runTestSuite_contract_reportIsWrittenAndWellFormed(testCase)
-            % The harness must produce a valid suite report even before the
-            % toolbox is populated. Running the 'layering'
-            % tag alone keeps this test cheap and free of recursion into itself.
-            reportFile = fullfile(tempdir, "referenceSystem_seamCheck.txt");
-            removeFile = onCleanup(@() TestDispatch.deleteIfPresent(reportFile));
-
-            % Instruments = false, and here is why: the platform
-            % instruments were added to runTestSuite so one report answers
-            % everything, and this NESTED run would then profile the hot path
-            % a second time inside a suite that is already profiling it -
-            % seconds spent measuring the measurement. The section they write
-            % is asserted below from the OUTER run's own report, not this one.
-            [results, writtenTo] = referenceSystem.runTestSuite(Tags="layering", ...
-                Output=reportFile, Instruments=false);
-
-            testCase.verifyEqual(string(writtenTo), reportFile);
-            testCase.verifyTrue(isfile(reportFile));
-            testCase.verifyClass(results, 'matlab.unittest.TestResult');
-
-            reportLine = split(string(fileread(reportFile)), newline);
-            % NOTES WAS ADDED LATE, AND ITS ABSENCE IS WHY IT IS HERE.
-            % Two revisions logged records into a section that did not exist
-            % and recorded the gap as closed; this list is the one instrument
-            % that could have said otherwise, and it did not name the section
-            % because the section had never been written down anywhere.
-            for section = ["SUMMARY", "BENCHMARKS", "CONVERGENCE", "NOTES", ...
-                    "FAILURES", "INTENTIONALLY SKIPPED", ...
-                    "FILTERED - AN ASSUMPTION DID NOT HOLD", ...
-                    "WARNINGS", "FULL RESULTS", "PLATFORM INSTRUMENTS"]
-                testCase.verifyTrue(any(startsWith(reportLine, section)), ...
-                    "The report has no " + section + " section.");
-            end
-            % A filtered test must never sit under the FAILURES
-            % banner - the report made its own author read a green run as two
-            % failures. The filtered section is also split, into the
-            % skips the allow-list foresaw and the ones this machine caused,
-            % because "assumption was not met" still reads as a defect when it
-            % is printed on every run for the life of the toolbox.
-            %
-            % This nested run has none of the three, so ALL THREE sections must
-            % exist and all three must read "(none)": the headings are
-            % structure, present whatever the run contained.
-            for section = ["FAILURES", "INTENTIONALLY SKIPPED", ...
-                    "FILTERED - AN ASSUMPTION DID NOT HOLD"]
-                headingAt = find(startsWith(reportLine, section), 1);
-                testCase.verifyEqual(strtrim(reportLine(headingAt + 1)), "(none)", ...
-                    "An empty " + section + " section must say so.");
-            end
-            % The summary must account for the two kinds separately, or the
-            % counts cannot distinguish a designed skip from a new one.
-            summaryAt = find(startsWith(reportLine, "SUMMARY"), 1);
-            testCase.verifyTrue(contains(reportLine(summaryAt + 1), "Skipped"), ...
-                'The summary must count the intentional skips separately.');
-            testCase.verifyTrue(any(startsWith(reportLine, "Version")), ...
-                'The header must state the version and the D132 revision.');
-            testCase.verifyTrue(any(startsWith(reportLine, "Generated")));
-            testCase.verifyTrue(any(startsWith(reportLine, "MEX")));
-            % The toolchain is a build variable, and a timing
-            % comparison that does not record it compares two unknowns.
-            testCase.verifyTrue(any(startsWith(reportLine, "Compiler")), ...
-                'The header must name the compiler the gateway was built with.');
-            testCase.verifyTrue(any(startsWith(reportLine, "Leap sec")));
-        end
-
         function runTestSuite_contract_theIntentionalSkipListIsNotStale(testCase)
             % AN ALLOW-LIST IS A CLAIM ABOUT NAMES, AND NAMES GET RENAMED.
             % Every entry in intendedFilterCatalogue suppresses one test's INC
@@ -1525,9 +1460,86 @@ classdef TestDispatch < matlab.unittest.TestCase
 
     end
 
-    methods (Test, TestTags = {'layering'})
+    methods (Test, TestTags = {'contract', 'realdata'})
+
+        function runTestSuite_contract_reportIsWrittenAndWellFormed(testCase)
+            % Representative:
+            % TestDispatch/runTestSuite_contract_theIntentionalSkipListIsNotStale
+            % Deep tier since 10.1.0 (rev. 1.289; the owner, 2026-12-21: the fast job had
+            % passed its 8-min stop): 12 s on A8, a nested run of the layering tests.
+            % The harness must produce a valid suite report even before the
+            % toolbox is populated. Running the 'layering'
+            % tag alone keeps this test cheap and free of recursion into itself.
+            reportFile = fullfile(tempdir, "referenceSystem_seamCheck.txt");
+            removeFile = onCleanup(@() TestDispatch.deleteIfPresent(reportFile));
+
+            % Instruments = false, and here is why: the platform
+            % instruments were added to runTestSuite so one report answers
+            % everything, and this NESTED run would then profile the hot path
+            % a second time inside a suite that is already profiling it -
+            % seconds spent measuring the measurement. The section they write
+            % is asserted below from the OUTER run's own report, not this one.
+            [results, writtenTo] = referenceSystem.runTestSuite(Tags="layering", ...
+                Output=reportFile, Instruments=false);
+
+            testCase.verifyEqual(string(writtenTo), reportFile);
+            testCase.verifyTrue(isfile(reportFile));
+            testCase.verifyClass(results, 'matlab.unittest.TestResult');
+
+            reportLine = split(string(fileread(reportFile)), newline);
+            % NOTES WAS ADDED LATE, AND ITS ABSENCE IS WHY IT IS HERE.
+            % Two revisions logged records into a section that did not exist
+            % and recorded the gap as closed; this list is the one instrument
+            % that could have said otherwise, and it did not name the section
+            % because the section had never been written down anywhere.
+            for section = ["SUMMARY", "BENCHMARKS", "CONVERGENCE", "NOTES", ...
+                    "FAILURES", "INTENTIONALLY SKIPPED", ...
+                    "FILTERED - AN ASSUMPTION DID NOT HOLD", ...
+                    "WARNINGS", "FULL RESULTS", "PLATFORM INSTRUMENTS"]
+                testCase.verifyTrue(any(startsWith(reportLine, section)), ...
+                    "The report has no " + section + " section.");
+            end
+            % A filtered test must never sit under the FAILURES
+            % banner - the report made its own author read a green run as two
+            % failures. The filtered section is also split, into the
+            % skips the allow-list foresaw and the ones this machine caused,
+            % because "assumption was not met" still reads as a defect when it
+            % is printed on every run for the life of the toolbox.
+            %
+            % This nested run has none of the three, so ALL THREE sections must
+            % exist and all three must read "(none)": the headings are
+            % structure, present whatever the run contained.
+            for section = ["FAILURES", "INTENTIONALLY SKIPPED", ...
+                    "FILTERED - AN ASSUMPTION DID NOT HOLD"]
+                headingAt = find(startsWith(reportLine, section), 1);
+                testCase.verifyEqual(strtrim(reportLine(headingAt + 1)), "(none)", ...
+                    "An empty " + section + " section must say so.");
+            end
+            % The summary must account for the two kinds separately, or the
+            % counts cannot distinguish a designed skip from a new one.
+            summaryAt = find(startsWith(reportLine, "SUMMARY"), 1);
+            testCase.verifyTrue(contains(reportLine(summaryAt + 1), "Skipped"), ...
+                'The summary must count the intentional skips separately.');
+            testCase.verifyTrue(any(startsWith(reportLine, "Version")), ...
+                'The header must state the version and the D132 revision.');
+            testCase.verifyTrue(any(startsWith(reportLine, "Generated")));
+            testCase.verifyTrue(any(startsWith(reportLine, "MEX")));
+            % The toolchain is a build variable, and a timing
+            % comparison that does not record it compares two unknowns.
+            testCase.verifyTrue(any(startsWith(reportLine, "Compiler")), ...
+                'The header must name the compiler the gateway was built with.');
+            testCase.verifyTrue(any(startsWith(reportLine, "Leap sec")));
+        end
+
+    end
+
+    methods (Test, TestTags = {'layering', 'realdata'})
 
         function toolbox_layering_noFunctionCallsUpward(testCase)
+            % Representative:
+            % TestDispatch/convertCoordinates_layering_holdsNoTransformationMathematics
+            % Deep tier since 10.1.0 (rev. 1.289): 6 s on A8; the same layer map is read
+            % and checked statically on every pull request by tools/auditPackage.py.
             % Layering rule: a function may call downward only. The layer of each
             % function is read from Contents.m, which is the documented grouping
             % and therefore the single authority; a function missing from it

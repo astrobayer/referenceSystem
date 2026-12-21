@@ -15,7 +15,7 @@ when `ShowOnScreen` (default true) and into the file `FileID` (default -1, none)
 `runTest_referenceSystem` through their arguments blocks; `optionSet(target, "-doc")` prints its
 table through logbook. Nothing changes for a caller who gives neither. New carried files
 `+referenceSystem/+internal/logbook.m`, `tests/tLogbook.m`; `tests/tOptionsConformance.m` 1.3.0
-(R8). HANDOVER rev. 1.289.
+(R8). Three slow points move to the deep tier (the fast job had passed A8's 8-min stop): `rotationAlgebra_reference_matchesSpice`, `runTestSuite_contract_reportIsWrittenAndWellFormed`, `toolbox_layering_noFunctionCallsUpward`, each naming a fast representative. HANDOVER rev. 1.289.
 
 ## [10.0.3] - 2026-12-21
 
