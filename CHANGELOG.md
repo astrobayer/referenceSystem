@@ -4,6 +4,12 @@ What changed per version, newest first. Versions before 9.1.1 are recorded in th
 revision log of `HANDOVER.md` (one row per revision, with the version it shipped).
 
 
+## [10.0.3] - 2026-12-21
+
+CI only: the pull-request job runs on ci-actions v3.1.0 with `records-only: CHANGELOG.md`.
+A commit that changes only `CHANGELOG.md` since MATLAB last ran green on the pull request runs
+the static script and skips MATLAB. No function changes (HANDOVER rev. 1.288).
+
 ## [10.0.2] - 2026-12-19
 
 The reference manual `docs/referenceSystem_manual.pdf` is reproducible: it is dated by
