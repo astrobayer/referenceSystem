@@ -134,7 +134,7 @@ function correction = subdailyEopCorrection(epoch)
 % See also INTERPOLATEEOP, ZONALTIDEEOPCORRECTION, READEOP.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v10.0
+% referenceSystem v10.1
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-25 12:15 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------

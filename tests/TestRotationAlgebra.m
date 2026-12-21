@@ -19,7 +19,7 @@ classdef TestRotationAlgebra < matlab.unittest.TestCase
 %   explicitly; it must never import the package.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v10.0
+% referenceSystem v10.1
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-24 12:20 (CEST, UTC+02:00)
 % Populated: 2026-07-26 08:10 (CEST, UTC+02:00)
@@ -930,9 +930,14 @@ classdef TestRotationAlgebra < matlab.unittest.TestCase
 
     end
 
-    methods (Test, TestTags = {'reference'})
+    methods (Test, TestTags = {'reference', 'realdata'})
 
         function rotationAlgebra_reference_matchesSpice(testCase)
+            % Representative:
+            % TestRotationAlgebra/quaternionFromRotation_reference_matchesPython
+            % Deep tier since 10.1.0 (rev. 1.289; the owner, 2026-12-21: the fast job had
+            % passed its 8-min stop): 12 s on A8; the conventions it checks against SPICE
+            % are pinned on every pull request by the Python literals of the fast tier.
             % THE VENDOR CHECK ON THE ROTATION CONVENTIONS. Every other independent check in this
             % project runs in Python against a transcription of the MATLAB
             % source, so a misreading during transcription would agree with

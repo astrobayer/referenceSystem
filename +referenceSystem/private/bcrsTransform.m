@@ -98,7 +98,7 @@ function ingredient = bcrsTransform(epoch, options, coordinateScale, functionNam
 % See also GCRSTOBCRS, BCRSTOGCRS, IERSCONSTANTS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v10.0
+% referenceSystem v10.1
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-28 15:20 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------

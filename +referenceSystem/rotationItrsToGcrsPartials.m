@@ -219,7 +219,7 @@ function [dRdXp, dRdYp, dRdDut1, info, dRdotdXp, dRdotdYp, ...
 %   IERSCONSTANTS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v10.0
+% referenceSystem v10.1
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-08-05 09:30 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------

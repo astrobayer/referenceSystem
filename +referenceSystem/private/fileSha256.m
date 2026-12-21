@@ -57,7 +57,7 @@ function digest = fileSha256(fileName)
 % See also DOWNLOADDATA, READEPHEMERIS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v10.0
+% referenceSystem v10.1
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-11-30 18:58 (CET, UTC+01:00)
 % -------------------------------------------------------------------------

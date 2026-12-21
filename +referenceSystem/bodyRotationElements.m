@@ -195,7 +195,7 @@ function [rightAscension, declination, primeMeridian, info] = bodyRotationElemen
 % See also ROTATIONICRFTOBODYFIXED, BARYCENTRICBODYSTATE, ROTATIONITRSTOGCRS.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v10.0
+% referenceSystem v10.1
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-30 20:15 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------

@@ -117,7 +117,7 @@ function [q, convention] = multiplyQuaternions(first, second, varargin)
 % See also INVERTQUATERNION, NORMALIZEQUATERNION, ATTITUDECONVENTION.
 %
 % -------------------------------------------------------------------------
-% referenceSystem v10.0
+% referenceSystem v10.1
 % Developed by Matthias Weigelt with the assistance of Claude Opus 5 (Anthropic)
 % Created: 2026-07-26 03:25 (CEST, UTC+02:00)
 % -------------------------------------------------------------------------

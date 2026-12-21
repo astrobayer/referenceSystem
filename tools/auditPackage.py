@@ -36,7 +36,8 @@ PACKAGE = os.path.join(ROOT, '+referenceSystem')
 # ci-admin options/ and pinned there, so they follow the organisation's text and not
 # this toolbox's help, syntax and footer rules; tOptionsConformance checks they are the
 # pinned ones.
-CARRIED = {'optionsEngine.m', 'optionsEntry.m', 'tOptionsEngine.m', 'tOptionsConformance.m'}
+CARRIED = {'optionsEngine.m', 'optionsEntry.m', 'tOptionsEngine.m', 'tOptionsConformance.m',
+           'logbook.m', 'tLogbook.m'}
 
 
 def _readHelpTag():
